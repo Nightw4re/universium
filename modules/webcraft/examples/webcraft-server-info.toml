@@ -4,15 +4,8 @@
 
 # Enable the feed, then opt in to the individual fields below.
 enabled = false
-# PUBLIC uses /api/v1/server-info. INTERNAL uses /api/v1/internal/server-info and requires WEBCRAFT_FEED_TOKEN.
-exposure = "PUBLIC"
-loopbackOnly = false
 # INHERIT uses apiTransport in webcraft-server.toml.
 transport = "INHERIT"
-
-# Set a public value to include it, or leave it blank to omit the field.
-name = ""
-joinAddress = ""
 
 # Publishes both the online count and the Minecraft player limit.
 publishPlayersOnline = false

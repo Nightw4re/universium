@@ -33,7 +33,7 @@ The attempt UUID uses canonical lowercase syntax. Send the code only in the requ
 
 Redemption consumes the code atomically. Repeating the same authenticated request with the same code and attempt ID returns the original result for five minutes after redemption, even if the original code lifetime ended or the player issued another code. Successful retries bypass the redemption limit. WebCraft keeps up to 4,096 active codes and recent redemption results in memory. At capacity, a player may replace an unused code, and other issuance waits for expiration. Codes and retry results expire when the API listener is restarted, including during `/webcraft reload` and server restarts.
 
-The route is HTTP-only, independent of API transport settings. The loopback check uses the direct TCP peer regardless of the listener's bind address or forwarding headers. Exclude the whole `/api/v1/internal/` prefix from [public proxy forwarding](server.md#wings-and-https), including when the proxy itself connects over loopback. A backend in the same network namespace can call `http://127.0.0.1:8765`. For a backend on another machine, run a local port forward from the backend host to the Minecraft host, for example `ssh -N -L 127.0.0.1:18765:127.0.0.1:8765 minecraft-host`, then call `http://127.0.0.1:18765` from the backend. The target loopback interface must be in the listener's network namespace. For a direct non-loopback deployment, explicitly set `accountLinksAllowRemote = true`, restrict network access to trusted peers and use a protected connection for HTTP.
+The route is HTTP-only, independent of API transport settings. The loopback check uses the direct TCP peer regardless of the listener's bind address or forwarding headers. Exclude the whole `/api/v1/internal/` prefix from [public proxy forwarding](server.md#wings-and-https), including when the proxy itself connects over loopback. A backend in the same network namespace can call `http://127.0.0.1:8765`. For a backend on another machine, run a local port forward from the backend host to the Minecraft host, for example `ssh -N -L 127.0.0.1:18765:127.0.0.1:8765 minecraft-host`, then call `http://127.0.0.1:18765` from the backend. The target loopback interface must be in the listener's network namespace. For a direct non-loopback deployment, explicitly set `accountLinksAllowRemote = true` in `webcraft-instance.toml`, restrict network access to trusted peers and use a protected connection for HTTP.
 
 ### CapyCraft backend integration
 
@@ -45,7 +45,7 @@ On HTTP 200, store the Minecraft UUID against the operation's local user in a tr
 
 ## WebSocket v1
 
-Connect to `ws://127.0.0.1:8765/api/v1/ws` directly or to `wss://your-frontend.example/api/v1/ws` through an HTTPS proxy. This endpoint serves discovery, enabled module routes and public feeds without a loopback restriction. Browsers can connect directly from the matching HTTP origin. For an HTTPS frontend or another trusted browser origin, list its exact scheme, host and port if non-default in `websocketOrigins`. Forwarded origin headers such as `X-Forwarded-Host` play no role in the check.
+Connect to `ws://127.0.0.1:8765/api/v1/ws` directly or to `wss://your-frontend.example/api/v1/ws` through an HTTPS proxy. This endpoint serves discovery, enabled module routes and public feeds without a loopback restriction. Browsers can connect directly from the matching HTTP origin. For an HTTPS frontend or another trusted browser origin, list its exact scheme, host and port if non-default in `websocketOrigins` in `webcraft-instance.toml`. Forwarded origin headers such as `X-Forwarded-Host` play no role in the check.
 
 Machine integrations use the separate `/api/v1/internal/ws` endpoint for internal and loopback-only feeds. Keep it on the private network or access it directly over loopback as the feed requires. Its upgrade request must omit `Origin`. Send the existing `Authorization: Bearer <feed-token>` header in the handshake for internal feeds. The loopback check uses the listener's TCP peer for each lookup.
 
@@ -96,9 +96,6 @@ For example, these settings opt in to all available fields.
 
 ```toml
 enabled = true
-exposure = "PUBLIC"
-name = "Copycraft"
-joinAddress = "play.example.com"
 publishPlayersOnline = true
 publishMotd = true
 publishServerIcon = true
@@ -113,7 +110,9 @@ publishVersion = true
 source = "AUTO"
 ```
 
-If upgrading from a configuration with `[serverInfo]` in `webcraft-server.toml`, copy that section's settings to the top level of the new feed file in the same directory before starting the new version. Copy `[serverInfo.modpack]` as `[modpack]`. Keep the listener, viewer access and `apiDocsEnabled` settings in the main file.
+Set `serverName`, `joinAddress`, and `serverInfoExposure` separately in [the instance file](examples/webcraft-instance.toml).
+
+If upgrading from a configuration with `[serverInfo]` in `webcraft-server.toml`, copy that section's settings to the top level of the new feed file in the same directory before starting the new version. Copy `[serverInfo.modpack]` as `[modpack]`. Keep listener enablement and `apiDocsEnabled` in the main file. See [instance settings and upgrades](server.md#instance-settings-and-upgrades) for the automatic migration.
 
 Set `apiDocsEnabled = true` in `webcraft-server.toml` to serve Swagger UI at `/api/v1/docs` and its OpenAPI document at `/api/v1/openapi.json`. The UI and document are HTTP resources and list enabled REST operations. Private routes still require the viewer token. Use the [WebSocket v1 protocol](#websocket-v1) for socket commands and subscriptions.
 
@@ -121,7 +120,7 @@ The information feed uses `/api/v1/server-info` in public mode and `/api/v1/inte
 
 | Field | Setting | Value |
 | --- | --- | --- |
-| `serverName` | `name` | Public display name. Leave blank to omit. |
+| `serverName` | `serverName` | Public display name. Leave blank to omit. |
 | `joinAddress` | `joinAddress` | Minecraft connection address with an optional port. Leave blank to omit. |
 | `playersOnline` | `publishPlayersOnline` | Current player count, including zero. |
 | `maxPlayers` | `publishPlayersOnline` | Player limit from the running Minecraft server. |
@@ -167,12 +166,12 @@ The [status configuration](examples/webcraft-server-status.toml) is generated se
 | Feed mode | Information path | Status path |
 | --- | --- | --- |
 | `enabled = false` | Unregistered | Unregistered |
-| `exposure = "PUBLIC"` | `/api/v1/server-info` | `/api/v1/server-status` |
-| `exposure = "INTERNAL"` | `/api/v1/internal/server-info` | `/api/v1/internal/server-status` |
+| `PUBLIC` | `/api/v1/server-info` | `/api/v1/server-status` |
+| `INTERNAL` | `/api/v1/internal/server-info` | `/api/v1/internal/server-status` |
 
-Configure each feed independently. Information defaults to public exposure when enabled. Status defaults to internal exposure when enabled. Every internal feed requires an `Authorization: Bearer` header with the machine token set in `WEBCRAFT_FEED_TOKEN`. Use a separate 43- to 128-character URL-safe secret for this token. With a missing or invalid server token, internal routes return `403 feed_access_disabled`. A missing or incorrect request token returns `401 unauthorized`. Internal paths have no public alias and are omitted from public OpenAPI documentation.
+Set `serverInfoExposure` and `serverStatusExposure` independently in `webcraft-instance.toml`. Information defaults to public exposure when enabled. Status defaults to internal exposure when enabled. Every internal feed requires an `Authorization: Bearer` header with the machine token set in `WEBCRAFT_FEED_TOKEN`. Use a separate 43- to 128-character URL-safe secret for this token. With a missing or invalid server token, internal routes return `403 feed_access_disabled`. A missing or incorrect request token returns `401 unauthorized`. Internal paths have no public alias and are omitted from public OpenAPI documentation.
 
-Set `loopbackOnly = true` independently in the information and status config files to limit that feed to direct loopback connections. For player history, use `playerHistoryLoopbackOnly = true` in `webcraft-server.toml`. Those three settings default to `false` for existing installations. A non-loopback request to a restricted feed receives `403 loopback_required`. The check uses the TCP peer, so a local reverse proxy should exclude private feeds from public forwarding rules.
+Set `serverInfoLoopbackOnly = true` and `serverStatusLoopbackOnly = true` independently in `webcraft-instance.toml` to limit that feed to direct loopback connections. For player history, use `playerHistoryLoopbackOnly = true` in `webcraft-instance.toml`. Those three settings default to `false` for existing installations. A non-loopback request to a restricted feed receives `403 loopback_required`. The check uses the TCP peer, so a local reverse proxy should exclude private feeds from public forwarding rules.
 
 The status route accepts GET without query parameters and returns HTTP 200 with one of these values in `status`.
 
@@ -214,7 +213,7 @@ The roster includes UUIDs from the current world's player saves, statistics, adv
 
 ### Advancements
 
-Set `advancementsEnabled = true` in `webcraft-server.toml` and restart to expose the internal, one-shot `GET /api/v1/internal/advancements` route. Requests require `Authorization: Bearer <WEBCRAFT_FEED_TOKEN>`. The route defaults to loopback-only. For a trusted consumer on a private network, use `advancementsLoopbackOnly = false` if needed. The route inherits `apiTransport` by default. Set `advancementsTransport = "HTTP"` if the consumer uses HTTP and the global mode is WebSocket-only.
+Set `advancementsEnabled = true` in `webcraft-server.toml` and restart to expose the internal, one-shot `GET /api/v1/internal/advancements` route. Requests require `Authorization: Bearer <WEBCRAFT_FEED_TOKEN>`. The route defaults to loopback-only. For a trusted consumer on a private network, use `advancementsLoopbackOnly = false` in `webcraft-instance.toml` if needed. The route inherits `apiTransport` by default. Set `advancementsTransport = "HTTP"` if the consumer uses HTTP and the global mode is WebSocket-only.
 
 The route returns `total` and an `advancements` array with records such as `{"id":"minecraft:story/mine_stone","title":"Stone Age","description":"Mine Stone with your new Pickaxe","frame":"task","x":1,"y":0,"parentId":"minecraft:story/root"}`. Frames are `task`, `goal`, or `challenge`. The catalog uses the currently loaded advancement tree, its layout coordinates and plain text from the server's display components. A `parentId`, when present, identifies the nearest ancestor included in the catalog. The catalog excludes hidden entries and IDs under `recipes/`. The same set and ID order apply to every player.
 

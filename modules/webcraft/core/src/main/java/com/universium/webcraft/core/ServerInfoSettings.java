@@ -7,11 +7,7 @@ final class ServerInfoSettings {
 
     final ModConfigSpec spec;
     final ModConfigSpec.BooleanValue enabled;
-    final ModConfigSpec.EnumValue<FeedExposure> exposure;
-    final ModConfigSpec.BooleanValue loopbackOnly;
     final ModConfigSpec.EnumValue<ApiTransport> transport;
-    final ModConfigSpec.ConfigValue<String> serverName;
-    final ModConfigSpec.ConfigValue<String> joinAddress;
     final ModConfigSpec.BooleanValue publishPlayersOnline;
     final ModConfigSpec.BooleanValue publishMotd;
     final ModConfigSpec.BooleanValue publishServerIcon;
@@ -32,14 +28,7 @@ final class ServerInfoSettings {
     ServerInfoSettings() {
         var builder = new ModConfigSpec.Builder();
         enabled = builder.comment("Expose the server information feed.").define("enabled", false);
-        exposure = builder.comment("Use the public route or the internal route protected by WEBCRAFT_FEED_TOKEN.")
-                .defineEnum("exposure", FeedExposure.PUBLIC);
-        loopbackOnly = builder.comment("Restrict the server information feed to direct loopback connections.")
-                .define("loopbackOnly", false);
         transport = builder.comment("Override apiTransport for this feed.").defineEnum("transport", ApiTransport.INHERIT);
-        serverName = builder.comment("Public display name. Leave blank to omit it.").define("name", "");
-        joinAddress = builder.comment("Public Minecraft address players use to join. Leave blank to omit it.")
-                .define("joinAddress", "");
         publishPlayersOnline = builder.comment("Publish the current online player count and the server's player limit.")
                 .define("publishPlayersOnline", false);
         publishMotd = builder.comment("Publish the Minecraft server list message of the day.").define("publishMotd", false);

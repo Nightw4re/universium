@@ -1,0 +1,24 @@
+# Place in config/. A world's serverconfig/ copy overrides only the keys it sets.
+bindAddress = "127.0.0.1"
+port = 8765
+singleplayerAllowNetwork = false
+
+# Leave blank to omit these fields from the server information feed.
+serverName = ""
+joinAddress = ""
+
+# The player authorized by WEBCRAFT_VIEWER_TOKEN. Keep token secrets in the environment.
+viewerUuid = ""
+# List exact origins, e.g. ["https://webcraft.example.org"].
+websocketOrigins = []
+accountLinksAllowRemote = false
+
+# INTERNAL requires WEBCRAFT_FEED_TOKEN and uses an /api/v1/internal/ path.
+serverInfoExposure = "PUBLIC"
+serverStatusExposure = "INTERNAL"
+serverInfoLoopbackOnly = false
+serverStatusLoopbackOnly = false
+playerHistoryLoopbackOnly = false
+onlinePlayersLoopbackOnly = true
+playerRosterLoopbackOnly = true
+advancementsLoopbackOnly = true

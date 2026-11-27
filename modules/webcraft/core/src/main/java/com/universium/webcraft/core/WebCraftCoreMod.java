@@ -51,6 +51,10 @@ public final class WebCraftCoreMod {
     private final ServerSettings settings = new ServerSettings();
     private final ServerInfoSettings infoSettings = new ServerInfoSettings();
     private final ServerStatusSettings statusSettings = new ServerStatusSettings();
+    private final InstanceSettings instance = new InstanceSettings();
+    private final InstanceConfigMigration.LegacySpec infoSpec =
+            new InstanceConfigMigration.LegacySpec(infoSettings.spec, InstanceConfigMigration.INFO);
+    private boolean instanceReady;
     private final PlayerHistoryRoute playerHistoryRoute = new PlayerHistoryRoute();
     private final PlayerListRoute onlinePlayersRoute = new PlayerListRoute();
     private final PlayerListRoute playerRosterRoute = new PlayerListRoute();
@@ -68,9 +72,11 @@ public final class WebCraftCoreMod {
     private long serverStartedAt;
 
     public WebCraftCoreMod(IEventBus modBus, ModContainer container) {
-        container.registerConfig(ModConfig.Type.SERVER, settings.spec, "webcraft-server.toml");
-        container.registerConfig(ModConfig.Type.SERVER, infoSettings.spec, ServerInfoSettings.FILE_NAME);
-        container.registerConfig(ModConfig.Type.SERVER, statusSettings.spec, ServerStatusSettings.FILE_NAME);
+        container.registerConfig(ModConfig.Type.SERVER,
+                new InstanceConfigMigration.LegacySpec(settings.spec, InstanceConfigMigration.SERVER), ServerSettings.FILE_NAME);
+        container.registerConfig(ModConfig.Type.SERVER, infoSpec, ServerInfoSettings.FILE_NAME);
+        container.registerConfig(ModConfig.Type.SERVER,
+                new InstanceConfigMigration.LegacySpec(statusSettings.spec, InstanceConfigMigration.STATUS), ServerStatusSettings.FILE_NAME);
         modBus.addListener(this::onCommonSetup);
         modBus.addListener(this::onConfigLoaded);
         NeoForge.EVENT_BUS.addListener(this::onAboutToStart);
@@ -104,14 +110,26 @@ public final class WebCraftCoreMod {
 
     private void onAboutToStart(ServerAboutToStartEvent event) {
         var server = event.getServer();
+        loadInstance(server);
         boolean dedicated = server.isDedicatedServer();
         boolean enabled = settings.listenerEnabled(dedicated);
         if (!dedicated && !enabled) {
             return;
         }
         rememberWorldStart(server);
-        if (enabled && statusSettings.enabled.get()) {
+        if (instanceReady && enabled && statusSettings.enabled.get()) {
             startListener(server, true);
+        }
+    }
+
+    private void loadInstance(MinecraftServer server) {
+        instanceReady = false;
+        try {
+            InstanceConfigMigration.load(instance, FMLPaths.CONFIGDIR.get(),
+                    server.getWorldPath(LevelResource.ROOT).resolve("serverconfig"));
+            instanceReady = true;
+        } catch (IOException | RuntimeException exception) {
+            LOGGER.error("Could not load WebCraft instance settings; the API listener will remain closed", exception);
         }
     }
 
@@ -127,7 +145,7 @@ public final class WebCraftCoreMod {
 
     private void onConfigLoaded(ModConfigEvent.Loading event) {
         var config = event.getConfig();
-        if (config.getSpec() == infoSettings.spec) {
+        if (config.getSpec() == infoSpec) {
             serverInfoConfig = config;
         }
     }
@@ -170,6 +188,7 @@ public final class WebCraftCoreMod {
             serverInfo.stop();
         }
         clearFeeds();
+        loadInstance(server);
         boolean refreshed = true;
         try {
             NeoForge.EVENT_BUS.post(new WebCraftReloadEvent(server));
@@ -220,7 +239,7 @@ public final class WebCraftCoreMod {
                 if (publishRoster) playerRosterRoute.publish(playerRoster.snapshot());
             }
         }
-        if (!enabled) {
+        if (!enabled || !instanceReady) {
             return;
         }
         if (settings.onlinePlayersEnabled.get()) {
@@ -265,9 +284,9 @@ public final class WebCraftCoreMod {
         }
 
         WebCraftHttpServer.ViewerAccess access = null;
-        if (!settings.viewerUuid.get().isBlank()) {
+        if (!instance.value(instance.viewerUuid).isBlank()) {
             try {
-                String configuredUuid = settings.viewerUuid.get();
+                String configuredUuid = instance.value(instance.viewerUuid);
                 UUID uuid = UUID.fromString(configuredUuid);
                 if (!uuid.toString().equalsIgnoreCase(configuredUuid)) {
                     throw new IllegalArgumentException();
@@ -279,27 +298,27 @@ public final class WebCraftCoreMod {
         }
 
         var feeds = new ArrayList<WebCraftHttpServer.Feed>();
-        var info = infoSettings.enabled.get() ? new ServerInfoRoute(infoSettings.serverName.get(), infoSettings.joinAddress.get()) : null;
+        var info = infoSettings.enabled.get() ? new ServerInfoRoute(instance.value(instance.serverName), instance.value(instance.joinAddress)) : null;
         var status = statusSettings.enabled.get() ? new ServerStatusRoute() : null;
         if (info != null) {
-            feeds.add(new WebCraftHttpServer.Feed(ServerInfoRoute.PATH, infoSettings.exposure.get(), info,
-                    infoSettings.loopbackOnly.get(), infoSettings.transport.get()));
+            feeds.add(new WebCraftHttpServer.Feed(ServerInfoRoute.PATH, instance.value(instance.serverInfoExposure), info,
+                    instance.value(instance.serverInfoLoopbackOnly), infoSettings.transport.get()));
         }
         if (status != null) {
-            feeds.add(new WebCraftHttpServer.Feed(ServerStatusRoute.PATH, statusSettings.exposure.get(), status,
-                    statusSettings.loopbackOnly.get(), statusSettings.transport.get()));
+            feeds.add(new WebCraftHttpServer.Feed(ServerStatusRoute.PATH, instance.value(instance.serverStatusExposure), status,
+                    instance.value(instance.serverStatusLoopbackOnly), statusSettings.transport.get()));
         }
         if (settings.playerHistoryEnabled.get()) {
             feeds.add(new WebCraftHttpServer.Feed(PlayerHistoryRoute.PATH, FeedExposure.INTERNAL, playerHistoryRoute,
-                    settings.playerHistoryLoopbackOnly.get(), settings.playerHistoryTransport.get()));
+                    instance.value(instance.playerHistoryLoopbackOnly), settings.playerHistoryTransport.get()));
         }
         if (settings.onlinePlayersEnabled.get()) {
             feeds.add(new WebCraftHttpServer.Feed(PlayerListRoute.ONLINE_PATH, FeedExposure.INTERNAL, onlinePlayersRoute,
-                    settings.onlinePlayersLoopbackOnly.get(), settings.onlinePlayersTransport.get()));
+                    instance.value(instance.onlinePlayersLoopbackOnly), settings.onlinePlayersTransport.get()));
         }
         if (settings.playerRosterEnabled.get()) {
             feeds.add(new WebCraftHttpServer.Feed(PlayerListRoute.ROSTER_PATH, FeedExposure.INTERNAL, playerRosterRoute,
-                    settings.playerRosterLoopbackOnly.get(), settings.playerRosterTransport.get()));
+                    instance.value(instance.playerRosterLoopbackOnly), settings.playerRosterTransport.get()));
         }
         if (settings.playerPrivacyEnabled.get()) {
             var privacy = new PlayerPrivacyRoute(server.getWorldPath(LevelResource.ROOT).resolve("webcraft-privacy"));
@@ -310,7 +329,7 @@ public final class WebCraftCoreMod {
             var saves = new SavedAdvancements(server.getWorldPath(LevelResource.PLAYER_ADVANCEMENTS_DIR), server.getFixerUpper());
             feeds.add(new WebCraftHttpServer.Feed(AdvancementsRoute.PATH, FeedExposure.INTERNAL,
                     new AdvancementsRoute(server, capture::capture, saves),
-                    settings.advancementsLoopbackOnly.get(), settings.advancementsTransport.get()));
+                    instance.value(instance.advancementsLoopbackOnly), settings.advancementsTransport.get()));
         }
         WebCraftHttpServer.BearerToken feedToken = null;
         boolean hasInternalModuleRoute = active.values().stream().flatMap(routes -> routes.values().stream())
@@ -324,11 +343,11 @@ public final class WebCraftCoreMod {
         }
         try {
             var infoFeed = info != null && !starting ? initializeServerInfo(server, info) : null;
-            var address = new InetSocketAddress(settings.listenerHost(server.isDedicatedServer()), settings.port.get());
+            var address = new InetSocketAddress(instance.listenerHost(server.isDedicatedServer()), instance.value(instance.port));
             var policy = ApiTransport.Policy.from(settings.apiTransport.get(), settings.routeTransports.get());
             var linkRoute = createAccountLinkRoute(server);
             listener = new WebCraftHttpServer(address, server, active, access, feeds, feedToken, settings.apiDocsEnabled.get(),
-                    policy, settings.websocketOrigins.get(), linkRoute);
+                    policy, instance.value(instance.websocketOrigins), linkRoute);
             accountLinks = linkRoute == null ? null : linkRoute.links();
             serverStatus = status;
             serverInfoRoute = info;
@@ -344,7 +363,7 @@ public final class WebCraftCoreMod {
         try {
             var token = new WebCraftHttpServer.BearerToken(System.getenv(AccountLinkRoute.TOKEN_VARIABLE),
                     AccountLinkRoute.TOKEN_VARIABLE);
-            return new AccountLinkRoute(new AccountLinks(), token, settings.accountLinksAllowRemote.get());
+            return new AccountLinkRoute(new AccountLinks(), token, instance.value(instance.accountLinksAllowRemote));
         } catch (IllegalArgumentException exception) {
             LOGGER.warn("WebCraft account linking is disabled. {}", exception.getMessage());
             return null;
