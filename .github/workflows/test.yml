@@ -1,7 +1,10 @@
 name: Test
 
 on:
-  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -19,7 +22,10 @@ jobs:
           node-version: "22"
 
       - name: Run tests
-        run: gradle test bundleWebCraftFrontend
+        run: sh ./gradlew test bundleWebCraftFrontend
+
+      - name: Test release tooling offline
+        run: python3 -B -m unittest discover -s scripts/tests
 
       - name: Check frontend JavaScript
         run: |

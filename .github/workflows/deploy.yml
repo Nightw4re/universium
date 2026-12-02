@@ -1,45 +1,33 @@
-name: Deploy
+name: Build mod artifacts
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  detect:
+  select:
     runs-on: ubuntu-latest
     outputs:
-      modules: ${{ steps.modules.outputs.modules }}
+      mods: ${{ steps.registry.outputs.mods }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v4
-        with:
-          fetch-depth: 0
 
-      - name: Detect changed module versions
-        id: modules
+      - name: Read registered mods
+        id: registry
         shell: bash
         run: |
-          changed_modules=$(git diff --name-only --diff-filter=AMR HEAD~1 HEAD -- 'modules/webcraft/*/gradle.properties' \
-            | awk -F/ 'NF == 4 && $3 ~ /^(core|equipment|catalog|designs|quests|ponder)$/ { print "webcraft-" $3 }' \
-            | sort -u \
-            | jq -R -s -c 'split("\n") | map(select(length > 0))')
-          if [ "$changed_modules" = "[]" ]; then
-            echo 'modules=[]' >> "$GITHUB_OUTPUT"
-          else
-            echo "modules=$changed_modules" >> "$GITHUB_OUTPUT"
-          fi
+          mods=$(jq -ce '.mods | keys | select(length > 0)' releases/mods.json)
+          printf 'mods=%s\n' "$mods" >> "$GITHUB_OUTPUT"
 
   build:
-    needs: detect
-    if: needs.detect.outputs.modules != '[]'
+    needs: select
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        module: ${{ fromJson(needs.detect.outputs.modules) }}
+        mod: ${{ fromJSON(needs.select.outputs.mods) }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v4
         with:
@@ -51,63 +39,16 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Build module
-        run: gradle :${{ matrix.module }}:build
-
-      - name: Locate module JAR
-        id: jar
+      - name: Build and verify the production JAR
         shell: bash
         env:
-          MODULE: ${{ matrix.module }}
-        run: |
-          module_dir="modules/webcraft/${MODULE#webcraft-}"
-          version=$(awk -F= '$1 == "modVersion" { sub(/\r$/, "", $2); print $2; exit }' "$module_dir/gradle.properties")
-          archive_name="$MODULE"
-          if [[ "$MODULE" == "webcraft-core" ]]; then
-            archive_name=webcraft
-          fi
-          jar="$module_dir/build/libs/$archive_name-$version.jar"
-          if [[ -z "$version" || ! -f "$jar" ]]; then
-            printf 'Expected module JAR at %s\n' "$jar" >&2
-            exit 1
-          fi
-          printf 'path=%s\n' "$jar" >> "$GITHUB_OUTPUT"
+          MOD: ${{ matrix.mod }}
+        run: python3 -B scripts/release.py --mod "$MOD" --build-only
 
-      - name: Upload artifact
+      - name: Upload GitHub Actions artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.module }}-build
-          path: ${{ steps.jar.outputs.path }}
+          name: ${{ matrix.mod }}-build
+          path: .local-artifacts/releases/${{ matrix.mod }}/*/${{ github.sha }}/working-tree/*.jar
+          include-hidden-files: true
           if-no-files-found: error
-
-  deploy-curseforge:
-    needs: [detect, build]
-    if: needs.detect.outputs.modules != '[]' && needs.build.result == 'success'
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        module: ${{ fromJson(needs.detect.outputs.modules) }}
-    steps:
-      - name: Download artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: ${{ matrix.module }}-build
-          path: build
-      - name: Deploy to CurseForge
-        run: echo "Deploying ${{ matrix.module }} to CurseForge"
-
-  deploy-modrinth:
-    needs: [detect, build]
-    if: needs.detect.outputs.modules != '[]' && needs.build.result == 'success'
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        module: ${{ fromJson(needs.detect.outputs.modules) }}
-    steps:
-      - name: Download artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: ${{ matrix.module }}-build
-          path: build
-      - name: Deploy to Modrinth
-        run: echo "Deploying ${{ matrix.module }} to Modrinth"

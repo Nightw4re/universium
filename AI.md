@@ -38,6 +38,6 @@ See the [Git policy](AGENTS.md#git-and-scope). Review the workflow triggers for 
 
 ## Hosted workflows
 
-- [Test](.github/workflows/test.yml) checks Gradle projects, the frontend bundle and frontend tests for pull requests. [PR changelog](.github/workflows/pr-changelog.yml) posts a changelog preview.
-- [Deploy](.github/workflows/deploy.yml) watches WebCraft module version changes on `main` and supports manual dispatch. The workflow defines the deployment targets and project selection.
+- Run [Test](.github/workflows/test.yml) manually in GitHub Actions to check the Gradle projects, release tooling and frontend. [PR changelog](.github/workflows/pr-changelog.yml) posts a changelog preview.
+- Run [Build mod artifacts](.github/workflows/deploy.yml) manually to build a verified GitHub Actions artifact for each mod in the release registry. Publish mods through the [local release workflow](docs/releases.md).
 - [Frontend release](.github/workflows/release.yml) bundles and publishes static frontend assets on version tags.
