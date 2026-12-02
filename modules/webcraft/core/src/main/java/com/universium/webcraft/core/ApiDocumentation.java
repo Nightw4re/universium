@@ -1,13 +1,12 @@
 package com.universium.webcraft.core;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.universium.webcraft.api.WebCraftOperation;
 import com.universium.webcraft.api.WebCraftReadRoute;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
 import java.util.Map;
 
 final class ApiDocumentation {
@@ -21,20 +20,7 @@ final class ApiDocumentation {
     static Map<String, Asset> load(Map<String, WebCraftReadRoute> routes) throws IOException {
         var spec = JsonParser.parseString(new String(read("openapi.json"), StandardCharsets.UTF_8)).getAsJsonObject();
         JsonObject paths = spec.getAsJsonObject("paths");
-        if (!routes.containsKey(WebCraftRoutes.MODULES_PATH)) {
-            paths.remove(WebCraftRoutes.MODULES_PATH);
-        }
-        if (!routes.containsKey(ServerInfoRoute.PATH)) {
-            paths.remove(ServerInfoRoute.PATH);
-        }
-        if (!routes.containsKey(ServerStatusRoute.PATH)) {
-            paths.remove(ServerStatusRoute.PATH);
-        }
-        for (String route : List.of("/api/v1/modules/webcraft_catalog/recipes/recipes",
-                "/api/v1/modules/webcraft_catalog/recipes/tag",
-                "/api/v1/modules/webcraft_catalog/recipes/texture")) {
-            if (!routes.containsKey(route)) paths.remove(route);
-        }
+        paths.keySet().removeIf(path -> !routes.containsKey(path));
         routes.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {
             if (!paths.has(entry.getKey())) {
                 paths.add(entry.getKey(), modulePath(entry.getKey(), entry.getValue()));
@@ -56,23 +42,21 @@ final class ApiDocumentation {
     }
 
     private static JsonObject modulePath(String path, WebCraftReadRoute route) {
-        boolean publicRoute = route instanceof WebCraftReadRoute.PublicRoute;
         JsonObject operation = new JsonObject();
         operation.addProperty("summary", path.substring(path.lastIndexOf('/') + 1));
         JsonObject responses = new JsonObject();
         responses.add("200", description("Module response"));
-        if (!publicRoute) {
-            JsonObject bearer = new JsonObject();
-            bearer.add("viewerToken", new JsonArray());
-            JsonArray security = new JsonArray();
-            security.add(bearer);
-            operation.add("security", security);
-            responses.add("401", description("Missing or invalid viewer token"));
-            responses.add("403", description("Viewer access disabled"));
+        responses.add("401", description("Missing or invalid WebCraft token"));
+        responses.add("403", description("Access forbidden by server configuration"));
+        String method = "get";
+        if (route instanceof WebCraftOperation registered) {
+            if (registered.kind() != WebCraftOperation.Kind.QUERY) method = "post";
+            responses.add("429", description("Operation limit reached"));
+            responses.add("504", description("Operation timed out"));
         }
         operation.add("responses", responses);
         JsonObject pathItem = new JsonObject();
-        pathItem.add("get", operation);
+        pathItem.add(method, operation);
         return pathItem;
     }
 

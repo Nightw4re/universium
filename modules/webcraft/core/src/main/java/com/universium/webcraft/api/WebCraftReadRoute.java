@@ -37,6 +37,12 @@ public interface WebCraftReadRoute {
         }
     }
 
+    /** A validated image supplied by an extension. */
+    interface Image {
+        byte[] bytes();
+        String contentType();
+    }
+
     /** The HTTP status and body returned by the route. */
     record Response(int status, JsonElement body, byte[] image, String imageContentType) {
         public Response {
@@ -70,7 +76,7 @@ public interface WebCraftReadRoute {
         }
 
         /** Returns an exported preview in its original format. */
-        public static Response icon(WebCraftPreviewPack.Icon icon) {
+        public static Response icon(Image icon) {
             return new Response(200, com.google.gson.JsonNull.INSTANCE, icon.bytes(), icon.contentType());
         }
 

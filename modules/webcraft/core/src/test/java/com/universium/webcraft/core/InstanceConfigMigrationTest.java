@@ -35,7 +35,7 @@ final class InstanceConfigMigrationTest {
                 playerRosterLoopbackOnly = false
                 advancementsLoopbackOnly = false
                 """);
-        var info = config.resolve(ServerInfoSettings.FILE_NAME);
+        var info = config.resolve(InstanceConfigMigration.INFO_FILE);
         Files.writeString(info, """
                 name = "Example"
                 joinAddress = "play.example.org"
@@ -45,7 +45,7 @@ final class InstanceConfigMigrationTest {
                 [modpack]
                 publishName = true
                 """);
-        Files.writeString(config.resolve(ServerStatusSettings.FILE_NAME), "exposure = 'PUBLIC'\nloopbackOnly = true\n");
+        Files.writeString(config.resolve(InstanceConfigMigration.STATUS_FILE), "exposure = 'PUBLIC'\nloopbackOnly = true\n");
         var settings = new InstanceSettings();
         var world = root.resolve("world/serverconfig");
         InstanceConfigMigration.load(settings, config, world);
@@ -83,7 +83,7 @@ final class InstanceConfigMigrationTest {
         var config = Files.createDirectory(root.resolve("config"));
         var world = Files.createDirectory(root.resolve("serverconfig"));
         Files.writeString(config.resolve(ServerSettings.FILE_NAME), "port = 9000\naccountLinksAllowRemote = true\n");
-        Files.writeString(config.resolve(ServerInfoSettings.FILE_NAME), "name = 'Global'\n");
+        Files.writeString(config.resolve(InstanceConfigMigration.INFO_FILE), "name = 'Global'\n");
         Files.writeString(world.resolve(ServerSettings.FILE_NAME), "port = 9001\nsingleplayerAllowNetwork = true\n");
         Files.writeString(world.resolve(InstanceSettings.FILE_NAME), "port = 9002\n");
         var settings = new InstanceSettings();
@@ -99,7 +99,7 @@ final class InstanceConfigMigrationTest {
 
     @Test
     void invalidDestinationDoesNotRemoveLegacyRestrictions() throws IOException {
-        var source = root.resolve(ServerInfoSettings.FILE_NAME);
+        var source = root.resolve(InstanceConfigMigration.INFO_FILE);
         String legacy = "exposure = 'INTERNAL'\nloopbackOnly = true\n";
         Files.writeString(source, legacy);
         Files.writeString(root.resolve(InstanceSettings.FILE_NAME), "serverInfoLoopbackOnly = 'invalid'\n");
@@ -109,7 +109,9 @@ final class InstanceConfigMigrationTest {
 
     @Test
     void neoforgeCorrectionKeepsLegacyKeysUntilMigration() {
-        var spec = new InstanceConfigMigration.LegacySpec(new ServerInfoSettings().spec, InstanceConfigMigration.INFO);
+        var builder = new net.neoforged.neoforge.common.ModConfigSpec.Builder();
+        builder.define("publishMotd", false);
+        var spec = new com.universium.webcraft.api.WebCraftLegacySpec(builder.build(), InstanceConfigMigration.INFO);
         var config = new TomlParser().parse(new StringReader("exposure = 'INTERNAL'\nloopbackOnly = true\nunknown = true\n"));
         spec.correct(config);
         assertTrue(spec.isCorrect(config));

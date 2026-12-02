@@ -17,7 +17,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-import static com.universium.webcraft.archive.PreviewAtlasFormat.*;
+import static com.universium.webcraft.exporter.archive.PreviewAtlasFormat.*;
 
 /** Assembles static sheets on the archive thread. Animation candidates are staged on disk until sampling ends. */
 final class PreviewAtlasWriter implements AutoCloseable {

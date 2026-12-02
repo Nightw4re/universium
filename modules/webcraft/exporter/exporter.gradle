@@ -3,7 +3,7 @@ def emiVersion = property("emiVersion")
 def chicoryVersion = "1.7.5"
 def lwjglCuda = "org.lwjgl:lwjgl-cuda:3.3.3"
 
-def exporter = file("../exporter")
+def exporter = projectDir
 def encoderWasm = new File(exporter, "codec/encoder.wasm")
 def encoderSources = layout.buildDirectory.dir("generated/sources/webp")
 def encoderResources = layout.buildDirectory.dir("generated/resources/webp")
@@ -12,14 +12,8 @@ sourceSets {
         java.srcDir(new File(exporter, "codec/compiler"))
     }
     main {
-        java.srcDir(new File(exporter, "src/main/java"))
-        resources.srcDir(new File(exporter, "src/main/resources"))
         java.srcDir(encoderSources)
         resources.srcDir(encoderResources)
-    }
-    test {
-        java.srcDir(new File(exporter, "src/test/java"))
-        resources.srcDir(new File(exporter, "src/test/resources"))
     }
 }
 def compileWebp = tasks.register("compileWebp", JavaExec) {

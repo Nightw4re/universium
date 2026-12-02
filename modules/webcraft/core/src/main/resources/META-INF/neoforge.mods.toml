@@ -7,13 +7,7 @@ modId="webcraft_core"
 version="${mod_version}"
 displayName="WebCraft"
 authors="Universium"
-description="Minecraft HTTP feeds and a client-side preview exporter."
-
-[[mixins]]
-config="webcraft_exporter.mixins.json"
-
-[[mixins]]
-config="webcraft_core.mixins.json"
+description="Minecraft HTTP and WebSocket integration."
 
 [[dependencies.webcraft_core]]
 modId="minecraft"
@@ -28,15 +22,3 @@ type="required"
 versionRange="[${neo_version},)"
 ordering="NONE"
 side="BOTH"
-
-[[dependencies.webcraft_core]]
-modId="jei"
-type="optional"
-ordering="NONE"
-side="CLIENT"
-
-[[dependencies.webcraft_core]]
-modId="emi"
-type="optional"
-ordering="NONE"
-side="CLIENT"

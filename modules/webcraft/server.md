@@ -4,18 +4,18 @@
 
 ## Install on a dedicated server
 
-The mods target Minecraft 1.21.1, Java 21 and NeoForge 21.1.230 or later in the 21.1 line. If building from source, run the Gradle build from the Universium root. Use only the project tasks for the mods you need. The command below builds WebCraft and the four add-ons listed in the [module table](README.md).
+The mods target Minecraft 1.21.1, Java 21 and NeoForge 21.1.230 or later in the 21.1 line. Build the two server JARs from the Universium root.
 
 ```sh
-gradle :webcraft-core:build :webcraft-equipment:build :webcraft-catalog:build :webcraft-designs:build :webcraft-quests:build
+gradle :webcraft-core:build :webcraft-essentials:build
 ```
 
-1. Put `webcraft-<version>.jar` into the server's `mods/` directory. If building locally, find it in `core/build/libs/`. The same JAR provides the exporter when installed on a Minecraft client.
-2. Put each desired add-on JAR in the same server `mods/` directory. Local builds appear in the matching add-on's `build/libs/` directory, for example `equipment/build/libs/webcraft-equipment-<version>.jar`. Follow the [FTB Quests](api.md#ftb-quests) setup when installing that add-on.
+1. Put `webcraft-<version>.jar` from `core/build/libs/` in the server's `mods/` directory.
+2. Install `webcraft-essentials-<version>.jar` from `essentials/build/libs/` to use the built-in Minecraft feeds and account linking. Follow the [FTB Quests setup](api.md#ftb-quests) to activate the optional quest integration.
 3. Start the server once to generate `config/webcraft-server.toml` and `config/webcraft-instance.toml`, then stop it and edit the file. A file at `<level-name>/serverconfig/webcraft-server.toml` takes precedence. Set `listenerEnabled = true` to start the API. Add the desired module IDs from the [module table](README.md) to `enabledModules` to activate routes from the installed add-ons. Leave the list empty for built-in feeds alone and enable those feeds in their own settings.
 4. Complete any module-specific setup and restart the server. For inventory previews, install a [client-exported preview pack](exports.md#export-inventory-previews). For a basic vanilla fallback, put the official Minecraft 1.21.1 client JAR at `webcraft-assets/client.jar`, relative to the server working directory. Equipment item details are available without either archive.
 
-The following example enables only the Equipment add-on. Use the UUID the server assigns to a player who has agreed to share their equipment with the token holder. Generate a random 32-byte secret with a command such as `openssl rand -hex 32` and pass it to the server process as `WEBCRAFT_VIEWER_TOKEN`. The accepted format is 43 to 128 URL-safe ASCII characters. Share the token privately with its intended viewer. After restarting, join with the selected player, [start the reference frontend](frontend/README.md), and enter the token.
+The following example enables Equipment. Use the UUID the server assigns to a player who has agreed to share their equipment. Generate a random 32-byte secret with a command such as `openssl rand -hex 32` and pass it to the server process as `WEBCRAFT_TOKEN`. The accepted format is 43 to 128 URL-safe ASCII characters. Store the token in the trusted backend or proxy that calls WebCraft. The trusted backend controls which routes individual viewers may use.
 
 ```toml
 listenerEnabled = true
@@ -42,7 +42,7 @@ WebCraft loads `config/webcraft-instance.toml` and overlays any explicitly set k
 
 Run `webcraft reload` in the server console, or use `/webcraft reload` in-game with permission level 4. WebCraft rereads the instance file and reapplies feature settings loaded by NeoForge's config watcher, refreshes the built-in feeds and add-on data, and reopens the WebCraft API listener. HTTP requests in flight may be interrupted and WebSocket clients need to reconnect. Minecraft players stay connected.
 
-Install new or updated WebCraft mod JARs and change process environment variables such as `WEBCRAFT_VIEWER_TOKEN` through a server restart. To refresh an export on a running server, replace the complete archive where the filesystem permits replacement and then run the command. If the filesystem blocks replacement, install the archive with the server stopped.
+Install new or updated WebCraft mod JARs and change process environment variables such as `WEBCRAFT_TOKEN` through a server restart. To refresh an export on a running server, replace the complete archive where the filesystem permits replacement and then run the command. If the filesystem blocks replacement, install the archive with the server stopped.
 
 ## Enable HTTP in singleplayer
 
@@ -53,21 +53,24 @@ singleplayerEnabled = true
 apiDocsEnabled = true
 ```
 
-Reopen the world and visit `http://127.0.0.1:8765/api/v1/docs` for Swagger UI. The port is configurable with `port` in `webcraft-instance.toml`. The listener closes when you leave the world. It starts only for worlds hosted by your client.
+Start the Minecraft client with `WEBCRAFT_TOKEN` in its process environment before reopening the world. The listener closes when you leave the world. Swagger assets and the OpenAPI document require bearer authentication. Use a trusted local proxy that adds the authorization header if opening Swagger in a browser.
 
 The singleplayer listener defaults to disabled. Once enabled it binds to `127.0.0.1`. To allow network connections, in `webcraft-instance.toml` set `singleplayerAllowNetwork = true` and set `bindAddress` to the interface you want to share. Route authentication, transport rules and per-feed loopback settings also apply in singleplayer. Set `enabled = true` in the [server information config](examples/webcraft-server-info.toml) to include that feed in the API.
 
 ## Upgrade a previous preview installation
 
-Replace both the old `webcraft-core-*.jar` and `webcraft-exporter-*.jar` with the single `webcraft-<version>.jar` in each instance. WebCraft keeps the `webcraft_core` mod ID and uses the existing server config files.
+1. Stop the server, replace the WebCraft JAR, and replace the old Equipment, Catalog, Designs, and FTB Quests add-on JARs with Essentials. WebCraft retains the `webcraft_core` mod ID. Essentials preserves the existing module namespaces and route paths.
+2. For client exports, install the separate `webcraft-exporter-<version>.jar`. Existing export archives remain readable.
+3. Generate one new token and configure it as `WEBCRAFT_TOKEN` on the server and in each trusted backend. Remove the old viewer, feed and account-link environment variables. WebCraft ignores those variables and keeps the listener closed until a valid new token is present.
+4. Send the bearer header on every HTTP request and the WebSocket upgrade. Standard browser WebSocket clients need a trusted proxy to attach the authorization header after the proxy authorizes the browser session. Keep the token in the backend.
 
-1. Stop the server and replace the former `webcraft-next-*.jar` files with the matching `webcraft-*.jar` files. The exporter is part of the main WebCraft JAR.
-2. Copy the previous world's `serverconfig/webcraft-next-server.toml` to `serverconfig/webcraft-server.toml` unless the destination already exists. In `enabledModules`, change the prefix `webcraft_next_` to `webcraft_` for WebCraft's built-in modules.
-3. Rename `WEBCRAFT_NEXT_VIEWER_TOKEN` to `WEBCRAFT_VIEWER_TOKEN` in the server process environment, keeping the existing token value. Upgrade the frontend together with the server. Integrations can rediscover current routes through `GET /api/v1/modules`. Update any hard-coded module IDs and endpoint paths to the new namespaces.
+Java integrations that use the preview pack reader can depend on Essentials and import `com.universium.webcraft.essentials.archive.WebCraftPreviewPack`. The core binary response API accepts an image through `WebCraftReadRoute.Image` or explicit bytes and media type.
 
 Existing v1 export archives still work, including design manifests from the former namespace. The optional frontend stays off by default. Use the [development launch command](frontend/README.md) to start it locally.
 
 ## Wings and HTTPS
+
+For direct HTTPS and WSS, set `tlsCertificate` to the PEM certificate chain and `tlsPrivateKey` to its PEM PKCS#8 private key in `webcraft-instance.toml`. Relative paths are resolved from the Minecraft instance directory. WebCraft uses TLS 1.2 and 1.3. Leaving both paths blank enables HTTP and WebSocket for loopback or proxy use.
 
 Assign a second TCP allocation to the Minecraft server in Pterodactyl Wings and set `port` to that allocation's port. Bind on the appropriate container interface or use `0.0.0.0` inside the container when the proxy reaches it through the published allocation. Restrict the allocation to the reverse proxy or a private network at the host or firewall. Use a private or otherwise protected connection for the HTTP hop carrying viewer tokens. [Wings allocation documentation](https://docs.pterodactyl.io/v1/wings/installing#node-allocations)
 

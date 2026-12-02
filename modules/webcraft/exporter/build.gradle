@@ -1,0 +1,64 @@
+plugins {
+    id "net.neoforged.moddev" version "1.0.11"
+}
+
+base {
+    archivesName = "webcraft-exporter"
+}
+
+version = property("modVersion")
+def core = project(":webcraft-core")
+def essentials = project(":webcraft-essentials")
+def neoForgeVersion = core.property("neoVersion")
+
+// Keep the archive format shared at source level, with distinct runtime packages
+// so the independently distributed mods can also coexist in the same client.
+def archiveSources = tasks.register("exporterArchiveSources", Sync) {
+    from(essentials.file("src/main/java/com/universium/webcraft/essentials/archive")) {
+        include("PreviewAtlasFormat.java", "CatalogJsonBundles.java")
+        into("com/universium/webcraft/exporter/archive")
+        filter { it.replace("package com.universium.webcraft.essentials.archive;", "package com.universium.webcraft.exporter.archive;") }
+    }
+    into(layout.buildDirectory.dir("generated/sources/archive"))
+}
+sourceSets.main.java.srcDir(archiveSources)
+
+dependencies {
+    testImplementation core
+    testImplementation essentials
+    testImplementation "org.glavo:webp:0.2.0"
+}
+
+testing {
+    suites {
+        test {
+            useJUnitJupiter("5.10.2")
+        }
+    }
+}
+
+neoForge {
+    version = neoForgeVersion
+    addModdingDependenciesTo sourceSets.test
+    mods {
+        webcraft_exporter {
+            sourceSet sourceSets.main
+        }
+    }
+    runs {
+        client {
+            client()
+            gameDirectory = rootProject.file(".local-artifacts/webcraft-exporter/client")
+        }
+    }
+}
+
+apply from: file("exporter.gradle")
+
+tasks.named("processResources", ProcessResources).configure {
+    def metadata = [mod_version: project.version.toString(), neo_version: neoForgeVersion]
+    inputs.properties(metadata)
+    filesMatching("META-INF/neoforge.mods.toml") {
+        expand(metadata)
+    }
+}

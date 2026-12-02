@@ -8,6 +8,8 @@ out/
 *.log
 logs/
 /.local-artifacts/
+/release.local.json
+/release.local.properties
 graphify-out/
 *.tsbuildinfo
 

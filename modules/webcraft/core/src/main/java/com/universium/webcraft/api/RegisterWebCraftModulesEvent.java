@@ -9,7 +9,7 @@ import java.util.Objects;
 import java.util.function.BiConsumer;
 
 /**
- * Fired by WebCraft during common setup to collect modules and their read routes.
+ * Fired by WebCraft during common setup and reload to collect modules and their routes.
  * Add-ons subscribe on their mod event bus and register synchronously in the event handler.
  */
 public final class RegisterWebCraftModulesEvent extends Event implements IModBusEvent {
@@ -26,10 +26,10 @@ public final class RegisterWebCraftModulesEvent extends Event implements IModBus
     }
 
     /**
-     * Registers a unique module ID and its exact GET routes. Route names are lowercase segments
-     * such as "equipment". Routes require the viewer token by default. A
-     * {@link WebCraftReadRoute.PublicRoute} is public, while a
-     * {@link WebCraftReadRoute.InternalRoute} uses the undiscoverable internal module path.
+     * Registers a unique module ID and its routes. Names are lowercase segments such as "equipment".
+     * A {@link WebCraftReadRoute.PublicRoute} uses the discoverable path without selecting a player.
+     * An {@link WebCraftReadRoute.InternalRoute} uses the undiscoverable internal module path.
+     * A {@link WebCraftOperation} supports asynchronous queries, actions and events.
      */
     public void register(ResourceLocation moduleId, Map<String, WebCraftReadRoute> routes) {
         registrar.accept(Objects.requireNonNull(moduleId, "moduleId"), Map.copyOf(routes));

@@ -4,7 +4,7 @@
 
 ## Export inventory previews
 
-Build WebCraft with `gradle :webcraft-core:build` and put `webcraft-<version>.jar` from `core/build/libs/` in the Minecraft client's `mods/` directory. The exporter uses the installed modpack and active client resource packs. Client-side export works independently of the HTTP listener.
+Build WebCraft Exporter with `gradle :webcraft-exporter:build` and put `webcraft-exporter-<version>.jar` from `exporter/build/libs/` in the Minecraft client's `mods/` directory. The exporter uses the installed modpack and active client resource packs and can run by itself.
 
 1. Join the target server with the same modpack and select the desired client language and resource packs. A singleplayer export describes that world's recipes and datapacks.
 2. Run the client command `/webcraft export`. Check the sections you want and select **Export selected data**. Choose WebP (the default) or PNG under **Preview format**. For WebP, **Preview atlas** controls static image packing for this run. During export, the screen shows the current phase and the remaining phases. Completion appears once the ZIP has been saved.

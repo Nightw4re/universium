@@ -60,12 +60,11 @@ export function createApiClient({
     });
   }
 
-  function overSocket(path, token) {
+  function overSocket(path) {
     const result = queue.then(async () => {
       const socket = await connect();
       const id = String(++nextId);
       const command = { id, op: "get", path };
-      if (token) command.token = token;
       const event = await wait(socket, "message", () => socket.send(JSON.stringify(command)));
       const message = JSON.parse(event.data);
       if (message.type !== "response" || message.id !== id || !Number.isInteger(message.response?.status)) {
@@ -83,14 +82,13 @@ export function createApiClient({
     return result;
   }
 
-  async function getJson(path, token) {
+  async function getJson(path) {
     let body;
     if (socketOnly(path)) {
-      body = (await overSocket(path, token)).body;
+      body = (await overSocket(path)).body;
     } else {
       const response = await request(path, {
-        headers: token ? { Authorization: "Bearer " + token } : {},
-        credentials: "omit",
+        credentials: "same-origin",
         mode: "same-origin",
         cache: "no-store",
         redirect: "error",
@@ -98,7 +96,7 @@ export function createApiClient({
       });
       if (response.status === 405 && response.headers.get("X-WebCraft-Transport") === "websocket") {
         await response.body?.cancel();
-        body = (await overSocket(path, token)).body;
+        body = (await overSocket(path)).body;
       } else {
         body = await response.json();
         if (!response.ok) throw new Error(body.error);

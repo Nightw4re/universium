@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -56,10 +57,12 @@ final class WebCraftSocket extends SimpleChannelInboundHandler<WebSocketFrame> {
     private final WebCraftRoutes.Scope scope;
     private final List<String> authorization;
     private final InetAddress peer;
+    private final WebCraftRateLimit rateLimit;
 
     // The channel event loop owns the queue, subscriptions and writes. Changes may come from any thread.
     private final ArrayDeque<Command> commands = new ArrayDeque<>();
     private final Map<String, Subscription> subscriptions = new LinkedHashMap<>();
+    private final HashSet<String> pendingOperations = new HashSet<>();
     private final AtomicBoolean wakeScheduled = new AtomicBoolean();
     private boolean busy;
     private boolean closing;
@@ -67,13 +70,14 @@ final class WebCraftSocket extends SimpleChannelInboundHandler<WebSocketFrame> {
     private int baselineBytes;
 
     WebCraftSocket(WebCraftRoutes routes, Executor workers, Semaphore output, WebCraftRoutes.Scope scope,
-                   List<String> authorization, InetAddress peer) {
+                   List<String> authorization, InetAddress peer, WebCraftRateLimit rateLimit) {
         this.routes = routes;
         this.workers = workers;
         this.output = output;
         this.scope = scope;
         this.authorization = authorization;
         this.peer = peer;
+        this.rateLimit = rateLimit;
     }
 
     @Override
@@ -133,8 +137,12 @@ final class WebCraftSocket extends SimpleChannelInboundHandler<WebSocketFrame> {
 
     private void handle(ChannelHandlerContext context, Command command) {
         String id = command.id;
+        if (!rateLimit.acquire()) {
+            sendError(context, id, 429, "rate_limited");
+            return;
+        }
         if ("unsubscribe".equals(command.op)) {
-            if (command.path != null || command.token != null || command.updates != null) {
+            if (command.path != null || command.token != null || command.updates != null || command.body != null) {
                 sendError(context, id, 400, "invalid_request");
             } else {
                 var removed = subscriptions.remove(id);
@@ -149,13 +157,14 @@ final class WebCraftSocket extends SimpleChannelInboundHandler<WebSocketFrame> {
             return;
         }
         boolean subscribe = "subscribe".equals(command.op);
+        boolean post = "post".equals(command.op);
         boolean delta = command.updates != null;
-        if ((!subscribe && !"get".equals(command.op)) || command.path == null
+        if ((!subscribe && !post && !"get".equals(command.op)) || command.path == null || (!post && command.body != null)
                 || (delta && (!subscribe || !"delta".equals(command.updates)))) {
             sendError(context, id, 400, "invalid_request");
             return;
         }
-        if (subscriptions.containsKey(id)) {
+        if (subscriptions.containsKey(id) || pendingOperations.contains(id)) {
             sendError(context, id, 409, "subscription_id_in_use");
             return;
         }
@@ -173,12 +182,54 @@ final class WebCraftSocket extends SimpleChannelInboundHandler<WebSocketFrame> {
         }
         WebCraftRoutes.Request request;
         try {
-            request = new WebCraftRoutes.Request(WebCraftRoutes.target(command.path), "GET", peer, bearer, scope);
+            request = new WebCraftRoutes.Request(WebCraftRoutes.target(command.path), post ? "POST" : "GET",
+                    peer, bearer, scope, command.body);
         } catch (IllegalArgumentException exception) {
             sendError(context, id, 400, "invalid_path");
             return;
         }
-        runRead(context, id, request, subscribe, delta, null);
+        if (routes.asynchronous(request)) {
+            runOperation(context, id, request, subscribe);
+        } else {
+            runRead(context, id, request, subscribe, delta, null);
+        }
+    }
+
+    private void runOperation(ChannelHandlerContext context, String id, WebCraftRoutes.Request request, boolean subscribe) {
+        if (pendingOperations.size() >= MAX_PENDING) {
+            sendError(context, id, 429, "operation_limit");
+            return;
+        }
+        pendingOperations.add(id);
+        try {
+            workers.execute(() -> {
+                if (!context.channel().isActive()) return;
+                routes.dispatchAsync(request, subscribe).thenAccept(result -> {
+                    try {
+                        workers.execute(() -> {
+                            try {
+                                completeOperation(context, id, Payload.encode(result, false, null, 0).bytes);
+                            } catch (RuntimeException exception) {
+                                completeOperation(context, id, Payload.error(500, "internal_error").bytes);
+                            }
+                        });
+                    } catch (RejectedExecutionException exception) {
+                        completeOperation(context, id, Payload.error(503, "server_busy").bytes);
+                    }
+                });
+            });
+        } catch (RejectedExecutionException exception) {
+            pendingOperations.remove(id);
+            sendError(context, id, 503, "server_busy");
+            return;
+        }
+        finished(context);
+    }
+
+    private void completeOperation(ChannelHandlerContext context, String id, byte[] payload) {
+        context.executor().execute(() -> {
+            if (!closing) send(context, id, "response", "response", payload, () -> pendingOperations.remove(id), false);
+        });
     }
 
     private void runRead(ChannelHandlerContext context, String id, WebCraftRoutes.Request request,
@@ -271,6 +322,11 @@ final class WebCraftSocket extends SimpleChannelInboundHandler<WebSocketFrame> {
     }
 
     private void send(ChannelHandlerContext context, String id, String type, String field, byte[] payload, Runnable written) {
+        send(context, id, type, field, payload, written, true);
+    }
+
+    private void send(ChannelHandlerContext context, String id, String type, String field, byte[] payload, Runnable written,
+                      boolean advance) {
         String envelope = "{\"id\":\"" + id + "\",\"type\":\"" + type + "\"";
         byte[] prefix = (envelope + (payload == null ? "}" : ",\"" + field + "\":")).getBytes(StandardCharsets.US_ASCII);
         int size = prefix.length + (payload == null ? 0 : payload.length + 1);
@@ -284,7 +340,7 @@ final class WebCraftSocket extends SimpleChannelInboundHandler<WebSocketFrame> {
             output.release(size);
             if (future.isSuccess()) {
                 written.run();
-                finished(context);
+                if (advance) finished(context);
             } else {
                 context.close();
             }
@@ -316,6 +372,7 @@ final class WebCraftSocket extends SimpleChannelInboundHandler<WebSocketFrame> {
     public void channelInactive(ChannelHandlerContext context) {
         closing = true;
         commands.clear();
+        pendingOperations.clear();
         subscriptions.values().forEach(Subscription::close);
         subscriptions.clear();
         baselineBytes = 0;
@@ -327,14 +384,14 @@ final class WebCraftSocket extends SimpleChannelInboundHandler<WebSocketFrame> {
         context.close();
     }
 
-    private record Command(String id, String op, String path, String token, String updates) {
+    private record Command(String id, String op, String path, String token, String updates, String body) {
         private static Command parse(String text) throws IOException {
             try (var reader = new JsonReader(new StringReader(text))) {
                 var fields = new HashMap<String, String>();
                 reader.beginObject();
                 while (reader.hasNext()) {
                     String key = reader.nextName();
-                    if (!List.of("id", "op", "path", "token", "updates").contains(key) || reader.peek() != JsonToken.STRING
+                    if (!List.of("id", "op", "path", "token", "updates", "body").contains(key) || reader.peek() != JsonToken.STRING
                             || fields.putIfAbsent(key, reader.nextString()) != null) {
                         throw new IOException("Invalid WebSocket command field");
                     }
@@ -344,7 +401,8 @@ final class WebCraftSocket extends SimpleChannelInboundHandler<WebSocketFrame> {
                 if (reader.peek() != JsonToken.END_DOCUMENT || id == null || !ID.matcher(id).matches()) {
                     throw new IOException("Invalid WebSocket command ID");
                 }
-                return new Command(id, fields.get("op"), fields.get("path"), fields.get("token"), fields.get("updates"));
+                return new Command(id, fields.get("op"), fields.get("path"), fields.get("token"), fields.get("updates"),
+                        fields.get("body"));
             }
         }
     }
@@ -355,6 +413,8 @@ final class WebCraftSocket extends SimpleChannelInboundHandler<WebSocketFrame> {
             var response = result.response();
             var json = new JsonObject();
             json.addProperty("status", response.status());
+            String correlationId = result.headers().get("X-WebCraft-Request-Id");
+            if (correlationId != null) json.addProperty("requestId", correlationId);
             if (response.image() == null) {
                 json.addProperty("contentType", WebCraftRoutes.JSON);
                 json.add("body", response.body());

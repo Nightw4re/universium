@@ -18,9 +18,8 @@ final class ServerSettingsTest {
         assertEquals("127.0.0.1", instance.bindAddress.getDefault());
         assertEquals(ApiTransport.HTTP, settings.apiTransport.getDefault());
         assertEquals(ApiTransport.INHERIT, settings.onlinePlayersTransport.getDefault());
-        assertEquals(ApiTransport.INHERIT, new ServerInfoSettings().transport.getDefault());
-        assertEquals(ApiTransport.INHERIT, new ServerStatusSettings().transport.getDefault());
         assertFalse(settings.advancementsEnabled.getDefault());
+        assertFalse(settings.modAttributionsEnabled.getDefault());
         assertTrue(instance.advancementsLoopbackOnly.getDefault());
         assertEquals(ApiTransport.INHERIT, settings.advancementsTransport.getDefault());
     }

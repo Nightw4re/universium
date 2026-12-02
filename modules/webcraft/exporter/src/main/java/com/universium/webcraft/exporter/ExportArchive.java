@@ -1,7 +1,7 @@
 package com.universium.webcraft.exporter;
 
 import com.mojang.logging.LogUtils;
-import com.universium.webcraft.archive.CatalogJsonBundles;
+import com.universium.webcraft.exporter.archive.CatalogJsonBundles;
 import org.slf4j.Logger;
 
 import java.io.BufferedOutputStream;

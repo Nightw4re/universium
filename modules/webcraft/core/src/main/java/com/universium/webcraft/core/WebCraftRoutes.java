@@ -5,6 +5,9 @@ import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
 import com.universium.webcraft.api.WebCraftChanges;
 import com.universium.webcraft.api.WebCraftLiveRoute;
+import com.universium.webcraft.api.WebCraftLifecycleFeed;
+import com.universium.webcraft.api.WebCraftOperation;
+import com.universium.webcraft.api.WebCraftWritableFeed;
 import com.universium.webcraft.api.WebCraftReadRoute;
 import com.universium.webcraft.api.WebCraftReadRoute.Response;
 import net.minecraft.resources.ResourceLocation;
@@ -16,6 +19,14 @@ import java.net.URI;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.ConcurrentHashMap;
 
 final class WebCraftRoutes {
     static final String MODULES_PATH = "/api/v1/modules";
@@ -54,25 +65,32 @@ final class WebCraftRoutes {
     }
 
     private final Map<String, Route> routes;
-    private final ServerStatusRoute lifecycle;
+    private final WebCraftLifecycleFeed lifecycle;
     private final MinecraftServer server;
     private final WebCraftHttpServer.ViewerAccess access;
     private final WebCraftHttpServer.BearerToken feedToken;
-    private final AccountLinkRoute accountLinkRoute;
+    private final Set<String> allowedWrites;
+    private final int operationTimeoutMillis;
+    private final Semaphore operations;
+    private final Set<CompletableFuture<Response>> activeOperations = ConcurrentHashMap.newKeySet();
+    private volatile boolean closed;
 
     WebCraftRoutes(MinecraftServer server, Map<ResourceLocation, Map<String, WebCraftReadRoute>> modules,
                    WebCraftHttpServer.ViewerAccess access, List<WebCraftHttpServer.Feed> feeds,
                    WebCraftHttpServer.BearerToken feedToken, ApiTransport.Policy policy) {
-        this(server, modules, access, feeds, feedToken, policy, null);
+        this(server, modules, access, feeds, feedToken, policy, Set.of(), 5000, 32);
     }
 
     WebCraftRoutes(MinecraftServer server, Map<ResourceLocation, Map<String, WebCraftReadRoute>> modules,
                    WebCraftHttpServer.ViewerAccess access, List<WebCraftHttpServer.Feed> feeds,
-                   WebCraftHttpServer.BearerToken feedToken, ApiTransport.Policy policy, AccountLinkRoute accountLinkRoute) {
+                   WebCraftHttpServer.BearerToken feedToken, ApiTransport.Policy policy,
+                   Set<String> allowedWrites, int operationTimeoutMillis, int pendingOperationLimit) {
         this.server = server;
         this.access = access;
         this.feedToken = feedToken;
-        this.accountLinkRoute = accountLinkRoute;
+        this.allowedWrites = Set.copyOf(allowedWrites);
+        this.operationTimeoutMillis = operationTimeoutMillis;
+        this.operations = new Semaphore(pendingOperationLimit);
         var registered = new HashMap<String, Route>();
         var discovery = new JsonArray();
         var websocketOnly = new JsonArray();
@@ -85,6 +103,8 @@ final class WebCraftRoutes {
                 boolean internal = route.getValue() instanceof WebCraftReadRoute.InternalRoute;
                 String prefix = internal ? INTERNAL_MODULES_PATH : MODULES_PATH;
                 String path = prefix + "/" + id.getNamespace() + "/" + id.getPath() + "/" + route.getKey();
+                if (route.getValue() instanceof WebCraftOperation operation && operation.kind() != WebCraftOperation.Kind.QUERY
+                        && !this.allowedWrites.contains(path)) return;
                 ApiTransport transport = policy.resolve(path, ApiTransport.INHERIT);
                 registered.put(path, new Route(route.getValue(), null, transport));
                 if (!internal) {
@@ -104,11 +124,17 @@ final class WebCraftRoutes {
                 ? Response.ok(document) : Response.error(400, "unsupported_query");
         registered.put(MODULES_PATH, new Route(discover, null, policy.resolve(MODULES_PATH, ApiTransport.INHERIT)));
 
-        ServerStatusRoute status = null;
+        WebCraftLifecycleFeed status = null;
         for (var feed : feeds) {
-            var transport = feed.handler() instanceof PlayerPrivacyRoute ? ApiTransport.HTTP : policy.resolve(feed.path(), feed.transport());
-            registered.put(feed.path(), new Route(feed.handler(), feed, transport));
-            if (feed.handler() instanceof ServerStatusRoute route) status = route;
+            boolean httpOnly = feed.httpOnly() || feed.handler() instanceof WebCraftWritableFeed;
+            var transport = httpOnly ? ApiTransport.HTTP : policy.resolve(feed.path(), feed.transport());
+            if (registered.putIfAbsent(feed.path(), new Route(feed.handler(), feed, transport)) != null) {
+                throw new IllegalArgumentException("Duplicate feed path: " + feed.path());
+            }
+            if (feed.handler() instanceof WebCraftLifecycleFeed route) {
+                if (status != null) throw new IllegalArgumentException("Only one readiness gate can be registered");
+                status = route;
+            }
         }
         lifecycle = status;
         routes = Map.copyOf(registered);
@@ -128,6 +154,10 @@ final class WebCraftRoutes {
                 && route.restricted() == (scope == Scope.RESTRICTED_SOCKET));
     }
 
+    boolean hasLifecycleGate() {
+        return lifecycle != null;
+    }
+
     Map<String, WebCraftReadRoute> documentedRoutes() {
         var documented = new HashMap<String, WebCraftReadRoute>();
         routes.forEach((path, route) -> {
@@ -140,14 +170,68 @@ final class WebCraftRoutes {
 
     Result dispatch(Request request, boolean subscribe) {
         try {
-            if (accountLinkRoute != null && AccountLinkRoute.PATH.equals(request.target.getRawPath())) {
-                return accountLinkRoute.handle(request, lifecycle);
-            }
             return read(request, subscribe);
         } catch (RuntimeException exception) {
             LOGGER.error("WebCraft API handler failed", exception);
             return new Result(Response.error(500, "internal_error"));
         }
+    }
+
+    boolean asynchronous(Request request) {
+        var route = routes.get(request.target.getRawPath());
+        return route != null && route.handler instanceof WebCraftOperation;
+    }
+
+    CompletionStage<Result> dispatchAsync(Request request, boolean subscribe) {
+        if (!asynchronous(request)) return CompletableFuture.completedFuture(dispatch(request, subscribe));
+        var route = routes.get(request.target.getRawPath());
+        var operation = (WebCraftOperation) route.handler;
+        boolean http = request.scope == Scope.HTTP;
+        if (!http && route.restricted() != (request.scope == Scope.RESTRICTED_SOCKET)) {
+            return CompletableFuture.completedFuture(new Result(Response.error(404, "not_found")));
+        }
+        String method = operation.kind() == WebCraftOperation.Kind.QUERY ? "GET" : "POST";
+        Result denied = authorize(request, feedToken, "feed_access_disabled");
+        if (denied != null) return CompletableFuture.completedFuture(denied);
+        if (subscribe || !method.equals(request.method) || (http ? !route.transport.http() : !route.transport.websocket())) {
+            return CompletableFuture.completedFuture(new Result(Response.error(405, "operation_not_allowed")));
+        }
+        if (lifecycle != null) {
+            var unavailable = lifecycle.unavailable();
+            if (unavailable != null) return CompletableFuture.completedFuture(new Result(unavailable));
+        }
+        if (!operations.tryAcquire()) {
+            return CompletableFuture.completedFuture(new Result(Response.error(429, "operation_limit")));
+        }
+        UUID id = UUID.randomUUID();
+        var response = new CompletableFuture<Response>();
+        activeOperations.add(response);
+        response.orTimeout(operationTimeoutMillis, TimeUnit.MILLISECONDS);
+        if (closed) {
+            response.complete(Response.error(503, "server_stopping"));
+        } else {
+            try {
+                operation.handler().handle(new WebCraftOperation.Request(id, server, request.target.getRawQuery(), request.body))
+                        .whenComplete((value, error) -> {
+                            if (error == null && value != null) response.complete(value);
+                            else response.completeExceptionally(error == null ? new IllegalStateException("Missing response") : error);
+                        });
+            } catch (RuntimeException exception) {
+                response.completeExceptionally(exception);
+            }
+        }
+        return response.handle((value, error) -> {
+            activeOperations.remove(response);
+            operations.release();
+            var result = error == null ? value : error instanceof TimeoutException
+                    ? Response.error(504, "operation_timeout") : Response.error(500, "operation_failed");
+            return new Result(result, Map.of("X-WebCraft-Request-Id", id.toString()), List.of());
+        });
+    }
+
+    void stopOperations() {
+        closed = true;
+        activeOperations.forEach(response -> response.complete(Response.error(503, "server_stopping")));
     }
 
     private Result read(Request request, boolean subscribe) {
@@ -156,10 +240,14 @@ final class WebCraftRoutes {
         if (route == null || (!http && route.restricted() != (request.scope == Scope.RESTRICTED_SOCKET))) {
             return new Result(Response.error(404, "not_found"));
         }
-        boolean privacy = route.handler instanceof PlayerPrivacyRoute;
-        boolean update = privacy && http && "PUT".equals(request.method);
-        if (!"GET".equals(request.method) && !update) {
-            return new Result(Response.error(405, "method_not_allowed"), Map.of("Allow", privacy ? "GET, PUT" : "GET"), List.of());
+        var writable = route.handler instanceof WebCraftWritableFeed feed ? feed : null;
+        boolean readable = writable == null || writable.readable();
+        boolean writesAllowed = writable != null && route.internal() && allowedWrites.contains(request.target.getRawPath());
+        if (!readable && (!writesAllowed || !http)) return new Result(Response.error(404, "not_found"));
+        boolean update = writesAllowed && http && writable.writeMethod().name().equals(request.method);
+        if (!(readable && "GET".equals(request.method)) && !update) {
+            String allow = writesAllowed ? (readable ? "GET, " : "") + writable.writeMethod().name() : "GET";
+            return new Result(Response.error(405, "method_not_allowed"), Map.of("Allow", allow), List.of());
         }
         if (!route.permitsAddress(request.peer)) {
             return new Result(Response.error(403, "loopback_required"));
@@ -181,7 +269,10 @@ final class WebCraftRoutes {
         }
         String query = request.target.getRawQuery();
         if (update) {
-            return new Result(((PlayerPrivacyRoute) route.handler).update(query, request.body == null ? "" : request.body));
+            var response = writable.update(query, request.body == null ? "" : request.body);
+            return response.status() == 429 && writable.retryAfterSeconds() > 0
+                    ? new Result(response, Map.of("Retry-After", Integer.toString(writable.retryAfterSeconds())), List.of())
+                    : new Result(response);
         }
         if (route.handler instanceof WebCraftReadRoute.InternalRoute internal) {
             return new Result(subscribe ? Response.error(405, "subscriptions_unsupported") : internal.readInternal(server, query));

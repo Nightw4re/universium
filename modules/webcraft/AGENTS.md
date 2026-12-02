@@ -3,7 +3,7 @@
 ## API and data
 
 - Use the shared listener and register add-on routes under the add-on's module namespace. WebCraft read routes are private by default. Access live Minecraft state on the game thread and serialize captured data off that thread. See the [add-on API](api.md#add-on-api).
-- Preserve separate viewer, machine and account-link access policies. Keep credentials out of URLs and logs and keep internal and loopback-only feeds off browser-facing proxy paths. Check the [relevant contract](README.md) when changing exposure, transport or player data. Keep cross-repository integration work within the authorized scope.
+- Use the shared `WEBCRAFT_TOKEN` for authentication. Apply viewer, loopback and per-operation authorization separately. Keep credentials out of URLs and logs and keep internal and loopback-only feeds off browser-facing proxy paths. Check the [relevant contract](README.md) when changing exposure, transport or player data. Keep cross-repository integration work within the authorized scope.
 
 ## Exports
 

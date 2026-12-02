@@ -4,11 +4,11 @@
 
 ## Account linking
 
-On a dedicated server, set `listenerEnabled = true` and `accountLinksEnabled = true` in `webcraft-server.toml`. Generate a dedicated bearer secret, for example with `openssl rand -hex 32`, and pass it as `WEBCRAFT_ACCOUNT_LINK_TOKEN` to the Minecraft server and the trusted web backend. The accepted format is 43 to 128 URL-safe ASCII characters. Restart the server. Pair only against a server that authenticates Minecraft identities, such as a server using `online-mode=true` or a backend that accepts identity forwarding exclusively from an authenticated Minecraft proxy.
+On a dedicated server, set `listenerEnabled = true` and `accountLinksEnabled = true` in `webcraft-server.toml`. Generate a shared bearer secret, for example with `openssl rand -hex 32`, and pass it as `WEBCRAFT_TOKEN` to the Minecraft server and the trusted web backend. The accepted format is 43 to 128 URL-safe ASCII characters. Restart the server. Pair only against a server that authenticates Minecraft identities, such as a server using `online-mode=true` or a backend that accepts identity forwarding exclusively from an authenticated Minecraft proxy.
 
 Players use `/webcraft link` without operator permissions. The server sends a private, click-to-copy system chat message to that player. The 16-character, case-sensitive code expires after five minutes. Requesting a new code replaces the player's previous unused code. Players enter the code on the account-linking page after signing in there.
 
-The web backend calls `POST /api/v1/internal/account-links/redeem` with `Authorization: Bearer <WEBCRAFT_ACCOUNT_LINK_TOKEN>` and a JSON body containing exactly two string fields. Generate a fresh random UUID for each new attempt.
+The web backend calls `POST /api/v1/internal/account-links/redeem` with `Authorization: Bearer <WEBCRAFT_TOKEN>` and a JSON body containing exactly two string fields. Generate a fresh random UUID for each new attempt.
 
 ```json
 {"code":"<code from chat>","attemptId":"29010e3b-2cf2-4aee-a9b7-c12ff5017d6c"}
@@ -80,11 +80,13 @@ The first reply is still a full `snapshot`. Apply each `patch` to the most recen
 
 Patches apply to successful JSON objects with the same status and content type as their baseline. A full `update` replaces the baseline when the response changes format, the patch would be too large, or the socket has reached its 128 KiB budget for retaining baselines. Each patch accounts for changes since the last body delivered to that subscription, including when the server skips intermediate snapshots. After reconnecting, subscribe again and use the new full `snapshot` as the baseline. Subscribing provides that body without a separate `get`.
 
-Use the existing viewer token for private module routes. A browser sends it as the command's `token` string, and a machine client can pass it in the public socket's handshake using the existing bearer header. Use one credential method per connection or command. The socket API reads no cookie credentials. Keep tokens out of all URLs and use TLS at public origins.
+Send `Authorization: Bearer <WEBCRAFT_TOKEN>` on the WebSocket handshake. Browser clients connect through a trusted proxy that authorizes their session and supplies the upstream header. Keep the token server-side and use TLS at public origins.
 
 The listener limits open connections, queues and writes. Each socket supports 16 subscriptions, 16 waiting commands, and 8 KiB per command. Encoded responses are limited to 24 MiB. Respond to WebSocket ping frames so the listener can retire disconnected clients and proxies can keep active connections open.
 
 ## REST v1
+
+The Minecraft routes in this section are supplied by WebCraft Essentials. WebCraft also serves discovery and operations from any other installed extension.
 
 Read routes accept GET on exact paths and send `Cache-Control: no-store`. The internal [account-link](#account-linking) and [player privacy](#online-players-and-player-roster) endpoints also have HTTP write methods. Discovery is public and follows the configured transport. Viewer routes and discovery reject query parameters.
 
@@ -169,7 +171,7 @@ The [status configuration](examples/webcraft-server-status.toml) is generated se
 | `PUBLIC` | `/api/v1/server-info` | `/api/v1/server-status` |
 | `INTERNAL` | `/api/v1/internal/server-info` | `/api/v1/internal/server-status` |
 
-Set `serverInfoExposure` and `serverStatusExposure` independently in `webcraft-instance.toml`. Information defaults to public exposure when enabled. Status defaults to internal exposure when enabled. Every internal feed requires an `Authorization: Bearer` header with the machine token set in `WEBCRAFT_FEED_TOKEN`. Use a separate 43- to 128-character URL-safe secret for this token. With a missing or invalid server token, internal routes return `403 feed_access_disabled`. A missing or incorrect request token returns `401 unauthorized`. Internal paths have no public alias and are omitted from public OpenAPI documentation.
+Set `serverInfoExposure` and `serverStatusExposure` independently in `webcraft-instance.toml`. Information defaults to public exposure when enabled. Status defaults to internal exposure when enabled. Every internal feed requires an `Authorization: Bearer` header with the machine token set in `WEBCRAFT_TOKEN`. The listener remains closed when the server token is missing or invalid. A missing or incorrect request token returns `401 unauthorized`. Internal paths have no public alias and are omitted from public OpenAPI documentation.
 
 Set `serverInfoLoopbackOnly = true` and `serverStatusLoopbackOnly = true` independently in `webcraft-instance.toml` to limit that feed to direct loopback connections. For player history, use `playerHistoryLoopbackOnly = true` in `webcraft-instance.toml`. Those three settings default to `false` for existing installations. A non-loopback request to a restricted feed receives `403 loopback_required`. The check uses the TCP peer, so a local reverse proxy should exclude private feeds from public forwarding rules.
 
@@ -191,11 +193,11 @@ Poll the status from the main backend with a short timeout. Keep the last succes
 
 Set `playerHistoryEnabled = true` in `webcraft-server.toml` to record successful player logins on the dedicated server. The feature is disabled by default. The Overworld's saved data retains one record per UUID across restarts, updating the username and timestamp on subsequent logins. The roster and advancements features also record logins when enabled.
 
-To serve the history, also enable the HTTP listener and set `WEBCRAFT_FEED_TOKEN`. The token-protected `GET /api/v1/internal/players` endpoint accepts no query parameters and returns a `players` array. Each entry contains the canonical `uuid`, the Minecraft username in `name`, and `lastSeenAt` as a Unix timestamp in milliseconds. Keep the endpoint on the private network and use the existing machine token authorization for internal feeds.
+To serve the history, also enable the HTTP listener and set `WEBCRAFT_TOKEN`. The token-protected `GET /api/v1/internal/players` endpoint accepts no query parameters and returns a `players` array. Each entry contains the canonical `uuid`, the Minecraft username in `name`, and `lastSeenAt` as a Unix timestamp in milliseconds. Keep the endpoint on the private network and use the existing machine token authorization for internal feeds.
 
 ### Online players and player roster
 
-Both feeds are disabled by default. Enable the HTTP listener and set `WEBCRAFT_FEED_TOKEN` before opting in to either setting in `webcraft-server.toml`. Restart to apply configuration changes. Both paths require the machine token, accept GET without query parameters, and return a JSON object with a `players` array.
+Both feeds are disabled by default. Enable the HTTP listener and set `WEBCRAFT_TOKEN` before opting in to either setting in `webcraft-server.toml`. Restart to apply configuration changes. Both paths require the machine token, accept GET without query parameters, and return a JSON object with a `players` array.
 
 The independent `onlinePlayersLoopbackOnly` and `playerRosterLoopbackOnly` settings both default to `true`. This limits each feed to direct loopback connections even when the listener binds to other interfaces. Change the corresponding setting to `false` only for a trusted remote consumer on a private network. The machine token is still required.
 
@@ -213,7 +215,7 @@ The roster includes UUIDs from the current world's player saves, statistics, adv
 
 ### Advancements
 
-Set `advancementsEnabled = true` in `webcraft-server.toml` and restart to expose the internal, one-shot `GET /api/v1/internal/advancements` route. Requests require `Authorization: Bearer <WEBCRAFT_FEED_TOKEN>`. The route defaults to loopback-only. For a trusted consumer on a private network, use `advancementsLoopbackOnly = false` in `webcraft-instance.toml` if needed. The route inherits `apiTransport` by default. Set `advancementsTransport = "HTTP"` if the consumer uses HTTP and the global mode is WebSocket-only.
+Set `advancementsEnabled = true` in `webcraft-server.toml` and restart to expose the internal, one-shot `GET /api/v1/internal/advancements` route. Requests require `Authorization: Bearer <WEBCRAFT_TOKEN>`. The route defaults to loopback-only. For a trusted consumer on a private network, use `advancementsLoopbackOnly = false` in `webcraft-instance.toml` if needed. The route inherits `apiTransport` by default. Set `advancementsTransport = "HTTP"` if the consumer uses HTTP and the global mode is WebSocket-only.
 
 The route returns `total` and an `advancements` array with records such as `{"id":"minecraft:story/mine_stone","title":"Stone Age","description":"Mine Stone with your new Pickaxe","frame":"task","x":1,"y":0,"parentId":"minecraft:story/root"}`. Frames are `task`, `goal`, or `challenge`. The catalog uses the currently loaded advancement tree, its layout coordinates and plain text from the server's display components. A `parentId`, when present, identifies the nearest ancestor included in the catalog. The catalog excludes hidden entries and IDs under `recipes/`. The same set and ID order apply to every player.
 
@@ -221,9 +223,84 @@ Add `?player=<Minecraft-username>` to include the canonical known `player` name,
 
 The advancements feature maintains the local name roster for lookups even when its separate endpoint is disabled. If a trusted backend such as CapyCraft needs a player picker, separately enable `playerRosterEnabled = true` and read `/api/v1/internal/players/all`. Older visitors may have no saved name after cache expiry or world data cleanup. Keep both endpoints and the machine token server-side. Publishing player names or progress through CapyCraft requires a separate operator opt-in there.
 
+### Mod attribution inventory
+
+Install WebCraft Essentials and set `modAttributionsEnabled = true` in `webcraft-server.toml` and enable the WebCraft listener. The feed is opt-in. Send `GET /api/v1/internal/mod-attributions` with `Authorization: Bearer <WEBCRAFT_TOKEN>` over a direct loopback connection. The endpoint always uses HTTP, regardless of `apiTransport` and `routeTransports`. It accepts no query parameters and stays out of public discovery and Swagger.
+
+WebCraft captures and serializes the inventory once on a worker after NeoForge finishes mod discovery. All successful requests return the same snapshot, including its UTC `generatedAt` timestamp. `/webcraft reload` can enable the feed and retains any snapshot already captured for this server session. Restart Minecraft after changing installed mods or pack metadata. The route returns `503 mod_attributions_loading` while the first capture runs, or `503 mod_attributions_unavailable` if capture fails. A listener still starting or stopping can return its usual lifecycle response. A missing or invalid bearer returns `401 unauthorized` when the feed token is configured. A non-loopback source returns `403`. A query returns `400 unsupported_query`.
+
+The CapyCraft backend can fetch the inventory in one request, validate `schemaVersion`, and retain the last successful snapshot by configured server identity and `generatedAt`. Use `modId` to match a mod within the instance and `version` to track changes. Keep the token and feed behind the backend. Treat all strings as artifact-supplied data and render them as plain text in audit tooling. The inventory supports manual verification and leaves publication decisions to the site's separate copyright process.
+
+#### Response schema
+
+| Field | Type and meaning |
+| --- | --- |
+| `schemaVersion`, `generatedAt` | Integer `1` and an ISO-8601 UTC timestamp. |
+| `mods[]` | Records sorted by `modId`. Each holds `modId`, `displayName`, `version`, `kind` (`minecraft`, `loader`, `mod`, or `bundled_mod`), `artifactId`, `identitySource`, `metadata`, and `assetLicenseStatus`. |
+| `artifacts[]` | One record per owning file of the loaded mods. Each holds `artifactId`, `modIds[]`, `bundled`, nullable `parentArtifactId`, `metadata`, `documents[]`, and `issues[]`. An artifact ID is `mod:` plus its first sorted mod ID. Join it against a mod's `artifactId` within the same snapshot. |
+| `modpack` | Separate object with `declarations[]` and `issues[]`. Each declaration contains nullable `name` and `version`, a `source`, and `metadata` scoped to the pack. |
+| `metadata` | Contains `license`, `authorsStatus`, `contactsStatus`, and arrays `authors`, `contributors`, `credits`, `copyrightNotices`, `contacts`, and `projectLinks`. Author and contact status is `declared` or `missing` in that record's own scope. An absent value has an empty array. |
+| `license` | Contains nullable `declared`, `status`, and `declarations[]`. One distinct raw value gives `declared`. An explicit list of distinct values gives `multiple` if its sources agree. Disagreeing declarations give `conflicting`. An unassigned artifact license or copying file without a declaration gives `ambiguous`. Otherwise the status is `missing`. Only `declared` status has a non-null `declared` string. Schema version 1 omits SPDX normalization. |
+| Values and links | Each declaration, credit, person, or copyright value has `value`, `scope`, and `source`. A link also has a `kind` such as `website`, `download`, `documentation`, `source`, `issues`, `contact`, `support`, or `email`. Scopes are `mod_metadata`, `artifact_metadata`, and `modpack`. |
+| Sources | `kind` is `loader_metadata`, `jar_entry`, or `local_metadata`. `entry` is a relative JAR entry or known pack metadata filename when applicable. `field` gives the metadata key when applicable. Both are nullable. |
+| `documents[]` | Each has `kind` (`license`, `copying`, `notice`, `attribution`, or `copyright`), `scope` (`artifact`, `mod`, or `assets`), `modId` (nullable), `association` (`associated` or `ambiguous`), `source`, and UTF-8 `text`. |
+| `assetLicenseStatus` | `notice_found` if a targeted asset document was read for that mod, otherwise `unknown`. The value describes the available evidence. |
+| `issues[]` | Each issue carries a `code` and a nullable relative `entry`. These entries identify skipped or unreadable sources. |
+
+This synthetic example shows the response for an instance with one mod record for illustration.
+
+```json
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-01-02T03:04:05Z",
+  "mods": [{
+    "modId": "example_mod", "displayName": "Example Mod", "version": "1.0.0",
+    "kind": "mod", "artifactId": "mod:example_mod",
+    "identitySource": {"kind": "loader_metadata", "entry": null, "field": null},
+    "metadata": {
+      "license": {"declared": "All Rights Reserved", "status": "declared", "declarations": [
+        {"value": "All Rights Reserved", "scope": "artifact_metadata", "source": {"kind": "loader_metadata", "entry": null, "field": "license"}}
+      ]},
+      "authorsStatus": "declared", "authors": [
+        {"value": "Example Team", "scope": "mod_metadata", "source": {"kind": "loader_metadata", "entry": null, "field": "authors"}}
+      ],
+      "contributors": [], "credits": [], "copyrightNotices": [],
+      "contactsStatus": "missing", "contacts": [], "projectLinks": []
+    },
+    "assetLicenseStatus": "notice_found"
+  }],
+  "artifacts": [{
+    "artifactId": "mod:example_mod", "modIds": ["example_mod"], "bundled": false, "parentArtifactId": null,
+    "metadata": {
+      "license": {"declared": "All Rights Reserved", "status": "declared", "declarations": [
+        {"value": "All Rights Reserved", "scope": "artifact_metadata", "source": {"kind": "loader_metadata", "entry": null, "field": "license"}}
+      ]},
+      "authorsStatus": "missing", "authors": [], "contributors": [], "credits": [],
+      "copyrightNotices": [], "contactsStatus": "missing", "contacts": [], "projectLinks": []
+    },
+    "documents": [{
+      "kind": "license", "scope": "assets", "modId": "example_mod", "association": "associated",
+      "source": {"kind": "jar_entry", "entry": "assets/example_mod/LICENSE.txt", "field": null},
+      "text": "The artwork in this namespace is subject to separate terms."
+    }],
+    "issues": []
+  }],
+  "modpack": {"declarations": [], "issues": []}
+}
+```
+
+#### Sources and limits
+
+- NeoForge 1.21.1 loader metadata supplies installed identities and the declared JAR-wide license. WebCraft preserves license strings as provided, including whitespace, custom terms, and All Rights Reserved. WebCraft also reads per-mod fields and explicit file-wide fields such as `issueTrackerURL`. File-wide project links and credits stay on the artifact. A single author display string stays intact, and explicit arrays yield individual values. Credits and authors remain separate from any explicit copyright statement. [NeoForge mod file reference](https://docs.neoforged.net/docs/1.21.1/gettingstarted/modfiles/)
+- A legacy `META-INF/mods.toml` in the same JAR can supplement matching mod IDs. Its file-wide fields apply only when its declared mod IDs exactly match that artifact's loaded IDs. Undocumented but explicit optional fields include `contributors`, `copyright`, `documentationURL`, `sourceURL`, `contactURL`, `supportURL`, `contactEmail`, and named entries in a `contact` table. Contacts come from these explicit keys. URL fields accept HTTP(S) DNS names with standard ports and omit URLs with IP literals, common local hostnames, user info, query strings, or fragments. The service performs no network lookups.
+- The scanner reads explicitly named license, copying, notice, copyright, and attribution text under the JAR root, `META-INF`, `META-INF/licenses`, and applicable asset namespaces. Files under `META-INF/licenses/<modId>/` and `assets/<modId>/` can be linked to that mod. Other documents remain artifact-level evidence with ambiguous ownership. Binary and arbitrary JAR entries are outside the export. Nested mods use their own artifact and NeoForge's parent relationship. Libraries with no loaded mod ID, client-only mods absent from the server, and files the loader did not load are outside the inventory.
+- Each artifact exports at most 24 documents of up to 32 KiB each. Legacy descriptors are limited to 64 KiB and directory walks to 4,096 entries per selected directory at bounded depth. The capture has a shared metadata and notice read budget of 4 MiB. Nested archive searches are limited to 4 layers, 4,096 entries and 8 MiB per search, and 32 MiB of total scan work. Oversized, unreadable, malformed, or budget-limited archive data leaves an issue on that artifact while its loaded mod records remain in the inventory.
+- Pack evidence comes from recognized local `pack.toml`, `config/metadata.json`, and CurseForge `manifest.json` files. Pack declarations have pack scope only. Pack author and identity fields may exist without any declared license. WebCraft uses local metadata only. [packwiz pack format](https://packwiz.infra.link/reference/pack-format/pack-toml/)
+- Establishing which terms apply to textures, icons, artwork, quest text, and other assets requires asset-specific evidence. Treat missing metadata, public availability, non-commercial use, and credits as audit context only. Hosting-site terms, current project contacts, and unrecorded rights transfers require separate investigation. Any future external enrichment belongs in the CapyCraft backend.
+
 ### FTB Quests
 
-Install WebCraft (`webcraft-<version>.jar`), `webcraft-quests-<version>.jar` from `quests/build/libs/`, and FTB Quests 2101.1.30 or later in the Minecraft 1.21.1 line with its required mods. Add `webcraft_quests:quests` to `enabledModules` in `webcraft-server.toml`, set `WEBCRAFT_FEED_TOKEN` in the server environment, and restart. WebCraft and its other add-ons run independently of FTB Quests.
+Install WebCraft (`webcraft-<version>.jar`), `webcraft-essentials-<version>.jar` from `essentials/build/libs/`, and FTB Quests 2101.1.30 or later in the Minecraft 1.21.1 line with its required mods. Add `webcraft_quests:quests` to `enabledModules` in `webcraft-server.toml`, set `WEBCRAFT_TOKEN` in the server environment, and restart. WebCraft and its other add-ons run independently of FTB Quests.
 
 Use `GET /api/v1/internal/modules/webcraft_quests/quests/data` and pass the machine bearer token over a direct loopback connection. This one-shot route follows the normal API transport settings. If the global mode is WebSocket-only, add `"/api/v1/internal/modules/webcraft_quests/quests/data=HTTP"` to `routeTransports` to give an HTTP consumer access.
 
@@ -307,8 +384,69 @@ The item listing, detail and exported variant rows can include `bar` with an int
 
 ## Add-on API
 
+Every request and WebSocket upgrade must carry `Authorization: Bearer <WEBCRAFT_TOKEN>`. Module and path configuration, viewer selection, and loopback restrictions still determine which operations are available to an authenticated caller. Routes described as public use the non-internal path and public WebSocket channel.
+
+### Asynchronous operations
+
+Register operations in the existing `RegisterWebCraftModulesEvent` on your mod event bus. The example uses a Minecraft tick-thread callback to read live state, and the completion can arrive after the initial WebCraft worker returns.
+
+```java
+void register(RegisterWebCraftModulesEvent event) {
+    var status = new WebCraftOperation(WebCraftOperation.Kind.QUERY, request -> {
+        var result = new CompletableFuture<WebCraftReadRoute.Response>();
+        request.server().execute(() -> {
+            var body = new JsonObject();
+            body.addProperty("online", request.server().getPlayerCount());
+            result.complete(WebCraftReadRoute.Response.ok(body));
+        });
+        return result;
+    });
+    event.register(ResourceLocation.parse("example:metrics"), Map.of("status", status));
+}
+```
+
+Set `enabledModules = ["example:metrics"]`. Read `GET /api/v1/modules/example/metrics/status`, or use the existing WebSocket command `{"id":"status-1","op":"get","path":"/api/v1/modules/example/metrics/status"}` if that path allows WebSocket. A successful response includes the operation correlation ID in the `X-WebCraft-Request-Id` HTTP header or the WebSocket response's `requestId` field.
+
+Register a write as `Kind.ACTION` or an external event with a single response as `Kind.EVENT`. Add its exact path to `allowedOperationPaths` to enable it. Use HTTP POST or WebSocket `post` with an optional string `body` field containing the request document. The handler validates its own query and body. Enable HTTP or WebSocket for the path through the existing transport policy.
+
+For notifications with multiple listeners, create a `WebCraftNotifications` channel owned by the extension. Register `channel.outgoing()` as a read route and optionally register `channel.incoming()` as an operator-gated event route. Other mods call `channel.listen(listener)` and close the returned registration when they unload. Call `channel.publish(payload)` from Minecraft to deliver a notification to local listeners and update WebSocket subscribers. The incoming route acknowledges publication with HTTP status 202. The v1 WebSocket live route reports the latest notification, so a slow subscriber can skip intermediate notifications.
+
+The following extension registers a delayed action alongside incoming and outgoing notifications. The delayed completion in this example does not access Minecraft state. Use `request.server().execute(...)` before accessing live game objects from a completion callback.
+
+```java
+private final WebCraftNotifications alerts = new WebCraftNotifications();
+
+void registerAlerts(RegisterWebCraftModulesEvent event) {
+    var ping = new WebCraftOperation(WebCraftOperation.Kind.ACTION, request ->
+            CompletableFuture.supplyAsync(() -> {
+                var result = new JsonObject();
+                result.addProperty("acknowledged", true);
+                return WebCraftReadRoute.Response.ok(result);
+            }, CompletableFuture.delayedExecutor(250, TimeUnit.MILLISECONDS)));
+    event.register(ResourceLocation.parse("example:alerts"),
+            Map.of("ping", ping, "incoming", alerts.incoming(), "outgoing", alerts.outgoing()));
+}
+
+void announce(String message) {
+    var payload = new JsonObject();
+    payload.addProperty("message", message);
+    alerts.publish(payload);
+}
+```
+
+```toml
+enabledModules = ["example:metrics", "example:alerts"]
+allowedOperationPaths = ["/api/v1/modules/example/alerts/ping", "/api/v1/modules/example/alerts/incoming"]
+```
+
+In the trusted backend, read the token from the process environment and send `Authorization: Bearer <WEBCRAFT_TOKEN>` on a POST to `/api/v1/modules/example/alerts/ping`. Subscribe over an authenticated WebSocket with `{"id":"alerts","op":"subscribe","path":"/api/v1/modules/example/alerts/outgoing"}`. POST a JSON object to the incoming route to acknowledge and distribute an external notification.
+
+`operationTimeoutMillis` and `pendingOperationLimit` bound asynchronous waits. WebCraft returns `429 operation_limit` when the pending limit is reached and `504 operation_timeout` when an operation exceeds its deadline. A timed-out operation may already have changed game state. Handlers should design writes to tolerate a retry when the result is unknown.
+
+The listener shares a `requestsPerSecond` budget between HTTP requests and WebSocket commands. Set `maxConnections`, `maxHttpRequestBytes`, and `maxHttpResponseBytes` to fit the server and its consumers. The WebSocket transport also enforces its own frame, response and subscription limits.
+
 An add-on listens for [`RegisterWebCraftModulesEvent`](core/src/main/java/com/universium/webcraft/api/RegisterWebCraftModulesEvent.java) on its mod event bus. It supplies a unique module ID and a map from route names to read handlers. WebCraft publishes viewer and public routes under `/api/v1/modules/<namespace>/<module>/<route>`. WebCraft resolves the viewer's UUID before running the handler on an API worker. Schedule live Minecraft reads on the game thread and serialize the captured data off that thread. Use `WebCraftReadRoute.PublicRoute` for public data such as the item catalog. Use `WebCraftReadRoute.InternalRoute` for one-shot machine reads under `/api/v1/internal/modules/<namespace>/<module>/<route>`. These reads accept the raw query, require the feed token and a direct loopback peer, and are excluded from public discovery and Swagger.
 
 Implement [`WebCraftLiveRoute`](core/src/main/java/com/universium/webcraft/api/WebCraftLiveRoute.java) for private snapshots or `WebCraftLiveRoute.Public` for public snapshots. Return a stable `WebCraftChanges` instance from `changes()`. Publish an immutable snapshot and then call `changed()` whenever subscribers should read it. WebCraft reads through the existing route handler on a worker and compares the encoded result for each subscription. It manages listener registration and removal.
 
-The [bundled OpenAPI schema](core/src/main/resources/webcraft-api/openapi.json) covers discovery, server information and status, and the public recipe routes. Use the relevant guide section for other route contracts. To verify equipment previews against the original textures, run `gradle :webcraft-equipment:test -PwebcraftTestAssets=/path/to/1.21.1.jar` from the repository root.
+The [bundled OpenAPI schema](core/src/main/resources/webcraft-api/openapi.json) covers discovery, server information and status, and the public recipe routes. Use the relevant guide section for other route contracts. To verify equipment previews against the original textures, run `gradle :webcraft-essentials:test -PwebcraftTestAssets=/path/to/1.21.1.jar` from the repository root.

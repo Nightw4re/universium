@@ -1,6 +1,7 @@
 {
   "openapi": "3.0.3",
   "info": { "title": "WebCraft API", "version": "1" },
+  "security": [{ "webcraftToken": [] }],
   "paths": {
     "/api/v1/modules": {
       "get": {
@@ -91,7 +92,7 @@
     }
   },
   "components": {
-    "securitySchemes": { "viewerToken": { "type": "http", "scheme": "bearer" } },
+    "securitySchemes": { "webcraftToken": { "type": "http", "scheme": "bearer" } },
     "schemas": {
       "RecipeResult": {
         "type": "object",

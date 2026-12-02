@@ -1,0 +1,69 @@
+plugins {
+    id "net.neoforged.moddev" version "1.0.11"
+}
+
+version = property("modVersion")
+def core = project(":webcraft-core")
+def neoForgeVersion = core.property("neoVersion")
+
+repositories {
+    maven {
+        url = uri("https://maven.ftb.dev/releases")
+        content { includeGroup("dev.ftb.mods") }
+    }
+}
+
+dependencies {
+    implementation core
+    def webpDecoder = "org.glavo:webp:0.2.0"
+    jarJar(implementation(webpDecoder))
+    additionalRuntimeClasspath(webpDecoder)
+    compileOnly("dev.ftb.mods:ftb-quests-neoforge:${property('ftbQuestsVersion')}") { transitive = false }
+    compileOnly("dev.ftb.mods:ftb-teams-neoforge:${property('ftbTeamsVersion')}") { transitive = false }
+    compileOnly("dev.ftb.mods:ftb-library-neoforge:${property('ftbLibraryVersion')}") { transitive = false }
+}
+
+testing {
+    suites {
+        test {
+            useJUnitJupiter("5.10.2")
+        }
+    }
+}
+
+tasks.named("test", Test).configure {
+    systemProperty "universium.webcraftApiRange", project.property("webcraftApiRange")
+    systemProperty "universium.webcraftApiVersion", core.property("modVersion")
+    jvmArgs "--add-opens=java.base/java.lang.invoke=ALL-UNNAMED"
+    def assets = providers.gradleProperty("webcraftTestAssets")
+    if (assets.isPresent()) {
+        def archive = rootProject.file(assets.get())
+        inputs.file(archive)
+        systemProperty "webcraft.testAssets", archive.absolutePath
+    }
+}
+
+neoForge {
+    version = neoForgeVersion
+    mods {
+        webcraft_core {
+            sourceSet core.sourceSets.main
+        }
+        webcraft_essentials {
+            sourceSet sourceSets.main
+        }
+    }
+    unitTest {
+        enable()
+        testedMod = mods.webcraft_essentials
+    }
+}
+
+tasks.named("processResources", ProcessResources).configure {
+    def metadata = [mod_version: project.version.toString(), neo_version: neoForgeVersion,
+                    webcraft_api_range: project.property("webcraftApiRange")]
+    inputs.properties(metadata)
+    filesMatching("META-INF/neoforge.mods.toml") {
+        expand(metadata)
+    }
+}

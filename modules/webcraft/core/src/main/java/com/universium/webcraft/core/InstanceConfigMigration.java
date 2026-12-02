@@ -1,12 +1,9 @@
 package com.universium.webcraft.core;
 
 import com.electronwill.nightconfig.core.CommentedConfig;
-import com.electronwill.nightconfig.core.UnmodifiableCommentedConfig;
 import com.electronwill.nightconfig.core.io.WritingMode;
 import com.electronwill.nightconfig.toml.TomlParser;
 import com.electronwill.nightconfig.toml.TomlWriter;
-import net.neoforged.fml.config.IConfigSpec;
-import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 import java.io.IOException;
@@ -17,6 +14,8 @@ import java.util.List;
 import java.util.Map;
 
 final class InstanceConfigMigration {
+    static final String INFO_FILE = "webcraft-server-info.toml";
+    static final String STATUS_FILE = "webcraft-server-status.toml";
     static final Map<String, String> SERVER = Map.of(
             "bindAddress", "bindAddress", "port", "port", "viewerUuid", "viewerUuid",
             "singleplayerAllowNetwork", "singleplayerAllowNetwork", "websocketOrigins", "websocketOrigins",
@@ -44,8 +43,8 @@ final class InstanceConfigMigration {
         var instance = read(destination);
         Map<Path, CommentedConfig> cleanup = new LinkedHashMap<>();
         move(directory.resolve(ServerSettings.FILE_NAME), SERVER, instance, cleanup, spec, world);
-        move(directory.resolve(ServerInfoSettings.FILE_NAME), INFO, instance, cleanup, spec, world);
-        move(directory.resolve(ServerStatusSettings.FILE_NAME), STATUS, instance, cleanup, spec, world);
+        move(directory.resolve(INFO_FILE), INFO, instance, cleanup, spec, world);
+        move(directory.resolve(STATUS_FILE), STATUS, instance, cleanup, spec, world);
         validate(instance, spec, destination);
         boolean generate = !world && Files.notExists(destination);
         if (generate) {
@@ -108,62 +107,4 @@ final class InstanceConfigMigration {
         new TomlWriter().write(config, path, WritingMode.REPLACE_ATOMIC);
     }
 
-    // NeoForge corrects unknown keys before server startup. Keep only known legacy keys until migration commits.
-    record LegacySpec(ModConfigSpec delegate, Map<String, String> keys) implements IConfigSpec {
-        @Override
-        public boolean isEmpty() { return delegate.isEmpty(); }
-
-        @Override
-        public void validateSpec(ModConfig config) { delegate.validateSpec(config); }
-
-        @Override
-        public boolean isCorrect(UnmodifiableCommentedConfig config) {
-            return delegate.isCorrect(features(config));
-        }
-
-        @Override
-        public void correct(CommentedConfig config) {
-            var corrected = features(config);
-            delegate.correct(corrected);
-            keys.keySet().forEach(key -> {
-                if (config.contains(key)) corrected.set(key, config.get(key));
-                String comment = config.getComment(key);
-                if (comment != null) corrected.setComment(key, comment);
-            });
-            config.clear();
-            config.clearComments();
-            config.putAll(corrected);
-            config.putAllComments(corrected);
-        }
-
-        @Override
-        public void acceptConfig(ILoadedConfig loaded) {
-            if (loaded == null) {
-                delegate.acceptConfig(null);
-                return;
-            }
-            var config = loaded.config();
-            var legacy = CommentedConfig.inMemory();
-            keys.keySet().forEach(key -> {
-                if (config.contains(key)) legacy.set(key, config.remove(key));
-                String comment = config.removeComment(key);
-                if (comment != null) legacy.setComment(key, comment);
-            });
-            try {
-                delegate.acceptConfig(loaded);
-            } finally {
-                config.putAll(legacy);
-                config.putAllComments(legacy);
-            }
-        }
-
-        private CommentedConfig features(UnmodifiableCommentedConfig config) {
-            var features = CommentedConfig.copy(config);
-            keys.keySet().forEach(key -> {
-                features.remove(key);
-                features.removeComment(key);
-            });
-            return features;
-        }
-    }
 }

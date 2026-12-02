@@ -33,6 +33,7 @@ import io.netty.handler.codec.http.websocketx.WebSocketServerHandshakerFactory;
 import io.netty.handler.timeout.IdleStateEvent;
 import io.netty.handler.timeout.IdleStateHandler;
 import io.netty.handler.timeout.WriteTimeoutHandler;
+import io.netty.handler.ssl.SslContext;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import org.slf4j.Logger;
@@ -46,6 +47,7 @@ import java.security.MessageDigest;
 import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
@@ -74,25 +76,37 @@ final class WebCraftHttpServer implements AutoCloseable {
     private final NioEventLoopGroup io;
     private final DefaultChannelGroup channels;
     private final Channel listener;
-    private final Semaphore connections = new Semaphore(128);
+    private final Semaphore connections;
     private final Semaphore sockets = new Semaphore(48);
     private final Semaphore outputBudget = new Semaphore(OUTPUT_LIMIT);
     private final boolean publicSocket;
     private final boolean restrictedSocket;
+    private final BearerToken connectionToken;
+    private final int maxHttpResponseBytes;
+    private final WebCraftRateLimit rateLimit;
+
+    record Limits(int requestsPerSecond, int maxHttpRequestBytes, int maxHttpResponseBytes, int maxConnections) {}
 
     WebCraftHttpServer(InetSocketAddress address, MinecraftServer server,
                        Map<ResourceLocation, Map<String, WebCraftReadRoute>> modules, ViewerAccess access,
                        List<Feed> feeds, BearerToken feedToken, boolean docsEnabled,
                        ApiTransport.Policy transports, List<? extends String> browserOrigins) throws IOException {
-        this(address, server, modules, access, feeds, feedToken, docsEnabled, transports, browserOrigins, null);
+        this(address, server, modules, access, feeds, feedToken, docsEnabled, transports, browserOrigins,
+                null, Set.of(), 5000, 32, null, new Limits(1024, 8192, OUTPUT_LIMIT, 128));
     }
 
     WebCraftHttpServer(InetSocketAddress address, MinecraftServer server,
                        Map<ResourceLocation, Map<String, WebCraftReadRoute>> modules, ViewerAccess access,
                        List<Feed> feeds, BearerToken feedToken, boolean docsEnabled,
                        ApiTransport.Policy transports, List<? extends String> browserOrigins,
-                       AccountLinkRoute accountLinkRoute) throws IOException {
-        routes = new WebCraftRoutes(server, modules, access, feeds, feedToken, transports, accountLinkRoute);
+                       BearerToken connectionToken, Set<String> allowedWrites,
+                       int timeoutMillis, int pendingLimit, SslContext ssl, Limits limits) throws IOException {
+        this.connectionToken = connectionToken;
+        this.connections = new Semaphore(limits.maxConnections);
+        this.maxHttpResponseBytes = limits.maxHttpResponseBytes;
+        this.rateLimit = new WebCraftRateLimit(limits.requestsPerSecond);
+        routes = new WebCraftRoutes(server, modules, access, feeds, feedToken, transports,
+                allowedWrites, timeoutMillis, pendingLimit);
         docs = docsEnabled ? ApiDocumentation.load(routes.documentedRoutes()) : Map.of();
         origins = new WebCraftOrigins(browserOrigins);
         publicSocket = routes.supportsSocket(Scope.PUBLIC_SOCKET);
@@ -115,10 +129,11 @@ final class WebCraftHttpServer implements AutoCloseable {
                             }
                             channels.add(channel);
                             channel.closeFuture().addListener(ignored -> connections.release());
-                            channel.pipeline().addLast("idle", new IdleStateHandler(0, 0, 15))
-                                    .addLast(new WriteTimeoutHandler(15))
-                                    .addLast(new HttpServerCodec(4096, 8192, 8192))
-                                    .addLast(new HttpObjectAggregator(8192))
+                            var pipeline = channel.pipeline().addLast("idle", new IdleStateHandler(0, 0, 15))
+                                    .addLast(new WriteTimeoutHandler(15));
+                            if (ssl != null) pipeline.addLast("tls", ssl.newHandler(channel.alloc()));
+                            pipeline.addLast(new HttpServerCodec(4096, 8192, 8192))
+                                    .addLast(new HttpObjectAggregator(limits.maxHttpRequestBytes))
                                     .addLast(new HttpRequests());
                         }
                     }).bind(address).awaitUninterruptibly();
@@ -167,7 +182,7 @@ final class WebCraftHttpServer implements AutoCloseable {
             }
             var request = new WebCraftRoutes.Request(target, method, peer(context).getAddress(),
                     incoming.headers().getAll(HttpHeaderNames.AUTHORIZATION), Scope.HTTP,
-                    ("PUT".equals(method) || "POST".equals(method) && AccountLinkRoute.PATH.equals(path))
+                    ("PUT".equals(method) || "POST".equals(method))
                             ? incoming.content().toString(StandardCharsets.UTF_8) : null);
             pending.add(new HttpCall(request, HttpUtil.isKeepAlive(incoming)));
             processNext(context);
@@ -179,6 +194,14 @@ final class WebCraftHttpServer implements AutoCloseable {
             if (call == null) return;
             busy = true;
             var request = call.request();
+            if (connectionToken != null && !connectionToken.permits(request.authorization())) {
+                reply(context, call, Response.error(401, "unauthorized"), Map.of("WWW-Authenticate", "Bearer"));
+                return;
+            }
+            if (!rateLimit.acquire()) {
+                reply(context, call, Response.error(429, "rate_limited"), Map.of("Retry-After", "1"));
+                return;
+            }
             URI target = request.target();
             String path = target.getRawPath();
             var asset = docs.get(path);
@@ -195,16 +218,33 @@ final class WebCraftHttpServer implements AutoCloseable {
             try {
                 workers.execute(() -> {
                     if (!context.channel().isActive()) return;
-                    var result = routes.dispatch(request, false);
-                    try {
-                        reply(context, call, result.response(), result.headers());
-                    } catch (RuntimeException exception) {
-                        LOGGER.error("WebCraft could not encode an HTTP response", exception);
-                        reply(context, call, Response.error(500, "internal_error"), Map.of());
+                    var result = routes.dispatchAsync(request, false);
+                    if (routes.asynchronous(request)) {
+                        result.thenAccept(ready -> finishAsync(context, call, ready));
+                    } else {
+                        result.thenAccept(ready -> replyResult(context, call, ready));
                     }
                 });
             } catch (RejectedExecutionException exception) {
                 reply(context, call, Response.error(503, "server_busy"), Map.of());
+            }
+        }
+
+        private void finishAsync(ChannelHandlerContext context, HttpCall call, WebCraftRoutes.Result result) {
+            if (!context.channel().isActive()) return;
+            try {
+                workers.execute(() -> replyResult(context, call, result));
+            } catch (RejectedExecutionException exception) {
+                reply(context, call, Response.error(503, "server_busy"), Map.of());
+            }
+        }
+
+        private void replyResult(ChannelHandlerContext context, HttpCall call, WebCraftRoutes.Result result) {
+            try {
+                reply(context, call, result.response(), result.headers());
+            } catch (RuntimeException exception) {
+                LOGGER.error("WebCraft could not encode an HTTP response", exception);
+                reply(context, call, Response.error(500, "internal_error"), Map.of());
             }
         }
 
@@ -216,6 +256,12 @@ final class WebCraftHttpServer implements AutoCloseable {
         private void reply(ChannelHandlerContext context, HttpCall call, int status, String mime,
                            byte[] body, Map<String, String> headers) {
             boolean head = "HEAD".equals(call.request().method());
+            if (body.length > maxHttpResponseBytes) {
+                status = 413;
+                mime = JSON;
+                body = body(Response.error(413, "response_too_large"));
+                headers = Map.of();
+            }
             int permits = head ? 0 : Math.min(body.length, OUTPUT_LIMIT);
             if (!outputBudget.tryAcquire(permits)) {
                 status = 503;
@@ -242,6 +288,11 @@ final class WebCraftHttpServer implements AutoCloseable {
         }
 
         private void upgrade(ChannelHandlerContext context, FullHttpRequest request, URI target, boolean head) {
+            if (connectionToken != null && !connectionToken.permits(request.headers().getAll(HttpHeaderNames.AUTHORIZATION))) {
+                write(context, 401, JSON, body(Response.error(401, "unauthorized")),
+                        Map.of("WWW-Authenticate", "Bearer"), head, false);
+                return;
+            }
             boolean restricted = RESTRICTED_SOCKET_PATH.equals(target.getRawPath());
             if (!(restricted ? restrictedSocket : publicSocket)) {
                 error(context, 404, "not_found", head);
@@ -282,7 +333,7 @@ final class WebCraftHttpServer implements AutoCloseable {
             var handshaker = factory.newHandshaker(request);
             var session = new WebCraftSocket(routes, workers, outputBudget,
                     restricted ? Scope.RESTRICTED_SOCKET : Scope.PUBLIC_SOCKET,
-                    request.headers().getAll(HttpHeaderNames.AUTHORIZATION), peer(context).getAddress());
+                    request.headers().getAll(HttpHeaderNames.AUTHORIZATION), peer(context).getAddress(), rateLimit);
             // The handshaker removes the HTTP codec and aggregator. Install the frame handlers before
             // a client can send commands, including when data arrives with the upgrade request.
             var headers = new DefaultHttpHeaders().set("X-WebCraft-Subscription-Updates", "delta");
@@ -341,19 +392,29 @@ final class WebCraftHttpServer implements AutoCloseable {
         return (InetSocketAddress) listener.localAddress();
     }
 
+    boolean hasLifecycleGate() {
+        return routes.hasLifecycleGate();
+    }
+
     @Override
     public void close() {
         shutdown();
     }
 
     private void shutdown() {
+        routes.stopOperations();
         workers.shutdownNow();
         channels.close().awaitUninterruptibly();
         io.shutdownGracefully(0, 2, TimeUnit.SECONDS).awaitUninterruptibly();
     }
 
     record Feed(String publicPath, FeedExposure exposure, WebCraftReadRoute.PublicRoute handler,
-                boolean loopbackOnly, ApiTransport transport) {
+                boolean loopbackOnly, ApiTransport transport, boolean httpOnly) {
+        Feed(String publicPath, FeedExposure exposure, WebCraftReadRoute.PublicRoute handler,
+             boolean loopbackOnly, ApiTransport transport) {
+            this(publicPath, exposure, handler, loopbackOnly, transport, false);
+        }
+
         boolean permitsAddress(InetAddress address) {
             return !loopbackOnly || address.isLoopbackAddress();
         }
@@ -381,7 +442,7 @@ final class WebCraftHttpServer implements AutoCloseable {
 
     record ViewerAccess(UUID viewer, BearerToken token) {
         ViewerAccess(UUID viewer, String token) {
-            this(viewer, new BearerToken(token, "WEBCRAFT_VIEWER_TOKEN"));
+            this(viewer, new BearerToken(token, "WEBCRAFT_TOKEN"));
         }
     }
 }

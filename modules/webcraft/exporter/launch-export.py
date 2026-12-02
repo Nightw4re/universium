@@ -170,18 +170,18 @@ def path_to_java(command):
 
 
 def exporter_jar():
-    version_file = REPO / "modules/webcraft/core/gradle.properties"
+    version_file = REPO / "modules/webcraft/exporter/gradle.properties"
     version = re.search(r"(?m)^\s*modVersion\s*=\s*(\S+)", version_file.read_text(encoding="utf-8"))
     if not version:
         raise ValueError(f"Could not read the WebCraft version in {version_file}")
-    return REPO / f"modules/webcraft/core/build/libs/webcraft-{version[1]}.jar"
+    return REPO / f"modules/webcraft/exporter/build/libs/webcraft-exporter-{version[1]}.jar"
 
 
 def build_exporter(java):
     gradle = shutil.which("gradle")
     if not gradle:
         raise ValueError("Gradle is required to build WebCraft. Use --webcraft-jar to supply a built JAR.")
-    subprocess.run([gradle, ":webcraft-core:assemble"], cwd=REPO, check=True,
+    subprocess.run([gradle, ":webcraft-exporter:assemble"], cwd=REPO, check=True,
                    env={**os.environ, "JAVA_HOME": str(java.parent.parent)})
     return exporter_jar()
 

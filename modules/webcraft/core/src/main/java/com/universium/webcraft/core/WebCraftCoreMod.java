@@ -1,45 +1,41 @@
 package com.universium.webcraft.core;
 
-import com.google.gson.JsonArray;
 import com.mojang.logging.LogUtils;
 import com.universium.webcraft.api.RegisterWebCraftModulesEvent;
+import com.universium.webcraft.api.RegisterWebCraftFeedsEvent;
 import com.universium.webcraft.api.WebCraftReadRoute;
+import com.universium.webcraft.api.WebCraftLegacySpec;
+import com.universium.webcraft.api.WebCraftLifecycleFeed;
+import com.universium.webcraft.api.WebCraftListenerOpenedEvent;
 import com.universium.webcraft.api.WebCraftReloadEvent;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.stats.Stats;
 import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModLoader;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
-import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.slf4j.Logger;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 
 @Mod(WebCraftCoreMod.MOD_ID)
@@ -49,43 +45,19 @@ public final class WebCraftCoreMod {
     private static final Logger LOGGER = LogUtils.getLogger();
 
     private final ServerSettings settings = new ServerSettings();
-    private final ServerInfoSettings infoSettings = new ServerInfoSettings();
-    private final ServerStatusSettings statusSettings = new ServerStatusSettings();
     private final InstanceSettings instance = new InstanceSettings();
-    private final InstanceConfigMigration.LegacySpec infoSpec =
-            new InstanceConfigMigration.LegacySpec(infoSettings.spec, InstanceConfigMigration.INFO);
     private boolean instanceReady;
-    private final PlayerHistoryRoute playerHistoryRoute = new PlayerHistoryRoute();
-    private final PlayerListRoute onlinePlayersRoute = new PlayerListRoute();
-    private final PlayerListRoute playerRosterRoute = new PlayerListRoute();
     private Map<ResourceLocation, Map<String, WebCraftReadRoute>> registeredModules = Map.of();
     private WebCraftHttpServer listener;
-    private AccountLinks accountLinks;
-    private ServerStatusRoute serverStatus;
-    private ServerInfoRoute serverInfoRoute;
-    private ServerInfoFeed serverInfo;
-    private PlayerHistoryData playerHistory;
-    private OnlinePlayersFeed onlinePlayers;
-    private PlayerRoster playerRoster;
-    private ModConfig serverInfoConfig;
-    private Instant worldStart;
-    private long serverStartedAt;
 
     public WebCraftCoreMod(IEventBus modBus, ModContainer container) {
         container.registerConfig(ModConfig.Type.SERVER,
-                new InstanceConfigMigration.LegacySpec(settings.spec, InstanceConfigMigration.SERVER), ServerSettings.FILE_NAME);
-        container.registerConfig(ModConfig.Type.SERVER, infoSpec, ServerInfoSettings.FILE_NAME);
-        container.registerConfig(ModConfig.Type.SERVER,
-                new InstanceConfigMigration.LegacySpec(statusSettings.spec, InstanceConfigMigration.STATUS), ServerStatusSettings.FILE_NAME);
+                new WebCraftLegacySpec(settings.spec, InstanceConfigMigration.SERVER), ServerSettings.FILE_NAME);
         modBus.addListener(this::onCommonSetup);
-        modBus.addListener(this::onConfigLoaded);
         NeoForge.EVENT_BUS.addListener(this::onAboutToStart);
         NeoForge.EVENT_BUS.addListener(this::onStarted);
         NeoForge.EVENT_BUS.addListener(this::onStopping);
         NeoForge.EVENT_BUS.addListener(this::onStopped);
-        NeoForge.EVENT_BUS.addListener(this::updateFeeds);
-        NeoForge.EVENT_BUS.addListener(this::recordPlayerJoin);
-        NeoForge.EVENT_BUS.addListener(this::recordPlayerLogout);
         NeoForge.EVENT_BUS.addListener(this::registerCommands);
     }
 
@@ -116,8 +88,7 @@ public final class WebCraftCoreMod {
         if (!dedicated && !enabled) {
             return;
         }
-        rememberWorldStart(server);
-        if (instanceReady && enabled && statusSettings.enabled.get()) {
+        if (instanceReady && enabled) {
             startListener(server, true);
         }
     }
@@ -133,73 +104,29 @@ public final class WebCraftCoreMod {
         }
     }
 
-    private void rememberWorldStart(MinecraftServer server) {
-        var world = server.getWorldPath(LevelResource.ROOT);
-        try {
-            worldStart = WorldAgeData.remember(world, server.getWorldData().overworldData().isInitialized(),
-                    Instant.now(), configuredWorldStart(server));
-        } catch (IOException exception) {
-            LOGGER.warn("Could not remember the WebCraft world start for {}", world, exception);
-        }
-    }
-
-    private void onConfigLoaded(ModConfigEvent.Loading event) {
-        var config = event.getConfig();
-        if (config.getSpec() == infoSpec) {
-            serverInfoConfig = config;
-        }
-    }
-
     private void onStarted(ServerStartedEvent event) {
-        serverStartedAt = System.nanoTime();
         initializeFeeds(event.getServer());
     }
 
     private void registerCommands(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("webcraft")
                 .then(Commands.literal("reload").requires(source -> source.hasPermission(4))
-                        .executes(context -> reload(context.getSource())))
-                .then(Commands.literal("link").requires(source -> source.getEntity() instanceof ServerPlayer)
-                        .executes(context -> link(context.getSource().getPlayerOrException()))));
-    }
-
-    private int link(ServerPlayer player) {
-        if (accountLinks == null || !player.server.isReady()) {
-            player.sendSystemMessage(Component.literal("WebCraft account linking is unavailable."));
-            return 0;
-        }
-        String code = accountLinks.issue(player.getUUID(), player.getDisplayName().getString());
-        if (code == null) {
-            player.sendSystemMessage(Component.literal("WebCraft account linking is busy. Try again later."));
-            return 0;
-        }
-        player.sendSystemMessage(Component.literal("Your WebCraft link code (expires in "
-                        + AccountLinks.CODE_LIFETIME.toMinutes() + " minutes): ")
-                .append(Component.literal(code).withStyle(style -> style.withClickEvent(
-                        new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, code))))
-                .append(Component.literal(". Click the code to copy it. Enter it only on your server's account-linking page.")));
-        return 1;
+                        .executes(context -> reload(context.getSource()))));
     }
 
     private int reload(CommandSourceStack source) {
         var server = source.getServer();
         closeListener();
-        if (serverInfo != null) {
-            serverInfo.stop();
-        }
-        clearFeeds();
         loadInstance(server);
         boolean refreshed = true;
         try {
             NeoForge.EVENT_BUS.post(new WebCraftReloadEvent(server));
+            collectModules();
         } catch (RuntimeException exception) {
             LOGGER.error("A WebCraft add-on failed to reload", exception);
             refreshed = false;
         }
         try {
-            if (server.isDedicatedServer() || settings.listenerEnabled(false)) {
-                rememberWorldStart(server);
-            }
             initializeFeeds(server);
         } catch (RuntimeException exception) {
             LOGGER.error("WebCraft reload failed", exception);
@@ -226,50 +153,11 @@ public final class WebCraftCoreMod {
         if (!dedicated && !enabled) {
             return;
         }
-        var storage = server.overworld().getDataStorage();
-        boolean publishRoster = settings.playerRosterEnabled.get();
-        boolean needRoster = publishRoster || enabled && settings.advancementsEnabled.get();
-        if (settings.playerHistoryEnabled.get() || needRoster) {
-            playerHistory = storage.computeIfAbsent(PlayerHistoryData.FACTORY, PlayerHistoryData.FILE_NAME);
-            var players = playerHistory.players();
-            if (settings.playerHistoryEnabled.get()) playerHistoryRoute.publish(players);
-            if (needRoster) {
-                playerRoster = new PlayerRoster(server.getWorldPath(LevelResource.ROOT),
-                        server.getServerDirectory().resolve("usercache.json"), players);
-                if (publishRoster) playerRosterRoute.publish(playerRoster.snapshot());
-            }
-        }
         if (!enabled || !instanceReady) {
+            collectExtensionFeeds(server, false, false);
             return;
         }
-        if (settings.onlinePlayersEnabled.get()) {
-            onlinePlayers = new OnlinePlayersFeed(onlinePlayersRoute);
-            onlinePlayers.tick(server);
-        }
-        if (listener == null) {
-            startListener(server, false);
-        } else if (serverInfoRoute != null) {
-            serverInfo = initializeServerInfo(server, serverInfoRoute);
-        }
-        if (serverStatus != null && server.isReady()) {
-            serverStatus.markReady();
-        }
-    }
-
-    private Instant configuredWorldStart(MinecraftServer server) {
-        String value = infoSettings.worldStartTimestamp.get();
-        if (value.isBlank()) return null;
-        var worldConfigPath = server.getWorldPath(LevelResource.ROOT)
-                .resolve("serverconfig").resolve(ServerInfoSettings.FILE_NAME).toAbsolutePath().normalize();
-        if (serverInfoConfig == null || !worldConfigPath.equals(serverInfoConfig.getFullPath().toAbsolutePath().normalize())) {
-            LOGGER.warn("Ignoring worldStartTimestamp outside the current world's WebCraft config: {}", worldConfigPath);
-            return null;
-        }
-        var start = WorldAgeData.parse(value).filter(timestamp -> !timestamp.isAfter(Instant.now()));
-        if (start.isEmpty()) {
-            LOGGER.warn("Ignoring worldStartTimestamp in {}. Use a verified ISO-8601 timestamp in the past.", worldConfigPath);
-        }
-        return start.orElse(null);
+        if (listener == null) startListener(server, false);
     }
 
     private void startListener(MinecraftServer server, boolean starting) {
@@ -283,6 +171,13 @@ public final class WebCraftCoreMod {
             }
         }
 
+        WebCraftHttpServer.BearerToken token;
+        try {
+            token = new WebCraftHttpServer.BearerToken(System.getenv("WEBCRAFT_TOKEN"), "WEBCRAFT_TOKEN");
+        } catch (IllegalArgumentException exception) {
+            LOGGER.warn("WebCraft API listener is locked. {}", exception.getMessage());
+            return;
+        }
         WebCraftHttpServer.ViewerAccess access = null;
         if (!instance.value(instance.viewerUuid).isBlank()) {
             try {
@@ -291,164 +186,95 @@ public final class WebCraftCoreMod {
                 if (!uuid.toString().equalsIgnoreCase(configuredUuid)) {
                     throw new IllegalArgumentException();
                 }
-                access = new WebCraftHttpServer.ViewerAccess(uuid, System.getenv("WEBCRAFT_VIEWER_TOKEN"));
+                access = new WebCraftHttpServer.ViewerAccess(uuid, token);
             } catch (IllegalArgumentException exception) {
-                LOGGER.warn("WebCraft private routes are locked. Set a canonical viewer UUID and a valid viewer token.");
+                LOGGER.warn("WebCraft viewer routes require a canonical viewer UUID.");
             }
         }
 
-        var feeds = new ArrayList<WebCraftHttpServer.Feed>();
-        var info = infoSettings.enabled.get() ? new ServerInfoRoute(instance.value(instance.serverName), instance.value(instance.joinAddress)) : null;
-        var status = statusSettings.enabled.get() ? new ServerStatusRoute() : null;
-        if (info != null) {
-            feeds.add(new WebCraftHttpServer.Feed(ServerInfoRoute.PATH, instance.value(instance.serverInfoExposure), info,
-                    instance.value(instance.serverInfoLoopbackOnly), infoSettings.transport.get()));
-        }
-        if (status != null) {
-            feeds.add(new WebCraftHttpServer.Feed(ServerStatusRoute.PATH, instance.value(instance.serverStatusExposure), status,
-                    instance.value(instance.serverStatusLoopbackOnly), statusSettings.transport.get()));
-        }
-        if (settings.playerHistoryEnabled.get()) {
-            feeds.add(new WebCraftHttpServer.Feed(PlayerHistoryRoute.PATH, FeedExposure.INTERNAL, playerHistoryRoute,
-                    instance.value(instance.playerHistoryLoopbackOnly), settings.playerHistoryTransport.get()));
-        }
-        if (settings.onlinePlayersEnabled.get()) {
-            feeds.add(new WebCraftHttpServer.Feed(PlayerListRoute.ONLINE_PATH, FeedExposure.INTERNAL, onlinePlayersRoute,
-                    instance.value(instance.onlinePlayersLoopbackOnly), settings.onlinePlayersTransport.get()));
-        }
-        if (settings.playerRosterEnabled.get()) {
-            feeds.add(new WebCraftHttpServer.Feed(PlayerListRoute.ROSTER_PATH, FeedExposure.INTERNAL, playerRosterRoute,
-                    instance.value(instance.playerRosterLoopbackOnly), settings.playerRosterTransport.get()));
-        }
-        if (settings.playerPrivacyEnabled.get()) {
-            var privacy = new PlayerPrivacyRoute(server.getWorldPath(LevelResource.ROOT).resolve("webcraft-privacy"));
-            feeds.add(new WebCraftHttpServer.Feed(PlayerPrivacyRoute.PATH, FeedExposure.INTERNAL, privacy, true, ApiTransport.HTTP));
-        }
-        if (settings.advancementsEnabled.get()) {
-            var capture = new AdvancementSnapshots(server, () -> playerRoster);
-            var saves = new SavedAdvancements(server.getWorldPath(LevelResource.PLAYER_ADVANCEMENTS_DIR), server.getFixerUpper());
-            feeds.add(new WebCraftHttpServer.Feed(AdvancementsRoute.PATH, FeedExposure.INTERNAL,
-                    new AdvancementsRoute(server, capture::capture, saves),
-                    instance.value(instance.advancementsLoopbackOnly), settings.advancementsTransport.get()));
-        }
-        WebCraftHttpServer.BearerToken feedToken = null;
-        boolean hasInternalModuleRoute = active.values().stream().flatMap(routes -> routes.values().stream())
-                .anyMatch(WebCraftReadRoute.InternalRoute.class::isInstance);
-        if (hasInternalModuleRoute || feeds.stream().anyMatch(feed -> feed.exposure() == FeedExposure.INTERNAL)) {
-            try {
-                feedToken = new WebCraftHttpServer.BearerToken(System.getenv("WEBCRAFT_FEED_TOKEN"), "WEBCRAFT_FEED_TOKEN");
-            } catch (IllegalArgumentException exception) {
-                LOGGER.warn("WebCraft internal feeds are locked. {}", exception.getMessage());
-            }
-        }
         try {
-            var infoFeed = info != null && !starting ? initializeServerInfo(server, info) : null;
+            var feeds = collectExtensionFeeds(server, true, starting);
+            if (starting && feeds.stream().noneMatch(feed -> feed.handler() instanceof WebCraftLifecycleFeed)) return;
             var address = new InetSocketAddress(instance.listenerHost(server.isDedicatedServer()), instance.value(instance.port));
             var policy = ApiTransport.Policy.from(settings.apiTransport.get(), settings.routeTransports.get());
-            var linkRoute = createAccountLinkRoute(server);
-            listener = new WebCraftHttpServer(address, server, active, access, feeds, feedToken, settings.apiDocsEnabled.get(),
-                    policy, instance.value(instance.websocketOrigins), linkRoute);
-            accountLinks = linkRoute == null ? null : linkRoute.links();
-            serverStatus = status;
-            serverInfoRoute = info;
-            serverInfo = infoFeed;
+            var writes = new HashSet<String>(settings.allowedOperationPaths.get());
+            if (settings.playerPrivacyEnabled.get()) writes.add("/api/v1/internal/players/privacy");
+            if (settings.accountLinksEnabled.get() && server.isDedicatedServer()) writes.add("/api/v1/internal/account-links/redeem");
+            listener = new WebCraftHttpServer(address, server, active, access, feeds, token, settings.apiDocsEnabled.get(),
+                    policy, instance.value(instance.websocketOrigins), token,
+                    writes, settings.operationTimeoutMillis.get(),
+                    settings.pendingOperationLimit.get(), instance.sslContext(FMLPaths.GAMEDIR.get()),
+                    new WebCraftHttpServer.Limits(settings.requestsPerSecond.get(), settings.maxHttpRequestBytes.get(),
+                            settings.maxHttpResponseBytes.get(), settings.maxConnections.get()));
+            NeoForge.EVENT_BUS.post(new WebCraftListenerOpenedEvent(server));
             LOGGER.info("WebCraft API is listening on {}", listener.address());
-        } catch (IOException | IllegalArgumentException exception) {
+        } catch (IOException | RuntimeException exception) {
+            closeListener();
             LOGGER.error("WebCraft could not start its API listener", exception);
         }
     }
 
-    private AccountLinkRoute createAccountLinkRoute(MinecraftServer server) {
-        if (!server.isDedicatedServer() || !settings.accountLinksEnabled.get()) return null;
-        try {
-            var token = new WebCraftHttpServer.BearerToken(System.getenv(AccountLinkRoute.TOKEN_VARIABLE),
-                    AccountLinkRoute.TOKEN_VARIABLE);
-            return new AccountLinkRoute(new AccountLinks(), token, instance.value(instance.accountLinksAllowRemote));
-        } catch (IllegalArgumentException exception) {
-            LOGGER.warn("WebCraft account linking is disabled. {}", exception.getMessage());
-            return null;
-        }
+    private List<WebCraftHttpServer.Feed> collectExtensionFeeds(MinecraftServer server, boolean accepting, boolean starting) {
+        var labels = accepting ? Map.of("serverName", instance.value(instance.serverName),
+                "joinAddress", instance.value(instance.joinAddress),
+                "serverInfoPath", feedPath("/api/v1/server-info", instance.value(instance.serverInfoExposure)),
+                "serverStatusPath", feedPath("/api/v1/server-status", instance.value(instance.serverStatusExposure))) : Map.<String, String>of();
+        var feeds = new ArrayList<WebCraftHttpServer.Feed>();
+        NeoForge.EVENT_BUS.post(new RegisterWebCraftFeedsEvent(server, starting, labels,
+                path -> feedPolicy(path, accepting), feed -> {
+            if (!accepting) return;
+            boolean internal = feed.path().startsWith("/api/v1/internal/");
+            String publicPath = internal ? "/api/v1" + feed.path().substring("/api/v1/internal".length()) : feed.path();
+            var policy = feed.policy();
+            boolean httpOnly = policy.transport() == RegisterWebCraftFeedsEvent.Transport.HTTP_ONLY;
+            var transport = httpOnly ? ApiTransport.HTTP : ApiTransport.valueOf(policy.transport().name());
+            feeds.add(new WebCraftHttpServer.Feed(publicPath, internal ? FeedExposure.INTERNAL : FeedExposure.PUBLIC,
+                    feed.route(), policy.loopbackOnly(), transport, httpOnly));
+        }));
+        return feeds;
     }
 
-    private ServerInfoFeed initializeServerInfo(MinecraftServer server, ServerInfoRoute route) {
-        boolean publishName = infoSettings.publishModpackName.get();
-        boolean publishVersion = infoSettings.publishModpackVersion.get();
-        Optional<ModpackMetadata.Identity> pack = Optional.empty();
-        if (publishName || publishVersion) {
-            var selection = new ModpackMetadata.Selection(infoSettings.modpackSource.get(), infoSettings.modpackFile.get(),
-                    infoSettings.modpackNameKey.get(), infoSettings.modpackVersionKey.get());
-            pack = new ModpackMetadata(FMLPaths.GAMEDIR.get(), ModpackMetadata::readRunningBcc).resolve(selection);
-        }
-        route.initializeModpack(pack, publishName, publishVersion);
-        return new ServerInfoFeed(route, infoSettings, server, worldStart, serverStartedAt);
+    private static String feedPath(String path, FeedExposure exposure) {
+        return exposure == FeedExposure.PUBLIC ? path : "/api/v1/internal" + path.substring("/api/v1".length());
     }
 
-    private void updateFeeds(ServerTickEvent.Post event) {
-        if (serverInfo != null) {
-            serverInfo.tick(event.getServer());
-        }
-        if (onlinePlayers != null) {
-            onlinePlayers.tick(event.getServer());
-        }
-        if (serverStatus != null && event.getServer().isReady()) {
-            serverStatus.markReady();
-        }
-    }
-
-    private void recordPlayerJoin(PlayerEvent.PlayerLoggedInEvent event) {
-        if (playerHistory != null && event.getEntity() instanceof ServerPlayer player) {
-            var uuid = player.getUUID();
-            var name = player.getGameProfile().getName();
-            playerHistory.recordJoin(uuid, name, System.currentTimeMillis());
-            if (settings.playerHistoryEnabled.get()) playerHistoryRoute.publish(playerHistory.players());
-            if (playerRoster != null) {
-                playerRoster.recordJoin(uuid, name);
-                if (settings.playerRosterEnabled.get()) playerRosterRoute.publish(playerRoster.snapshot());
-            }
-        }
+    private RegisterWebCraftFeedsEvent.Policy feedPolicy(String path, boolean accepting) {
+        return switch (path) {
+            case "/api/v1/server-info", "/api/v1/internal/server-info" -> new RegisterWebCraftFeedsEvent.Policy(accepting,
+                    !instanceReady || instance.value(instance.serverInfoLoopbackOnly), RegisterWebCraftFeedsEvent.Transport.INHERIT);
+            case "/api/v1/server-status", "/api/v1/internal/server-status" -> new RegisterWebCraftFeedsEvent.Policy(accepting,
+                    !instanceReady || instance.value(instance.serverStatusLoopbackOnly), RegisterWebCraftFeedsEvent.Transport.INHERIT);
+            case "/api/v1/internal/account-links/redeem" -> new RegisterWebCraftFeedsEvent.Policy(accepting
+                    && settings.accountLinksEnabled.get(), !instanceReady || !instance.value(instance.accountLinksAllowRemote),
+                    RegisterWebCraftFeedsEvent.Transport.HTTP_ONLY);
+            case "/api/v1/internal/players" -> new RegisterWebCraftFeedsEvent.Policy(settings.playerHistoryEnabled.get(),
+                    instanceReady ? instance.value(instance.playerHistoryLoopbackOnly) : true,
+                    RegisterWebCraftFeedsEvent.Transport.valueOf(settings.playerHistoryTransport.get().name()));
+            case "/api/v1/internal/players/all" -> new RegisterWebCraftFeedsEvent.Policy(settings.playerRosterEnabled.get(),
+                    instanceReady ? instance.value(instance.playerRosterLoopbackOnly) : true,
+                    RegisterWebCraftFeedsEvent.Transport.valueOf(settings.playerRosterTransport.get().name()));
+            case "/api/v1/internal/players/online" -> new RegisterWebCraftFeedsEvent.Policy(accepting && settings.onlinePlayersEnabled.get(),
+                    instanceReady ? instance.value(instance.onlinePlayersLoopbackOnly) : true,
+                    RegisterWebCraftFeedsEvent.Transport.valueOf(settings.onlinePlayersTransport.get().name()));
+            case "/api/v1/internal/advancements" -> new RegisterWebCraftFeedsEvent.Policy(accepting && settings.advancementsEnabled.get(),
+                    instanceReady ? instance.value(instance.advancementsLoopbackOnly) : true,
+                    RegisterWebCraftFeedsEvent.Transport.valueOf(settings.advancementsTransport.get().name()));
+            default -> new RegisterWebCraftFeedsEvent.Policy(accepting && (settings.enabledFeedPaths.get().contains(path)
+                    || path.equals("/api/v1/internal/mod-attributions") && settings.modAttributionsEnabled.get()
+                    || path.equals("/api/v1/internal/players/privacy") && settings.playerPrivacyEnabled.get()),
+                    true, RegisterWebCraftFeedsEvent.Transport.HTTP_ONLY);
+        };
     }
 
     private void onStopping(ServerStoppingEvent event) {
-        if (serverStatus != null) {
-            serverStatus.markStopping();
-        }
-        if (serverInfo != null) {
-            serverInfo.stop();
-            serverInfo = null;
-        }
-        if (serverStatus == null) {
-            closeListener();
-        }
-    }
-
-    private void recordPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (playerRoster != null && settings.playerRosterEnabled.get() && event.getEntity() instanceof ServerPlayer player) {
-            playerRoster.recordPlayTime(player.getUUID(), player.getStats().getValue(Stats.CUSTOM.get(Stats.PLAY_TIME)));
-            playerRosterRoute.publish(playerRoster.snapshot());
-        }
+        if (listener != null && !listener.hasLifecycleGate()) closeListener();
     }
 
     private void onStopped(ServerStoppedEvent event) {
         closeListener();
-        clearFeeds();
-        serverInfoConfig = null;
-        worldStart = null;
-    }
-
-    private void clearFeeds() {
-        serverInfoRoute = null;
-        serverStatus = null;
-        serverInfo = null;
-        playerHistory = null;
-        onlinePlayers = null;
-        playerRoster = null;
-        playerHistoryRoute.publish(List.of());
-        onlinePlayersRoute.publish(new JsonArray());
-        playerRosterRoute.publish(new JsonArray());
     }
 
     private void closeListener() {
-        accountLinks = null;
         if (listener != null) {
             listener.close();
             listener = null;

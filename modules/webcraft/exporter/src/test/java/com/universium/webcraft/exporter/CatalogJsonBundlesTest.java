@@ -1,7 +1,7 @@
 package com.universium.webcraft.exporter;
 
 import com.google.gson.JsonParser;
-import com.universium.webcraft.api.WebCraftPreviewPack;
+import com.universium.webcraft.essentials.archive.WebCraftPreviewPack;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;

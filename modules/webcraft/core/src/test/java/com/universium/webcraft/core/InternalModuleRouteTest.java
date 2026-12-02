@@ -60,8 +60,8 @@ final class InternalModuleRouteTest {
     @Test
     void sharesLoopbackAndLifecycleChecksAndAllowsOnlyRestrictedOneShotSockets() throws Exception {
         var calls = new AtomicInteger();
-        var status = new ServerStatusRoute();
-        var feed = new WebCraftHttpServer.Feed(ServerStatusRoute.PATH, FeedExposure.PUBLIC, status, false, ApiTransport.INHERIT);
+        var status = new ServerStatusFixture();
+        var feed = new WebCraftHttpServer.Feed(ServerStatusFixture.PATH, FeedExposure.PUBLIC, status, false, ApiTransport.INHERIT);
         var routes = new WebCraftRoutes(null, modules(calls), null, List.of(feed), token(), POLICY);
         var target = URI.create(INTERNAL_ROUTE + "?value=one");
         var auth = List.of("Bearer " + TOKEN);

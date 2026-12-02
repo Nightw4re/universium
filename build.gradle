@@ -22,12 +22,19 @@ subprojects {
     tasks.withType(Test).configureEach {
         useJUnitPlatform()
     }
+
+    // Select the production Jar task output even if build/libs also contains development artifacts.
+    tasks.register("releaseArtifact", Sync) {
+        from(tasks.named("jar", Jar).flatMap { it.archiveFile })
+        into(layout.buildDirectory.dir("release-artifact"))
+        outputs.upToDateWhen { false }
+    }
 }
 
 tasks.register("runClient") {
     group = "application"
     description = "Runs the NeoForge client with WebCraft."
-    dependsOn(":webcraft-core:runClient")
+    dependsOn(":webcraft-exporter:runClient")
 }
 
 tasks.register("runServer") {

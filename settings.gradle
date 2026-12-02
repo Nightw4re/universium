@@ -11,7 +11,7 @@ pluginManagement {
 rootProject.name = "universium"
 
 
-["core", "equipment", "catalog", "designs", "quests"].each { module ->
+["core", "essentials", "exporter"].each { module ->
     include("webcraft-${module}")
     project(":webcraft-${module}").projectDir = file("modules/webcraft/${module}")
 }

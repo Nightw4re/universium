@@ -1,13 +1,13 @@
 package com.universium.webcraft.core;
 
-import com.google.gson.JsonParser;
+import com.google.gson.JsonNull;
+import com.universium.webcraft.api.WebCraftWritableFeed;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 import java.net.InetAddress;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -16,26 +16,33 @@ final class PlayerPrivacyRouteTest {
     private static final String PATH = "/api/v1/internal/players/privacy?player=12345678-1234-1234-1234-123456789abc";
 
     @Test
-    void storesValidatedPreferencesThroughTheAuthenticatedLoopbackHttpRoute(@TempDir Path world) throws Exception {
+    void protectsWritableFeedsWithLoopbackAuthenticationAndAnExplicitAllowlist() throws Exception {
         var local = InetAddress.getByName("127.0.0.1");
         var external = InetAddress.getByName("192.0.2.2");
-        var routes = routes(world);
+        var routes = routes(Set.of("/api/v1/internal/players/privacy"));
         var valid = "{\"hidden\":[\"inventory\",\"playTime\"]}";
         assertEquals(403, request(routes, external, TOKEN, "PUT", valid).status());
         assertEquals(401, request(routes, local, "j".repeat(43), "PUT", valid).status());
-        assertEquals(400, request(routes, local, TOKEN, "PUT", "{\"hidden\":[\"unknown\"]}").status());
+        assertEquals(405, request(routes(Set.of()), local, TOKEN, "PUT", valid).status());
         assertEquals(200, request(routes, local, TOKEN, "PUT", valid).status());
-        assertEquals(JsonParser.parseString(valid), request(routes(world), local, TOKEN, "GET", null).body());
-        assertEquals(200, request(routes, local, TOKEN, "PUT", "{\"hidden\":[]}").status());
-        assertEquals(JsonParser.parseString("{\"hidden\":[]}"), request(routes(world), local, TOKEN, "GET", null).body());
+        assertEquals(200, request(routes(Set.of()), local, TOKEN, "GET", null).status());
     }
 
-    private static WebCraftRoutes routes(Path world) {
+    private static WebCraftRoutes routes(Set<String> allowedWrites) {
+        var fixture = new WebCraftWritableFeed() {
+            public Response readPublic(String query) {
+                return Response.ok(JsonNull.INSTANCE);
+            }
+
+            public Response update(String query, String body) {
+                return Response.ok(JsonNull.INSTANCE);
+            }
+        };
         return new WebCraftRoutes(null, Map.of(), null,
-                List.of(new WebCraftHttpServer.Feed(PlayerPrivacyRoute.PATH, FeedExposure.INTERNAL,
-                        new PlayerPrivacyRoute(world), true, ApiTransport.HTTP)),
+                List.of(new WebCraftHttpServer.Feed("/api/v1/players/privacy", FeedExposure.INTERNAL,
+                        fixture, true, ApiTransport.HTTP)),
                 new WebCraftHttpServer.BearerToken(TOKEN, "test token"),
-                new ApiTransport.Policy(ApiTransport.BOTH, Map.of()));
+                new ApiTransport.Policy(ApiTransport.BOTH, Map.of()), allowedWrites, 1000, 4);
     }
 
     private static com.universium.webcraft.api.WebCraftReadRoute.Response request(WebCraftRoutes routes, InetAddress peer,

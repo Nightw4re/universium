@@ -15,7 +15,6 @@ const equipmentModule = "webcraft_equipment:equipment";
 const equipmentRoute = "/api/v1/modules/webcraft_equipment/equipment/loadout";
 const form = document.querySelector("#access");
 const button = form.querySelector("button");
-const input = document.querySelector("#token");
 const title = document.querySelector("#character");
 const status = document.querySelector("#status");
 const slots = document.querySelector("#slots");
@@ -64,11 +63,6 @@ function showEquipment(data) {
 
 form.addEventListener("submit", async event => {
   event.preventDefault();
-  const token = input.value.trim();
-  if (!/^[A-Za-z0-9_-]{43,128}$/.test(token)) {
-    message("Enter a valid viewer token.", true);
-    return;
-  }
   button.disabled = true;
   showEquipment();
   message("Loading equipment…");
@@ -78,12 +72,12 @@ form.addEventListener("submit", async event => {
     if (module?.routes?.loadout !== equipmentRoute) {
       throw new Error("equipment_disabled");
     }
-    const data = await getJson(module.routes.loadout, token);
+    const data = await getJson(module.routes.loadout);
     showEquipment(data);
     message("Equipment loaded.");
   } catch (error) {
     const messages = {
-      unauthorized: "This token was rejected.",
+      unauthorized: "Equipment access requires an authorized session.",
       viewer_access_disabled: "Viewer access is disabled on this server.",
       player_offline: "Your character is offline. Join the server and try again.",
       inventory_unavailable: "Your saved equipment could not be loaded.",

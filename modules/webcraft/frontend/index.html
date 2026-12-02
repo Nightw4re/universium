@@ -27,10 +27,8 @@
         <h1>Equipment</h1>
         <p>See the armor and items your character has equipped in Minecraft.</p>
       </div>
-      <form id="access" autocomplete="off">
-        <label for="token">Viewer token</label>
+      <form id="access">
         <div class="controls">
-          <input id="token" type="password" required minlength="43" maxlength="128" spellcheck="false">
           <button type="submit">View equipment</button>
         </div>
       </form>
@@ -39,7 +37,7 @@
     <section class="equipment" aria-labelledby="character">
       <div class="section-heading">
         <h2 id="character">Character loadout</h2>
-        <p id="status" role="status">Enter your viewer token to load equipment.</p>
+        <p id="status" role="status"></p>
       </div>
       <ul id="slots" class="slots"></ul>
     </section>

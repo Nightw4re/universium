@@ -12,7 +12,7 @@ npm run graphify -- path webcraft WebCraftCatalogMod.java RegisterWebCraftModule
 
 Use the smallest scope that covers both sides of the question. Use `universium` for relationships across projects. Refresh the selected graph if missing or invalid, or if its inputs have changed through edits, pulls or branch switches. `refresh` defaults to `universium`. Reserve `refresh all` for rebuilding all scopes. Refreshes reuse the local cache and write to the same project directory.
 
-Project graphs cover WebCraft as a whole, WebCraft core, equipment, catalog, designs, quests, the independent frontend, the exporter including its native codec, and the archived Marketplace prototype. Update the project list in [tools/graphify.mjs](../tools/graphify.mjs) when adding or moving a project.
+Project graphs cover WebCraft as a whole, its communication project, Essentials, Exporter and its native codec, the independent frontend, and the archived Marketplace prototype. Update the project list in [tools/graphify.mjs](../tools/graphify.mjs) when adding or moving a project.
 
 Local outputs live in `.local-artifacts/graphify/<project>/graphify-out/` and all scopes share the uv tooling cache under `.local-artifacts/graphify/`. Use the query commands or open `graph.html` interactively. Keep full graph files and reports out of routine agent context. Each scope uses the [Graphify exclusions](../.graphifyignore) and code-only extraction.
 

@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.universium.webcraft.api.WebCraftChanges;
 import com.universium.webcraft.api.WebCraftLiveRoute;
+import com.universium.webcraft.api.WebCraftOperation;
 import com.universium.webcraft.api.WebCraftReadRoute;
 import com.universium.webcraft.api.WebCraftReadRoute.Response;
 import net.minecraft.resources.ResourceLocation;
@@ -25,6 +26,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
@@ -43,6 +45,39 @@ final class WebCraftSocketTest {
     private static final String VIEWER_TOKEN = "V".repeat(43);
     private static final String FEED_TOKEN = "F".repeat(43);
     private static final UUID VIEWER = UUID.fromString("00000000-0000-0000-0000-000000000001");
+
+    @Test
+    void authenticatesUpgradesAndDeliversAsyncRepliesOutOfOrder() throws Exception {
+        String path = ROUTES + "record";
+        var token = new WebCraftHttpServer.BearerToken(FEED_TOKEN, "TEST");
+        var slow = new CompletableFuture<Response>();
+        var action = new WebCraftOperation(WebCraftOperation.Kind.ACTION, request ->
+                "slow".equals(request.rawQuery()) ? slow : CompletableFuture.completedFuture(Response.ok(new JsonObject())));
+        var modules = Map.<ResourceLocation, Map<String, WebCraftReadRoute>>of(MODULE, Map.of("record", action));
+        var policy = new ApiTransport.Policy(ApiTransport.BOTH, Map.of());
+        try (var server = new WebCraftHttpServer(new InetSocketAddress("127.0.0.1", 0), null, modules,
+                    null, List.of(), token, false, policy, List.of(), token,
+                    Set.of(path), 5000, 4, null, new WebCraftHttpServer.Limits(64, 8192, 8192, 16));
+             var client = HttpClient.newHttpClient()) {
+            rejectUpgrade(client, server, false, null, 401);
+            assertEquals(401, http(client, server, DISCOVERY).statusCode());
+            try (var socket = connect(client, server, false, null, FEED_TOKEN)) {
+                socket.socket.sendText("""
+                        {"id":"slow","op":"post","path":"%s?slow","body":"{}"}
+                        """.formatted(path), true).join();
+                socket.socket.sendText("""
+                        {"id":"fast","op":"post","path":"%s"}
+                        """.formatted(path), true).join();
+                var fast = socket.next();
+                assertEquals("fast", fast.get("id").getAsString());
+                String fastRequestId = response(fast, 200).get("requestId").getAsString();
+                slow.complete(Response.ok(new JsonObject()));
+                var delayed = socket.next();
+                assertEquals("slow", delayed.get("id").getAsString());
+                assertNotEquals(fastRequestId, response(delayed, 200).get("requestId").getAsString());
+            }
+        }
+    }
 
     @Test
     void socketOnlyServesDiscoveryAuthorizedReadsAndOriginalImageBytes() throws Exception {
@@ -87,24 +122,24 @@ final class WebCraftSocketTest {
 
     @Test
     void resolvesExactRouteThenFeedThenGlobalAndKeepsSwaggerHttpOnly() throws Exception {
-        var info = new ServerInfoRoute("", "");
-        var publicInfo = new WebCraftHttpServer.Feed(ServerInfoRoute.PATH, FeedExposure.PUBLIC, info, false, ApiTransport.HTTP);
-        var status = new ServerStatusRoute();
+        var info = new ServerInfoFixture("", "");
+        var publicInfo = new WebCraftHttpServer.Feed(ServerInfoFixture.PATH, FeedExposure.PUBLIC, info, false, ApiTransport.HTTP);
+        var status = new ServerStatusFixture();
         status.markReady();
-        var publicStatus = new WebCraftHttpServer.Feed(ServerStatusRoute.PATH, FeedExposure.PUBLIC, status, false, ApiTransport.BOTH);
-        try (var server = start(ApiTransport.WEBSOCKET, List.of(ServerStatusRoute.PATH + "=WEBSOCKET"),
+        var publicStatus = new WebCraftHttpServer.Feed(ServerStatusFixture.PATH, FeedExposure.PUBLIC, status, false, ApiTransport.BOTH);
+        try (var server = start(ApiTransport.WEBSOCKET, List.of(ServerStatusFixture.PATH + "=WEBSOCKET"),
                 Map.of(), List.of(publicInfo, publicStatus));
              var client = HttpClient.newHttpClient();
              var socket = connect(client, server, false, "https://frontend.example", null)) {
             assertEquals(405, http(client, server, DISCOVERY).statusCode());
-            assertEquals(405, http(client, server, ServerStatusRoute.PATH).statusCode());
-            assertEquals(200, http(client, server, ServerInfoRoute.PATH).statusCode());
-            response(socket.get(ServerStatusRoute.PATH, null), 200);
-            assertEquals("transport_disabled", error(socket.get(ServerInfoRoute.PATH, null), 405));
+            assertEquals(405, http(client, server, ServerStatusFixture.PATH).statusCode());
+            assertEquals(200, http(client, server, ServerInfoFixture.PATH).statusCode());
+            response(socket.get(ServerStatusFixture.PATH, null), 200);
+            assertEquals("transport_disabled", error(socket.get(ServerInfoFixture.PATH, null), 405));
             assertEquals(404, http(client, server, "/api/v1/internal/server-status").statusCode());
             var paths = JsonParser.parseString(http(client, server, ApiDocumentation.SPEC_PATH).body()).getAsJsonObject()
                     .getAsJsonObject("paths");
-            assertEquals(List.of(ServerInfoRoute.PATH), List.copyOf(paths.keySet()));
+            assertEquals(List.of(ServerInfoFixture.PATH), List.copyOf(paths.keySet()));
         }
         try (var server = start(ApiTransport.HTTP, List.of(), Map.of(), List.of());
              var client = HttpClient.newHttpClient()) {
@@ -117,13 +152,13 @@ final class WebCraftSocketTest {
 
     @Test
     void confinesInternalAndLoopbackFeedsToRestrictedScopeAndChecksOriginAndToken() throws Exception {
-        var online = new PlayerListRoute();
-        var roster = new PlayerListRoute();
-        var history = new PlayerHistoryRoute();
-        var feeds = List.of(new WebCraftHttpServer.Feed(PlayerListRoute.ONLINE_PATH, FeedExposure.INTERNAL, online, true, ApiTransport.INHERIT),
-                new WebCraftHttpServer.Feed(PlayerListRoute.ROSTER_PATH, FeedExposure.INTERNAL, roster, false, ApiTransport.INHERIT),
-                new WebCraftHttpServer.Feed(PlayerHistoryRoute.PATH, FeedExposure.INTERNAL, history, false, ApiTransport.INHERIT),
-                new WebCraftHttpServer.Feed(ServerInfoRoute.PATH, FeedExposure.PUBLIC, new ServerInfoRoute("", ""), true, ApiTransport.INHERIT));
+        var online = new PlayerSnapshotFixture();
+        var roster = new PlayerSnapshotFixture();
+        var history = new PlayerSnapshotFixture();
+        var feeds = List.of(new WebCraftHttpServer.Feed("/api/v1/players/online", FeedExposure.INTERNAL, online, true, ApiTransport.INHERIT),
+                new WebCraftHttpServer.Feed("/api/v1/players/all", FeedExposure.INTERNAL, roster, false, ApiTransport.INHERIT),
+                new WebCraftHttpServer.Feed("/api/v1/players", FeedExposure.INTERNAL, history, false, ApiTransport.INHERIT),
+                new WebCraftHttpServer.Feed(ServerInfoFixture.PATH, FeedExposure.PUBLIC, new ServerInfoFixture("", ""), true, ApiTransport.INHERIT));
         try (var server = start(ApiTransport.BOTH, List.of(), Map.of(), feeds);
              var client = HttpClient.newHttpClient();
              var browser = connect(client, server, false, "https://frontend.example", null);
@@ -143,26 +178,26 @@ final class WebCraftSocketTest {
             assertPlayerUpdate(machine, "s0", "Current");
             roster.publish(JsonParser.parseString("[{\"name\":\"Saved\"}]").getAsJsonArray());
             assertPlayerUpdate(machine, "s1", "Saved");
-            history.publish(List.of(new PlayerHistoryData.Player(VIEWER, "Seen", 125)));
+            history.publish(JsonParser.parseString("[{\"uuid\":\"" + VIEWER + "\",\"name\":\"Seen\",\"lastSeenAt\":125}]").getAsJsonArray());
             assertPlayerUpdate(machine, "s2", "Seen");
         }
     }
 
     @Test
     void sendsOnlyChangedSnapshotsAndClearsSubscriptions() throws Exception {
-        var status = new ServerStatusRoute();
-        var info = new ServerInfoRoute("Example", "");
+        var status = new ServerStatusFixture();
+        var info = new ServerInfoFixture("Example", "");
         var addon = new LiveAddon();
-        var feeds = List.of(new WebCraftHttpServer.Feed(ServerStatusRoute.PATH, FeedExposure.PUBLIC, status, false, ApiTransport.INHERIT),
-                new WebCraftHttpServer.Feed(ServerInfoRoute.PATH, FeedExposure.PUBLIC, info, false, ApiTransport.INHERIT));
+        var feeds = List.of(new WebCraftHttpServer.Feed(ServerStatusFixture.PATH, FeedExposure.PUBLIC, status, false, ApiTransport.INHERIT),
+                new WebCraftHttpServer.Feed(ServerInfoFixture.PATH, FeedExposure.PUBLIC, info, false, ApiTransport.INHERIT));
         try (var server = start(ApiTransport.BOTH, List.of(), Map.of(MODULE, Map.of("live", addon)), feeds);
              var client = HttpClient.newHttpClient();
              var socket = connect(client, server, false, null, null)) {
-            assertEquals("snapshot", type(socket.command("status", "subscribe", ServerStatusRoute.PATH, null)));
-            assertEquals("server_unavailable", error(socket.get(ServerInfoRoute.PATH, null), 503));
+            assertEquals("snapshot", type(socket.command("status", "subscribe", ServerStatusFixture.PATH, null)));
+            assertEquals("server_unavailable", error(socket.get(ServerInfoFixture.PATH, null), 503));
             status.markReady();
             assertEquals("ready", response(socket.next(), 200).getAsJsonObject("body").get("status").getAsString());
-            var infoSnapshot = socket.command("info", "subscribe", ServerInfoRoute.PATH + "?iconFormat=webp", null);
+            var infoSnapshot = socket.command("info", "subscribe", ServerInfoFixture.PATH + "?iconFormat=webp", null);
             assertEquals("snapshot", type(infoSnapshot));
             assertEquals(JsonParser.parseString("""
                     {"serverName":"Example"}
@@ -207,8 +242,8 @@ final class WebCraftSocketTest {
 
     @Test
     void advertisesDeltaOnPublicAndRestrictedUpgrades() throws Exception {
-        var feed = new WebCraftHttpServer.Feed(PlayerHistoryRoute.PATH, FeedExposure.INTERNAL,
-                new PlayerHistoryRoute(), false, ApiTransport.INHERIT);
+        var feed = new WebCraftHttpServer.Feed("/api/v1/players", FeedExposure.INTERNAL,
+                new PlayerSnapshotFixture(), false, ApiTransport.INHERIT);
         try (var server = start(ApiTransport.BOTH, List.of(), Map.of(), List.of(feed))) {
             assertDeltaUpgrade(server, WebCraftHttpServer.SOCKET_PATH, "");
             assertDeltaUpgrade(server, WebCraftHttpServer.RESTRICTED_SOCKET_PATH,
@@ -218,8 +253,8 @@ final class WebCraftSocketTest {
 
     @Test
     void deltaUptimeOmitsUnchangedIconAndLegacyStillGetsTheFullUpdate() throws Exception {
-        var info = new ServerInfoRoute("Example", "");
-        var feed = new WebCraftHttpServer.Feed(ServerInfoRoute.PATH, FeedExposure.PUBLIC,
+        var info = new ServerInfoFixture("Example", "");
+        var feed = new WebCraftHttpServer.Feed(ServerInfoFixture.PATH, FeedExposure.PUBLIC,
                 info, false, ApiTransport.INHERIT);
         String icon = "data:image/png;base64," + "A".repeat(6_000);
         info.publish(json("{\"uptimeSeconds\":10}"), icon, null);
@@ -227,10 +262,10 @@ final class WebCraftSocketTest {
              var client = HttpClient.newHttpClient();
              var legacy = connect(client, server, false, null, null);
              var delta = connect(client, server, false, null, null)) {
-            var initial = delta.command("info", "subscribe", ServerInfoRoute.PATH, null, "delta");
+            var initial = delta.command("info", "subscribe", ServerInfoFixture.PATH, null, "delta");
             assertEquals("snapshot", type(initial));
             assertEquals(icon, response(initial, 200).getAsJsonObject("body").get("serverIcon").getAsString());
-            assertEquals(initial, legacy.command("info", "subscribe", ServerInfoRoute.PATH, null));
+            assertEquals(initial, legacy.command("info", "subscribe", ServerInfoFixture.PATH, null));
 
             info.publish(json("{\"uptimeSeconds\":11}"), icon, null);
             var patch = delta.next();
@@ -327,13 +362,13 @@ final class WebCraftSocketTest {
 
     @Test
     void releasesSocketCapacityWhenSubscribedClientsDisconnect() throws Exception {
-        var status = new ServerStatusRoute();
-        var feeds = List.of(new WebCraftHttpServer.Feed(ServerStatusRoute.PATH, FeedExposure.PUBLIC, status, false, ApiTransport.INHERIT));
+        var status = new ServerStatusFixture();
+        var feeds = List.of(new WebCraftHttpServer.Feed(ServerStatusFixture.PATH, FeedExposure.PUBLIC, status, false, ApiTransport.INHERIT));
         try (var server = start(ApiTransport.BOTH, List.of(), Map.of(), feeds);
              var client = HttpClient.newHttpClient()) {
             for (int attempt = 0; attempt < 50; attempt++) {
                 try (var socket = connect(client, server, false, null, null)) {
-                    assertEquals("snapshot", type(socket.command("status", "subscribe", ServerStatusRoute.PATH, null)));
+                    assertEquals("snapshot", type(socket.command("status", "subscribe", ServerStatusFixture.PATH, null)));
                     socket.socket.sendClose(WebSocket.NORMAL_CLOSURE, "").join();
                     assertEquals(WebSocket.NORMAL_CLOSURE, socket.closed.get(3, TimeUnit.SECONDS));
                 }

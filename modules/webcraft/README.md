@@ -1,14 +1,12 @@
 # WebCraft
 
-WebCraft exposes Minecraft server data over HTTP and WebSocket on the same port. WebCraft core works on the server with standard Minecraft 1.21.1 clients. Other server mods can impose their own client requirements. Install WebCraft and choose the optional add-ons you need. Each add-on is a separate NeoForge mod JAR that depends on WebCraft and registers one or more API modules.
+WebCraft exposes Minecraft server data over HTTP and WebSocket on the same port. The server mods work with standard Minecraft 1.21.1 clients. Other server mods can impose their own client requirements.
 
 | Mod | Purpose | Gradle project | NeoForge mod ID | Entries for `enabledModules` |
 | --- | --- | --- | --- | --- |
-| [WebCraft](core) | HTTP and WebSocket API, built-in server and player feeds including [advancements](api.md#advancements), [account linking](api.md#account-linking), and the [client preview exporter](exports.md#export-inventory-previews) | `:webcraft-core` | `webcraft_core` | Built-in features use their own settings |
-| [Equipment](equipment) | Authenticated view of a selected player's equipment and inventory | `:webcraft-equipment` | `webcraft_equipment` | `webcraft_equipment:equipment` |
-| [Item Catalog](catalog) | Exported item icons, stack details, recipes and tooltips | `:webcraft-catalog` | `webcraft_catalog` | `webcraft_catalog:items`<br>`webcraft_catalog:recipes`<br>`webcraft_catalog:tooltips` |
-| [Design Data](designs) | Exported banner patterns and armor trim data for design previews | `:webcraft-designs` | `webcraft_designs` | `webcraft_designs:banners`<br>`webcraft_designs:armor` |
-| [FTB Quests](api.md#ftb-quests) | Internal feed for visible quests and a selected player's FTB team progress. Requires FTB Quests on the server. | `:webcraft-quests` | `webcraft_quests` | `webcraft_quests:quests` |
+| [WebCraft](core) | HTTP, WebSocket, authentication and the Java API | `:webcraft-core` | `webcraft_core` | Listener and route policies |
+| [WebCraft Essentials](essentials) | Server metrics, players, advancements, account linking, equipment, catalogs, designs, mod attribution, and optional [FTB Quests](api.md#ftb-quests) | `:webcraft-essentials` | `webcraft_essentials` | `webcraft_equipment:equipment`<br>`webcraft_catalog:items`, `webcraft_catalog:recipes`, `webcraft_catalog:tooltips`<br>`webcraft_designs:banners`, `webcraft_designs:armor`<br>`webcraft_quests:quests` |
+| [WebCraft Exporter](exports.md) | Client-only preview, catalog and Ponder exports | `:webcraft-exporter` | `webcraft_exporter` | Client command `/webcraft export` |
 
 The [reference frontend](frontend/README.md) is an independent web client.
 
@@ -35,9 +33,11 @@ The [reference frontend](frontend/README.md) is an independent web client.
   - <a name="player-history"></a>[Player history](api.md#player-history)
   - <a name="online-players-and-player-roster"></a>[Online players and player roster](api.md#online-players-and-player-roster)
   - <a name="advancements"></a>[Advancements](api.md#advancements)
+  - <a name="mod-attribution-inventory"></a>[Mod attribution inventory](api.md#mod-attribution-inventory)
   - <a name="ftb-quests"></a>[FTB Quests](api.md#ftb-quests)
   - <a name="module-discovery-and-routes"></a>[Module discovery and routes](api.md#module-discovery-and-routes)
 - <a name="add-on-api"></a>[Add-on API](api.md#add-on-api)
+- [Asynchronous operations](api.md#asynchronous-operations)
 
 ### [Preview and Ponder exports](exports.md)
 

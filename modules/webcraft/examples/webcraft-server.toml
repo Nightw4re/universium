@@ -8,10 +8,21 @@ apiTransport = "BOTH"
 routeTransports = []
 
 enabledModules = []
+enabledFeedPaths = []
+allowedOperationPaths = []
+operationTimeoutMillis = 5000
+pendingOperationLimit = 32
+requestsPerSecond = 64
+maxHttpRequestBytes = 8192
+maxHttpResponseBytes = 67108864
+maxConnections = 128
 apiDocsEnabled = false
 
-# Account linking requires a dedicated WEBCRAFT_ACCOUNT_LINK_TOKEN environment secret.
+# Account linking requires the shared WEBCRAFT_TOKEN environment secret.
 accountLinksEnabled = false
+
+# The mod attribution inventory requires loopback HTTP and WEBCRAFT_TOKEN.
+modAttributionsEnabled = false
 
 # Per-feed selections accept INHERIT, HTTP, WEBSOCKET or BOTH.
 playerHistoryTransport = "INHERIT"

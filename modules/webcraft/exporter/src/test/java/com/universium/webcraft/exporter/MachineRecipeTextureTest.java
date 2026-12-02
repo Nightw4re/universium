@@ -1,6 +1,6 @@
 package com.universium.webcraft.exporter;
 
-import com.universium.webcraft.api.WebCraftPreviewPack;
+import com.universium.webcraft.essentials.archive.WebCraftPreviewPack;
 import org.glavo.webp.WebPImage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;

@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "mods": {
+    "webcraft": {
+      "name": "WebCraft",
+      "directory": "modules/webcraft/core",
+      "gradleProject": ":webcraft-core",
+      "tasks": [
+        "test",
+        "build",
+        "releaseArtifact"
+      ],
+      "archive": "webcraft",
+      "modId": "webcraft_core",
+      "tagPrefix": "webcraft/v",
+      "historyPaths": [
+        "modules/webcraft/core/**",
+        "build.gradle",
+        "settings.gradle",
+        "gradle/**"
+      ],
+      "minecraftRange": "[1.21.1,1.21.2)",
+      "gameVersions": [
+        "1.21.1",
+        "NeoForge",
+        "Client",
+        "Server"
+      ],
+      "requiredEntries": [
+        "com/universium/webcraft/core/WebCraftCoreMod.class"
+      ],
+      "excludedEntries": [
+        "META-INF/jarjar/lwjgl-cuda-",
+        "com/universium/webcraft/exporter/"
+      ],
+      "curseforge": {
+        "projectId": null,
+        "slug": null
+      },
+      "dependencies": []
+    },
+    "webcraft-essentials": {
+      "name": "WebCraft Essentials",
+      "directory": "modules/webcraft/essentials",
+      "gradleProject": ":webcraft-essentials",
+      "tasks": [
+        "test",
+        "build",
+        "releaseArtifact"
+      ],
+      "archive": "webcraft-essentials",
+      "modId": "webcraft_essentials",
+      "tagPrefix": "webcraft-essentials/v",
+      "historyPaths": [
+        "modules/webcraft/essentials/**",
+        "modules/webcraft/equipment/**",
+        "modules/webcraft/catalog/**",
+        "modules/webcraft/designs/**",
+        "modules/webcraft/quests/**",
+        "modules/webcraft/core/src/main/java/com/universium/webcraft/api/**",
+        "modules/webcraft/core/gradle.properties",
+        "build.gradle",
+        "settings.gradle",
+        "gradle/**"
+      ],
+      "minecraftRange": "[1.21.1,1.21.2)",
+      "gameVersions": [
+        "1.21.1",
+        "NeoForge",
+        "Client",
+        "Server"
+      ],
+      "requiredEntries": [
+        "com/universium/webcraft/essentials/WebCraftEssentialsMod.class"
+      ],
+      "excludedEntries": [
+        "META-INF/jarjar/lwjgl-cuda-",
+        "com/universium/webcraft/exporter/"
+      ],
+      "curseforge": {
+        "projectId": null,
+        "slug": null
+      },
+      "dependencies": [
+        {
+          "mod": "webcraft",
+          "type": "requiredDependency",
+          "rangeProperty": "webcraftApiRange"
+        }
+      ]
+    },
+    "webcraft-exporter": {
+      "name": "WebCraft Exporter",
+      "directory": "modules/webcraft/exporter",
+      "gradleProject": ":webcraft-exporter",
+      "tasks": [
+        "test",
+        "build",
+        "releaseArtifact"
+      ],
+      "archive": "webcraft-exporter",
+      "modId": "webcraft_exporter",
+      "tagPrefix": "webcraft-exporter/v",
+      "historyPaths": [
+        "modules/webcraft/exporter/**",
+        "modules/webcraft/essentials/src/main/java/com/universium/webcraft/essentials/archive/CatalogJsonBundles.java",
+        "modules/webcraft/essentials/src/main/java/com/universium/webcraft/essentials/archive/PreviewAtlasFormat.java",
+        "modules/webcraft/core/src/main/java/com/universium/webcraft/archive/**",
+        "modules/webcraft/core/gradle.properties",
+        "build.gradle",
+        "settings.gradle",
+        "gradle/**"
+      ],
+      "minecraftRange": "[1.21.1,1.21.2)",
+      "gameVersions": [
+        "1.21.1",
+        "NeoForge",
+        "Client"
+      ],
+      "requiredEntries": [
+        "com/universium/webcraft/exporter/WebCraftExporterMod.class",
+        "META-INF/jarjar/lwjgl-cuda-3.3.3.jar"
+      ],
+      "excludedEntries": [
+        "com/universium/webcraft/core/",
+        "com/universium/webcraft/essentials/"
+      ],
+      "curseforge": {
+        "projectId": null,
+        "slug": null
+      },
+      "dependencies": []
+    }
+  }
+}

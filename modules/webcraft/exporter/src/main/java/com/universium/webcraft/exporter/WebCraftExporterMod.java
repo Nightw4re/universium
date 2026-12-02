@@ -1,6 +1,5 @@
 package com.universium.webcraft.exporter;
 
-import com.universium.webcraft.core.WebCraftCoreMod;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -13,7 +12,7 @@ import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
-@Mod(value = WebCraftCoreMod.MOD_ID, dist = Dist.CLIENT)
+@Mod(value = "webcraft_exporter", dist = Dist.CLIENT)
 public final class WebCraftExporterMod {
     private final ExportSettings settings = new ExportSettings();
     private boolean openRequested;

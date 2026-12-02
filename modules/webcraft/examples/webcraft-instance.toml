@@ -7,13 +7,13 @@ singleplayerAllowNetwork = false
 serverName = ""
 joinAddress = ""
 
-# The player authorized by WEBCRAFT_VIEWER_TOKEN. Keep token secrets in the environment.
+# The player authorized by WEBCRAFT_TOKEN. Keep token secrets in the environment.
 viewerUuid = ""
 # List exact origins, e.g. ["https://webcraft.example.org"].
 websocketOrigins = []
 accountLinksAllowRemote = false
 
-# INTERNAL requires WEBCRAFT_FEED_TOKEN and uses an /api/v1/internal/ path.
+# INTERNAL requires WEBCRAFT_TOKEN and uses an /api/v1/internal/ path.
 serverInfoExposure = "PUBLIC"
 serverStatusExposure = "INTERNAL"
 serverInfoLoopbackOnly = false

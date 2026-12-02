@@ -2,8 +2,8 @@ package com.universium.webcraft.exporter;
 
 import com.google.common.hash.Hashing;
 import com.google.gson.JsonParser;
-import com.universium.webcraft.api.WebCraftPreviewPack;
-import com.universium.webcraft.archive.PreviewAtlasFormat;
+import com.universium.webcraft.essentials.archive.WebCraftPreviewPack;
+import com.universium.webcraft.essentials.archive.PreviewAtlasFormat;
 import net.minecraft.world.item.ItemStack;
 import org.glavo.webp.WebPImage;
 import org.junit.jupiter.api.Test;

@@ -1,0 +1,17 @@
+{
+  "webcraft": {
+    "projectId": null,
+    "slug": null,
+    "gameVersionIds": {}
+  },
+  "webcraft-essentials": {
+    "projectId": null,
+    "slug": null,
+    "gameVersionIds": {}
+  },
+  "webcraft-exporter": {
+    "projectId": null,
+    "slug": null,
+    "gameVersionIds": {}
+  }
+}

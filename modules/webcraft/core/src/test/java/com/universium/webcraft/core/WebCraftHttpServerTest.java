@@ -2,7 +2,6 @@ package com.universium.webcraft.core;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.universium.webcraft.api.WebCraftPreviewPack.Icon;
 import com.universium.webcraft.api.WebCraftReadRoute;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
@@ -19,7 +18,6 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -95,7 +93,7 @@ final class WebCraftHttpServerTest {
             assertEquals("viewer_access_disabled", parse(rejected).get("error").getAsString());
             assertEquals(0, parse(send(client, disabled, DISCOVERY, "GET")).getAsJsonArray("modules").size());
             assertEquals(404, send(client, disabled, LOADOUT, "GET", TOKEN).statusCode());
-            assertEquals(404, send(client, disabled, ServerInfoRoute.PATH, "GET").statusCode());
+            assertEquals(404, send(client, disabled, ServerInfoFixture.PATH, "GET").statusCode());
             assertEquals(404, send(client, disabled, ApiDocumentation.SPEC_PATH, "GET").statusCode());
         }
     }
@@ -125,15 +123,15 @@ final class WebCraftHttpServerTest {
 
     @Test
     void servesOnlyPublishedServerInfoAndUpdatesPlayerCountWithoutAViewer() throws Exception {
-        var info = new ServerInfoRoute(" Copycraft ", "");
-        info.initializeModpack(Optional.of(new ModpackMetadata.Identity("All the Mods 10", "8.1")), false, true);
+        var info = new ServerInfoFixture(" Copycraft ", "");
+        info.modpackVersion("8.1");
         info.publish(JsonParser.parseString("""
                 {"playersOnline":0,"maxPlayers":20,"motd":"Welcome","uptimeSeconds":7,
                  "worldAgeDays":2,"worldAgeMinutes":2885,"worldTimeTicks":18000}
                 """).getAsJsonObject(), null, null);
         try (var server = listener(Map.of(), null, info, false);
              var client = HttpClient.newHttpClient()) {
-            var response = send(client, server, ServerInfoRoute.PATH, "GET");
+            var response = send(client, server, ServerInfoFixture.PATH, "GET");
             assertEquals(200, response.statusCode());
             assertEquals("no-store", response.headers().firstValue("Cache-Control").orElseThrow());
             assertEquals(JsonParser.parseString("""
@@ -147,8 +145,8 @@ final class WebCraftHttpServerTest {
             assertEquals(JsonParser.parseString("""
                     {"serverName":"Copycraft","modpack":{"version":"8.1"},"playersOnline":3,"maxPlayers":20,
                      "serverIcon":"data:image/png;base64,iVBORw0K","totalUptimeSeconds":67}
-                    """), parse(send(client, server, ServerInfoRoute.PATH, "GET")));
-            var webpRequest = ServerInfoRoute.PATH + "?iconFormat=webp";
+                    """), parse(send(client, server, ServerInfoFixture.PATH, "GET")));
+            var webpRequest = ServerInfoFixture.PATH + "?iconFormat=webp";
             var fallback = send(client, server, webpRequest, "GET");
             assertEquals(200, fallback.statusCode());
             assertEquals(PNG_ICON, parse(fallback).get("serverIcon").getAsString());
@@ -156,32 +154,33 @@ final class WebCraftHttpServerTest {
             var preferred = send(client, server, webpRequest, "GET");
             assertEquals(200, preferred.statusCode());
             assertEquals(WEBP_ICON, parse(preferred).get("serverIcon").getAsString());
-            assertEquals(PNG_ICON, parse(send(client, server, ServerInfoRoute.PATH, "GET")).get("serverIcon").getAsString());
+            assertEquals(PNG_ICON, parse(send(client, server, ServerInfoFixture.PATH, "GET")).get("serverIcon").getAsString());
             info.publish(fields, null, null);
             assertFalse(parse(send(client, server, webpRequest, "GET")).has("serverIcon"));
-            assertEquals(400, send(client, server, ServerInfoRoute.PATH + "?x=1", "GET").statusCode());
-            assertEquals(405, send(client, server, ServerInfoRoute.PATH, "POST").statusCode());
-            assertEquals(404, send(client, server, ServerInfoRoute.PATH + "/", "GET").statusCode());
+            assertEquals(400, send(client, server, ServerInfoFixture.PATH + "?x=1", "GET").statusCode());
+            assertEquals(405, send(client, server, ServerInfoFixture.PATH, "POST").statusCode());
+            assertEquals(404, send(client, server, ServerInfoFixture.PATH + "/", "GET").statusCode());
         }
     }
 
     @Test
     void omitsUnavailableMetadataAndShowsOnlyEnabledRoutesInSwagger() throws Exception {
-        var info = new ServerInfoRoute("", "play.example.com:25565");
-        info.initializeModpack(Optional.empty(), true, true);
+        var info = new ServerInfoFixture("", "play.example.com:25565");
         try (var server = listener(Map.of(MODULE, Map.of("loadout", (game, viewer) -> null)), null, info, true);
              var noInfo = listener(Map.of(), null, null, true);
              var client = HttpClient.newHttpClient()) {
             assertEquals(JsonParser.parseString("""
                     {"joinAddress":"play.example.com:25565"}
-                    """), parse(send(client, server, ServerInfoRoute.PATH, "GET")));
+                    """), parse(send(client, server, ServerInfoFixture.PATH, "GET")));
 
-            var paths = parse(send(client, server, ApiDocumentation.SPEC_PATH, "GET")).getAsJsonObject("paths");
-            assertTrue(paths.has(ServerInfoRoute.PATH));
-            assertTrue(paths.getAsJsonObject(LOADOUT).getAsJsonObject("get").has("security"));
+            var specification = parse(send(client, server, ApiDocumentation.SPEC_PATH, "GET"));
+            var paths = specification.getAsJsonObject("paths");
+            assertTrue(paths.has(ServerInfoFixture.PATH));
+            assertTrue(paths.getAsJsonObject(LOADOUT).has("get"));
+            assertTrue(specification.getAsJsonArray("security").get(0).getAsJsonObject().has("webcraftToken"));
             assertFalse(parse(send(client, noInfo, ApiDocumentation.SPEC_PATH, "GET"))
-                    .getAsJsonObject("paths").has(ServerInfoRoute.PATH));
-            assertEquals(404, send(client, noInfo, ServerInfoRoute.PATH, "GET").statusCode());
+                    .getAsJsonObject("paths").has(ServerInfoFixture.PATH));
+            assertEquals(404, send(client, noInfo, ServerInfoFixture.PATH, "GET").statusCode());
             var html = send(client, server, ApiDocumentation.UI_PATH, "GET");
             assertEquals(200, html.statusCode());
             assertTrue(html.body().contains("swagger-ui-bundle.js"));
@@ -194,8 +193,8 @@ final class WebCraftHttpServerTest {
 
     @Test
     void pollsPublicStatusWhileGameplayRoutesAreUnavailableDuringStartupAndShutdown() throws Exception {
-        var status = new ServerStatusRoute();
-        var feed = new WebCraftHttpServer.Feed(ServerStatusRoute.PATH, FeedExposure.PUBLIC, status, false, ApiTransport.INHERIT);
+        var status = new ServerStatusFixture();
+        var feed = new WebCraftHttpServer.Feed(ServerStatusFixture.PATH, FeedExposure.PUBLIC, status, false, ApiTransport.INHERIT);
         try (var server = listener(Map.of(), null, List.of(feed), null, true);
              var client = HttpClient.newHttpClient()) {
             var starting = send(client, server, feed.path(), "GET");
@@ -223,12 +222,12 @@ final class WebCraftHttpServerTest {
     @Test
     void internalFeedsUseTheirOwnTokenAndHaveNoPublicAliasOrSwaggerPath() throws Exception {
         var machineToken = "M".repeat(43);
-        var status = new ServerStatusRoute();
-        var info = new ServerInfoRoute("Copycraft", "");
+        var status = new ServerStatusFixture();
+        var info = new ServerInfoFixture("Copycraft", "");
         info.publish(new JsonObject(), PNG_ICON, WEBP_ICON);
         var feeds = List.of(
-                new WebCraftHttpServer.Feed(ServerStatusRoute.PATH, FeedExposure.INTERNAL, status, false, ApiTransport.INHERIT),
-                new WebCraftHttpServer.Feed(ServerInfoRoute.PATH, FeedExposure.INTERNAL, info, false, ApiTransport.INHERIT));
+                new WebCraftHttpServer.Feed(ServerStatusFixture.PATH, FeedExposure.INTERNAL, status, false, ApiTransport.INHERIT),
+                new WebCraftHttpServer.Feed(ServerInfoFixture.PATH, FeedExposure.INTERNAL, info, false, ApiTransport.INHERIT));
         var viewer = new WebCraftHttpServer.ViewerAccess(VIEWER, TOKEN);
         try (var server = listener(Map.of(), viewer, feeds, new WebCraftHttpServer.BearerToken(machineToken, "TEST"), true);
              var locked = listener(Map.of(), viewer, feeds, null, false);
@@ -258,11 +257,11 @@ final class WebCraftHttpServerTest {
 
     @Test
     void servesOnlineAndRosterSnapshotsOnlyToTheInternalToken() throws Exception {
-        var online = new PlayerListRoute();
-        var roster = new PlayerListRoute();
+        var online = new PlayerSnapshotFixture();
+        var roster = new PlayerSnapshotFixture();
         var feeds = List.of(
-                new WebCraftHttpServer.Feed(PlayerListRoute.ONLINE_PATH, FeedExposure.INTERNAL, online, true, ApiTransport.INHERIT),
-                new WebCraftHttpServer.Feed(PlayerListRoute.ROSTER_PATH, FeedExposure.INTERNAL, roster, true, ApiTransport.INHERIT));
+                new WebCraftHttpServer.Feed("/api/v1/players/online", FeedExposure.INTERNAL, online, true, ApiTransport.INHERIT),
+                new WebCraftHttpServer.Feed("/api/v1/players/all", FeedExposure.INTERNAL, roster, true, ApiTransport.INHERIT));
         try (var disabled = listener(Map.of(), null, List.of(), null, true);
              var locked = listener(Map.of(), null, feeds, null, true);
              var server = listener(Map.of(), null, feeds, new WebCraftHttpServer.BearerToken(TOKEN, "TEST"), true);
@@ -290,8 +289,8 @@ final class WebCraftHttpServerTest {
 
     @Test
     void servesHistoricalPlayersOnlyThroughTheAuthenticatedInternalFeed() throws Exception {
-        var history = new PlayerHistoryRoute();
-        var feed = new WebCraftHttpServer.Feed(PlayerHistoryRoute.PATH, FeedExposure.INTERNAL, history, false, ApiTransport.INHERIT);
+        var history = new PlayerSnapshotFixture();
+        var feed = new WebCraftHttpServer.Feed("/api/v1/players", FeedExposure.INTERNAL, history, false, ApiTransport.INHERIT);
         try (var server = listener(Map.of(), null, List.of(feed), new WebCraftHttpServer.BearerToken(TOKEN, "TEST"), false);
              var client = HttpClient.newHttpClient()) {
             assertEquals(404, send(client, server, "/api/v1/players", "GET", TOKEN).statusCode());
@@ -299,7 +298,7 @@ final class WebCraftHttpServerTest {
             assertEquals(400, send(client, server, feed.path() + "?uuid=x", "GET", TOKEN).statusCode());
             assertEquals(JsonParser.parseString("{\"players\":[]}"), parse(send(client, server, feed.path(), "GET", TOKEN)));
 
-            history.publish(List.of(new PlayerHistoryData.Player(VIEWER, "KnownPlayer", 125)));
+            history.publish(JsonParser.parseString("[{\"uuid\":\"" + VIEWER + "\",\"name\":\"KnownPlayer\",\"lastSeenAt\":125}]").getAsJsonArray());
             var response = send(client, server, feed.path(), "GET", TOKEN);
             assertEquals(200, response.statusCode());
             assertEquals(JsonParser.parseString("""
@@ -314,10 +313,10 @@ final class WebCraftHttpServerTest {
     }
 
     private static WebCraftHttpServer listener(Map<ResourceLocation, Map<String, WebCraftReadRoute>> modules,
-                                               WebCraftHttpServer.ViewerAccess viewer, ServerInfoRoute info,
+                                               WebCraftHttpServer.ViewerAccess viewer, ServerInfoFixture info,
                                                boolean docs) throws IOException {
         var feeds = info == null ? List.<WebCraftHttpServer.Feed>of()
-                : List.of(new WebCraftHttpServer.Feed(ServerInfoRoute.PATH, FeedExposure.PUBLIC, info, false, ApiTransport.INHERIT));
+                : List.of(new WebCraftHttpServer.Feed(ServerInfoFixture.PATH, FeedExposure.PUBLIC, info, false, ApiTransport.INHERIT));
         return listener(modules, viewer, feeds, null, docs);
     }
 
@@ -341,4 +340,5 @@ final class WebCraftHttpServerTest {
     private static JsonObject parse(HttpResponse<String> response) {
         return JsonParser.parseString(response.body()).getAsJsonObject();
     }
+    private record Icon(byte[] bytes, String contentType) implements WebCraftReadRoute.Image {}
 }
