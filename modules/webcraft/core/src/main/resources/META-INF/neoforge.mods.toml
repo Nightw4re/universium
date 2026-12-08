@@ -7,7 +7,10 @@ modId="webcraft_core"
 version="${mod_version}"
 displayName="WebCraft"
 authors="Universium"
-description="Minecraft HTTP and WebSocket integration."
+description="Minecraft HTTP and WebSocket integration with client-side catalog and preview export."
+
+[[mixins]]
+config="webcraft_exporter.mixins.json"
 
 [[dependencies.webcraft_core]]
 modId="minecraft"

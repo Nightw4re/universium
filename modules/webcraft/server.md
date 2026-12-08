@@ -60,7 +60,7 @@ The singleplayer listener defaults to disabled. Once enabled it binds to `127.0.
 ## Upgrade a previous preview installation
 
 1. Stop the server, replace the WebCraft JAR, and replace the old Equipment, Catalog, Designs, and FTB Quests add-on JARs with Essentials. WebCraft retains the `webcraft_core` mod ID. Essentials preserves the existing module namespaces and route paths.
-2. For client exports, install the separate `webcraft-exporter-<version>.jar`. Existing export archives remain readable.
+2. For client exports, install the same WebCraft JAR on the Minecraft client and remove the old standalone Exporter JAR. Existing export archives remain readable.
 3. Generate one new token and configure it as `WEBCRAFT_TOKEN` on the server and in each trusted backend. Remove the old viewer, feed and account-link environment variables. WebCraft ignores those variables and keeps the listener closed until a valid new token is present.
 4. Send the bearer header on every HTTP request and the WebSocket upgrade. Standard browser WebSocket clients need a trusted proxy to attach the authorization header after the proxy authorizes the browser session. Keep the token in the backend.
 

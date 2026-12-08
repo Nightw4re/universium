@@ -1,6 +1,6 @@
 # Local mod releases
 
-The [release registry](../releases/mods.json) lists the Gradle project, production archive, Minecraft and loader support, Git history paths, and CurseForge settings for each distribution. WebCraft, Essentials and Exporter each have their own `gradle.properties`, changelog and tag stream.
+The [release registry](../releases/mods.json) lists the Gradle project, production archive, Minecraft and loader support, Git history paths, and CurseForge settings for each distribution. WebCraft and Essentials each have their own `gradle.properties`, changelog and tag stream. Client exporter changes are included in WebCraft releases.
 
 ## Windows setup
 
@@ -17,10 +17,10 @@ You can also use the official release archive for your Windows architecture and 
 
 ## Configure CurseForge
 
-1. Copy [local.example.json](../releases/local.example.json) to `release.local.json` in the repository root. Set each selected project's verified numeric `projectId` and its CurseForge slug. Check them in the author dashboard. Leaving a project ID unset keeps builds and changelogs available for that mod.
+1. Copy [local.example.json](../releases/local.example.json) to `release.local.json` in the repository root. Remove the former `webcraft-exporter` entry from existing local configurations. Set each selected project's verified numeric `projectId` and its CurseForge slug. Check them in the author dashboard. Leaving a project ID unset keeps builds and changelogs available for that mod.
 2. Create an Author Upload API token in the CurseForge author dashboard. Set `CURSEFORGE_UPLOAD_TOKEN` in the PowerShell process environment, or copy [token.example.properties](../releases/token.example.properties) to `release.local.properties` and fill in the value. The environment value takes precedence, including an explicitly empty value. Use the same token for every project the author account can upload to. Restrict file access to your Windows account and revoke and replace the token if it is exposed. [Author API token setup](https://support.curseforge.com/support/solutions/articles/9000197321-curseforge-upload-api)
-3. The registry lists the exact game-version names to resolve. Publish resolves them through the Author API catalog, including the environment labels. If a name is missing or ambiguous, verify its ID in the catalog and add a name-to-ID mapping under `gameVersionIds`. A complete manually verified map skips the catalog request. The current Minecraft and loader labels are Minecraft 1.21.1 and NeoForge. Exporter is Client only.
-4. Publish WebCraft before Essentials. Essentials requires the verified WebCraft project ID and slug and a compatible WebCraft release tag reachable from the Essentials release commit. Its NeoForge compatibility range is `[1.0.0-beta.1,1.1.0-alpha.0)`. The upper endpoint keeps 1.1 prereleases outside the range under NeoForge's Maven version ordering. FTB Quests remains optional. Exporter can publish independently.
+3. The registry lists the exact game-version names to resolve. Publish resolves them through the Author API catalog, including the environment labels. If a name is missing or ambiguous, verify its ID in the catalog and add a name-to-ID mapping under `gameVersionIds`. A complete manually verified map skips the catalog request. The current Minecraft and loader labels are Minecraft 1.21.1 and NeoForge.
+4. Publish WebCraft before Essentials. Essentials requires the verified WebCraft project ID and slug and a compatible WebCraft release tag reachable from the Essentials release commit. Its NeoForge compatibility range is `[1.0.0-beta.1,1.1.0-alpha.0)`. The upper endpoint keeps 1.1 prereleases outside the range under NeoForge's Maven version ordering. FTB Quests remains optional.
 
 ## Build, review and publish
 
@@ -29,12 +29,11 @@ Run the entry point from the repository root. The following commands show each m
 ```powershell
 .\scripts\release.ps1 -Mod webcraft -Version 1.0.0-beta.1 -ReleaseType beta -DryRun
 .\scripts\release.ps1 -Mod webcraft-essentials -BuildOnly -Offline
-.\scripts\release.ps1 -Mod webcraft-exporter -ChangelogOnly
+.\scripts\release.ps1 -Mod webcraft -ChangelogOnly
 .\scripts\release.ps1 -Mod webcraft
 
 .\scripts\release.ps1 -Mod webcraft -Version 1.0.0-beta.1 -Publish
 .\scripts\release.ps1 -Mod webcraft-essentials -Version 1.0.0-beta.1 -Publish
-.\scripts\release.ps1 -Mod webcraft-exporter -Version 1.0.0-beta.1 -Publish
 ```
 
 - `-DryRun` prints the plan from the exact current commit. It never writes a release, tag or changelog.
@@ -48,9 +47,9 @@ Set the selected mod's `modVersion` before committing a version change. Any expl
 For example, after setting the corresponding module version for each release:
 
 ```powershell
-.\scripts\release.ps1 -Mod webcraft-exporter -Version 1.1.0-alpha.1 -ReleaseType alpha -DryRun
-.\scripts\release.ps1 -Mod webcraft-exporter -Version 1.1.0-beta.1 -ReleaseType beta -DryRun
-.\scripts\release.ps1 -Mod webcraft-exporter -Version 1.1.0 -ReleaseType release -DryRun
+.\scripts\release.ps1 -Mod webcraft -Version 1.1.0-alpha.1 -ReleaseType alpha -DryRun
+.\scripts\release.ps1 -Mod webcraft -Version 1.1.0-beta.1 -ReleaseType beta -DryRun
+.\scripts\release.ps1 -Mod webcraft -Version 1.1.0 -ReleaseType release -DryRun
 ```
 
 For the first release, the first-parent root commit is the exclusive baseline. Subsequent ranges begin after the newest reachable, lower-version tag with the mod's own prefix. Prerelease tags count in that stream. The pipeline needs complete Git history. Notes use commit subjects and highlight conventional breaking changes. Review the release-specific Markdown before publication for internal information. Regeneration preserves existing version sections and manually maintained text.

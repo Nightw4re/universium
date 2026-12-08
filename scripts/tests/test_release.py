@@ -73,7 +73,6 @@ class Fixture(unittest.TestCase):
             releases = history(self.repo, self.projects[name], latest)
             self.assertEqual([previous], [tag.name for tag in releases])
             self.assertEqual(f"{first}..{latest}", revision_range(self.repo, latest, releases[-1]))
-        self.assertEqual([], history(self.repo, self.projects["webcraft-exporter"], latest))
         self.assertEqual(f"{self.base}..{latest}", revision_range(self.repo, latest, None))
         with self.assertRaisesRegex(ReleaseError, "newer"):
             release.ensure_new_tag(self.repo, self.projects["webcraft"], "1.0.0-beta.1")
@@ -85,7 +84,7 @@ class Fixture(unittest.TestCase):
         git(self.repo, "tag", "webcraft/v1.0.0-alpha.1", first)
         git(self.repo, "tag", "webcraft-essentials/v1.0.0-alpha.1", first)
         self.change("modules/webcraft/core/private", "older informal core message")
-        self.change("modules/webcraft/exporter/client", "fix: excluded renderer-only change")
+        self.change("modules/webcraft/exporter/client", "fix: renderer-only change")
         k = "modules/webcraft/core/src/main/java/com/universium/webcraft/api/Channel.java"
         moved = "modules/webcraft/essentials/Channel.java"
         git(self.repo, "mv", k, moved)
@@ -98,10 +97,10 @@ class Fixture(unittest.TestCase):
         self.assertIn("Other changes", results["webcraft"])
         for mod in ("webcraft", "webcraft-essentials"):
             self.assertIn("**Breaking:** move the shared channel", results[mod])
-            self.assertNotIn("excluded renderer-only change", results[mod])
             self.assertNotIn("introduce shared channel", results[mod])
-        self.assertIn("update a shared project setting", results["webcraft-exporter"])
-        self.assertIn("excluded renderer-only change", results["webcraft-exporter"])
+            self.assertIn("update a shared project setting", results[mod])
+        self.assertIn("renderer-only change", results["webcraft"])
+        self.assertNotIn("renderer-only change", results["webcraft-essentials"])
 
     def test_dry_run_changes_no_files_and_needs_no_transport_or_token(self):
         self.change("build.gradle", "build: shared task")
@@ -120,11 +119,11 @@ class Fixture(unittest.TestCase):
         self.assertEqual("", git(self.repo, "tag"))
 
     def test_selects_each_modules_authoritative_version(self):
-        project = self.projects["webcraft-exporter"]
+        project = self.projects["webcraft-essentials"]
         path = self.repo / project["directory"] / "gradle.properties"
         path.write_text(path.read_text().replace("modVersion=1.0.0-beta.1", "modVersion=1.3.0-rc.2"))
-        self.commit("build: independent exporter version")
-        for name, version in (("webcraft", "1.0.0-beta.1"), ("webcraft-exporter", "1.3.0-rc.2")):
+        self.commit("build: independent Essentials version")
+        for name, version in (("webcraft", "1.0.0-beta.1"), ("webcraft-essentials", "1.3.0-rc.2")):
             plan = release.plan_for(self.repo, self.arguments("--mod", name, "--dry-run"), self.projects[name])
             self.assertEqual(version, plan["version"])
             self.assertEqual("beta", plan["releaseType"])
@@ -139,7 +138,7 @@ class Fixture(unittest.TestCase):
             with self.assertRaisesRegex(ReleaseError, "already locked"):
                 with release.locked(self.repo, "webcraft", "1.0.0-beta.1"):
                     self.fail("overlapping lock acquired")
-            with release.locked(self.repo, "webcraft-exporter", "1.0.0-beta.1"):
+            with release.locked(self.repo, "webcraft-essentials", "1.0.0-beta.1"):
                 pass
 
     def test_local_token_is_data_and_environment_takes_priority(self):
@@ -171,7 +170,7 @@ class Fixture(unittest.TestCase):
         git(self.repo, "tag", "webcraft/v1.0.0-beta.1", head)
         self.assertEqual([{"slug": "fixture-core", "projectID": "123", "type": "requiredDependency"}],
                          release.relations(self.repo, essentials, self.projects, head))
-        self.assertEqual([], release.relations(self.repo, self.projects["webcraft-exporter"], self.projects, head))
+        self.assertEqual([], release.relations(self.repo, target, self.projects, head))
 
     def test_hash_and_internal_mod_metadata_reject_wrong_artifact(self):
         project = self.projects["webcraft"]
@@ -195,7 +194,8 @@ side="BOTH"
         for version in ("1.0.0-beta.2", "1.0.0-beta.1"):
             with zipfile.ZipFile(jar, "w") as archive:
                 archive.writestr("META-INF/neoforge.mods.toml", template.format(version=version))
-                archive.writestr(project["requiredEntries"][0], b"class fixture")
+                for entry in project["requiredEntries"]:
+                    archive.writestr(entry, b"entry fixture")
             if version.endswith(".2"):
                 with self.assertRaisesRegex(ReleaseError, "version disagrees"):
                     verify_artifact(jar, project, "1.0.0-beta.1", self.projects, self.repo)

@@ -34,7 +34,7 @@ subprojects {
 tasks.register("runClient") {
     group = "application"
     description = "Runs the NeoForge client with WebCraft."
-    dependsOn(":webcraft-exporter:runClient")
+    dependsOn(":webcraft-core:runClient")
 }
 
 tasks.register("runServer") {
