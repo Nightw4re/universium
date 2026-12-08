@@ -7,7 +7,7 @@ import com.universium.webcraft.api.WebCraftLiveRoute;
 import com.universium.webcraft.api.WebCraftOperation;
 import com.universium.webcraft.api.WebCraftReadRoute;
 import com.universium.webcraft.api.WebCraftReadRoute.Response;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 
 import java.io.BufferedReader;
@@ -40,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 final class WebCraftSocketTest {
     private static final String DISCOVERY = WebCraftRoutes.MODULES_PATH;
-    private static final ResourceLocation MODULE = ResourceLocation.parse("test:test");
+    private static final Identifier MODULE = Identifier.parse("test:test");
     private static final String ROUTES = DISCOVERY + "/test/test/";
     private static final String VIEWER_TOKEN = "V".repeat(43);
     private static final String FEED_TOKEN = "F".repeat(43);
@@ -53,7 +53,7 @@ final class WebCraftSocketTest {
         var slow = new CompletableFuture<Response>();
         var action = new WebCraftOperation(WebCraftOperation.Kind.ACTION, request ->
                 "slow".equals(request.rawQuery()) ? slow : CompletableFuture.completedFuture(Response.ok(new JsonObject())));
-        var modules = Map.<ResourceLocation, Map<String, WebCraftReadRoute>>of(MODULE, Map.of("record", action));
+        var modules = Map.<Identifier, Map<String, WebCraftReadRoute>>of(MODULE, Map.of("record", action));
         var policy = new ApiTransport.Policy(ApiTransport.BOTH, Map.of());
         try (var server = new WebCraftHttpServer(new InetSocketAddress("127.0.0.1", 0), null, modules,
                     null, List.of(), token, false, policy, List.of(), token,
@@ -400,7 +400,7 @@ final class WebCraftSocketTest {
     }
 
     private static WebCraftHttpServer start(ApiTransport transport, List<String> overrides,
-                                           Map<ResourceLocation, Map<String, WebCraftReadRoute>> modules,
+                                           Map<Identifier, Map<String, WebCraftReadRoute>> modules,
                                            List<WebCraftHttpServer.Feed> feeds) throws Exception {
         return new WebCraftHttpServer(new InetSocketAddress("127.0.0.1", 0), null, modules,
                 new WebCraftHttpServer.ViewerAccess(VIEWER, VIEWER_TOKEN), feeds,

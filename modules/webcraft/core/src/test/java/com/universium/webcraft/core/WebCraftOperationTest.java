@@ -3,7 +3,7 @@ package com.universium.webcraft.core;
 import com.universium.webcraft.api.WebCraftOperation;
 import com.universium.webcraft.api.WebCraftNotifications;
 import com.universium.webcraft.api.WebCraftReadRoute;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 
 import java.net.InetAddress;
@@ -83,8 +83,8 @@ final class WebCraftOperationTest {
     }
 
     private static WebCraftRoutes routes(WebCraftOperation route, Set<String> allowed, int timeout, int limit) {
-        var modules = Map.<ResourceLocation, Map<String, WebCraftReadRoute>>of(
-                ResourceLocation.parse("fixture:operations"), Map.of("record", route));
+        var modules = Map.<Identifier, Map<String, WebCraftReadRoute>>of(
+                Identifier.parse("fixture:operations"), Map.of("record", route));
         return new WebCraftRoutes(null, modules, null, List.of(),
                 new WebCraftHttpServer.BearerToken(TOKEN, "TEST"), new ApiTransport.Policy(ApiTransport.BOTH, Map.of()),
                 allowed, timeout, limit);

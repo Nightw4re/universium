@@ -2,7 +2,7 @@ package com.universium.webcraft.catalog;
 
 import com.universium.webcraft.essentials.archive.WebCraftPreviewPack;
 import com.universium.webcraft.api.WebCraftReadRoute.Response;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -20,8 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class CatalogFeedsTest {
-    private static final ResourceLocation HELMET = ResourceLocation.parse("minecraft:leather_helmet");
-    private static final ResourceLocation STONE = ResourceLocation.parse("minecraft:stone");
+    private static final Identifier HELMET = Identifier.parse("minecraft:leather_helmet");
+    private static final Identifier STONE = Identifier.parse("minecraft:stone");
     private static final String RED = "id=minecraft%3Aleather_helmet&variant=color%2Fred";
     private static final String STACK = """
             {"version":1,"count":1,"components":{"minecraft:dyed_color":{"rgb":1122867}},
@@ -114,7 +114,7 @@ final class CatalogFeedsTest {
                            "reportedResult":{"itemId":"minecraft:leather_helmet","count":1}}
                         ]}
                         """));
-        var pickaxe = ResourceLocation.parse("minecraft:iron_pickaxe");
+        var pickaxe = Identifier.parse("minecraft:iron_pickaxe");
         var ids = Set.of(HELMET, STONE, pickaxe);
         var recipes = new RecipeSnapshot(ids, archive);
         var response = recipes.find("id=" + HELMET);

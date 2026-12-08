@@ -3,7 +3,7 @@ package com.universium.webcraft.core;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.universium.webcraft.api.WebCraftReadRoute;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class WebCraftHttpServerTest {
-    private static final ResourceLocation MODULE = ResourceLocation.parse("webcraft_equipment:equipment");
+    private static final Identifier MODULE = Identifier.parse("webcraft_equipment:equipment");
     private static final String DISCOVERY = "/api/v1/modules";
     private static final String LOADOUT = DISCOVERY + "/webcraft_equipment/equipment/loadout";
     private static final String INVENTORY = DISCOVERY + "/webcraft_equipment/equipment/inventory";
@@ -307,12 +307,12 @@ final class WebCraftHttpServerTest {
         }
     }
 
-    private static WebCraftHttpServer listener(Map<ResourceLocation, Map<String, WebCraftReadRoute>> modules,
+    private static WebCraftHttpServer listener(Map<Identifier, Map<String, WebCraftReadRoute>> modules,
                                                WebCraftHttpServer.ViewerAccess viewer) throws IOException {
         return listener(modules, viewer, null, false);
     }
 
-    private static WebCraftHttpServer listener(Map<ResourceLocation, Map<String, WebCraftReadRoute>> modules,
+    private static WebCraftHttpServer listener(Map<Identifier, Map<String, WebCraftReadRoute>> modules,
                                                WebCraftHttpServer.ViewerAccess viewer, ServerInfoFixture info,
                                                boolean docs) throws IOException {
         var feeds = info == null ? List.<WebCraftHttpServer.Feed>of()
@@ -320,7 +320,7 @@ final class WebCraftHttpServerTest {
         return listener(modules, viewer, feeds, null, docs);
     }
 
-    private static WebCraftHttpServer listener(Map<ResourceLocation, Map<String, WebCraftReadRoute>> modules,
+    private static WebCraftHttpServer listener(Map<Identifier, Map<String, WebCraftReadRoute>> modules,
                                                WebCraftHttpServer.ViewerAccess viewer, List<WebCraftHttpServer.Feed> feeds,
                                                WebCraftHttpServer.BearerToken feedToken, boolean docs) throws IOException {
         return new WebCraftHttpServer(new InetSocketAddress("127.0.0.1", 0), null, modules,

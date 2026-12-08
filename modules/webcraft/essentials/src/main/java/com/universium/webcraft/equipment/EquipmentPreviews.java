@@ -4,7 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import javax.imageio.ImageIO;
 import java.io.ByteArrayInputStream;
@@ -36,7 +36,7 @@ final class EquipmentPreviews {
 
     private final Path clientJar;
     private final EquipmentPreviewPack pack;
-    private final Map<ResourceLocation, JsonObject> previews = new ConcurrentHashMap<>();
+    private final Map<Identifier, JsonObject> previews = new ConcurrentHashMap<>();
 
     EquipmentPreviews(Path clientJar) {
         this.clientJar = clientJar;
@@ -51,11 +51,11 @@ final class EquipmentPreviews {
         previews.clear();
     }
 
-    static boolean usesLeatherLayers(ResourceLocation item) {
+    static boolean usesLeatherLayers(Identifier item) {
         return "minecraft".equals(item.getNamespace()) && LEATHER_ARMOR.contains(item.getPath());
     }
 
-    JsonObject resolve(ResourceLocation item, Integer leatherTint) {
+    JsonObject resolve(Identifier item, Integer leatherTint) {
         if (!"minecraft".equals(item.getNamespace())) {
             return missing("unsupported_item");
         }
@@ -73,7 +73,7 @@ final class EquipmentPreviews {
         return preview;
     }
 
-    private JsonObject load(ResourceLocation item) {
+    private JsonObject load(Identifier item) {
         try (ZipFile assets = new ZipFile(clientJar.toFile())) {
             Map<String, String> textures = new HashMap<>();
             String model = "minecraft:item/" + item.getPath();
@@ -82,7 +82,7 @@ final class EquipmentPreviews {
                 if ("minecraft:builtin/generated".equals(model) && faces == null) {
                     return usesLeatherLayers(item) ? leather(assets, textures) : sprite(assets, textures);
                 }
-                var id = ResourceLocation.tryParse(model);
+                var id = Identifier.tryParse(model);
                 if (id == null || !id.getPath().matches("(item|block)/[a-z0-9_/.-]+")) {
                     return missing("unsupported_model");
                 }
@@ -229,7 +229,7 @@ final class EquipmentPreviews {
                 reference = textures.get(reference.substring(1));
                 continue;
             }
-            ResourceLocation id = ResourceLocation.tryParse(reference);
+            Identifier id = Identifier.tryParse(reference);
             if (id == null) {
                 return null;
             }
@@ -249,7 +249,7 @@ final class EquipmentPreviews {
         return null;
     }
 
-    private static byte[] asset(ZipFile assets, ResourceLocation id, String folder, String extension) throws IOException {
+    private static byte[] asset(ZipFile assets, Identifier id, String folder, String extension) throws IOException {
         if (!"minecraft".equals(id.getNamespace()) || id.getPath().contains("..")) {
             return null;
         }

@@ -3,7 +3,7 @@ package com.universium.webcraft.core;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.universium.webcraft.api.WebCraftReadRoute;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 
 import java.net.InetAddress;
@@ -22,8 +22,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 final class InternalModuleRouteTest {
-    private static final ResourceLocation INTERNAL_MODULE = ResourceLocation.parse("test:internal");
-    private static final ResourceLocation MIXED_MODULE = ResourceLocation.parse("test:mixed");
+    private static final Identifier INTERNAL_MODULE = Identifier.parse("test:internal");
+    private static final Identifier MIXED_MODULE = Identifier.parse("test:mixed");
     private static final String INTERNAL_ROUTE = "/api/v1/internal/modules/test/internal/data";
     private static final String TOKEN = "M".repeat(43);
     private static final ApiTransport.Policy POLICY = new ApiTransport.Policy(ApiTransport.HTTP,
@@ -81,7 +81,7 @@ final class InternalModuleRouteTest {
         assertEquals(1, calls.get());
     }
 
-    private static Map<ResourceLocation, Map<String, WebCraftReadRoute>> modules(AtomicInteger calls) {
+    private static Map<Identifier, Map<String, WebCraftReadRoute>> modules(AtomicInteger calls) {
         WebCraftReadRoute.InternalRoute internal = (server, rawQuery) -> {
             calls.incrementAndGet();
             var response = new JsonObject();
@@ -93,7 +93,7 @@ final class InternalModuleRouteTest {
                 MIXED_MODULE, Map.of("public", publicRoute, "data", internal));
     }
 
-    private static WebCraftHttpServer listener(Map<ResourceLocation, Map<String, WebCraftReadRoute>> modules,
+    private static WebCraftHttpServer listener(Map<Identifier, Map<String, WebCraftReadRoute>> modules,
                                                WebCraftHttpServer.BearerToken token) throws Exception {
         return new WebCraftHttpServer(new InetSocketAddress("127.0.0.1", 0), null, modules,
                 new WebCraftHttpServer.ViewerAccess(new UUID(0, 1), "V".repeat(43)),

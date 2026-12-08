@@ -2,7 +2,7 @@ package com.universium.webcraft.equipment;
 
 import com.universium.webcraft.api.RegisterWebCraftModulesEvent;
 import com.universium.webcraft.api.WebCraftReloadEvent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.config.ModConfig;
@@ -15,7 +15,7 @@ import java.util.Map;
 public final class WebCraftEquipmentMod {
     public static final String MOD_ID = "webcraft_equipment";
 
-    private static final ResourceLocation MODULE_ID = ResourceLocation.fromNamespaceAndPath(MOD_ID, "equipment");
+    private static final Identifier MODULE_ID = Identifier.fromNamespaceAndPath(MOD_ID, "equipment");
     private final EquipmentPreviews previews = new EquipmentPreviews(Path.of("webcraft-assets", "client.jar"));
     private final EquipmentRoute equipment;
 

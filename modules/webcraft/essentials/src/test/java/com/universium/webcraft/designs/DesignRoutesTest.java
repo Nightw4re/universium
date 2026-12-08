@@ -1,7 +1,7 @@
 package com.universium.webcraft.designs;
 
 import com.universium.webcraft.essentials.archive.WebCraftPreviewPack;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -48,7 +48,7 @@ final class DesignRoutesTest {
 
         var routes = new DesignRoutes(new WebCraftPreviewPack(archive));
         assertEquals(404, routes.data(null).status());
-        routes.load(ResourceLocation.parse("webcraft_designs:banners"));
+        routes.load(Identifier.parse("webcraft_designs:banners"));
         assertEquals(banner, routes.data(null).body().getAsJsonObject().get("base").getAsString());
         assertFalse(routes.data(null).body().getAsJsonObject().has("textures"));
         assertArrayEquals(bannerPng, routes.texture("hash=" + banner).image());
@@ -57,14 +57,14 @@ final class DesignRoutesTest {
         assertEquals(400, routes.texture("hash=../catalog.json").status());
         assertEquals(400, routes.data("version=1").status());
 
-        routes.load(ResourceLocation.parse("webcraft_designs:armor"));
+        routes.load(Identifier.parse("webcraft_designs:armor"));
         assertArrayEquals(armorPng, routes.texture("hash=" + armor).image());
         assertEquals(404, routes.texture("hash=" + banner).status());
         assertFalse(routes.data(null).body().getAsJsonObject().has("meshes"));
-        routes.load(ResourceLocation.parse("webcraft_designs:armor_geometry"));
+        routes.load(Identifier.parse("webcraft_designs:armor_geometry"));
         assertEquals(3, routes.data(null).body().getAsJsonObject().getAsJsonObject("meshes").getAsJsonArray("head").size());
         assertEquals(404, routes.texture("hash=" + armor).status());
-        routes.load(ResourceLocation.parse("webcraft_designs:unknown"));
+        routes.load(Identifier.parse("webcraft_designs:unknown"));
         assertEquals(404, routes.data(null).status());
         assertEquals(404, routes.texture("hash=" + armor).status());
     }

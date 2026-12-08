@@ -6,9 +6,11 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NbtUtils;
-import net.minecraft.nbt.Tag;
 import net.minecraft.util.datafix.DataFixTypes;
+import net.minecraft.world.ItemStackWithSlot;
+import net.minecraft.world.entity.EntityEquipment;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 
@@ -51,7 +53,7 @@ record SavedInventory(int selectedSlot, Map<Integer, ItemStack> slots) {
             var tag = NbtIo.readCompressed(file, NbtAccounter.create(MAX_NBT_BYTES));
             var updated = DataFixTypes.PLAYER.updateToCurrentVersion(fixer, tag, NbtUtils.getDataVersion(tag, -1));
             if (!(updated.get("Inventory") instanceof ListTag items)
-                    || (!items.isEmpty() && items.getElementType() != Tag.TAG_COMPOUND)) {
+                    || items.stream().anyMatch(entry -> !(entry instanceof CompoundTag))) {
                 throw new IOException("Invalid Inventory list in " + file.getFileName());
             }
             return updated;
@@ -61,17 +63,21 @@ record SavedInventory(int selectedSlot, Map<Integer, ItemStack> slots) {
     }
 
     static SavedInventory decode(CompoundTag tag, HolderLookup.Provider registries) {
-        int selectedSlot = tag.getInt("SelectedItemSlot");
+        int selectedSlot = tag.getIntOr("SelectedItemSlot", 0);
         var slots = new HashMap<Integer, ItemStack>();
-        var items = tag.getList("Inventory", Tag.TAG_COMPOUND);
-        for (int index = 0; index < items.size(); index++) {
-            var item = items.getCompound(index);
-            if (!item.contains("Slot", Tag.TAG_BYTE)) continue;
-            int slot = Byte.toUnsignedInt(item.getByte("Slot"));
-            if (slot < 36 || (slot >= ARMOR_START && slot < ARMOR_START + 4) || slot == OFFHAND) {
-                slots.put(slot, ItemStack.parse(registries, item).orElse(ItemStack.EMPTY));
-            }
+        var ops = registries.createSerializationContext(NbtOps.INSTANCE);
+        var items = tag.getListOrEmpty("Inventory");
+        for (var entry : items) {
+            ItemStackWithSlot.CODEC.parse(ops, entry).result().filter(item -> item.isValidInContainer(36))
+                    .ifPresent(item -> slots.put(item.slot(), item.stack()));
         }
+        // The player data fixer moves legacy armor and offhand entries here.
+        tag.read("equipment", EntityEquipment.CODEC, ops).ifPresent(equipment -> {
+            slots.put(OFFHAND, equipment.get(EquipmentSlot.OFFHAND));
+            for (var slot : new EquipmentSlot[] {EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD}) {
+                slots.put(ARMOR_START + slot.getIndex(), equipment.get(slot));
+            }
+        });
         return new SavedInventory(selectedSlot >= 0 && selectedSlot < 9 ? selectedSlot : 0, Map.copyOf(slots));
     }
 

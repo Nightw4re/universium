@@ -2,7 +2,7 @@ package com.universium.webcraft.catalog;
 
 import com.google.gson.JsonParser;
 import com.universium.webcraft.essentials.archive.WebCraftPreviewPack;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -34,7 +34,7 @@ final class ItemCatalogBarsTest {
                     """);
         }
 
-        var catalog = new ItemCatalog(Set.of(ResourceLocation.parse("example:tank"), ResourceLocation.parse("example:empty")),
+        var catalog = new ItemCatalog(Set.of(Identifier.parse("example:tank"), Identifier.parse("example:empty")),
                 new WebCraftPreviewPack(archive));
         var items = catalog.items(null).body().getAsJsonObject().getAsJsonArray("items");
         assertFalse(items.get(0).getAsJsonObject().has("bar"));

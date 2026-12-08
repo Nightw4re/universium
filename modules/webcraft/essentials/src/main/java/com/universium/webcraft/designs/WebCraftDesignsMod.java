@@ -4,7 +4,7 @@ import com.universium.webcraft.api.RegisterWebCraftModulesEvent;
 import com.universium.webcraft.essentials.archive.WebCraftPreviewPack;
 import com.universium.webcraft.api.WebCraftReadRoute;
 import com.universium.webcraft.api.WebCraftReloadEvent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
@@ -44,7 +44,7 @@ public final class WebCraftDesignsMod {
         armorGeometry.load(id("armor_geometry"));
     }
 
-    private static ResourceLocation id(String name) {
-        return ResourceLocation.fromNamespaceAndPath(MOD_ID, name);
+    private static Identifier id(String name) {
+        return Identifier.fromNamespaceAndPath(MOD_ID, name);
     }
 }

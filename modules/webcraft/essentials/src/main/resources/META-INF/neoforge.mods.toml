@@ -12,7 +12,7 @@ description="Minecraft server integrations for WebCraft."
 [[dependencies.webcraft_essentials]]
 modId="minecraft"
 type="required"
-versionRange="[1.21.1,1.21.2)"
+versionRange="[26.1.2]"
 ordering="NONE"
 side="BOTH"
 

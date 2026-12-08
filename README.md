@@ -1,6 +1,6 @@
 # Universium
 
-Universium is a Minecraft mod monorepo. [settings.gradle](settings.gradle) lists the active NeoForge projects. The development toolchain uses Java 21 and targets Minecraft 1.21.1.
+Universium is a Minecraft mod monorepo. [settings.gradle](settings.gradle) lists the active NeoForge projects. This server-port branch targets Minecraft 26.1.2 and NeoForge 26.1.2.130 with JDK 25 and Gradle 9.2.1. Use the Gradle wrapper to build and test WebCraft Core and Essentials. The client Exporter is outside this port.
 
 | Task | Start here |
 | --- | --- |

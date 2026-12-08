@@ -86,7 +86,8 @@ final class ServerInfoFeed {
             fieldsJson.addProperty("worldAgeMinutes", minutes);
         }
         if (fields.worldTime()) {
-            fieldsJson.addProperty("worldTimeTicks", Math.floorMod(server.overworld().getDayTime(), TICKS_PER_DAY));
+            fieldsJson.addProperty("worldTimeTicks", Math.floorMod(server.overworld().dimensionType().defaultClock()
+                            .map(server.overworld().clockManager()::getTotalTicks).orElse(0L), TICKS_PER_DAY));
         }
         if (performance != null) {
             var sample = performance.sample(now);

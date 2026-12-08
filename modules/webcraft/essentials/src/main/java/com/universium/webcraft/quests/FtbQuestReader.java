@@ -1,5 +1,7 @@
 package com.universium.webcraft.quests;
 
+import de.marhali.json5.Json5Object;
+import dev.ftb.mods.ftblibrary.json5.Json5Ops;
 import dev.ftb.mods.ftblibrary.icon.IResourceIcon;
 import dev.ftb.mods.ftblibrary.icon.Icon;
 import dev.ftb.mods.ftblibrary.icon.ItemIcon;
@@ -21,8 +23,9 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
@@ -45,13 +48,13 @@ final class FtbQuestReader {
     private static final int MAX_TEXT_CHARS = 1_000_000;
     private static final int MAX_DETAILS = 256;
     private static final int MAX_CATALOG_DETAILS = 50_000;
-    private static final ResourceLocation RANDOM_REWARD_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath("ftblibrary", "textures/icons/dice.png");
+    private static final Identifier RANDOM_REWARD_TEXTURE =
+            Identifier.fromNamespaceAndPath("ftblibrary", "textures/icons/dice.png");
 
     private FtbQuestReader() {}
 
     static QuestDataRoute.Capture capture(MinecraftServer server, UUID player, boolean progressOnly) {
-        var file = ServerQuestFile.getInstance().orElse(null);
+        var file = ServerQuestFile.getInstance();
         if (file == null || file.server != server || file.isLoading()) return QuestDataRoute.Failure.NOT_READY;
 
         TeamData selected = null;
@@ -68,7 +71,7 @@ final class FtbQuestReader {
         }
 
         // A new detached TeamData starts empty. Its visibility caches stay out of the world.
-        var anonymous = new TeamData(ANONYMOUS, file);
+        var anonymous = new TeamData(ANONYMOUS, true);
         var registries = server.registryAccess();
         var items = new QuestItems(registries);
         var chapters = new ArrayList<QuestDataRoute.Chapter>();
@@ -142,23 +145,28 @@ final class FtbQuestReader {
 
     private static QuestDataRoute.Art configuredArt(QuestObjectBase object, HolderLookup.Provider registries, QuestItems items) {
         // The configured icon is a stack. The custom icon item stores the texture reference as a component.
-        var data = new CompoundTag();
-        object.writeData(data, registries);
+        var data = serializedData(object, registries);
         return configuredArt(data, registries, items);
     }
 
+    private static CompoundTag serializedData(QuestObjectBase object, HolderLookup.Provider registries) {
+        var data = new Json5Object();
+        object.writeData(data, registries);
+        return (CompoundTag) Json5Ops.INSTANCE.convertTo(NbtOps.INSTANCE, data);
+    }
+
     private static QuestDataRoute.Art configuredArt(CompoundTag data, HolderLookup.Provider registries, QuestItems items) {
-        var icon = data.getCompound("icon");
-        String itemId = icon.getString("id");
+        var icon = data.getCompoundOrEmpty("icon");
+        String itemId = icon.getStringOr("id", "");
         if (itemId.equals("ftbquests:custom_icon")) {
-            return textureArt(icon.getCompound("components").getString("ftbquests:icon"), items);
+            return textureArt(icon.getCompoundOrEmpty("components").getStringOr("ftbquests:icon", ""), items);
         }
-        return itemArt(items.representative(ItemStack.parseOptional(registries, icon)));
+        return itemArt(items.representative(ItemStack.OPTIONAL_CODEC.parse(registries.createSerializationContext(NbtOps.INSTANCE), icon).result().orElse(ItemStack.EMPTY)));
     }
 
     private static QuestDataRoute.Art textureArt(String value, QuestItems items) {
         if (value.startsWith("item:")) {
-            var id = ResourceLocation.tryParse(value.substring(5));
+            var id = Identifier.tryParse(value.substring(5));
             return id == null ? null : BuiltInRegistries.ITEM.getOptional(id)
                     .map(item -> itemArt(items.representative(item.getDefaultInstance()))).orElse(null);
         }
@@ -188,8 +196,7 @@ final class FtbQuestReader {
 
     private static QuestDataRoute.Detail task(Task task, MinecraftServer server, QuestItems items) {
         var registries = server.registryAccess();
-        var data = new CompoundTag();
-        task.writeData(data, registries);
+        var data = serializedData(task, registries);
         var icon = configuredArt(data, registries, items);
         var type = task.getType().getTypeId();
         if (task instanceof ItemTask item) {
@@ -200,9 +207,10 @@ final class FtbQuestReader {
         }
         if (task instanceof KillTask) {
             var target = killTarget(data, registries);
-            var egg = target == null ? null : SpawnEggItem.byId(target);
+            var egg = target == null ? java.util.Optional.<net.minecraft.core.Holder<net.minecraft.world.item.Item>>empty()
+                    : SpawnEggItem.byId(target);
             String title = !task.getRawTitle().isEmpty() ? QuestText.title(task) : killTitle(data, target, registries);
-            var fallback = itemArt((egg != null ? egg : Items.SPAWNER).getDefaultInstance());
+            var fallback = itemArt(egg.map(holder -> holder.value()).orElse(Items.SPAWNER).getDefaultInstance());
             if (target == EntityType.ENDER_DRAGON) {
                 fallback = withFallback(textureArt("minecraft:textures/entity_icon/enderdragon/dragon.png", items),
                         itemArt(Items.DRAGON_HEAD.getDefaultInstance()));
@@ -213,10 +221,10 @@ final class FtbQuestReader {
                     art, true, null, 0);
         }
         if (task instanceof AdvancementTask && icon == null) {
-            var id = ResourceLocation.tryParse(data.getString("advancement"));
+            var id = Identifier.tryParse(data.getStringOr("advancement", ""));
             var holder = id == null ? null : server.getAdvancements().get(id);
             if (holder != null) icon = holder.value().display()
-                    .map(display -> itemArt(items.representative(display.getIcon()))).orElse(null);
+                    .map(display -> itemArt(items.representative(display.getIcon().create()))).orElse(null);
         }
         String title = !task.getRawTitle().isEmpty() || standardTargetTask(type)
                 ? QuestText.title(task) : typeTitle(type);
@@ -229,31 +237,31 @@ final class FtbQuestReader {
     }
 
     private static EntityType<?> killTarget(CompoundTag data, HolderLookup.Provider registries) {
-        String tag = data.getString("entityTypeTag");
+        String tag = data.getStringOr("entityTypeTag", "");
         if (!tag.isEmpty()) {
-            var tagId = ResourceLocation.tryParse(tag);
+            var tagId = Identifier.tryParse(tag);
             if (tagId == null) return null;
             var members = registries.lookupOrThrow(Registries.ENTITY_TYPE).get(TagKey.create(Registries.ENTITY_TYPE, tagId));
             return members.flatMap(value -> value.stream().limit(MAX_DETAILS).map(holder -> holder.value())
-                    .filter(type -> SpawnEggItem.byId(type) != null).findFirst()).orElse(null);
+                    .filter(type -> SpawnEggItem.byId(type).isPresent()).findFirst()).orElse(null);
         }
-        var id = ResourceLocation.tryParse(data.getString("entity"));
+        var id = Identifier.tryParse(data.getStringOr("entity", ""));
         return id == null ? null : BuiltInRegistries.ENTITY_TYPE.getOptional(id).orElse(null);
     }
 
     private static String killTitle(CompoundTag data, EntityType<?> target, HolderLookup.Provider registries) {
-        String tag = data.getString("entityTypeTag");
+        String tag = data.getStringOr("entityTypeTag", "");
         String targetName;
         if (!tag.isEmpty()) targetName = "#" + tag;
         else if (target != null) targetName = QuestText.plain(target.getDescription(), QuestText.MAX_TITLE_CHARS);
-        else targetName = data.getString("entity");
-        String name = QuestText.plain(data.getString("custom_name"), registries, QuestText.MAX_TITLE_CHARS);
+        else targetName = data.getStringOr("entity", "");
+        String name = QuestText.plain(data.getStringOr("custom_name", ""), registries, QuestText.MAX_TITLE_CHARS);
         String title = !name.isBlank() ? "Kill: " + name + " (" + targetName + ')'
                 : targetName.isEmpty() ? "Kill" : "Kill: " + targetName;
         return QuestText.plain(Component.literal(title), QuestText.MAX_TITLE_CHARS);
     }
 
-    private static boolean standardTargetTask(ResourceLocation type) {
+    private static boolean standardTargetTask(Identifier type) {
         return type.getNamespace().equals("ftbquests") && switch (type.getPath()) {
             case "advancement", "biome", "dimension", "fluid", "structure" -> true;
             default -> false;
@@ -261,11 +269,10 @@ final class FtbQuestReader {
     }
 
     private static QuestDataRoute.Detail reward(Reward reward, HolderLookup.Provider registries, QuestItems items) {
-        var data = new CompoundTag();
-        reward.writeData(data, registries);
+        var data = serializedData(reward, registries);
         var icon = configuredArt(data, registries, items);
         if (reward instanceof ItemReward item) {
-            long countMax = (long) item.getCount() + Math.max(0, data.getInt("random_bonus"));
+            long countMax = (long) item.getCount() + Math.max(0, data.getIntOr("random_bonus", 0));
             var representative = items.representative(item.getItem());
             String hint = representative.isEmpty() ? items.filterHint(item.getItem()).orElse(null) : null;
             return itemDetail(item, representative, hint, reward.getType().getTypeId(),
@@ -285,14 +292,14 @@ final class FtbQuestReader {
                     withFallback(icon, withFallback(tableArt, dice)), true, null, 0);
         }
         if (reward instanceof XPReward || reward instanceof XPLevelsReward) {
-            int count = data.getInt(reward instanceof XPReward ? "xp" : "xp_levels");
+            int count = data.getIntOr(reward instanceof XPReward ? "xp" : "xp_levels", 0);
             var art = withFallback(icon, itemArt(Items.EXPERIENCE_BOTTLE.getDefaultInstance()));
             return new QuestDataRoute.Detail(reward.getCodeString(), title, count, art, true, null, 0);
         }
         return new QuestDataRoute.Detail(reward.getCodeString(), title, 0, icon);
     }
 
-    private static QuestDataRoute.Detail itemDetail(QuestObjectBase object, ItemStack item, String filterHint, ResourceLocation type,
+    private static QuestDataRoute.Detail itemDetail(QuestObjectBase object, ItemStack item, String filterHint, Identifier type,
                                                     long count, long countMax, QuestDataRoute.Art configured) {
         String itemId = item.isEmpty() ? null : QuestItems.id(item);
         String title = !object.getRawTitle().isEmpty() ? QuestText.title(object)
@@ -302,7 +309,7 @@ final class FtbQuestReader {
                 withFallback(configured, itemArt(item)), true, itemId, countMax);
     }
 
-    private static String typeTitle(ResourceLocation type) {
+    private static String typeTitle(Identifier type) {
         String name = type.getPath().replace('_', ' ');
         if (name.equals("xp")) return "XP";
         if (name.equals("xp levels")) return "XP levels";
@@ -311,9 +318,9 @@ final class FtbQuestReader {
 
     private static QuestDataRoute.Art iconArt(Icon icon, QuestItems items) {
         return switch (icon) {
-            case ItemIcon item -> itemArt(items.representative(item.getStack()));
+            case ItemIcon item -> itemArt(items.representative(item.getStack().create()));
             case IResourceIcon resource -> {
-                var location = resource.getResourceLocation();
+                var location = resource.getResourceId();
                 yield location == null ? null : textureArt(location.toString(), items);
             }
             case null, default -> null;

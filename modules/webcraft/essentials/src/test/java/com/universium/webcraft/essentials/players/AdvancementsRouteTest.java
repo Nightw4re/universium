@@ -11,10 +11,11 @@ import net.minecraft.advancements.AdvancementTree;
 import net.minecraft.advancements.AdvancementType;
 import net.minecraft.advancements.DisplayInfo;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.util.datafix.DataFixers;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.Items;
 import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -38,14 +39,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 final class AdvancementsRouteTest {
     private static final UUID PLAYER = new UUID(0, 1);
     private static final UUID OTHER_PLAYER = new UUID(0, 2);
-    private static final ResourceLocation TASK = ResourceLocation.parse("demo:a_task");
-    private static final ResourceLocation GOAL = ResourceLocation.parse("demo:z_goal");
-    private static final ResourceLocation SECRET = ResourceLocation.parse("demo:secret");
+    private static final Identifier TASK = Identifier.parse("demo:a_task");
+    private static final Identifier GOAL = Identifier.parse("demo:z_goal");
+    private static final Identifier SECRET = Identifier.parse("demo:secret");
     private static final String DATE = "2026-01-01 00:00:00 +0000";
 
     @BeforeAll
     static void initializeMinecraft() {
-        if (LoadingModList.get() == null) LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
+        if (LoadingModList.get() == null) LoadingModList.of(List.of(), List.of(), List.of(), List.of(), List.of(), Map.of());
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
     }
@@ -69,9 +70,9 @@ final class AdvancementsRouteTest {
         assertEquals(JsonParser.parseString("""
                 {"total":2,"advancements":[
                   {"id":"demo:a_task","title":"Task","description":"Task description","frame":"task",
-                   "group":"demo:a_task","groupTitle":"Task","x":0,"y":0},
+                   "group":"demo:a_task","groupTitle":"Task","iconItemId":"minecraft:stone","x":0,"y":0},
                   {"id":"demo:z_goal","title":"Goal","description":"Goal description","frame":"goal",
-                   "group":"demo:a_task","groupTitle":"Task","x":2,"y":0.25,"parentId":"demo:a_task"}]}
+                   "group":"demo:a_task","groupTitle":"Task","iconItemId":"minecraft:stone","x":2,"y":0.25,"parentId":"demo:a_task"}]}
                 """), response.body());
         assertEquals(404, route.readPublic("player=Someone").status());
     }
@@ -136,7 +137,7 @@ final class AdvancementsRouteTest {
         assertEquals(JsonParser.parseString("{\"error\":\"advancement_progress_unavailable\"}"), response.body());
     }
 
-    private static AdvancementsRoute selectedPlayer(Path saves, Set<ResourceLocation> live) {
+    private static AdvancementsRoute selectedPlayer(Path saves, Set<Identifier> live) {
         var catalog = catalog();
         var roster = new PlayerRoster(saves, saves.resolve("usercache.json"), List.of(
                 new PlayerHistoryData.Player(PLAYER, "TestPlayer", 1)));
@@ -156,29 +157,29 @@ final class AdvancementsRouteTest {
         tree.addAll(List.of(
                 advancement(GOAL, goalDisplay, otherRequirements, SECRET),
                 advancement(SECRET, display("Secret", AdvancementType.CHALLENGE, true), otherRequirements, TASK),
-                advancement(ResourceLocation.parse("demo:recipes/wood"), taskDisplay, otherRequirements),
-                advancement(ResourceLocation.parse("demo:no_display"), null, otherRequirements),
+                advancement(Identifier.parse("demo:recipes/wood"), taskDisplay, otherRequirements),
+                advancement(Identifier.parse("demo:no_display"), null, otherRequirements),
                 advancement(TASK, taskDisplay, taskRequirements)));
         return AdvancementSnapshots.visibleCatalog(tree.nodes());
     }
 
     private static DisplayInfo display(String title, AdvancementType frame, boolean hidden) {
-        return new DisplayInfo(ItemStack.EMPTY, Component.literal(title), Component.literal(title + " description"),
+        return new DisplayInfo(new ItemStackTemplate(Items.STONE), Component.literal(title), Component.literal(title + " description"),
                 Optional.empty(), frame, true, true, hidden);
     }
 
-    private static AdvancementHolder advancement(ResourceLocation id, DisplayInfo display, AdvancementRequirements requirements) {
+    private static AdvancementHolder advancement(Identifier id, DisplayInfo display, AdvancementRequirements requirements) {
         return advancement(id, display, requirements, null);
     }
 
-    private static AdvancementHolder advancement(ResourceLocation id, DisplayInfo display, AdvancementRequirements requirements,
-                                                 ResourceLocation parent) {
+    private static AdvancementHolder advancement(Identifier id, DisplayInfo display, AdvancementRequirements requirements,
+                                                 Identifier parent) {
         return new AdvancementHolder(id, new Advancement(Optional.ofNullable(parent), Optional.ofNullable(display),
                 AdvancementRewards.EMPTY, Map.of(), requirements, false));
     }
 
     private static int dataVersion() {
-        return SharedConstants.getCurrentVersion().getDataVersion().getVersion();
+        return SharedConstants.getCurrentVersion().dataVersion().version();
     }
 
     private static SavedAdvancements saved(Path saves) {

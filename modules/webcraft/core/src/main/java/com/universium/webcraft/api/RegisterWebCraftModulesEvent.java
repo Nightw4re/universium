@@ -1,6 +1,6 @@
 package com.universium.webcraft.api;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.Event;
 import net.neoforged.fml.event.IModBusEvent;
 
@@ -13,15 +13,15 @@ import java.util.function.BiConsumer;
  * Add-ons subscribe on their mod event bus and register synchronously in the event handler.
  */
 public final class RegisterWebCraftModulesEvent extends Event implements IModBusEvent {
-    private final BiConsumer<ResourceLocation, Map<String, WebCraftReadRoute>> registrar;
+    private final BiConsumer<Identifier, Map<String, WebCraftReadRoute>> registrar;
 
     /** Creates the event with the registration callback supplied by the core. */
-    public RegisterWebCraftModulesEvent(BiConsumer<ResourceLocation, Map<String, WebCraftReadRoute>> registrar) {
+    public RegisterWebCraftModulesEvent(BiConsumer<Identifier, Map<String, WebCraftReadRoute>> registrar) {
         this.registrar = Objects.requireNonNull(registrar, "registrar");
     }
 
     /** Registers a module under the add-on's namespace. */
-    public void register(ResourceLocation moduleId) {
+    public void register(Identifier moduleId) {
         register(moduleId, Map.of());
     }
 
@@ -31,7 +31,7 @@ public final class RegisterWebCraftModulesEvent extends Event implements IModBus
      * An {@link WebCraftReadRoute.InternalRoute} uses the undiscoverable internal module path.
      * A {@link WebCraftOperation} supports asynchronous queries, actions and events.
      */
-    public void register(ResourceLocation moduleId, Map<String, WebCraftReadRoute> routes) {
+    public void register(Identifier moduleId, Map<String, WebCraftReadRoute> routes) {
         registrar.accept(Objects.requireNonNull(moduleId, "moduleId"), Map.copyOf(routes));
     }
 }

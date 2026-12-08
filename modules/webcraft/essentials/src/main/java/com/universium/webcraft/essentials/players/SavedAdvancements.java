@@ -9,7 +9,7 @@ import com.mojang.datafixers.DataFixer;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.advancements.AdvancementProgress;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.datafix.DataFixTypes;
 
 import java.io.ByteArrayInputStream;
@@ -32,16 +32,16 @@ final class SavedAdvancements {
     // The fallback data version matches PlayerAdvancements for files without a DataVersion.
     private static final int LEGACY_DATA_VERSION = 1343;
     private final Path directory;
-    private final Codec<Map<ResourceLocation, AdvancementProgress>> codec;
+    private final Codec<Map<Identifier, AdvancementProgress>> codec;
 
     SavedAdvancements(Path directory, DataFixer fixer) {
         this.directory = directory;
         codec = DataFixTypes.ADVANCEMENTS.wrapCodec(
-                Codec.unboundedMap(ResourceLocation.CODEC, AdvancementProgress.CODEC), fixer, LEGACY_DATA_VERSION);
+                Codec.unboundedMap(Identifier.CODEC, AdvancementProgress.CODEC), fixer, LEGACY_DATA_VERSION);
     }
 
-    Map<ResourceLocation, Long> completed(UUID player, List<AdvancementSnapshots.Entry> catalog) throws IOException {
-        Map<ResourceLocation, AdvancementProgress> progress;
+    Map<Identifier, Long> completed(UUID player, List<AdvancementSnapshots.Entry> catalog) throws IOException {
+        Map<Identifier, AdvancementProgress> progress;
         try {
             progress = read(directory.resolve(player.toString() + ".json"));
         } catch (NoSuchFileException exception) {
@@ -50,7 +50,7 @@ final class SavedAdvancements {
             throw new IOException("Invalid saved advancements", exception);
         }
 
-        var completed = new HashMap<ResourceLocation, Long>();
+        var completed = new HashMap<Identifier, Long>();
         for (var entry : catalog) {
             var saved = progress.get(entry.id());
             if (saved != null) {
@@ -61,7 +61,7 @@ final class SavedAdvancements {
         return completed;
     }
 
-    private Map<ResourceLocation, AdvancementProgress> read(Path file) throws IOException {
+    private Map<Identifier, AdvancementProgress> read(Path file) throws IOException {
         var attributes = Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
         if (!attributes.isRegularFile() || attributes.size() > MAX_SAVE_BYTES) {
             throw new IOException("Invalid advancement save file type or size");

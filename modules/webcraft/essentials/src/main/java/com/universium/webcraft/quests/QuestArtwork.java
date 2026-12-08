@@ -1,6 +1,6 @@
 package com.universium.webcraft.quests;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.fml.ModList;
 
 import java.io.IOException;
@@ -22,7 +22,7 @@ final class QuestArtwork {
     private static final Pattern TEXTURE = Pattern.compile("[a-z0-9_-][a-z0-9_.-]*(/[a-z0-9_-][a-z0-9_.-]*)+");
     private static final Pattern NAMESPACE = Pattern.compile("[a-z0-9_-][a-z0-9_.-]*");
     private final Path assetRoot;
-    private final HashMap<ResourceLocation, Optional<String>> cache = new HashMap<>();
+    private final HashMap<Identifier, Optional<String>> cache = new HashMap<>();
     private int includedChars;
 
     QuestArtwork() {
@@ -33,18 +33,18 @@ final class QuestArtwork {
         this.assetRoot = assetRoot;
     }
 
-    static ResourceLocation texture(String value) {
+    static Identifier texture(String value) {
         if (value.length() > 512 || !value.contains(":")) return null;
         String source = value.split(";", 2)[0].strip();
-        var id = ResourceLocation.tryParse(source);
+        var id = Identifier.tryParse(source);
         if (id == null || !NAMESPACE.matcher(id.getNamespace()).matches() || !TEXTURE.matcher(id.getPath()).matches()) return null;
         String path = id.getPath();
         if (!path.startsWith("textures/")) path = "textures/" + path;
         if (!path.endsWith(".png")) path += ".png";
-        return ResourceLocation.fromNamespaceAndPath(id.getNamespace(), path);
+        return Identifier.fromNamespaceAndPath(id.getNamespace(), path);
     }
 
-    String read(ResourceLocation texture) {
+    String read(Identifier texture) {
         if (includedChars >= MAX_RESPONSE_CHARS || (cache.size() >= MAX_LOOKUPS && !cache.containsKey(texture))) return null;
         String result = cache.computeIfAbsent(texture, id -> Optional.ofNullable(load(id))).orElse(null);
         if (result == null || result.length() > MAX_RESPONSE_CHARS - includedChars) return null;
@@ -52,7 +52,7 @@ final class QuestArtwork {
         return result;
     }
 
-    private String load(ResourceLocation texture) {
+    private String load(Identifier texture) {
         String namespace = texture.getNamespace();
         String path = texture.getPath();
         String override = readBelow(assetRoot, "assets", namespace, path);
@@ -70,7 +70,17 @@ final class QuestArtwork {
 
     private static String readMod(ModList mods, String modId, String namespace, String path) {
         var mod = mods.getModFileById(modId);
-        return mod == null ? null : encode(mod.getFile().findResource("assets", namespace, path));
+        if (mod == null) return null;
+        var resource = mod.getFile().getContents().get("assets/" + namespace + "/" + path);
+        if (resource == null) return null;
+        try {
+            if (resource.attributes().size() > MAX_PNG_BYTES) return null;
+            try (var input = resource.open()) {
+                return encode(input);
+            }
+        } catch (IOException exception) {
+            return null;
+        }
     }
 
     private static String readBelow(Path root, String first, String second, String... rest) {
@@ -90,18 +100,23 @@ final class QuestArtwork {
     private static String encode(Path source) {
         if (!Files.isRegularFile(source)) return null;
         try (var input = Files.newInputStream(source)) {
-            byte[] bytes = input.readNBytes(MAX_PNG_BYTES + 1);
-            if (bytes.length < 33 || bytes.length > MAX_PNG_BYTES || !Arrays.equals(bytes, 0, PNG.length, PNG, 0, PNG.length)) {
-                return null;
-            }
-            var header = ByteBuffer.wrap(bytes, 8, 16);
-            if (header.getInt() != 13 || header.getInt() != 0x49484452) return null;
-            int width = header.getInt();
-            int height = header.getInt();
-            if (width <= 0 || width > 2048 || height <= 0 || height > 2048) return null;
-            return "data:image/png;base64," + Base64.getEncoder().encodeToString(bytes);
+            return encode(input);
         } catch (IOException exception) {
             return null;
         }
     }
+
+    private static String encode(java.io.InputStream input) throws IOException {
+        byte[] bytes = input.readNBytes(MAX_PNG_BYTES + 1);
+        if (bytes.length < 33 || bytes.length > MAX_PNG_BYTES || !Arrays.equals(bytes, 0, PNG.length, PNG, 0, PNG.length)) {
+            return null;
+        }
+        var header = ByteBuffer.wrap(bytes, 8, 16);
+        if (header.getInt() != 13 || header.getInt() != 0x49484452) return null;
+        int width = header.getInt();
+        int height = header.getInt();
+        if (width <= 0 || width > 2048 || height <= 0 || height > 2048) return null;
+        return "data:image/png;base64," + Base64.getEncoder().encodeToString(bytes);
+    }
+
 }

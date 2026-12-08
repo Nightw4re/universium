@@ -6,7 +6,7 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.universium.webcraft.essentials.archive.WebCraftPreviewPack;
 import com.universium.webcraft.api.WebCraftReadRoute.Response;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.DyeColor;
 
 import java.net.URLDecoder;
@@ -29,10 +29,10 @@ final class ItemCatalog {
     private final JsonObject listing;
     private final JsonObject effects;
 
-    ItemCatalog(Set<ResourceLocation> registered, WebCraftPreviewPack previews) {
+    ItemCatalog(Set<Identifier> registered, WebCraftPreviewPack previews) {
         this.previews = previews;
         effects = previews.readEffects();
-        Map<ResourceLocation, ExportedItem> exported = loadExportedItems(registered, previews.readCatalog());
+        Map<Identifier, ExportedItem> exported = loadExportedItems(registered, previews.readCatalog());
         Map<String, Entry> index = new HashMap<>();
         JsonArray items = new JsonArray();
         // Sort by identifier so ordering stays stable across language settings and export runs.
@@ -163,7 +163,7 @@ final class ItemCatalog {
             itemId = variant.itemId();
             if (variant.registryDefault()) exportVariantId = null;
         }
-        ResourceLocation id = ResourceLocation.parse(itemId);
+        Identifier id = Identifier.parse(itemId);
         JsonObject data = tooltip ? previews.readCatalogTooltip(id, exportVariantId)
                 : previews.readCatalogStack(id, exportVariantId);
         if (!(tooltip ? CatalogData.validTooltip(data) : CatalogData.validStack(data))) {
@@ -205,15 +205,15 @@ final class ItemCatalog {
         }
     }
 
-    private static Map<ResourceLocation, ExportedItem> loadExportedItems(Set<ResourceLocation> registered, JsonArray entries) {
-        Map<ResourceLocation, ExportedItem> items = new HashMap<>();
+    private static Map<Identifier, ExportedItem> loadExportedItems(Set<Identifier> registered, JsonArray entries) {
+        Map<Identifier, ExportedItem> items = new HashMap<>();
         for (JsonElement value : entries) {
             if (!value.isJsonObject()) {
                 continue;
             }
             JsonObject entry = value.getAsJsonObject();
             String identity = stringValue(entry, "id");
-            ResourceLocation id = identity == null ? null : ResourceLocation.tryParse(identity);
+            Identifier id = identity == null ? null : Identifier.tryParse(identity);
             if (id == null || !id.toString().equals(identity) || !registered.contains(id)) {
                 continue;
             }
@@ -280,10 +280,10 @@ final class ItemCatalog {
         return result;
     }
 
-    private static void addColorFamilies(Set<ResourceLocation> registered, Map<String, Entry> index) {
+    private static void addColorFamilies(Set<Identifier> registered, Map<String, Entry> index) {
         var colors = DyeColor.values();
-        Map<ResourceLocation, EnumMap<DyeColor, ResourceLocation>> families = new HashMap<>();
-        for (ResourceLocation id : registered) {
+        Map<Identifier, EnumMap<DyeColor, Identifier>> families = new HashMap<>();
+        for (Identifier id : registered) {
             for (DyeColor color : colors) {
                 String prefix = color.getName() + "_";
                 if (id.getPath().startsWith(prefix) && id.getPath().length() > prefix.length()) {
@@ -320,7 +320,7 @@ final class ItemCatalog {
         }
     }
 
-    private static ResourceLocation defaultColorMember(ResourceLocation base, Set<ResourceLocation> registered) {
+    private static Identifier defaultColorMember(Identifier base, Set<Identifier> registered) {
         if (registered.contains(base)) {
             return base;
         }
@@ -334,7 +334,7 @@ final class ItemCatalog {
         return null;
     }
 
-    private static void addColorVariant(Map<String, Entry> index, List<Variant> variants, ResourceLocation id, String value, String label) {
+    private static void addColorVariant(Map<String, Entry> index, List<Variant> variants, Identifier id, String value, String label) {
         var entry = index.get(id.toString());
         if (entry.key() != null || entry.hasPublicData()) {
             var options = new JsonArray();
@@ -368,7 +368,7 @@ final class ItemCatalog {
         return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isString() ? value.getAsString() : null;
     }
 
-    private static String fallbackName(ResourceLocation id) {
+    private static String fallbackName(Identifier id) {
         return Arrays.stream(id.getPath().split("[/_-]+"))
                 .filter(word -> !word.isEmpty()).map(word -> Character.toUpperCase(word.charAt(0)) + word.substring(1))
                 .collect(Collectors.joining(" "));

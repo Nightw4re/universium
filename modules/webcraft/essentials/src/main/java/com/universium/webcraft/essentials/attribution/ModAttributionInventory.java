@@ -67,8 +67,7 @@ final class ModAttributionInventory {
         var forge = AttributionDocuments.ForgeMetadata.EMPTY;
         List<AttributionDocuments.Document> notices = List.of();
         try (var archive = AttributionArchive.open(file)) {
-            var documents = new AttributionDocuments(file.getSecureJar().getRootPath(), Set.copyOf(modIds), budget,
-                    entry -> archive.openEntry(entry, budget));
+            var documents = new AttributionDocuments(archive.root(), Set.copyOf(modIds), budget, archive::openEntry);
             forge = documents.readForgeMetadata();
             notices = documents.readNotices();
             issues.addAll(documents.issues());

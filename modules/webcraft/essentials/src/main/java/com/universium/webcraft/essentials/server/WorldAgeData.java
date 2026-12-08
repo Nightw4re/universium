@@ -23,9 +23,9 @@ final class WorldAgeData {
         var saved = WorldMetricFiles.read(file);
         if (saved.isPresent()) {
             var data = saved.get();
-            var recorded = parse(data.getString("startedAt"))
+            var recorded = parse(data.getStringOr("startedAt", ""))
                     .orElseThrow(() -> new IOException("Missing or invalid world start in " + file));
-            var ignored = parse(data.getString("ignoredInitialOverride")).orElse(null);
+            var ignored = parse(data.getStringOr("ignoredInitialOverride", "")).orElse(null);
             if (verifiedStart != null && !verifiedStart.equals(recorded) && !verifiedStart.equals(ignored)) {
                 data.putString("startedAt", verifiedStart.toString());
                 WorldMetricFiles.write(file, data);
@@ -50,9 +50,9 @@ final class WorldAgeData {
 
     private static boolean hasPriorWorldData(Path world) throws IOException {
         // The pre-start save rotates any previous level.dat into level.dat_old.
-        return Files.isRegularFile(world.resolve(LevelResource.OLD_LEVEL_DATA_FILE.getId()))
+        return Files.isRegularFile(world.resolve(LevelResource.OLD_LEVEL_DATA_FILE.id()))
                 || containsFile(world.resolve("region"), "r.*.*.mca")
-                || containsFile(world.resolve(LevelResource.PLAYER_DATA_DIR.getId()), "*.dat");
+                || containsFile(world.resolve(LevelResource.PLAYER_DATA_DIR.id()), "*.dat");
     }
 
     private static boolean containsFile(Path directory, String glob) throws IOException {

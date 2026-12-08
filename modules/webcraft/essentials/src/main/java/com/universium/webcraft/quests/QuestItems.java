@@ -10,7 +10,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.TagParser;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.ItemStack;
 
@@ -46,13 +46,17 @@ final class QuestItems {
 
     Optional<String> filterHint(ItemStack stack) {
         if (stack.isEmpty() || !isPlaceholder(stack)) return Optional.empty();
-        var saved = (CompoundTag) stack.save(registries);
-        String source = saved.getCompound("components").getString("ftbfiltersystem:filter");
+        var saved = serializedStack(stack);
+        String source = saved.getCompoundOrEmpty("components").getStringOr("ftbfiltersystem:filter", "");
         if (source.length() > 16_384) return Optional.empty();
         var hint = HINT.matcher(source);
         if (!hint.find()) return Optional.empty();
         String label = (hint.group(1).equals("item_tag") ? "#" : "") + hint.group(2);
         return label.length() <= QuestText.MAX_TITLE_CHARS ? Optional.of(label) : Optional.empty();
+    }
+
+    private CompoundTag serializedStack(ItemStack stack) {
+        return (CompoundTag) ItemStack.CODEC.encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), stack).getOrThrow();
     }
 
     private static boolean isPlaceholder(ItemStack stack) {
@@ -66,12 +70,12 @@ final class QuestItems {
         if (stack.isEmpty()) return stack;
         var adapter = ItemMatchingSystem.INSTANCE.getFilterAdapter(stack);
         if (adapter.isEmpty()) return isPlaceholder(stack) ? ItemStack.EMPTY : stack;
-        var key = (CompoundTag) stack.save(registries);
+        var key = serializedStack(stack);
         key.remove("count");
         ItemStack cached = matches.get(key);
         if (cached != null) return cached;
         if (matches.size() >= MAX_FILTERS) return ItemStack.EMPTY;
-        String source = key.getCompound("components").getString("ftbfiltersystem:filter");
+        String source = key.getCompoundOrEmpty("components").getStringOr("ftbfiltersystem:filter", "");
         ItemStack match = source.length() > 16_384 ? ItemStack.EMPTY : resolve(source, adapter.get().getMatcher(stack, registries));
         matches.put(key, match);
         return match;
@@ -82,7 +86,7 @@ final class QuestItems {
         var patches = componentPatches(source);
         int hints = 0;
         while (hint.find() && hints++ < MAX_HINTS) {
-            var id = ResourceLocation.tryParse(hint.group(2));
+            var id = Identifier.tryParse(hint.group(2));
             if (id == null) continue;
             if (hint.group(1).equals("item")) {
                 var item = BuiltInRegistries.ITEM.getOptional(id);
@@ -133,7 +137,7 @@ final class QuestItems {
             var reader = new StringReader(source);
             reader.setCursor(matcher.end());
             try {
-                var tag = new TagParser(reader).readStruct();
+                var tag = TagParser.parseCompoundAsArgument(reader);
                 DataComponentPatch.CODEC.parse(registries.createSerializationContext(NbtOps.INSTANCE), tag)
                         .result().ifPresent(patches::add);
             } catch (CommandSyntaxException ignored) {

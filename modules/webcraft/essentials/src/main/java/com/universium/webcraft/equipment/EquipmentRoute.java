@@ -5,6 +5,7 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
 import com.universium.webcraft.api.WebCraftReadRoute.Response;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -12,22 +13,20 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.StringDecomposer;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.AdventureModePredicate;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.MapItem;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.DyedItemColor;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.component.TooltipProvider;
-import net.minecraft.world.item.armortrim.ArmorTrim;
+import net.minecraft.world.item.equipment.trim.ArmorTrim;
 import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.fml.ModList;
 import org.slf4j.Logger;
@@ -58,7 +57,7 @@ final class EquipmentRoute {
     private static final Set<String> ARMOR_SLOTS = Set.of("head", "chest", "legs", "feet");
     private static final List<DataComponentType<? extends TooltipProvider>> TOOLTIP_COMPONENTS = List.of(
             DataComponents.JUKEBOX_PLAYABLE, DataComponents.TRIM, DataComponents.STORED_ENCHANTMENTS,
-            DataComponents.ENCHANTMENTS, DataComponents.DYED_COLOR, DataComponents.LORE, DataComponents.UNBREAKABLE);
+            DataComponents.ENCHANTMENTS, DataComponents.DYED_COLOR, DataComponents.LORE);
 
     private final EquipmentPreviews previews;
     private final BooleanSupplier allowOffline;
@@ -83,46 +82,44 @@ final class EquipmentRoute {
     private Response readPlayer(MinecraftServer server, UUID viewer, boolean loadout) {
         boolean usePreviewPack = loadout && previews.pack().isInstalled();
         Function<ItemStack, String> preview = stack -> usePreviewPack ? previewKey(stack, server) : null;
-        var itemContext = Item.TooltipContext.of(server.registryAccess());
-        var offlineTooltip = new TooltipContext(itemContext, null);
+        var tooltipContext = Item.TooltipContext.of(server.registryAccess());
         return read(server, () -> {
             var player = server.getPlayerList().getPlayer(viewer);
             if (player == null) return null;
             var inventory = player.getInventory();
-            String name = player.getGameProfile().getName();
-            var tooltipContext = new TooltipContext(itemContext, player);
-            return loadout ? captureLoadout(name, inventory.selected, inventory::getItem, player::getItemBySlot, preview, tooltipContext)
-                    : new Snapshot(name, captureSlots(36, inventory::getItem, stack -> null, tooltipContext), inventory.selected);
+            String name = player.getGameProfile().name();
+            return loadout ? captureLoadout(name, inventory.getSelectedSlot(), inventory::getItem, player::getItemBySlot, preview, tooltipContext)
+                    : new Snapshot(name, captureSlots(36, inventory::getItem, stack -> null, tooltipContext), inventory.getSelectedSlot());
         }, loadout, () -> SavedInventory.read(server.getWorldPath(LevelResource.PLAYER_DATA_DIR), viewer,
                 server.getFixerUpper()), tag -> {
             var inventory = SavedInventory.decode(tag, server.registryAccess());
-            var cache = server.getProfileCache();
+            var cache = server.services().nameToIdCache();
             String name = cache == null ? viewer.toString()
-                    : cache.get(viewer).map(profile -> profile.getName()).orElseGet(viewer::toString);
-            return loadout ? captureLoadout(name, inventory.selectedSlot(), inventory::item, inventory::equipment, preview, offlineTooltip)
-                    : new Snapshot(name, captureSlots(36, inventory::item, stack -> null, offlineTooltip), inventory.selectedSlot());
+                    : cache.get(viewer).map(profile -> profile.name()).orElseGet(viewer::toString);
+            return loadout ? captureLoadout(name, inventory.selectedSlot(), inventory::item, inventory::equipment, preview, tooltipContext)
+                    : new Snapshot(name, captureSlots(36, inventory::item, stack -> null, tooltipContext), inventory.selectedSlot());
         });
     }
 
     static Snapshot captureLoadout(String name, int selectedSlot, IntFunction<ItemStack> inventory,
                                    Function<EquipmentSlot, ItemStack> equipment, Function<ItemStack, String> preview) {
-        return captureLoadout(name, selectedSlot, inventory, equipment, preview, TooltipContext.EMPTY);
+        return captureLoadout(name, selectedSlot, inventory, equipment, preview, Item.TooltipContext.EMPTY);
     }
 
     private static Snapshot captureLoadout(String name, int selectedSlot, IntFunction<ItemStack> inventory,
                                            Function<EquipmentSlot, ItemStack> equipment, Function<ItemStack, String> preview,
-                                           TooltipContext context) {
+                                           Item.TooltipContext context) {
         var slots = new ArrayList<>(captureEquipment(equipment, preview, context));
         slots.addAll(captureSlots(9, inventory, preview, context));
         return new Snapshot(name, slots, selectedSlot);
     }
 
     static Snapshot captureInventory(String player, int selectedSlot, IntFunction<ItemStack> inventory) {
-        return new Snapshot(player, captureSlots(36, inventory, item -> null, TooltipContext.EMPTY), selectedSlot);
+        return new Snapshot(player, captureSlots(36, inventory, item -> null, Item.TooltipContext.EMPTY), selectedSlot);
     }
 
     private static List<Slot> captureSlots(int count, IntFunction<ItemStack> inventory,
-                                           Function<ItemStack, String> previewKey, TooltipContext context) {
+                                           Function<ItemStack, String> previewKey, Item.TooltipContext context) {
         return IntStream.range(0, count).mapToObj(index -> {
             ItemStack stack = inventory.apply(index);
             return new Slot(Integer.toString(index), stack.isEmpty() ? null : captureItem(stack, previewKey, context));
@@ -246,11 +243,11 @@ final class EquipmentRoute {
 
     static Snapshot capture(String player, Function<EquipmentSlot, ItemStack> equipment,
                             Function<ItemStack, String> previewKey) {
-        return new Snapshot(player, captureEquipment(equipment, previewKey, TooltipContext.EMPTY), null);
+        return new Snapshot(player, captureEquipment(equipment, previewKey, Item.TooltipContext.EMPTY), null);
     }
 
     private static List<Slot> captureEquipment(Function<EquipmentSlot, ItemStack> equipment,
-                                               Function<ItemStack, String> previewKey, TooltipContext context) {
+                                               Function<ItemStack, String> previewKey, Item.TooltipContext context) {
         return SLOTS.stream().map(slot -> {
             ItemStack stack = equipment.apply(slot);
             CapturedItem item = stack.isEmpty() ? null : captureItem(stack, previewKey, context);
@@ -259,47 +256,43 @@ final class EquipmentRoute {
     }
 
     private static CapturedItem captureItem(ItemStack stack, Function<ItemStack, String> previewKey,
-                                             TooltipContext context) {
-        ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+                                             Item.TooltipContext context) {
+        Identifier id = BuiltInRegistries.ITEM.getKey(stack.getItem());
         Integer leatherTint = EquipmentPreviews.usesLeatherLayers(id)
-                ? DyedItemColor.getOrDefault(stack, DyedItemColor.LEATHER_COLOR) & 0xFFFFFF : null;
+                ? stack.getOrDefault(DataComponents.DYED_COLOR, new DyedItemColor(DyedItemColor.LEATHER_COLOR)).rgb() & 0xFFFFFF : null;
         var trim = stack.get(DataComponents.TRIM);
         boolean unsupported = stack.has(DataComponents.CUSTOM_MODEL_DATA) || trim != null
-                || (stack.is(ItemTags.DYEABLE) && leatherTint == null);
+                || (stack.has(DataComponents.DYED_COLOR) && leatherTint == null);
         String modName = id.getNamespace().equals("minecraft") ? "Minecraft"
                 : ModList.get().getModContainerById(id.getNamespace()).map(mod -> mod.getModInfo().getDisplayName()).orElse(null);
         return new CapturedItem(id, stack.getHoverName().getString(), stack.getCount(), unsupported, previewKey.apply(stack),
                 leatherTint, registeredTrim(trim), modName, stackTooltip(stack, context), stackBar(stack));
     }
 
-    private static StackTooltip stackTooltip(ItemStack stack, TooltipContext context) {
-        if (stack.has(DataComponents.HIDE_TOOLTIP)) return StackTooltip.EMPTY;
+    private static StackTooltip stackTooltip(ItemStack stack, Item.TooltipContext context) {
+        var display = stack.getOrDefault(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT);
+        if (display.hideTooltip()) return StackTooltip.EMPTY;
         var lines = new ArrayList<Component>();
-        if (stack.is(Items.FILLED_MAP) && !stack.has(DataComponents.CUSTOM_NAME)) {
-            var id = stack.get(DataComponents.MAP_ID);
-            if (id != null) lines.add(MapItem.getTooltipForId(id));
-        }
-        if (!stack.has(DataComponents.HIDE_ADDITIONAL_TOOLTIP)) {
-            // ItemStack.getTooltipLines posts a client tooltip event even on a dedicated server.
-            appendItemTooltip(stack, context.item(), lines);
-        }
         Consumer<Component> add = lines::add;
-        for (var component : TOOLTIP_COMPONENTS) appendComponentTooltip(stack, context.item(), component, add);
-        var attributes = new ArrayList<Component>();
-        try {
-            stack.copy().addAttributeTooltips(attributes::add, context.player());
-            lines.addAll(attributes);
-        } catch (RuntimeException | LinkageError exception) {
-            // A mod's attribute hook can fail independently of the rest of the tooltip.
+        var mapId = stack.get(DataComponents.MAP_ID);
+        if (mapId != null && stack.is(Items.FILLED_MAP) && !stack.has(DataComponents.CUSTOM_NAME)
+                && display.shows(DataComponents.MAP_ID)) {
+            lines.add(Component.translatable("filled_map.id", mapId.id()).withStyle(ChatFormatting.GRAY));
+        }
+        // ItemStack.getTooltipLines posts a client tooltip event even on a dedicated server.
+        appendItemTooltip(stack, context, display, add);
+        for (var component : TOOLTIP_COMPONENTS) appendComponentTooltip(stack, context, display, component, add);
+        if (stack.has(DataComponents.UNBREAKABLE) && display.shows(DataComponents.UNBREAKABLE)) {
+            lines.add(Component.translatable("item.unbreakable").withStyle(ChatFormatting.BLUE));
         }
         var canBreak = stack.get(DataComponents.CAN_BREAK);
-        if (canBreak != null && canBreak.showInTooltip()) {
+        if (canBreak != null && display.shows(DataComponents.CAN_BREAK)) {
             lines.add(CommonComponents.EMPTY);
             lines.add(AdventureModePredicate.CAN_BREAK_HEADER);
             canBreak.addToTooltip(add);
         }
         var canPlace = stack.get(DataComponents.CAN_PLACE_ON);
-        if (canPlace != null && canPlace.showInTooltip()) {
+        if (canPlace != null && display.shows(DataComponents.CAN_PLACE_ON)) {
             lines.add(CommonComponents.EMPTY);
             lines.add(AdventureModePredicate.CAN_PLACE_HEADER);
             canPlace.addToTooltip(add);
@@ -355,17 +348,19 @@ final class EquipmentRoute {
     }
 
     private static <T extends TooltipProvider> void appendComponentTooltip(ItemStack stack, Item.TooltipContext context,
+                                                                           TooltipDisplay display,
                                                                            DataComponentType<T> type, Consumer<Component> add) {
         try {
-            stack.addToTooltip(type, context, add, TooltipFlag.NORMAL);
+            stack.addToTooltip(type, context, display, add, TooltipFlag.NORMAL);
         } catch (RuntimeException | LinkageError exception) {
             // A missing registry entry can make an individual tooltip component unavailable.
         }
     }
 
-    private static void appendItemTooltip(ItemStack stack, Item.TooltipContext context, List<Component> lines) {
+    private static void appendItemTooltip(ItemStack stack, Item.TooltipContext context, TooltipDisplay display,
+                                          Consumer<Component> add) {
         try {
-            stack.getItem().appendHoverText(stack.copy(), context, lines, TooltipFlag.NORMAL);
+            stack.getItem().appendHoverText(stack.copy(), context, display, add, TooltipFlag.NORMAL);
         } catch (RuntimeException | LinkageError exception) {
             // Keep the stack's standard details when a mod's extra lines need a game client.
         }
@@ -384,19 +379,16 @@ final class EquipmentRoute {
         var material = trim.material().unwrapKey();
         var pattern = trim.pattern().unwrapKey();
         return material.isPresent() && pattern.isPresent()
-                ? new Trim(material.get().location().toString(), pattern.get().location().toString()) : null;
+                ? new Trim(material.get().identifier().toString(), pattern.get().identifier().toString()) : null;
     }
 
     record Snapshot(String player, List<Slot> slots, Integer selectedSlot) {}
-    private record TooltipContext(Item.TooltipContext item, Player player) {
-        private static final TooltipContext EMPTY = new TooltipContext(Item.TooltipContext.EMPTY, null);
-    }
     private record Slot(String name, CapturedItem item) {}
     private record Trim(String material, String pattern) {}
     private record Bar(int width, int color) {}
     private record StackTooltip(List<String> plain, JsonArray styled) {
         private static final StackTooltip EMPTY = new StackTooltip(List.of(), new JsonArray());
     }
-    private record CapturedItem(ResourceLocation id, String name, int count, boolean hasUnsupportedState, String previewKey,
+    private record CapturedItem(Identifier id, String name, int count, boolean hasUnsupportedState, String previewKey,
                                 Integer leatherTint, Trim trim, String modName, StackTooltip tooltip, Bar bar) {}
 }

@@ -1,6 +1,6 @@
 package com.universium.webcraft.essentials.attribution;
 
-import cpw.mods.jarhandling.JarContents;
+import net.neoforged.fml.jarcontents.JarContents;
 import net.neoforged.fml.loading.moddiscovery.readers.JarModsDotTomlModFileReader;
 import net.neoforged.neoforgespi.language.IModInfo;
 import net.neoforged.neoforgespi.locating.IModFile;
@@ -10,9 +10,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -193,26 +191,24 @@ final class ModAttributionInventoryTest {
                         authors = "Unrelated author"
                         """))), ModFileDiscoveryAttributes.DEFAULT);
         try (var ownerJar = close(owner)) {
-            Path embedded = owner.findResource("META-INF/jarjar/child.jar");
-            var uri = URI.create("jij:" + embedded.toUri().getRawSchemeSpecificPart()).normalize();
-            try (var fs = FileSystems.newFileSystem(uri, Map.of("packagePath", embedded))) {
-                var child = read(fs.getPath("/"), ModFileDiscoveryAttributes.DEFAULT.withParent(owner));
-                try (var childJar = close(child)) {
-                    var snapshot = capture(owner, child);
-                    var childMod = snapshot.mods().getFirst();
-                    var parentMod = snapshot.mods().getLast();
-                    assertEquals("bundled_mod", childMod.kind());
-                    assertEquals("Bundled custom terms", childMod.metadata().license().declared());
-                    assertEquals("All Rights Reserved", parentMod.metadata().license().declared());
-                    assertFalse(snapshot.artifacts().getLast().bundled());
-                    var bundled = snapshot.artifacts().getFirst();
-                    assertTrue(bundled.bundled());
-                    assertEquals(parentMod.artifactId(), bundled.parentArtifactId());
-                    assertTrue(bundled.issues().isEmpty(), bundled.issues()::toString);
-                    assertEquals(1, bundled.documents().size());
-                    assertEquals("Bundled notice.", bundled.documents().getFirst().text());
-                    assertTrue(snapshot.artifacts().getLast().documents().isEmpty());
-                }
+            // FML 11 extracts nested JARs to disk before reading their metadata.
+            Path extracted = Files.write(instance.resolve("cached-child.jar"), bundledBytes);
+            var child = read(extracted, ModFileDiscoveryAttributes.DEFAULT.withParent(owner));
+            try (var childJar = close(child)) {
+                var snapshot = capture(owner, child);
+                var childMod = snapshot.mods().getFirst();
+                var parentMod = snapshot.mods().getLast();
+                assertEquals("bundled_mod", childMod.kind());
+                assertEquals("Bundled custom terms", childMod.metadata().license().declared());
+                assertEquals("All Rights Reserved", parentMod.metadata().license().declared());
+                assertFalse(snapshot.artifacts().getLast().bundled());
+                var bundled = snapshot.artifacts().getFirst();
+                assertTrue(bundled.bundled());
+                assertEquals(parentMod.artifactId(), bundled.parentArtifactId());
+                assertTrue(bundled.issues().isEmpty(), bundled.issues()::toString);
+                assertEquals(1, bundled.documents().size());
+                assertEquals("Bundled notice.", bundled.documents().getFirst().text());
+                assertTrue(snapshot.artifacts().getLast().documents().isEmpty());
             }
         }
     }
@@ -242,12 +238,12 @@ final class ModAttributionInventoryTest {
         jar.closeEntry();
     }
 
-    private static IModFile read(Path path, ModFileDiscoveryAttributes attributes) {
-        return JarModsDotTomlModFileReader.createModFile(JarContents.of(path), attributes);
+    private static IModFile read(Path path, ModFileDiscoveryAttributes attributes) throws IOException {
+        return JarModsDotTomlModFileReader.createModFile(JarContents.ofPath(path), attributes);
     }
 
     private static AutoCloseable close(IModFile file) {
-        return file.getSecureJar()::close;
+        return file.getContents()::close;
     }
 
     private static byte[] bytes(String value) {

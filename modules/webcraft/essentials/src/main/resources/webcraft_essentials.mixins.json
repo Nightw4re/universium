@@ -1,6 +1,6 @@
 {
   "required": true,
   "package": "com.universium.webcraft.essentials.players.mixin",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_25",
   "mixins": ["PlayerAdvancementsAccessor"]
 }

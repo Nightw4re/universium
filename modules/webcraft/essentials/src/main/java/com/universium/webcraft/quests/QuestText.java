@@ -1,11 +1,14 @@
 package com.universium.webcraft.quests;
 
 import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
 import dev.ftb.mods.ftblibrary.util.TextComponentParser;
 import dev.ftb.mods.ftbquests.quest.Quest;
 import dev.ftb.mods.ftbquests.quest.QuestObjectBase;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.chat.Style;
 
 import java.util.Optional;
@@ -46,7 +49,8 @@ final class QuestText {
         String text = raw.strip();
         if (text.startsWith("{") || text.startsWith("[")) {
             try {
-                var component = Component.Serializer.fromJson(text, registries);
+                var component = ComponentSerialization.CODEC.parse(registries.createSerializationContext(JsonOps.INSTANCE),
+                        JsonParser.parseString(text)).result().orElse(null);
                 if (component != null) return plain(component, limit);
             } catch (JsonParseException ignored) {
                 // The same delimiters also introduce FTB rich text.

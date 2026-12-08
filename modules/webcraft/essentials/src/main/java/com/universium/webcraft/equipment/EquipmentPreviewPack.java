@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.universium.webcraft.essentials.archive.WebCraftPreviewPack;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.nbt.NbtOps;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -24,7 +25,7 @@ final class EquipmentPreviewPack {
 
     static String key(ItemStack stack, HolderLookup.Provider registries) {
         // Minecraft's SNBT visitor sorts compound keys. The archive format includes the count and component patch.
-        return Hashing.sha256().hashString(stack.save(registries).toString(), StandardCharsets.UTF_8).toString();
+        return Hashing.sha256().hashString(ItemStack.CODEC.encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), stack).getOrThrow().toString(), StandardCharsets.UTF_8).toString();
     }
 
     JsonObject find(String key) {

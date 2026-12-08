@@ -5,7 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.universium.webcraft.essentials.archive.WebCraftPreviewPack;
 import com.universium.webcraft.api.WebCraftReadRoute.Response;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -18,13 +18,13 @@ import java.util.TreeSet;
 final class RecipeSnapshot {
     private static final String SOURCE = "world_recipe_sync";
     private static final int MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
-    private final Set<ResourceLocation> registered;
+    private final Set<Identifier> registered;
     private final WebCraftPreviewPack previews;
     private final Set<String> indexed;
     private final JsonObject coverage;
     private final MachineRecipeSnapshot machines;
 
-    RecipeSnapshot(Set<ResourceLocation> registered, WebCraftPreviewPack previews) {
+    RecipeSnapshot(Set<Identifier> registered, WebCraftPreviewPack previews) {
         this.registered = Set.copyOf(registered);
         this.previews = previews;
         machines = new MachineRecipeSnapshot(previews);
@@ -49,7 +49,7 @@ final class RecipeSnapshot {
         if (query != null && query.startsWith("chemical=")) return machines.forChemical(query, compact);
         var selection = ItemCatalog.selection(query, false);
         if (selection == null) return Response.error(400, "invalid_item_id");
-        ResourceLocation id = ResourceLocation.parse(selection.id());
+        Identifier id = Identifier.parse(selection.id());
         if (!registered.contains(id)) return Response.error(404, "item_not_found");
         if (coverage == null) return Response.error(404, "recipe_export_unavailable");
         var data = new JsonObject();
@@ -107,7 +107,7 @@ final class RecipeSnapshot {
     Response tag(String query) {
         var selection = ItemCatalog.selection(query, false);
         if (selection == null) return Response.error(400, "invalid_tag_id");
-        var data = previews.readRecipeTag(ResourceLocation.parse(selection.id()));
+        var data = previews.readRecipeTag(Identifier.parse(selection.id()));
         return validTag(data, selection.id()) ? Response.ok(data) : Response.error(404, "recipe_tag_unavailable");
     }
 
@@ -127,7 +127,7 @@ final class RecipeSnapshot {
             for (var ref : input.getAsJsonArray("tags")) {
                 var id = ref.getAsString();
                 var members = tags.computeIfAbsent(id, unused -> {
-                    var tag = previews.readRecipeTag(ResourceLocation.parse(id));
+                    var tag = previews.readRecipeTag(Identifier.parse(id));
                     return validTag(tag, id) ? tag.getAsJsonArray("items") : null;
                 });
                 if (members == null) return false;

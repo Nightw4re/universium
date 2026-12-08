@@ -1,7 +1,7 @@
 package com.universium.webcraft.quests;
 
 import com.google.gson.JsonParser;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -97,7 +97,7 @@ final class QuestDataRouteTest {
     void keepsQuestAndTaskArtworkSeparateAndDoesNotTurnMobOrExperienceIconsIntoItems() {
         var egg = new QuestDataRoute.Art("minecraft:creeper_spawn_egg", null);
         var battleIcon = new QuestDataRoute.Art("minecraft:iron_sword", null, egg);
-        var unavailable = new QuestDataRoute.Art(null, ResourceLocation.fromNamespaceAndPath("missing", "textures/no-such-quest-icon.png"), egg);
+        var unavailable = new QuestDataRoute.Art(null, Identifier.fromNamespaceAndPath("missing", "textures/no-such-quest-icon.png"), egg);
         var xp = new QuestDataRoute.Art("minecraft:experience_bottle", null);
         var quest = new QuestDataRoute.Quest(FIRST_QUEST_ID, "Kill: 10x Creeper", "", false, battleIcon, null, null,
                 List.of(new QuestDataRoute.Detail("4", "Kill: Creeper", 10, unavailable, true, null, 0)),

@@ -6,7 +6,7 @@ import com.universium.webcraft.api.WebCraftReadRoute;
 import com.universium.webcraft.api.WebCraftReloadEvent;
 import com.universium.webcraft.api.WebCraftReadRoute.Response;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.EventPriority;
@@ -20,9 +20,9 @@ import java.util.stream.Collectors;
 
 public final class WebCraftCatalogMod {
     public static final String MOD_ID = "webcraft_catalog";
-    private static final ResourceLocation MODULE = ResourceLocation.fromNamespaceAndPath(MOD_ID, "items");
-    private static final ResourceLocation RECIPES = ResourceLocation.fromNamespaceAndPath(MOD_ID, "recipes");
-    private static final ResourceLocation TOOLTIPS = ResourceLocation.fromNamespaceAndPath(MOD_ID, "tooltips");
+    private static final Identifier MODULE = Identifier.fromNamespaceAndPath(MOD_ID, "items");
+    private static final Identifier RECIPES = Identifier.fromNamespaceAndPath(MOD_ID, "recipes");
+    private static final Identifier TOOLTIPS = Identifier.fromNamespaceAndPath(MOD_ID, "tooltips");
     private volatile ItemCatalog catalog;
     private volatile RecipeSnapshot recipeSnapshot;
 

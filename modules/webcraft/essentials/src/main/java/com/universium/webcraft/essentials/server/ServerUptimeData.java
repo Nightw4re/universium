@@ -2,7 +2,6 @@ package com.universium.webcraft.essentials.server;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import org.slf4j.Logger;
 
 import java.io.IOException;
@@ -22,10 +21,10 @@ final class ServerUptimeData {
     static ServerUptimeData open(Path world) throws IOException {
         var file = world.resolve("data").resolve(FILE_NAME);
         var stored = WorldMetricFiles.read(file);
-        if (stored.isPresent() && !stored.get().contains("onlineMillis", Tag.TAG_LONG)) {
+        if (stored.isPresent() && !(stored.get().get("onlineMillis") instanceof net.minecraft.nbt.LongTag)) {
             throw new IOException("Missing or invalid onlineMillis in " + file);
         }
-        return new ServerUptimeData(file, stored.map(data -> data.getLong("onlineMillis")).orElse(0L));
+        return new ServerUptimeData(file, stored.map(data -> data.getLongOr("onlineMillis", 0)).orElse(0L));
     }
 
     private ServerUptimeData(Path file, long previousMillis) {

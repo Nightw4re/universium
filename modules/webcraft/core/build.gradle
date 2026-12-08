@@ -1,5 +1,5 @@
 plugins {
-    id "net.neoforged.moddev" version "1.0.11"
+    id "net.neoforged.moddev" version "2.0.148"
 }
 
 base {
@@ -18,10 +18,8 @@ configurations {
 
 dependencies {
     swaggerUiAssets("org.webjars:swagger-ui:${swaggerUiVersion}")
-    // Minecraft supplies the other Netty modules at this version.
-    def nettyHttp = "io.netty:netty-codec-http:4.1.97.Final"
-    jarJar(implementation(nettyHttp))
-    additionalRuntimeClasspath(nettyHttp) { transitive = false }
+    // Minecraft 26.1.2 provides netty-codec-http itself. Do not bundle a second Netty.
+    // Verify the actual NeoForge runtime dependency graph before release.
 }
 
 testing {

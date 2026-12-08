@@ -7,7 +7,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.universium.webcraft.api.WebCraftReadRoute.Image;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -140,12 +140,12 @@ public final class WebCraftPreviewPack {
     }
 
     /** Reads the serialized components of a public catalog stack. */
-    public JsonObject readCatalogStack(ResourceLocation item, String variant) {
+    public JsonObject readCatalogStack(Identifier item, String variant) {
         return readCatalogAttachment("stacks", item, variant, 256 * 1024);
     }
 
     /** Reads the client-resolved text for a public catalog stack. */
-    public JsonObject readCatalogTooltip(ResourceLocation item, String variant) {
+    public JsonObject readCatalogTooltip(Identifier item, String variant) {
         return readCatalogAttachment("tooltips", item, variant, 128 * 1024);
     }
 
@@ -155,12 +155,12 @@ public final class WebCraftPreviewPack {
     }
 
     /** Reads the recipe snapshot for one result item. */
-    public JsonObject readRecipes(ResourceLocation item) {
+    public JsonObject readRecipes(Identifier item) {
         return readObject("catalog-data/recipes/" + item.getNamespace() + "/" + item.getPath() + ".json", 4 * 1024 * 1024);
     }
 
     /** Reads the resolved members of a named item tag used by exported recipes. */
-    public JsonObject readRecipeTag(ResourceLocation tag) {
+    public JsonObject readRecipeTag(Identifier tag) {
         return readObject("catalog-data/recipe-tags/" + tag.getNamespace() + "/" + tag.getPath() + ".json",
                 4 * 1024 * 1024);
     }
@@ -171,16 +171,16 @@ public final class WebCraftPreviewPack {
     }
 
     /** Reads the machine recipes indexed for an item or fluid output. */
-    public JsonObject readMachineRecipes(ResourceLocation output, boolean fluid) {
+    public JsonObject readMachineRecipes(Identifier output, boolean fluid) {
         return readMachineRecipes(output, fluid ? "fluids" : "items");
     }
 
     /** Reads the machine recipes indexed for a chemical output. */
-    public JsonObject readChemicalRecipes(ResourceLocation output) {
+    public JsonObject readChemicalRecipes(Identifier output) {
         return readMachineRecipes(output, "chemicals");
     }
 
-    private JsonObject readMachineRecipes(ResourceLocation output, String directory) {
+    private JsonObject readMachineRecipes(Identifier output, String directory) {
         return readObject("catalog-data/machine-recipes/" + directory + "/" + output.getNamespace()
                 + "/" + output.getPath() + ".json", 4 * 1024 * 1024);
     }
@@ -200,7 +200,7 @@ public final class WebCraftPreviewPack {
         }
     }
 
-    private JsonObject readCatalogAttachment(String directory, ResourceLocation item, String variant, int limit) {
+    private JsonObject readCatalogAttachment(String directory, Identifier item, String variant, int limit) {
         if (variant != null && !variant.matches("[a-z0-9_.:/-]{1,256}")) {
             return new JsonObject();
         }
@@ -232,7 +232,7 @@ public final class WebCraftPreviewPack {
     }
 
     /** Reads the versioned visual catalog contributed by the given module. */
-    public JsonObject readDesign(ResourceLocation module) {
+    public JsonObject readDesign(Identifier module) {
         if (!module.getPath().matches("[a-z0-9_-]+")) {
             return new JsonObject();
         }

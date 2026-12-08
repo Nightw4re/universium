@@ -15,7 +15,7 @@ config="webcraft_exporter.mixins.json"
 [[dependencies.webcraft_core]]
 modId="minecraft"
 type="required"
-versionRange="[1.21.1,1.21.2)"
+versionRange="[26.1.2]"
 ordering="NONE"
 side="BOTH"
 

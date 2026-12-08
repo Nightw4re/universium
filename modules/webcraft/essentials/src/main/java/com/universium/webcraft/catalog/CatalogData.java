@@ -3,7 +3,7 @@ package com.universium.webcraft.catalog;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.HashSet;
 import java.util.List;
@@ -93,7 +93,7 @@ final class CatalogData {
 
     static boolean isId(String id) {
         if (id == null || id.indexOf(':') < 1 || id.endsWith(":")) return false;
-        ResourceLocation parsed = ResourceLocation.tryParse(id);
+        Identifier parsed = Identifier.tryParse(id);
         return parsed != null && id.equals(parsed.toString());
     }
 

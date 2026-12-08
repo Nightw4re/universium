@@ -26,10 +26,10 @@ final class OnlinePlayersFeed {
             for (var player : server.getPlayerList().getPlayers()) {
                 if (player.allowsListing()) {
                     var profile = player.getGameProfile();
-                    var entry = row(profile.getName(), player.connection.latency(), player.getUUID(),
+                    var entry = row(profile.name(), player.connection.latency(), player.getUUID(),
                             player.getMaxHealth(), player.getStats().getValue(Stats.CUSTOM.get(Stats.PLAY_TIME)));
-                    entry.addProperty("gameMode", player.gameMode.getGameModeForPlayer().getName());
-                    entry.addProperty("operator", server.getPlayerList().isOp(profile));
+                    entry.addProperty("gameMode", player.gameMode().getName());
+                    entry.addProperty("operator", server.getPlayerList().isOp(new net.minecraft.server.players.NameAndId(profile)));
                     players.add(entry);
                 }
             }

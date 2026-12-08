@@ -1,7 +1,7 @@
 package com.universium.webcraft.catalog;
 
 import com.universium.webcraft.essentials.archive.WebCraftPreviewPack;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -142,7 +142,7 @@ final class MachineRecipeSnapshotTest {
             entry(zip, "catalog-data/recipes.json", LEGACY);
             for (var value : entries.entrySet()) entry(zip, value.getKey(), value.getValue());
         }
-        return new RecipeSnapshot(Set.of(ResourceLocation.parse(STONE)), new WebCraftPreviewPack(archive));
+        return new RecipeSnapshot(Set.of(Identifier.parse(STONE)), new WebCraftPreviewPack(archive));
     }
 
     private static void entry(ZipOutputStream zip, String path, String value) throws IOException {

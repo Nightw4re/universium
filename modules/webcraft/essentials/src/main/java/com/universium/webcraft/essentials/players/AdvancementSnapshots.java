@@ -6,7 +6,7 @@ import net.minecraft.advancements.AdvancementProgress;
 import net.minecraft.advancements.AdvancementRequirements;
 import net.minecraft.advancements.AdvancementTree;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayList;
@@ -46,8 +46,8 @@ final class AdvancementSnapshots {
         if (online == null) return new Snapshot(catalog, known, null);
 
         var progress = ((PlayerAdvancementsAccessor) online.getAdvancements()).webcraft$getProgress();
-        var completed = new HashSet<ResourceLocation>();
-        var dates = new HashMap<ResourceLocation, Long>();
+        var completed = new HashSet<Identifier>();
+        var dates = new HashMap<Identifier, Long>();
         for (var entry : catalog) {
             var advancement = progress.get(manager.get(entry.id()));
             if (advancement != null && advancement.isDone()) {
@@ -87,7 +87,7 @@ final class AdvancementSnapshots {
                     display.getType().getSerializedName(), holder.value().requirements(),
                     node.root().holder().id(), node.root().holder().value().display()
                             .map(root -> root.getTitle().getString()).orElse(""),
-                    display.getIcon().isEmpty() ? null : BuiltInRegistries.ITEM.getKey(display.getIcon().getItem()),
+                    display.getIcon().item().unwrapKey().map(key -> key.identifier()).orElse(null),
                     display.getX(), display.getY(), parent == null ? null : parent.holder().id()));
         }
         entries.sort(Comparator.comparing(entry -> entry.id().toString()));
@@ -100,14 +100,14 @@ final class AdvancementSnapshots {
                 && holder.value().display().map(display -> !display.isHidden()).orElse(false);
     }
 
-    record Entry(ResourceLocation id, String title, String description, String frame, AdvancementRequirements requirements,
-                 ResourceLocation group, String groupTitle, ResourceLocation iconItemId, float x, float y,
-                 ResourceLocation parentId) {}
+    record Entry(Identifier id, String title, String description, String frame, AdvancementRequirements requirements,
+                 Identifier group, String groupTitle, Identifier iconItemId, float x, float y,
+                 Identifier parentId) {}
 
     // A null completed set means the player was offline and the worker must read the save.
-    record Snapshot(List<Entry> catalog, PlayerRoster.NamedPlayer player, Set<ResourceLocation> completed,
-                    Map<ResourceLocation, Long> dates) {
-        Snapshot(List<Entry> catalog, PlayerRoster.NamedPlayer player, Set<ResourceLocation> completed) {
+    record Snapshot(List<Entry> catalog, PlayerRoster.NamedPlayer player, Set<Identifier> completed,
+                    Map<Identifier, Long> dates) {
+        Snapshot(List<Entry> catalog, PlayerRoster.NamedPlayer player, Set<Identifier> completed) {
             this(catalog, player, completed, Map.of());
         }
     }

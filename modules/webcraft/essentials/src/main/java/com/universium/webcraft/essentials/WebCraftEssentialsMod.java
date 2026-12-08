@@ -9,7 +9,7 @@ import com.universium.webcraft.essentials.accounts.AccountLinkFeature;
 import com.universium.webcraft.essentials.players.PlayerFeeds;
 import com.universium.webcraft.essentials.server.ServerMetricsFeature;
 import com.universium.webcraft.quests.WebCraftQuestsMod;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
@@ -31,8 +31,8 @@ public final class WebCraftEssentialsMod {
         new PlayerFeeds(NeoForge.EVENT_BUS);
         new AccountLinkFeature(NeoForge.EVENT_BUS);
         new ServerMetricsFeature(modBus, NeoForge.EVENT_BUS, container);
-        if (available("ftbquests", "2101.1.30") && available("ftbteams", "2101.1.10")
-                && available("ftblibrary", "2101.1.35")) {
+        if (available("ftbquests", "26.1.2.10") && available("ftbteams", "26.1.2.5")
+                && available("ftblibrary", "26.1.2.12")) {
             new WebCraftQuestsMod(modBus);
         }
         NeoForge.EVENT_BUS.addListener(this::registerFeeds);

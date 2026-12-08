@@ -3,7 +3,7 @@ package com.universium.webcraft.designs;
 import com.google.gson.JsonObject;
 import com.universium.webcraft.essentials.archive.WebCraftPreviewPack;
 import com.universium.webcraft.api.WebCraftReadRoute.Response;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -16,7 +16,7 @@ final class DesignRoutes {
         this.pack = pack;
     }
 
-    void load(ResourceLocation module) {
+    void load(Identifier module) {
         var data = pack.readDesign(module);
         if (!data.has("version") || !data.get("version").isJsonPrimitive()
                 || !data.getAsJsonPrimitive("version").isNumber() || !"1".equals(data.get("version").getAsString())

@@ -70,7 +70,7 @@ public final class PlayerFeeds {
         online = null;
         if (historyEnabled || needRoster) {
             var storage = server.overworld().getDataStorage();
-            history = storage.computeIfAbsent(PlayerHistoryData.FACTORY, PlayerHistoryData.FILE_NAME);
+            history = PlayerHistoryData.load(storage, server.getWorldPath(LevelResource.ROOT));
             var players = history.players();
             if (historyEnabled) historyRoute.publish(players);
             if (needRoster) {
@@ -92,7 +92,7 @@ public final class PlayerFeeds {
     private void join(PlayerEvent.PlayerLoggedInEvent event) {
         if (history == null || !(event.getEntity() instanceof ServerPlayer player)) return;
         var uuid = player.getUUID();
-        var name = player.getGameProfile().getName();
+        var name = player.getGameProfile().name();
         history.recordJoin(uuid, name, System.currentTimeMillis());
         if (historyEnabled) historyRoute.publish(history.players());
         if (roster != null) {

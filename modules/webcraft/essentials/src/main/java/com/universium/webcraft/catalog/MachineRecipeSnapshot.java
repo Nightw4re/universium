@@ -5,7 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.universium.webcraft.essentials.archive.WebCraftPreviewPack;
 import com.universium.webcraft.api.WebCraftReadRoute.Response;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -48,7 +48,7 @@ final class MachineRecipeSnapshot {
         }
     }
 
-    JsonObject forItem(ResourceLocation id, boolean compact) {
+    JsonObject forItem(Identifier id, boolean compact) {
         return skipped == null ? null : read(id, Output.ITEM, compact);
     }
 
@@ -64,11 +64,11 @@ final class MachineRecipeSnapshot {
         var selection = ItemCatalog.selection("id=" + query.substring(kind.kind.length() + 1), false);
         if (selection == null) return Response.error(400, "invalid_" + kind.kind + "_id");
         if (skipped == null) return Response.error(404, "machine_recipe_export_unavailable");
-        var data = read(ResourceLocation.parse(selection.id()), kind, compact);
+        var data = read(Identifier.parse(selection.id()), kind, compact);
         return data == null ? Response.error(404, "machine_recipes_unavailable") : Response.ok(data);
     }
 
-    private JsonObject read(ResourceLocation id, Output kind, boolean compact) {
+    private JsonObject read(Identifier id, Output kind, boolean compact) {
         String idField = kind.kind + "Id";
         String value = id.toString();
         JsonObject data;

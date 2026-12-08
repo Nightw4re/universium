@@ -3,7 +3,7 @@ package com.universium.webcraft.quests;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.universium.webcraft.api.WebCraftReadRoute;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.List;
@@ -193,8 +193,8 @@ final class QuestDataRoute implements WebCraftReadRoute.InternalRoute {
 
     record Catalog(List<Chapter> chapters) implements Capture {}
 
-    record Art(String itemId, ResourceLocation texture, Art fallback) {
-        Art(String itemId, ResourceLocation texture) {
+    record Art(String itemId, Identifier texture, Art fallback) {
+        Art(String itemId, Identifier texture) {
             this(itemId, texture, null);
         }
     }

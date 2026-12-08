@@ -3,7 +3,7 @@ package com.universium.webcraft.catalog;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.universium.webcraft.essentials.archive.WebCraftPreviewPack;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.DyeColor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -61,8 +61,8 @@ final class ItemCatalogTest {
             write(zip, "animations/" + unlistedKey + ".png", animation);
             write(zip, "effects.json", "{\"glint\":{\"blend\":\"src_color_add\"}}".getBytes(StandardCharsets.UTF_8));
         }
-        var catalog = new ItemCatalog(Set.of(ResourceLocation.parse("sample:machine"), ResourceLocation.parse("minecraft:oak_stairs"),
-                        ResourceLocation.parse("minecraft:debug_stick")),
+        var catalog = new ItemCatalog(Set.of(Identifier.parse("sample:machine"), Identifier.parse("minecraft:oak_stairs"),
+                        Identifier.parse("minecraft:debug_stick")),
                 new WebCraftPreviewPack(archive));
         var items = catalog.items(null).body().getAsJsonObject().getAsJsonArray("items");
         assertEquals(2, items.size());
@@ -113,8 +113,8 @@ final class ItemCatalogTest {
                     """).formatted(key, key).getBytes(StandardCharsets.UTF_8));
             write(zip, "previews/" + key + ".png", png.toByteArray());
         }
-        var catalog = new ItemCatalog(Set.of(ResourceLocation.parse("sample:listed"),
-                ResourceLocation.parse("sample:ingredient"), ResourceLocation.parse("sample:invalid")),
+        var catalog = new ItemCatalog(Set.of(Identifier.parse("sample:listed"),
+                Identifier.parse("sample:ingredient"), Identifier.parse("sample:invalid")),
                 new WebCraftPreviewPack(archive));
         var items = catalog.items(null).body().getAsJsonObject().getAsJsonArray("items");
         assertEquals(1, items.size());
@@ -140,7 +140,7 @@ final class ItemCatalogTest {
                     .getBytes(StandardCharsets.UTF_8));
             write(zip, "animations/" + key + ".webp", webp);
         }
-        var catalog = new ItemCatalog(Set.of(ResourceLocation.parse("minecraft:stone")), new WebCraftPreviewPack(archive));
+        var catalog = new ItemCatalog(Set.of(Identifier.parse("minecraft:stone")), new WebCraftPreviewPack(archive));
         var animated = catalog.icon("id=minecraft:stone&animated=1");
         assertEquals("image/webp", animated.imageContentType());
         assertArrayEquals(webp, animated.image());
@@ -148,7 +148,7 @@ final class ItemCatalogTest {
 
     @Test
     void doesNotExpandToTheRegistryWhenTheArchiveIsMissing(@TempDir Path directory) {
-        var catalog = new ItemCatalog(Set.of(ResourceLocation.parse("minecraft:stone")),
+        var catalog = new ItemCatalog(Set.of(Identifier.parse("minecraft:stone")),
                 new WebCraftPreviewPack(directory.resolve("previews.zip")));
         assertTrue(catalog.items(null).body().getAsJsonObject().getAsJsonArray("items").isEmpty());
         assertEquals(404, catalog.detail("id=minecraft:stone").status());
@@ -163,7 +163,7 @@ final class ItemCatalogTest {
             write(zip, "catalog.json", json.getBytes(StandardCharsets.UTF_8));
         }
 
-        var catalog = new ItemCatalog(Set.of(ResourceLocation.parse("minecraft:stone")), new WebCraftPreviewPack(archive));
+        var catalog = new ItemCatalog(Set.of(Identifier.parse("minecraft:stone")), new WebCraftPreviewPack(archive));
         assertEquals(200, catalog.detail("id=minecraft:stone").status());
     }
 
@@ -175,7 +175,7 @@ final class ItemCatalogTest {
 
     @Test
     void servesACombinedPngForTwoIndependentlySelectedBreederSlots(@TempDir Path directory) throws IOException {
-        var id = ResourceLocation.parse("easy_villagers:breeder");
+        var id = Identifier.parse("easy_villagers:breeder");
         var archive = directory.resolve("previews.zip");
         var base = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
         // The WebP frame has two blue pixels and the same glass pixel as the PNG frames.
@@ -233,13 +233,13 @@ final class ItemCatalogTest {
 
     @Test
     void exposesTheFluixCableAsTheDefaultMemberOfTheAe2ColorFamily(@TempDir Path directory) throws IOException {
-        var registered = new HashSet<ResourceLocation>();
+        var registered = new HashSet<Identifier>();
         String fluix = "ae2:fluix_glass_cable";
         String red = "ae2:red_glass_cable";
         String blue = "ae2:blue_glass_cable";
-        registered.add(ResourceLocation.parse(fluix));
+        registered.add(Identifier.parse(fluix));
         for (var color : DyeColor.values()) {
-            registered.add(ResourceLocation.parse("ae2:" + color.getName() + "_glass_cable"));
+            registered.add(Identifier.parse("ae2:" + color.getName() + "_glass_cable"));
         }
         var archive = directory.resolve("previews.zip");
         var png = new ByteArrayOutputStream();

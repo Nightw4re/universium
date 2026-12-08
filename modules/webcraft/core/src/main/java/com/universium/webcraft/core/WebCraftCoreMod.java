@@ -11,7 +11,7 @@ import com.universium.webcraft.api.WebCraftReloadEvent;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.bus.api.IEventBus;
@@ -47,7 +47,7 @@ public final class WebCraftCoreMod {
     private final ServerSettings settings = new ServerSettings();
     private final InstanceSettings instance = new InstanceSettings();
     private boolean instanceReady;
-    private Map<ResourceLocation, Map<String, WebCraftReadRoute>> registeredModules = Map.of();
+    private Map<Identifier, Map<String, WebCraftReadRoute>> registeredModules = Map.of();
     private WebCraftHttpServer listener;
 
     public WebCraftCoreMod(IEventBus modBus, ModContainer container) {
@@ -66,7 +66,7 @@ public final class WebCraftCoreMod {
     }
 
     private void collectModules() {
-        Map<ResourceLocation, Map<String, WebCraftReadRoute>> registrations = new HashMap<>();
+        Map<Identifier, Map<String, WebCraftReadRoute>> registrations = new HashMap<>();
         ModLoader.postEvent(new RegisterWebCraftModulesEvent((id, routes) -> {
             if (!id.getNamespace().matches("[a-z0-9][a-z0-9_.-]*") || !id.getPath().matches("[a-z0-9_-]+")
                     || routes.keySet().stream().anyMatch(key -> !key.matches("[a-z0-9_-]+"))) {
@@ -110,7 +110,7 @@ public final class WebCraftCoreMod {
 
     private void registerCommands(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("webcraft")
-                .then(Commands.literal("reload").requires(source -> source.hasPermission(4))
+                .then(Commands.literal("reload").requires(Commands.hasPermission(Commands.LEVEL_OWNERS))
                         .executes(context -> reload(context.getSource()))));
     }
 
@@ -161,9 +161,9 @@ public final class WebCraftCoreMod {
     }
 
     private void startListener(MinecraftServer server, boolean starting) {
-        Map<ResourceLocation, Map<String, WebCraftReadRoute>> active = new HashMap<>();
+        Map<Identifier, Map<String, WebCraftReadRoute>> active = new HashMap<>();
         for (String configuredId : settings.enabledModules.get()) {
-            ResourceLocation id = ResourceLocation.tryParse(configuredId);
+            Identifier id = Identifier.tryParse(configuredId);
             if (id == null || !registeredModules.containsKey(id)) {
                 LOGGER.warn("WebCraft module is enabled but not installed: {}", configuredId);
             } else {

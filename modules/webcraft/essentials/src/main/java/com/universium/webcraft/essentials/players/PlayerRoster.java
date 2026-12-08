@@ -7,6 +7,7 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import com.mojang.logging.LogUtils;
+import net.minecraft.world.level.storage.LevelResource;
 import org.slf4j.Logger;
 
 import java.io.IOException;
@@ -29,12 +30,17 @@ final class PlayerRoster {
     PlayerRoster(Path world, Path profileCache, List<PlayerHistoryData.Player> history) {
         var names = cachedNames(profileCache);
         scan(world.resolve("playerdata"), names, ".dat", ".dat_old");
-        var stats = world.resolve("stats");
+        scan(world.resolve(LevelResource.PLAYER_DATA_DIR.id()), names, ".dat", ".dat_old");
+        var legacyStats = world.resolve("stats");
+        scan(legacyStats, names, ".json");
+        var stats = world.resolve(LevelResource.PLAYER_STATS_DIR.id());
         scan(stats, names, ".json");
         scan(world.resolve("advancements"), names, ".json");
+        scan(world.resolve(LevelResource.PLAYER_ADVANCEMENTS_DIR.id()), names, ".json");
         history.forEach(player -> recordJoin(player.uuid(), player.name()));
         players.keySet().forEach(uuid -> {
             var minutes = readPlayTime(stats.resolve(uuid + ".json"));
+            if (minutes == null) minutes = readPlayTime(legacyStats.resolve(uuid + ".json"));
             if (minutes != null) playTimeMinutes.put(uuid, minutes);
         });
     }

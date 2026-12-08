@@ -49,7 +49,6 @@ final class AttributionDocuments {
 
     static final class Budget {
         private long remaining = 4L * 1024 * 1024;
-        private long nestedRemaining = 32L * 1024 * 1024;
 
         private boolean reserve(long size) {
             if (size > remaining) return false;
@@ -57,11 +56,6 @@ final class AttributionDocuments {
             return true;
         }
 
-        boolean reserveNested(long size) {
-            if (size > nestedRemaining) return false;
-            nestedRemaining -= size;
-            return true;
-        }
     }
 
     private record Candidate(Path path, String entry, String kind, String scope, String modId) {}

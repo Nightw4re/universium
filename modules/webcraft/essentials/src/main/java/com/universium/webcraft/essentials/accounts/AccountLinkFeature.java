@@ -52,7 +52,7 @@ public final class AccountLinkFeature {
     }
 
     private int link(ServerPlayer player) {
-        if (accountLinks == null || !player.server.isReady()) {
+        if (accountLinks == null || !player.level().getServer().isReady()) {
             player.sendSystemMessage(Component.literal("WebCraft account linking is unavailable."));
             return 0;
         }
@@ -64,7 +64,7 @@ public final class AccountLinkFeature {
         player.sendSystemMessage(Component.literal("Your WebCraft link code (expires in "
                         + AccountLinks.CODE_LIFETIME.toMinutes() + " minutes): ")
                 .append(Component.literal(code).withStyle(style -> style.withClickEvent(
-                        new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, code))))
+                        new ClickEvent.CopyToClipboard(code))))
                 .append(Component.literal(". Click the code to copy it. Enter it only on your server's account-linking page.")));
         return 1;
     }

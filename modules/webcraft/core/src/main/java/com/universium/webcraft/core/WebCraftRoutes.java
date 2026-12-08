@@ -10,7 +10,7 @@ import com.universium.webcraft.api.WebCraftOperation;
 import com.universium.webcraft.api.WebCraftWritableFeed;
 import com.universium.webcraft.api.WebCraftReadRoute;
 import com.universium.webcraft.api.WebCraftReadRoute.Response;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import org.slf4j.Logger;
 
@@ -75,13 +75,13 @@ final class WebCraftRoutes {
     private final Set<CompletableFuture<Response>> activeOperations = ConcurrentHashMap.newKeySet();
     private volatile boolean closed;
 
-    WebCraftRoutes(MinecraftServer server, Map<ResourceLocation, Map<String, WebCraftReadRoute>> modules,
+    WebCraftRoutes(MinecraftServer server, Map<Identifier, Map<String, WebCraftReadRoute>> modules,
                    WebCraftHttpServer.ViewerAccess access, List<WebCraftHttpServer.Feed> feeds,
                    WebCraftHttpServer.BearerToken feedToken, ApiTransport.Policy policy) {
         this(server, modules, access, feeds, feedToken, policy, Set.of(), 5000, 32);
     }
 
-    WebCraftRoutes(MinecraftServer server, Map<ResourceLocation, Map<String, WebCraftReadRoute>> modules,
+    WebCraftRoutes(MinecraftServer server, Map<Identifier, Map<String, WebCraftReadRoute>> modules,
                    WebCraftHttpServer.ViewerAccess access, List<WebCraftHttpServer.Feed> feeds,
                    WebCraftHttpServer.BearerToken feedToken, ApiTransport.Policy policy,
                    Set<String> allowedWrites, int operationTimeoutMillis, int pendingOperationLimit) {
@@ -95,7 +95,7 @@ final class WebCraftRoutes {
         var discovery = new JsonArray();
         var websocketOnly = new JsonArray();
         modules.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {
-            ResourceLocation id = entry.getKey();
+            Identifier id = entry.getKey();
             var module = new JsonObject();
             module.addProperty("id", id.toString());
             var links = new JsonObject();

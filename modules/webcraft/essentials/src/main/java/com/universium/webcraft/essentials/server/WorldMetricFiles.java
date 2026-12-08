@@ -6,7 +6,6 @@ import net.minecraft.nbt.NbtException;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.ReportedNbtException;
-import net.minecraft.nbt.Tag;
 import net.neoforged.neoforge.common.IOUtilities;
 
 import java.io.IOException;
@@ -25,10 +24,10 @@ final class WorldMetricFiles {
         }
         try (var input = Files.newInputStream(file)) {
             var root = NbtIo.readCompressed(input, NbtAccounter.create(64 * 1024));
-            if (!root.contains("data", Tag.TAG_COMPOUND)) {
+            if (root.getCompound("data").isEmpty()) {
                 throw new IOException("Missing saved data in " + file);
             }
-            return Optional.of(root.getCompound("data"));
+            return root.getCompound("data");
         } catch (NoSuchFileException exception) {
             return Optional.empty();
         } catch (NbtException | ReportedNbtException exception) {

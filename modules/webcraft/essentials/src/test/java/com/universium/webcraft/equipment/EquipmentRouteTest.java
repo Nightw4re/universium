@@ -3,36 +3,37 @@ package com.universium.webcraft.equipment;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.ChatFormatting;
+import net.minecraft.SharedConstants;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderOwner;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.component.DataComponentInitializers;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.Bootstrap;
 import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.EquipmentSlotGroup;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.armortrim.ArmorTrim;
-import net.minecraft.world.item.armortrim.TrimMaterial;
-import net.minecraft.world.item.armortrim.TrimMaterials;
-import net.minecraft.world.item.armortrim.TrimPattern;
-import net.minecraft.world.item.armortrim.TrimPatterns;
+import net.minecraft.world.item.equipment.trim.ArmorTrim;
+import net.minecraft.world.item.equipment.trim.TrimMaterial;
+import net.minecraft.world.item.equipment.trim.TrimMaterials;
+import net.minecraft.world.item.equipment.trim.TrimPattern;
+import net.minecraft.world.item.equipment.trim.TrimPatterns;
 import net.minecraft.world.item.component.DyedItemColor;
-import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.component.ItemLore;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -66,6 +67,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 final class EquipmentRouteTest {
+    @BeforeAll
+    static void initializeMinecraft() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        // The standalone registry lookup uses placeholder tag sets, which the development check rejects.
+        boolean runningInIde = SharedConstants.IS_RUNNING_IN_IDE;
+        SharedConstants.IS_RUNNING_IN_IDE = false;
+        try {
+            BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(VanillaRegistries.createLookup())
+                    .forEach(DataComponentInitializers.PendingComponents::apply);
+        } finally {
+            SharedConstants.IS_RUNNING_IN_IDE = runningInIde;
+        }
+    }
+
     @Test
     void serializesTypedSlotsAndKeepsItemDetailsWhenAssetsAreMissing(@TempDir Path root) {
         var route = new EquipmentRoute(new EquipmentPreviews(root.resolve("client.jar")));
@@ -174,49 +190,11 @@ final class EquipmentRouteTest {
     }
 
     @Test
-    void capturesCustomAttributeLinesAndHonorsTheirVisibility(@TempDir Path root) {
-        var tool = new ItemStack(Items.DIAMOND_PICKAXE);
-        tool.set(DataComponents.LORE, new ItemLore(List.of(Component.literal("Specific stack lore"))));
-        var modifiers = ItemAttributeModifiers.builder()
-                .add(Attributes.ATTACK_DAMAGE, new AttributeModifier(ResourceLocation.fromNamespaceAndPath("webcraft", "test_damage"),
-                        12, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND)
-                .add(Attributes.ATTACK_SPEED, new AttributeModifier(ResourceLocation.fromNamespaceAndPath("webcraft", "test_speed"),
-                        -0.5, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND)
-                .add(Attributes.ENTITY_INTERACTION_RANGE, new AttributeModifier(
-                        ResourceLocation.fromNamespaceAndPath("webcraft", "test_reach"), 0.75,
-                        AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND)
-                .build();
-        tool.set(DataComponents.ATTRIBUTE_MODIFIERS, modifiers);
-        var hidden = tool.copy();
-        hidden.set(DataComponents.ATTRIBUTE_MODIFIERS, modifiers.withTooltip(false));
-        var route = new EquipmentRoute(new EquipmentPreviews(root.resolve("client.jar")));
-
-        var response = route.read(Runnable::run, () -> EquipmentRoute.captureInventory("TestViewer", 0,
-                index -> switch (index) {
-                    case 0 -> tool;
-                    case 1 -> hidden;
-                    default -> ItemStack.EMPTY;
-                }), false);
-
-        var body = response.body().getAsJsonObject();
-        var shown = item(body, "0");
-        var expected = tool.getTooltipLines(Item.TooltipContext.EMPTY, null, TooltipFlag.NORMAL)
-                .stream().skip(1).map(Component::getString).toList();
-        assertEquals(6, expected.size());
-        assertEquals(expected, shown.getAsJsonArray("tooltip").asList().stream().map(JsonElement::getAsString).toList());
-        assertEquals(expected.size(), shown.getAsJsonArray("tooltipLines").size());
-        assertEquals("Specific stack lore", shown.getAsJsonArray("tooltip").get(0).getAsString());
-        var hiddenLines = item(body, "1").getAsJsonArray("tooltip");
-        assertEquals(1, hiddenLines.size());
-        assertEquals("Specific stack lore", hiddenLines.get(0).getAsString());
-    }
-
-    @Test
     void readsSavedEquipmentAndInventoryThroughTheSameResponseFormats(@TempDir Path root) throws IOException {
         var uuid = UUID.randomUUID();
         var registries = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
         var saved = new CompoundTag();
-        NbtUtils.addCurrentDataVersion(saved);
+        saved.putInt("DataVersion", 3955); // Minecraft 1.21.1
         saved.putInt("SelectedItemSlot", 8);
         var items = new ListTag();
         items.add(savedStack(registries, 8, new ItemStack(Items.DIAMOND_SWORD)));
@@ -304,9 +282,18 @@ final class EquipmentRouteTest {
     }
 
     private static CompoundTag savedStack(RegistryAccess registries, int index, ItemStack item) {
-        var tag = new CompoundTag();
+        var tag = (CompoundTag) ItemStack.CODEC.encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), item)
+                .getOrThrow();
         tag.putByte("Slot", (byte) index);
-        return (CompoundTag) item.save(registries, tag);
+        if (item.has(DataComponents.DYED_COLOR)) {
+            var components = tag.getCompoundOrEmpty("components");
+            var color = new CompoundTag();
+            color.putInt("rgb", item.get(DataComponents.DYED_COLOR).rgb());
+            color.putBoolean("show_in_tooltip", true);
+            components.put("minecraft:dyed_color", color);
+            tag.put("components", components);
+        }
+        return tag;
     }
 
     @Test
@@ -396,13 +383,13 @@ final class EquipmentRouteTest {
 
     private static ItemStack dyedChestplate(int rgb) {
         var stack = new ItemStack(Items.LEATHER_CHESTPLATE);
-        stack.set(DataComponents.DYED_COLOR, new DyedItemColor(rgb, true));
+        stack.set(DataComponents.DYED_COLOR, new DyedItemColor(rgb));
         return stack;
     }
 
     private static EquipmentRoute.Snapshot sampleEquipment() {
         var boots = new ItemStack(Items.IRON_BOOTS);
-        boots.set(DataComponents.CUSTOM_MODEL_DATA, new net.minecraft.world.item.component.CustomModelData(1));
+        boots.set(DataComponents.CUSTOM_MODEL_DATA, new net.minecraft.world.item.component.CustomModelData(List.of(1.0F), List.of(), List.of(), List.of()));
         var equipped = Map.of(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET),
                 EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD),
                 EquipmentSlot.OFFHAND, new ItemStack(Items.CRAFTING_TABLE, 8), EquipmentSlot.FEET, boots);

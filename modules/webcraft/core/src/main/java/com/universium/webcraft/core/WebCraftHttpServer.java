@@ -34,7 +34,7 @@ import io.netty.handler.timeout.IdleStateEvent;
 import io.netty.handler.timeout.IdleStateHandler;
 import io.netty.handler.timeout.WriteTimeoutHandler;
 import io.netty.handler.ssl.SslContext;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import org.slf4j.Logger;
 
@@ -88,7 +88,7 @@ final class WebCraftHttpServer implements AutoCloseable {
     record Limits(int requestsPerSecond, int maxHttpRequestBytes, int maxHttpResponseBytes, int maxConnections) {}
 
     WebCraftHttpServer(InetSocketAddress address, MinecraftServer server,
-                       Map<ResourceLocation, Map<String, WebCraftReadRoute>> modules, ViewerAccess access,
+                       Map<Identifier, Map<String, WebCraftReadRoute>> modules, ViewerAccess access,
                        List<Feed> feeds, BearerToken feedToken, boolean docsEnabled,
                        ApiTransport.Policy transports, List<? extends String> browserOrigins) throws IOException {
         this(address, server, modules, access, feeds, feedToken, docsEnabled, transports, browserOrigins,
@@ -96,7 +96,7 @@ final class WebCraftHttpServer implements AutoCloseable {
     }
 
     WebCraftHttpServer(InetSocketAddress address, MinecraftServer server,
-                       Map<ResourceLocation, Map<String, WebCraftReadRoute>> modules, ViewerAccess access,
+                       Map<Identifier, Map<String, WebCraftReadRoute>> modules, ViewerAccess access,
                        List<Feed> feeds, BearerToken feedToken, boolean docsEnabled,
                        ApiTransport.Policy transports, List<? extends String> browserOrigins,
                        BearerToken connectionToken, Set<String> allowedWrites,
