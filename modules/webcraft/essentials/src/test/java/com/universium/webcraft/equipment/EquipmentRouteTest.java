@@ -13,8 +13,12 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -25,6 +29,7 @@ import net.minecraft.world.item.armortrim.TrimMaterials;
 import net.minecraft.world.item.armortrim.TrimPattern;
 import net.minecraft.world.item.armortrim.TrimPatterns;
 import net.minecraft.world.item.component.DyedItemColor;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.component.ItemLore;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
@@ -166,6 +171,44 @@ final class EquipmentRouteTest {
         } finally {
             NeoForge.EVENT_BUS.unregister(listener);
         }
+    }
+
+    @Test
+    void capturesCustomAttributeLinesAndHonorsTheirVisibility(@TempDir Path root) {
+        var tool = new ItemStack(Items.DIAMOND_PICKAXE);
+        tool.set(DataComponents.LORE, new ItemLore(List.of(Component.literal("Specific stack lore"))));
+        var modifiers = ItemAttributeModifiers.builder()
+                .add(Attributes.ATTACK_DAMAGE, new AttributeModifier(ResourceLocation.fromNamespaceAndPath("webcraft", "test_damage"),
+                        12, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND)
+                .add(Attributes.ATTACK_SPEED, new AttributeModifier(ResourceLocation.fromNamespaceAndPath("webcraft", "test_speed"),
+                        -0.5, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND)
+                .add(Attributes.ENTITY_INTERACTION_RANGE, new AttributeModifier(
+                        ResourceLocation.fromNamespaceAndPath("webcraft", "test_reach"), 0.75,
+                        AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND)
+                .build();
+        tool.set(DataComponents.ATTRIBUTE_MODIFIERS, modifiers);
+        var hidden = tool.copy();
+        hidden.set(DataComponents.ATTRIBUTE_MODIFIERS, modifiers.withTooltip(false));
+        var route = new EquipmentRoute(new EquipmentPreviews(root.resolve("client.jar")));
+
+        var response = route.read(Runnable::run, () -> EquipmentRoute.captureInventory("TestViewer", 0,
+                index -> switch (index) {
+                    case 0 -> tool;
+                    case 1 -> hidden;
+                    default -> ItemStack.EMPTY;
+                }), false);
+
+        var body = response.body().getAsJsonObject();
+        var shown = item(body, "0");
+        var expected = tool.getTooltipLines(Item.TooltipContext.EMPTY, null, TooltipFlag.NORMAL)
+                .stream().skip(1).map(Component::getString).toList();
+        assertEquals(6, expected.size());
+        assertEquals(expected, shown.getAsJsonArray("tooltip").asList().stream().map(JsonElement::getAsString).toList());
+        assertEquals(expected.size(), shown.getAsJsonArray("tooltipLines").size());
+        assertEquals("Specific stack lore", shown.getAsJsonArray("tooltip").get(0).getAsString());
+        var hiddenLines = item(body, "1").getAsJsonArray("tooltip");
+        assertEquals(1, hiddenLines.size());
+        assertEquals("Specific stack lore", hiddenLines.get(0).getAsString());
     }
 
     @Test
