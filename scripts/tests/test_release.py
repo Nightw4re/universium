@@ -187,7 +187,7 @@ class Fixture(unittest.TestCase):
         with self.assertRaisesRegex(ReleaseError, "compatible"):
             release.relations(self.repo, essentials, self.projects, head)
         git(self.repo, "tag", "webcraft/v1.0.0-beta.1", head)
-        self.assertEqual([{"slug": "fixture-core", "projectID": "123", "type": "requiredDependency"}],
+        self.assertEqual([{"slug": "fixture-core", "projectID": 123, "type": "requiredDependency"}],
                          release.relations(self.repo, essentials, self.projects, head))
         self.assertEqual([], release.relations(self.repo, target, self.projects, head))
 

@@ -124,7 +124,7 @@ def relations(repo, project, projects, commit):
             spec = properties(repo / project["directory"] / "gradle.properties")[dependency["rangeProperty"]]
             if not any(in_range(tag.version, spec) for tag in history(repo, target, commit)):
                 raise ReleaseError(f'No compatible release tag for {dependency["mod"]} in {spec} is reachable from this commit.')
-        result.append({"slug": remote["slug"], "projectID": str(remote["projectId"]), "type": dependency["type"]})
+        result.append({"slug": remote["slug"], "projectID": remote["projectId"], "type": dependency["type"]})
     return result
 
 
