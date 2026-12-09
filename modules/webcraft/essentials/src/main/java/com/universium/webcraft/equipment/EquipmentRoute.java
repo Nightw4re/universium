@@ -18,6 +18,7 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.StringDecomposer;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.AdventureModePredicate;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -82,12 +83,14 @@ final class EquipmentRoute {
     private Response readPlayer(MinecraftServer server, UUID viewer, boolean loadout) {
         boolean usePreviewPack = loadout && previews.pack().isInstalled();
         Function<ItemStack, String> preview = stack -> usePreviewPack ? previewKey(stack, server) : null;
-        var tooltipContext = Item.TooltipContext.of(server.registryAccess());
+        var itemContext = Item.TooltipContext.of(server.registryAccess());
+        var offlineTooltip = new TooltipContext(itemContext, null);
         return read(server, () -> {
             var player = server.getPlayerList().getPlayer(viewer);
             if (player == null) return null;
             var inventory = player.getInventory();
             String name = player.getGameProfile().getName();
+            var tooltipContext = new TooltipContext(itemContext, player);
             return loadout ? captureLoadout(name, inventory.selected, inventory::getItem, player::getItemBySlot, preview, tooltipContext)
                     : new Snapshot(name, captureSlots(36, inventory::getItem, stack -> null, tooltipContext), inventory.selected);
         }, loadout, () -> SavedInventory.read(server.getWorldPath(LevelResource.PLAYER_DATA_DIR), viewer,
@@ -96,30 +99,30 @@ final class EquipmentRoute {
             var cache = server.getProfileCache();
             String name = cache == null ? viewer.toString()
                     : cache.get(viewer).map(profile -> profile.getName()).orElseGet(viewer::toString);
-            return loadout ? captureLoadout(name, inventory.selectedSlot(), inventory::item, inventory::equipment, preview, tooltipContext)
-                    : new Snapshot(name, captureSlots(36, inventory::item, stack -> null, tooltipContext), inventory.selectedSlot());
+            return loadout ? captureLoadout(name, inventory.selectedSlot(), inventory::item, inventory::equipment, preview, offlineTooltip)
+                    : new Snapshot(name, captureSlots(36, inventory::item, stack -> null, offlineTooltip), inventory.selectedSlot());
         });
     }
 
     static Snapshot captureLoadout(String name, int selectedSlot, IntFunction<ItemStack> inventory,
                                    Function<EquipmentSlot, ItemStack> equipment, Function<ItemStack, String> preview) {
-        return captureLoadout(name, selectedSlot, inventory, equipment, preview, Item.TooltipContext.EMPTY);
+        return captureLoadout(name, selectedSlot, inventory, equipment, preview, TooltipContext.EMPTY);
     }
 
     private static Snapshot captureLoadout(String name, int selectedSlot, IntFunction<ItemStack> inventory,
                                            Function<EquipmentSlot, ItemStack> equipment, Function<ItemStack, String> preview,
-                                           Item.TooltipContext context) {
+                                           TooltipContext context) {
         var slots = new ArrayList<>(captureEquipment(equipment, preview, context));
         slots.addAll(captureSlots(9, inventory, preview, context));
         return new Snapshot(name, slots, selectedSlot);
     }
 
     static Snapshot captureInventory(String player, int selectedSlot, IntFunction<ItemStack> inventory) {
-        return new Snapshot(player, captureSlots(36, inventory, item -> null, Item.TooltipContext.EMPTY), selectedSlot);
+        return new Snapshot(player, captureSlots(36, inventory, item -> null, TooltipContext.EMPTY), selectedSlot);
     }
 
     private static List<Slot> captureSlots(int count, IntFunction<ItemStack> inventory,
-                                           Function<ItemStack, String> previewKey, Item.TooltipContext context) {
+                                           Function<ItemStack, String> previewKey, TooltipContext context) {
         return IntStream.range(0, count).mapToObj(index -> {
             ItemStack stack = inventory.apply(index);
             return new Slot(Integer.toString(index), stack.isEmpty() ? null : captureItem(stack, previewKey, context));
@@ -243,11 +246,11 @@ final class EquipmentRoute {
 
     static Snapshot capture(String player, Function<EquipmentSlot, ItemStack> equipment,
                             Function<ItemStack, String> previewKey) {
-        return new Snapshot(player, captureEquipment(equipment, previewKey, Item.TooltipContext.EMPTY), null);
+        return new Snapshot(player, captureEquipment(equipment, previewKey, TooltipContext.EMPTY), null);
     }
 
     private static List<Slot> captureEquipment(Function<EquipmentSlot, ItemStack> equipment,
-                                               Function<ItemStack, String> previewKey, Item.TooltipContext context) {
+                                               Function<ItemStack, String> previewKey, TooltipContext context) {
         return SLOTS.stream().map(slot -> {
             ItemStack stack = equipment.apply(slot);
             CapturedItem item = stack.isEmpty() ? null : captureItem(stack, previewKey, context);
@@ -256,7 +259,7 @@ final class EquipmentRoute {
     }
 
     private static CapturedItem captureItem(ItemStack stack, Function<ItemStack, String> previewKey,
-                                             Item.TooltipContext context) {
+                                             TooltipContext context) {
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
         Integer leatherTint = EquipmentPreviews.usesLeatherLayers(id)
                 ? DyedItemColor.getOrDefault(stack, DyedItemColor.LEATHER_COLOR) & 0xFFFFFF : null;
@@ -269,7 +272,7 @@ final class EquipmentRoute {
                 leatherTint, registeredTrim(trim), modName, stackTooltip(stack, context), stackBar(stack));
     }
 
-    private static StackTooltip stackTooltip(ItemStack stack, Item.TooltipContext context) {
+    private static StackTooltip stackTooltip(ItemStack stack, TooltipContext context) {
         if (stack.has(DataComponents.HIDE_TOOLTIP)) return StackTooltip.EMPTY;
         var lines = new ArrayList<Component>();
         if (stack.is(Items.FILLED_MAP) && !stack.has(DataComponents.CUSTOM_NAME)) {
@@ -278,10 +281,17 @@ final class EquipmentRoute {
         }
         if (!stack.has(DataComponents.HIDE_ADDITIONAL_TOOLTIP)) {
             // ItemStack.getTooltipLines posts a client tooltip event even on a dedicated server.
-            appendItemTooltip(stack, context, lines);
+            appendItemTooltip(stack, context.item(), lines);
         }
         Consumer<Component> add = lines::add;
-        for (var component : TOOLTIP_COMPONENTS) appendComponentTooltip(stack, context, component, add);
+        for (var component : TOOLTIP_COMPONENTS) appendComponentTooltip(stack, context.item(), component, add);
+        var attributes = new ArrayList<Component>();
+        try {
+            stack.copy().addAttributeTooltips(attributes::add, context.player());
+            lines.addAll(attributes);
+        } catch (RuntimeException | LinkageError exception) {
+            // A mod's attribute hook can fail independently of the rest of the tooltip.
+        }
         var canBreak = stack.get(DataComponents.CAN_BREAK);
         if (canBreak != null && canBreak.showInTooltip()) {
             lines.add(CommonComponents.EMPTY);
@@ -378,6 +388,9 @@ final class EquipmentRoute {
     }
 
     record Snapshot(String player, List<Slot> slots, Integer selectedSlot) {}
+    private record TooltipContext(Item.TooltipContext item, Player player) {
+        private static final TooltipContext EMPTY = new TooltipContext(Item.TooltipContext.EMPTY, null);
+    }
     private record Slot(String name, CapturedItem item) {}
     private record Trim(String material, String pattern) {}
     private record Bar(int width, int color) {}

@@ -3,17 +3,37 @@ def emiVersion = property("emiVersion")
 def chicoryVersion = "1.7.5"
 def lwjglCuda = "org.lwjgl:lwjgl-cuda:3.3.3"
 
-def exporter = projectDir
+def exporter = projectDir.toPath().resolveSibling("exporter").toFile()
+def archiveSources = tasks.register("exporterArchiveSources", Sync) {
+    from("../essentials/src/main/java/com/universium/webcraft/essentials/archive") {
+        include "PreviewAtlasFormat.java", "CatalogJsonBundles.java"
+        into "com/universium/webcraft/exporter/archive"
+        filter { it.replace("package com.universium.webcraft.essentials.archive;", "package com.universium.webcraft.exporter.archive;") }
+    }
+    into(layout.buildDirectory.dir("generated/sources/archive"))
+}
 def encoderWasm = new File(exporter, "codec/encoder.wasm")
 def encoderSources = layout.buildDirectory.dir("generated/sources/webp")
 def encoderResources = layout.buildDirectory.dir("generated/resources/webp")
+def cudaBindings = configurations.create("cudaBindings") {
+    canBeConsumed = false
+    transitive = false
+}
+configurations.compileOnly.extendsFrom(cudaBindings)
 sourceSets {
     webpCompiler {
         java.srcDir(new File(exporter, "codec/compiler"))
     }
     main {
+        java.srcDir(new File(exporter, "src/main/java"))
+        java.srcDir(archiveSources)
         java.srcDir(encoderSources)
+        resources.srcDir(new File(exporter, "src/main/resources"))
         resources.srcDir(encoderResources)
+    }
+    test {
+        java.srcDir(new File(exporter, "src/test/java"))
+        resources.srcDir(new File(exporter, "src/test/resources"))
     }
 }
 def compileWebp = tasks.register("compileWebp", JavaExec) {
@@ -41,14 +61,14 @@ repositories {
 }
 
 dependencies {
+    testImplementation project(":webcraft-essentials")
+    testImplementation "org.glavo:webp:0.2.0"
     webpCompilerImplementation "com.dylibso.chicory:build-time-compiler:${chicoryVersion}"
     compileOnly files(encoderResources).builtBy(compileWebp)
     compileOnly "mezz.jei:jei-1.21.1-neoforge-api:${jeiVersion}"
     compileOnly "dev.emi:emi-neoforge:${emiVersion}:api"
     compileOnly("net.createmod.ponder:ponder-neoforge:${property('ponderVersion')}") { transitive = false }
-    // Minecraft provides LWJGL core and OpenGL. The CUDA binding loads the system driver.
-    jarJar(implementation(lwjglCuda) { transitive = false })
-    additionalRuntimeClasspath(lwjglCuda) { transitive = false }
+    cudaBindings.dependencies.add(dependencies.create(lwjglCuda))
     for (def artifact : ["runtime", "wasm"]) {
         def library = "com.dylibso.chicory:${artifact}:${chicoryVersion}"
         jarJar(implementation(library))
@@ -58,6 +78,13 @@ dependencies {
 
 tasks.named("processResources", ProcessResources).configure {
     dependsOn(compileWebp)
+    // Keep the client bindings without their JPMS descriptor, which requires LWJGL on dedicated servers.
+    from({ zipTree(cudaBindings.singleFile) }) {
+        include "org/lwjgl/cuda/**"
+    }
+    from(new File(exporter, "codec/LWJGL-LICENSE")) {
+        into "META-INF/licenses/lwjgl"
+    }
     from(new File(exporter, "codec")) {
         include "COPYING", "PATENTS", "WASI-LICENSE"
         into "META-INF/licenses/libwebp"

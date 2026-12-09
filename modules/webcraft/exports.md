@@ -4,7 +4,7 @@
 
 ## Export inventory previews
 
-Build WebCraft Exporter with `gradle :webcraft-exporter:build` and put `webcraft-exporter-<version>.jar` from `exporter/build/libs/` in the Minecraft client's `mods/` directory. The exporter uses the installed modpack and active client resource packs and can run by itself.
+Build WebCraft with `gradle :webcraft-core:build` and put `webcraft-<version>.jar` from `core/build/libs/` in the Minecraft client's `mods/` directory. Remove any older standalone WebCraft Exporter JAR. The integrated exporter uses the installed modpack and active resource packs. It runs only in the Minecraft client and works without Essentials.
 
 1. Join the target server with the same modpack and select the desired client language and resource packs. A singleplayer export describes that world's recipes and datapacks.
 2. Run the client command `/webcraft export`. Check the sections you want and select **Export selected data**. Choose WebP (the default) or PNG under **Preview format**. For WebP, **Preview atlas** controls static image packing for this run. During export, the screen shows the current phase and the remaining phases. Completion appears once the ZIP has been saved.
@@ -71,6 +71,8 @@ The launcher assembles WebCraft with Gradle and installs the resulting JAR in `m
 Each pack version and export configuration keeps its verified archive in latest/previews.zip and its working save in latest/world/ under the printed configuration directory. Image format, atlas mode, hidden items, section overrides and scene filters select independent outputs. The launcher serializes runs for the same configuration. After validation and client shutdown it replaces the previous pair and removes the temporary client. A failed or cancelled run retains the previous pair and writes the latest error and up to 64 KiB of client log to last-failure.log. The next successful export removes that log.
 
 Use `npm.cmd run export:check -- "<instance path>"` to check Java and CurseForge and see the current JAR timestamp without building, copying the pack or starting the game. Use `--webcraft-jar` with the path to an existing WebCraft JAR to skip Gradle. Use `--include-hidden` to export all registered items, `--format png` for PNG, or `--heap-gb` to adjust the default 8 GiB heap. Use `--install` for a nonstandard CurseForge installation folder.
+
+The launcher uses the repository's Gradle Wrapper. The isolated export client runs with the WebCraft API listener disabled.
 
 The launcher reads `previewAtlas` from the selected profile. Pass `--preview-atlas` or `--no-preview-atlas` to override it for one run. For ATM10 8.1, set `previewAtlas = true` in the installed profile's `config/webcraft-export.toml`, or run `npm.cmd run export -- "<ATM10 8.1 instance path>" --preview-atlas`.
 

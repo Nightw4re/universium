@@ -6,7 +6,8 @@ WebCraft exposes Minecraft server data over HTTP and WebSocket on the same port.
 | --- | --- | --- | --- | --- |
 | [WebCraft](core) | HTTP, WebSocket, authentication and the Java API | `:webcraft-core` | `webcraft_core` | Listener and route policies |
 | [WebCraft Essentials](essentials) | Server metrics, players, advancements, account linking, equipment, catalogs, designs, mod attribution, and optional [FTB Quests](api.md#ftb-quests) | `:webcraft-essentials` | `webcraft_essentials` | `webcraft_equipment:equipment`<br>`webcraft_catalog:items`, `webcraft_catalog:recipes`, `webcraft_catalog:tooltips`<br>`webcraft_designs:banners`, `webcraft_designs:armor`<br>`webcraft_quests:quests` |
-| [WebCraft Exporter](exports.md) | Client-only preview, catalog and Ponder exports | `:webcraft-exporter` | `webcraft_exporter` | Client command `/webcraft export` |
+
+WebCraft includes [preview, catalog and Ponder export](exports.md) in the same JAR. The exporter registers the `/webcraft export` command only in the Minecraft client.
 
 The [reference frontend](frontend/README.md) is an independent web client.
 

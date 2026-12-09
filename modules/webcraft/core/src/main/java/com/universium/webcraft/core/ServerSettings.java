@@ -93,6 +93,7 @@ final class ServerSettings {
     }
 
     boolean listenerEnabled(boolean dedicated) {
-        return (dedicated ? listenerEnabled : singleplayerEnabled).get();
+        return dedicated ? listenerEnabled.get()
+                : !Boolean.getBoolean("webcraft.automaticExport") && singleplayerEnabled.get();
     }
 }
