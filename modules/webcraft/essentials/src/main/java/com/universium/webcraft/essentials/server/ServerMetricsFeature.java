@@ -21,6 +21,7 @@ import java.io.IOException;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 
 /** Supplies the optional Minecraft server metrics and readiness feeds. */
 public final class ServerMetricsFeature {
@@ -36,6 +37,7 @@ public final class ServerMetricsFeature {
     private ServerStatusRoute status;
     private ServerInfoRoute infoRoute;
     private ServerInfoFeed info;
+    private IdleRefresh idleRefresh;
 
     public ServerMetricsFeature(IEventBus modBus, IEventBus events, ModContainer container) {
         container.registerConfig(ModConfig.Type.SERVER, infoSpec, ServerInfoSettings.FILE_NAME);
@@ -83,6 +85,12 @@ public final class ServerMetricsFeature {
     private void started(ServerStartedEvent event) {
         if (serverStartedAt == 0) serverStartedAt = System.nanoTime();
         if (info == null && infoRoute != null) info = initializeServerInfo(event.getServer(), infoRoute);
+        // An empty server pauses and stops ticking on Minecraft 1.21.2+; keep uptime and player counts current.
+        var server = event.getServer();
+        closeIdleRefresh();
+        idleRefresh = new IdleRefresh(server, () -> {
+            if (info != null) info.tick(server);
+        }, 1, TimeUnit.SECONDS);
     }
 
     private void tick(ServerTickEvent.Post event) {
@@ -97,11 +105,18 @@ public final class ServerMetricsFeature {
     }
 
     private void stopping(ServerStoppingEvent event) {
+        closeIdleRefresh();
         if (status != null) status.markStopping();
         stopInfo();
     }
 
+    private void closeIdleRefresh() {
+        if (idleRefresh != null) idleRefresh.close();
+        idleRefresh = null;
+    }
+
     private void stopped(ServerStoppedEvent event) {
+        closeIdleRefresh();
         status = null;
         worldStart = null;
         serverInfoConfig = null;
