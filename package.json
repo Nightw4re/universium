@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "export": "python -B modules/webcraft/exporter/launch-export.py",
+    "export:ftb-evolution-2": "python -B modules/webcraft/exporter/launch-export.py \"%USERPROFILE%/curseforge/minecraft/Instances/FTB Evolution 2\"",
     "export:check": "python -B modules/webcraft/exporter/launch-export.py --dry-run",
     "export:cancel": "python -B modules/webcraft/exporter/launch-export.py --cancel",
     "graphify": "node tools/graphify.mjs"

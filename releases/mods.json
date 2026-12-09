@@ -20,7 +20,9 @@
         "modules/webcraft/essentials/src/main/java/com/universium/webcraft/essentials/archive/PreviewAtlasFormat.java",
         "build.gradle",
         "settings.gradle",
-        "gradle/**"
+        "gradle/**",
+        "licenses/**",
+        "LICENSE"
       ],
       "minecraftRange": "[1.21.1,1.21.2)",
       "gameVersions": [
@@ -34,7 +36,8 @@
         "com/universium/webcraft/exporter/WebCraftExporterMod.class",
         "webcraft_exporter.mixins.json",
         "org/lwjgl/cuda/CU.class",
-        "META-INF/licenses/lwjgl/LWJGL-LICENSE"
+        "META-INF/licenses/lwjgl/LWJGL-LICENSE",
+        "META-INF/LICENSE"
       ],
       "excludedEntries": [
         "META-INF/jarjar/lwjgl-cuda-",
@@ -46,7 +49,29 @@
         "projectId": null,
         "slug": null
       },
-      "dependencies": []
+      "dependencies": [],
+      "license": "All Rights Reserved",
+      "buildVariants": {
+        "26.1.2": {
+          "minecraftRange": "[26.1.2]",
+          "gameVersions": [
+            "26.1.2",
+            "NeoForge",
+            "Client",
+            "Server"
+          ],
+          "requiredEntries": [
+            "com/universium/webcraft/core/WebCraftCoreMod.class",
+            "com/universium/webcraft/exporter/WebCraftExporterMod.class",
+            "webcraft_exporter.mixins.json",
+            "META-INF/LICENSE"
+          ],
+          "neoForgeRange": "[26.1.2.130,)",
+          "tagPrefix": "webcraft-mc26-1-2/v",
+          "license": "MIT"
+        }
+      },
+      "neoForgeRange": "[21.1.230,)"
     },
     "webcraft-essentials": {
       "name": "WebCraft Essentials",
@@ -70,7 +95,10 @@
         "modules/webcraft/core/gradle.properties",
         "build.gradle",
         "settings.gradle",
-        "gradle/**"
+        "gradle/**",
+        "modules/webcraft/core/src/minecraft/**/main/java/com/universium/webcraft/api/**",
+        "licenses/**",
+        "LICENSE"
       ],
       "minecraftRange": "[1.21.1,1.21.2)",
       "gameVersions": [
@@ -80,7 +108,8 @@
         "Server"
       ],
       "requiredEntries": [
-        "com/universium/webcraft/essentials/WebCraftEssentialsMod.class"
+        "com/universium/webcraft/essentials/WebCraftEssentialsMod.class",
+        "META-INF/LICENSE"
       ],
       "excludedEntries": [
         "org/lwjgl/cuda/",
@@ -96,7 +125,35 @@
           "type": "requiredDependency",
           "rangeProperty": "webcraftApiRange"
         }
-      ]
+      ],
+      "license": "All Rights Reserved",
+      "buildVariants": {
+        "26.1.2": {
+          "minecraftRange": "[26.1.2]",
+          "gameVersions": [
+            "26.1.2",
+            "NeoForge",
+            "Client",
+            "Server"
+          ],
+          "requiredEntries": [
+            "com/universium/webcraft/essentials/WebCraftEssentialsMod.class",
+            "META-INF/LICENSE"
+          ],
+          "neoForgeRange": "[26.1.2.130,)",
+          "tagPrefix": "webcraft-essentials-mc26-1-2/v",
+          "license": "MIT"
+        }
+      },
+      "neoForgeRange": "[21.1.230,)"
+    }
+  },
+  "buildTargets": {
+    "1.21.1": {
+      "java": 21
+    },
+    "26.1.2": {
+      "java": 25
     }
   }
 }

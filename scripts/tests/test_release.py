@@ -62,6 +62,25 @@ class Fixture(unittest.TestCase):
         with patch.object(sys, "argv", ["release.py", *args]):
             return release.parse_arguments()
 
+    def test_build_target_uses_two_distributions_and_ignores_retired_local_settings(self):
+        (self.repo / "release.local.json").write_text(json.dumps({"webcraft-exporter": {"projectId": 999}}))
+        self.assertEqual({"webcraft", "webcraft-essentials"}, set(release.load_projects(self.repo)))
+        args = self.arguments("--mod", "webcraft", "--minecraft-version", "26.1.2", "--build-only")
+        with patch("release.prepare") as prepare:
+            release.execute(self.repo, args, None)
+        project = prepare.call_args.args[3]
+        self.assertEqual("[26.1.2]", project["minecraftRange"])
+        self.assertIn("webcraft_exporter.mixins.json", project["requiredEntries"])
+        self.assertNotIn("org/lwjgl/cuda/CU.class", project["requiredEntries"])
+
+        args = self.arguments("--mod", "webcraft", "--minecraft-version", "26.1.2", "--dry-run")
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            release.execute(self.repo, args, None)
+        plan = json.loads(output.getvalue())
+        self.assertEqual("webcraft-mc26-1-2/v1.0.0-beta.1", plan["tag"])
+        self.assertEqual(["26.1.2", "NeoForge", "Client", "Server"], plan["gameVersionNames"])
+        self.assertEqual("MIT", plan["license"])
+
     def test_selects_independent_beta_ranges_with_two_tags_on_one_commit(self):
         first = self.change("modules/webcraft/core/file", "feat: first WebCraft change")
         git(self.repo, "tag", "webcraft/v1.0.0-beta.1", first)
@@ -177,6 +196,7 @@ class Fixture(unittest.TestCase):
         jar = self.repo / "webcraft-1.0.0-beta.1.jar"
         template = '''
 modLoader="javafml"
+license="All Rights Reserved"
 [[mods]]
 modId="webcraft_core"
 version="{version}"

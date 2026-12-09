@@ -4,7 +4,7 @@
 
 ## Export inventory previews
 
-Build WebCraft with `gradle :webcraft-core:build` and put `webcraft-<version>.jar` from `core/build/libs/` in the Minecraft client's `mods/` directory. Remove any older standalone WebCraft Exporter JAR. The integrated exporter uses the installed modpack and active resource packs. It runs only in the Minecraft client and works without Essentials.
+Assemble WebCraft Core for the instance's [Minecraft target](../../README.md#minecraft-build-targets) and put the resulting `webcraft-<version>.jar` in the Minecraft client's `mods/` directory. The Exporter runs on the client with WebCraft Core and uses the installed modpack and active client resource packs. Install Essentials on the server when you want it to serve the exported data.
 
 1. Join the target server with the same modpack and select the desired client language and resource packs. A singleplayer export describes that world's recipes and datapacks.
 2. Run the client command `/webcraft export`. Check the sections you want and select **Export selected data**. Choose WebP (the default) or PNG under **Preview format**. For WebP, **Preview atlas** controls static image packing for this run. During export, the screen shows the current phase and the remaining phases. Completion appears once the ZIP has been saved.
@@ -21,7 +21,7 @@ The visible catalog skips the operator tab and items, blocks and tabs tagged `c:
 
 WebCraft saves changes to the section checkboxes in `config/webcraft-export.toml` in the Minecraft client instance. The screen restores the selection the next time it opens. You can also edit the file directly. For a recipe-only export, set `sections = ["recipes"]`. A new configuration enables items, recipes, tooltips and designs.
 
-The client calls Minecraft's ordinary GUI item renderer in the loaded world. This includes any renderer that NeoForge selects for the stack. It captures 64 × 64 RGBA at three pixels per GUI unit, with the item's inventory pose intact. In WebP mode, the archive worker encodes those captures as lossless WebP. The [bundled encoder](exporter/codec/README.md) runs on Java 21 across client platforms. If WebP encoding fails, the export stops and the screen offers PNG as a manual retry. Animation detection uses the model quads shared by the standard item renderer and Sodium's optimized item renderer. When the rendered model uses animated atlas sprites, the exporter samples the inventory render on successive client ticks for one combined loop. This includes game-interpolated frames and active resource pack overrides. Identical consecutive samples share one frame whose duration is the sum of their ticks.
+The client calls Minecraft's ordinary GUI item renderer in the loaded world. This includes any renderer that NeoForge selects for the stack. It captures 64 × 64 RGBA at three pixels per GUI unit, with the item's inventory pose intact. In WebP mode, the archive worker encodes those captures as lossless WebP. The [bundled encoder](exporter/codec/README.md) runs on the Java version selected for the Minecraft target. If WebP encoding fails, the export stops and the screen offers PNG as a manual retry. On Minecraft 1.21.1, animation detection uses the model quads shared by the standard item renderer and Sodium's optimized item renderer. When the rendered model uses animated atlas sprites, the exporter samples the inventory render on successive client ticks for one combined loop. This includes game-interpolated frames and active resource pack overrides. Identical consecutive samples share one frame whose duration is the sum of their ticks.
 
 During capture, RGB tints from Productive Bees advanced hives, expansion boxes and configurable honeycomb, Ender IO dyed clear glass, Nature's Aura Ancient Leaves and Mystical Agradditions Insanium Farmland are interpreted as opaque. NeoVitae's Spatial Rift uses the Structure Void marker when its inventory render is empty. Unconfigured Domum Ornamentum blocks use their declared default materials for a stable preview. Already configured stacks use the materials stored on the stack.
 
@@ -60,11 +60,15 @@ To check an existing catalog ZIP without Minecraft, run `python modules/webcraft
 
 ### Run a CurseForge export from the command line
 
-On Windows x64, point the launcher at an installed CurseForge instance with Minecraft 1.21.1 and NeoForge 21.1. It reads `manifest.json` or the installed CurseForge profile `minecraftinstance.json`. The instance path is the only required argument. The npm scripts require `python` on PATH (Python 3.9 or later), and the launcher uses Java 21. You can also run `py -3 -B modules/webcraft/exporter/launch-export.py "<instance path>"` with a registered Python 3.9 or later.
+On Windows x64, run the launcher against the installed CurseForge instance. It reads `manifest.json` or `minecraftinstance.json` and selects the matching Gradle build. Use Java 21 for Minecraft 1.21.1 or Java 25 for Minecraft 26.1.2. The FTB Evolution 2 shortcut targets the standard CurseForge install under your Windows user profile.
 
 ```powershell
-npm.cmd run export -- "C:\Path\To\CurseForge\Instances\My Modpack"
+npm.cmd run export:ftb-evolution-2 -- --java "C:\Path\To\JDK25\bin\java.exe"
 ```
+
+With a custom CurseForge library, use `npm.cmd run export -- "<instance path>" --java "<Java 25 executable>" --install "<CurseForge Install path>"`.
+
+The Minecraft 26.1.2 exporter captures static inventory previews using OpenGL, item tooltips, world recipes, and JEI machine recipes. Use `--sections items recipes tooltips` to select those explicitly. Design and Ponder exports, inventory animations, and EMI integration are pending on this branch.
 
 The launcher assembles WebCraft with Gradle and installs the resulting JAR in `mods/` inside the isolated pack copy under `.local-artifacts/webcraft-instance-exports/`. It prints the installed JAR path and the build time as reported by the JAR's last modification time on disk. The launcher then starts a small hidden OpenGL window with sound muted, opens the dedicated flat world and starts the export automatically. It copies that world from the last successful export of the same pack version when available. It creates a fresh flat world for the first run. The client exits after writing the catalog ZIP, and the launcher prints its path after verifying it. The first startup can take several minutes on a large pack. The launcher prints the client log path before starting Minecraft and omits Crash Assistant from the copy to keep crash dialogs out of the foreground.
 
@@ -72,13 +76,11 @@ Each pack version and export configuration keeps its verified archive in latest/
 
 Use `npm.cmd run export:check -- "<instance path>"` to check Java and CurseForge and see the current JAR timestamp without building, copying the pack or starting the game. Use `--webcraft-jar` with the path to an existing WebCraft JAR to skip Gradle. Use `--include-hidden` to export all registered items, `--format png` for PNG, or `--heap-gb` to adjust the default 8 GiB heap. Use `--install` for a nonstandard CurseForge installation folder.
 
-The launcher uses the repository's Gradle Wrapper. The isolated export client runs with the WebCraft API listener disabled.
-
 The launcher reads `previewAtlas` from the selected profile. Pass `--preview-atlas` or `--no-preview-atlas` to override it for one run. For ATM10 8.1, set `previewAtlas = true` in the installed profile's `config/webcraft-export.toml`, or run `npm.cmd run export -- "<ATM10 8.1 instance path>" --preview-atlas`.
 
 Press Ctrl+C in the export terminal or run `npm.cmd run export:cancel -- "<Export run path>"` from a second terminal at the Universium root. Copy the path printed as `Export run`. The launcher asks the isolated client to close and terminates it if it remains running after 20 seconds. With an updated WebCraft JAR, the isolated client also shuts down on its next tick if Python exits unexpectedly. The isolated world and log stay with that run.
 
-The launcher uses the modpack instance's `config/webcraft-export.toml` by default. Use `--sections recipes` to override the selection for a single run. For a complete Capycraft export, configure `items`, `recipes`, `tooltips`, `designs` and `ponder`.
+The launcher uses the modpack instance's `config/webcraft-export.toml` by default. Use `--sections recipes` to override the selection for a single run.
 
 Automatic background exports can use an experimental capture budget of 72 ms per render batch, up from 24 ms. Enable it for a single run with `--boost` or set `experimentalBackgroundBoost = true` in the instance's `config/webcraft-export.toml`. It defaults to `false`. Use `--no-boost` to override an enabled configuration for one launch.
 

@@ -10,24 +10,23 @@ jobs:
   select:
     runs-on: ubuntu-latest
     outputs:
-      mods: ${{ steps.registry.outputs.mods }}
+      matrix: ${{ steps.registry.outputs.matrix }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v4
 
-      - name: Read registered mods
+      - name: Read registered mods and build targets
         id: registry
         shell: bash
         run: |
-          mods=$(jq -ce '.mods | keys | select(length > 0)' releases/mods.json)
-          printf 'mods=%s\n' "$mods" >> "$GITHUB_OUTPUT"
+          matrix=$(jq -ce '{include: [.mods as $mods | .buildTargets | to_entries[] as $target | $mods | keys[] | {mod: ., minecraft: $target.key, java: $target.value.java}]}' releases/mods.json)
+          printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
 
   build:
     needs: select
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix:
-        mod: ${{ fromJSON(needs.select.outputs.mods) }}
+      matrix: ${{ fromJSON(needs.select.outputs.matrix) }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v4
         with:
@@ -37,18 +36,19 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: ${{ matrix.java }}
 
       - name: Build and verify the production JAR
         shell: bash
         env:
           MOD: ${{ matrix.mod }}
-        run: python3 -B scripts/release.py --mod "$MOD" --build-only
+          MINECRAFT: ${{ matrix.minecraft }}
+        run: python3 -B scripts/release.py --mod "$MOD" --minecraft-version "$MINECRAFT" --build-only
 
       - name: Upload GitHub Actions artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.mod }}-build
-          path: .local-artifacts/releases/${{ matrix.mod }}/*/${{ github.sha }}/working-tree/*.jar
+          name: ${{ matrix.mod }}-mc${{ matrix.minecraft }}-build
+          path: .local-artifacts/releases/${{ matrix.mod }}/*/${{ github.sha }}/working-tree/**/*.jar
           include-hidden-files: true
           if-no-files-found: error

@@ -49,6 +49,10 @@ def verify_artifact(artifact, project, version, projects, source):
     mods = list(metadata_sections(document, "mods"))
     if len(mods) != 1 or mods[0].get("modId") != project["modId"] or mods[0].get("version") != version:
         raise ReleaseError("The JAR's mod ID or version disagrees with the release plan.")
+    license_name = project.get("license")
+    header = document.split("[[", 1)[0]
+    if license_name and not re.search(r'^license\s*=\s*"' + re.escape(license_name) + r'"\s*$', header, re.MULTILINE):
+        raise ReleaseError("The JAR license disagrees with the release registry.")
     if not re.search(r'(?m)^\s*modLoader\s*=\s*"javafml"', document):
         raise ReleaseError("The JAR does not declare the expected JavaFML loader.")
     sections = list(metadata_sections(document, "dependencies." + project["modId"]))
@@ -60,7 +64,7 @@ def verify_artifact(artifact, project, version, projects, source):
     side = "BOTH" if len(environments) == 2 else next(iter(environments), "").upper()
     neo = dependencies.get("neoforge", {})
     if (neo.get("side") != side or dependencies.get("minecraft", {}).get("side") != side
-            or not re.fullmatch(r"\[[1-9][0-9]*(?:\.[0-9]+){2},\)", neo.get("versionRange", ""))):
+            or neo.get("versionRange") != project["neoForgeRange"]):
         raise ReleaseError("The JAR's Minecraft or NeoForge environment disagrees with the release plan.")
     for relation in project["dependencies"]:
         if relation["type"] == "requiredDependency":
@@ -69,9 +73,8 @@ def verify_artifact(artifact, project, version, projects, source):
     for mod_id, required in expected.items():
         if dependencies.get(mod_id, {}).get("versionRange") != required:
             raise ReleaseError(f"The JAR has an unexpected required range for {mod_id}.")
-    configured = {mod["modId"] for mod in projects.values()}
-    if (configured & dependencies.keys()) - expected.keys():
-        raise ReleaseError("The JAR requires an unconfigured Universium mod.")
+    if dependencies.keys() != expected.keys() | {"neoforge"}:
+        raise ReleaseError("The JAR has an unexpected required dependency.")
 
 
 def digest(path):
@@ -88,14 +91,19 @@ def gradle(source, project, offline):
     if not wrapper.is_file():
         raise ReleaseError("The build source needs the committed Gradle Wrapper.")
     launcher = ["cmd.exe", "/d", "/c", "gradlew.bat"] if os.name == "nt" else ["sh", "./gradlew"]
-    run(source, [*launcher, "--console=plain", *tasks, *(["--offline"] if offline else [])], capture=False)
+    target = project.get("minecraftTarget")
+    target_args = [f"-PminecraftVersion={target}"] if target else []
+    run(source, [*launcher, "--console=plain", *target_args, *tasks, *(["--offline"] if offline else [])], capture=False)
 
 
 def build_artifact(repo, destination, project, projects, version, commit, *, working_tree, offline):
     def build(source):
         gradle(source, project, offline)
         name = f'{project["archive"]}-{version}.jar'
-        output = source / project["directory"] / "build/release-artifact"
+        output = source / project["directory"] / "build"
+        if target := project.get("minecraftTarget"):
+            output /= "mc" + target
+        output /= "release-artifact"
         # releaseArtifact runs on every invocation, copying only the selected Jar task output.
         if not output.is_dir() or sorted(path.name for path in output.iterdir()) != [name]:
             raise ReleaseError("Gradle did not stage exactly the expected production JAR.")

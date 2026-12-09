@@ -39,5 +39,5 @@ See the [Git policy](AGENTS.md#git-and-scope). Review the workflow triggers for 
 ## Hosted workflows
 
 - Run [Test](.github/workflows/test.yml) manually in GitHub Actions to check the Gradle projects, release tooling and frontend. [PR changelog](.github/workflows/pr-changelog.yml) posts a changelog preview.
-- Run [Build mod artifacts](.github/workflows/deploy.yml) manually to build a verified GitHub Actions artifact for each mod in the release registry. Publish mods through the [local release workflow](docs/releases.md).
+- Run [Build mod artifacts](.github/workflows/deploy.yml) manually to build a verified GitHub Actions artifact for each mod and Minecraft target in the release registry. Publish mods through the [local release workflow](docs/releases.md).
 - [Frontend release](.github/workflows/release.yml) bundles and publishes static frontend assets on version tags.

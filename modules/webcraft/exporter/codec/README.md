@@ -12,4 +12,4 @@ To regenerate the module, unpack libwebp and [WASI SDK 34](https://github.com/We
   "$LIBWEBP"/src/utils/*.c "$LIBWEBP"/sharpyuv/*.c
 ```
 
-The shipped module has no host imports. Its SHA-256 is `afb64f83ce483557816e3b2834c7f82b20144a67610b40bc3d433c630ab79813`. The exporter JAR includes the [libwebp license](COPYING), [patent grant](PATENTS), and [WASI libc notices](WASI-LICENSE).
+The shipped module has no host imports. Its SHA-256 is `afb64f83ce483557816e3b2834c7f82b20144a67610b40bc3d433c630ab79813`. The WebCraft Core JAR includes the [libwebp license](COPYING), [patent grant](PATENTS), and [WASI libc notices](WASI-LICENSE).

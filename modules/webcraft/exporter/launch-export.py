@@ -23,7 +23,7 @@ from preview_atlas import INDEX as ATLAS_INDEX, validate_atlas
 
 REPO = Path(__file__).resolve().parents[3]
 WORLD = "WebCraft Export"
-PACK_DIRECTORIES = ("config", "defaultconfigs", "kubejs", "resourcepacks",
+PACK_DIRECTORIES = ("config", "defaultconfigs", "configureddefaults", "kubejs", "resourcepacks",
                     "datapacks", "moonlight-global-datapacks", "patchouli_books")
 COPIED_OPTIONS = ("version:", "lang:", "resourcePacks:", "incompatibleResourcePacks:")
 DEFAULT_SECTIONS = ("items", "recipes", "tooltips", "designs")
@@ -31,6 +31,11 @@ SECTIONS = (*DEFAULT_SECTIONS, "ponder", "ponder-legacy", "ponder-definitions")
 PROGRESS_INTERVAL = 60
 PROGRESS_MARKER = b"WebCraft export progress: "
 EXPORTS = REPO / ".local-artifacts" / "webcraft-instance-exports"
+SUPPORTED_CLIENTS = {
+    "1.21.1": (r"neoforge-21\.1\.\d+", 21),
+    "26.1.2": (r"neoforge-26\.1\.2\.\d+", 25),
+}
+EXPORTER_ENTRYPOINT = "com/universium/webcraft/exporter/WebCraftExporterMod.class"
 
 
 class ExportCancelled(Exception):
@@ -56,8 +61,8 @@ def versions(instance):
         profile = read_json(instance / "minecraftinstance.json")
         version = profile.get("gameVersion")
         loader = (profile.get("baseModLoader") or {}).get("name")
-    if version != "1.21.1" or not isinstance(loader, str) or not re.fullmatch(r"neoforge-21\.1\.\d+", loader):
-        raise ValueError("This exporter supports CurseForge instances with Minecraft 1.21.1 and NeoForge 21.1.")
+    if version not in SUPPORTED_CLIENTS or not isinstance(loader, str) or not re.fullmatch(SUPPORTED_CLIENTS[version][0], loader):
+        raise ValueError("This launcher supports Minecraft 1.21.1 and 26.1.2 with matching NeoForge versions.")
     return version, loader
 
 
@@ -96,7 +101,9 @@ def installation(install, minecraft, loader):
             if native := (library.get("natives") or {}).get("windows"):
                 path = downloads["classifiers"][native.replace("${arch}", "64")]["path"]
                 natives.add(directory / path)
-    classpath = [*libraries.values(), install / "versions" / loader / f"{loader}.jar"]
+    # FML 11 starts from the inherited vanilla client JAR. A CurseForge copy under the loader ID is optional.
+    client = minecraft if minecraft == "26.1.2" else loader
+    classpath = [*libraries.values(), install / "versions" / client / f"{client}.jar"]
     asset_index = install / "assets" / "indexes" / (vanilla["assetIndex"]["id"] + ".json")
     for path in [*classpath, *sorted(natives), asset_index]:
         if not path.is_file():
@@ -159,28 +166,46 @@ def argfile_line(value):
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def path_to_java(command):
+def path_to_java(command, major):
     probe = subprocess.run([command, "-XshowSettings:properties", "-version"],
                            check=True, text=True, capture_output=True)
     version = re.search(r"(?m)^\s*java\.specification\.version\s*=\s*(\S+)", probe.stderr)
     home = re.search(r"(?m)^\s*java\.home\s*=\s*(.+)$", probe.stderr)
-    if not version or version[1] != "21" or not home:
-        raise ValueError("A Java 21 installation is required. Use --java to select it.")
+    if not version or version[1] != str(major) or not home:
+        raise ValueError(f"A Java {major} installation is required. Use --java to select it.")
     return Path(home[1].strip()) / "bin" / "java.exe"
 
 
-def exporter_jar():
+def exporter_jar(minecraft):
     version_file = REPO / "modules/webcraft/core/gradle.properties"
     version = re.search(r"(?m)^\s*modVersion\s*=\s*(\S+)", version_file.read_text(encoding="utf-8"))
     if not version:
         raise ValueError(f"Could not read the WebCraft version in {version_file}")
-    return REPO / f"modules/webcraft/core/build/libs/webcraft-{version[1]}.jar"
+    build = REPO / "modules/webcraft/core/build"
+    if minecraft == "26.1.2":
+        build /= f"mc{minecraft}"
+    return build / "libs" / f"webcraft-{version[1]}.jar"
 
 
-def build_exporter(java):
-    subprocess.run([str(REPO / "gradlew.bat"), ":webcraft-core:assemble"], cwd=REPO, check=True,
+def build_exporter(java, minecraft):
+    subprocess.run([str(REPO / "gradlew.bat"), f"-PminecraftVersion={minecraft}", ":webcraft-core:assemble"], cwd=REPO, check=True,
                    env={**os.environ, "JAVA_HOME": str(java.parent.parent)})
-    return exporter_jar()
+    return exporter_jar(minecraft)
+
+
+def verify_exporter_jar(jar, minecraft):
+    with ZipFile(jar) as archive:
+        if EXPORTER_ENTRYPOINT not in archive.namelist():
+            raise ValueError(f"This JAR does not include the WebCraft client Exporter: {jar}")
+        metadata = archive.read("META-INF/neoforge.mods.toml").decode("utf-8")
+    valid_ranges = {f"[{minecraft}]"}
+    if minecraft == "1.21.1":
+        valid_ranges.add("[1.21.1,1.21.2)")
+    for section in metadata.split("[[dependencies.")[1:]:
+        fields = dict(re.findall(r'^\s*(modId|versionRange)\s*=\s*"([^"]+)"', section.split("[[", 1)[0], re.MULTILINE))
+        if fields.get("modId") == "minecraft" and fields.get("versionRange") in valid_ranges:
+            return
+    raise ValueError(f"The client Exporter JAR must target Minecraft {minecraft}: {jar}")
 
 
 def print_build(jar):
@@ -414,8 +439,7 @@ def run_client(java, arguments, game, run, sections=None, parent_exited=None, pr
         if cancel_requested():
             raise ExportCancelled
         with log.open("wb") as output, log.open("rb") as updates:
-            client_env = {name: value for name, value in os.environ.items() if name.upper() != "WEBCRAFT_TOKEN"}
-            process = subprocess.Popen([str(java), "@" + str(argfile)], cwd=game, env=client_env,
+            process = subprocess.Popen([str(java), "@" + str(argfile)], cwd=game,
                                        stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
                                        creationflags=subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP)
             try:
@@ -585,7 +609,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("instance", type=Path, help="CurseForge instance directory or the export run directory with --cancel")
     parser.add_argument("--install", type=Path, help="CurseForge Install directory when it is outside the default layout")
-    parser.add_argument("--java", default="java", help="A Java 21 executable")
+    parser.add_argument("--java", help="A Java executable (Java 21 for Minecraft 1.21.1, Java 25 for Minecraft 26.1.2)")
     parser.add_argument("--webcraft-jar", type=Path, help="Use a built WebCraft JAR instead of building the project")
     parser.add_argument("--heap-gb", default=8, type=int, help="Maximum client heap in GiB (default: 8)")
     parser.add_argument("--format", choices=("webp", "png"), default="webp")
@@ -640,7 +664,10 @@ def main():
         install = (args.install or instance.parent.parent / "Install").resolve(strict=True)
         minecraft, loader = versions(instance)
         plan = installation(install, minecraft, loader)
-        java = path_to_java(args.java)
+        major = SUPPORTED_CLIENTS[minecraft][1]
+        java_home = os.environ.get("JAVA_HOME")
+        java_command = args.java or (str(Path(java_home) / "bin/java.exe") if java_home else "java")
+        java = path_to_java(java_command, major)
         manifest = instance / "manifest.json"
         pack_version = manifest.read_bytes() if manifest.is_file() else f"{minecraft}\n{loader}".encode()
         fingerprint = sha256(str(instance).encode() + b"\n" + pack_version).hexdigest()[:12]
@@ -650,13 +677,19 @@ def main():
         provided_jar = args.webcraft_jar.resolve(strict=True) if args.webcraft_jar else None
         if provided_jar is not None and not provided_jar.is_file():
             raise ValueError(f"Not a WebCraft JAR file: {provided_jar}")
+        if minecraft == "26.1.2":
+            unsupported = set(args.sections or ()) - {"items", "recipes", "tooltips"}
+            if unsupported or args.ponder_scenes:
+                raise ValueError("Minecraft 26.1.2 supports the items, recipes and tooltips export sections.")
+        if provided_jar is not None:
+            verify_exporter_jar(provided_jar, minecraft)
         if args.dry_run:
             java_arguments(plan, install, root / "client", loader, args.heap_gb, args.format,
                            args.include_hidden, args.sections, args.boost, args.ponder_scenes, preview_atlas, args.ponder_reference_ticks)
             print(f"Minecraft {minecraft}, {loader}, Java {java}")
             print(f"Static preview atlas: {'on' if preview_atlas else 'off'}")
             print(f"Isolated export directory: {root}")
-            local_build = provided_jar or exporter_jar()
+            local_build = provided_jar or exporter_jar(minecraft)
             if local_build.is_file():
                 print_build(local_build)
             else:
@@ -664,7 +697,9 @@ def main():
             return 0
         if parent_exited():
             raise ExportCancelled
-        exporter = provided_jar or build_exporter(java)
+        exporter = provided_jar or build_exporter(java, minecraft)
+        if provided_jar is None:
+            verify_exporter_jar(exporter, minecraft)
         if parent_exited():
             raise ExportCancelled
         resources.enter_context(pack_lock(root))

@@ -4,14 +4,10 @@
 
 ## Install on a dedicated server
 
-The mods target Minecraft 1.21.1, Java 21 and NeoForge 21.1.230 or later in the 21.1 line. Build the two server JARs from the Universium root.
+Select the Minecraft version in the [build targets](../../README.md#minecraft-build-targets) and assemble both server JARs from the Universium root.
 
-```sh
-gradle :webcraft-core:build :webcraft-essentials:build
-```
-
-1. Put `webcraft-<version>.jar` from `core/build/libs/` in the server's `mods/` directory.
-2. Install `webcraft-essentials-<version>.jar` from `essentials/build/libs/` to use the built-in Minecraft feeds and account linking. Follow the [FTB Quests setup](api.md#ftb-quests) to activate the optional quest integration.
+1. Put the matching `webcraft-<version>.jar` in the server's `mods/` directory.
+2. Install the matching `webcraft-essentials-<version>.jar` to use the built-in Minecraft feeds and account linking. Follow the [FTB Quests setup](api.md#ftb-quests) to activate the optional quest integration.
 3. Start the server once to generate `config/webcraft-server.toml` and `config/webcraft-instance.toml`, then stop it and edit the file. A file at `<level-name>/serverconfig/webcraft-server.toml` takes precedence. Set `listenerEnabled = true` to start the API. Add the desired module IDs from the [module table](README.md) to `enabledModules` to activate routes from the installed add-ons. Leave the list empty for built-in feeds alone and enable those feeds in their own settings.
 4. Complete any module-specific setup and restart the server. For inventory previews, install a [client-exported preview pack](exports.md#export-inventory-previews). For a basic vanilla fallback, put the official Minecraft 1.21.1 client JAR at `webcraft-assets/client.jar`, relative to the server working directory. Equipment item details are available without either archive.
 
@@ -60,7 +56,7 @@ The singleplayer listener defaults to disabled. Once enabled it binds to `127.0.
 ## Upgrade a previous preview installation
 
 1. Stop the server, replace the WebCraft JAR, and replace the old Equipment, Catalog, Designs, and FTB Quests add-on JARs with Essentials. WebCraft retains the `webcraft_core` mod ID. Essentials preserves the existing module namespaces and route paths.
-2. For client exports, install the same WebCraft JAR on the Minecraft client and remove the old standalone Exporter JAR. Existing export archives remain readable.
+2. For client exports, remove the legacy standalone Exporter JAR and install the matching WebCraft Core JAR on the client. Core includes the Exporter. Existing export archives remain readable.
 3. Generate one new token and configure it as `WEBCRAFT_TOKEN` on the server and in each trusted backend. Remove the old viewer, feed and account-link environment variables. WebCraft ignores those variables and keeps the listener closed until a valid new token is present.
 4. Send the bearer header on every HTTP request and the WebSocket upgrade. Standard browser WebSocket clients need a trusted proxy to attach the authorization header after the proxy authorizes the browser session. Keep the token in the backend.
 
@@ -72,13 +68,13 @@ Existing v1 export archives still work, including design manifests from the form
 
 For direct HTTPS and WSS, set `tlsCertificate` to the PEM certificate chain and `tlsPrivateKey` to its PEM PKCS#8 private key in `webcraft-instance.toml`. Relative paths are resolved from the Minecraft instance directory. WebCraft uses TLS 1.2 and 1.3. Leaving both paths blank enables HTTP and WebSocket for loopback or proxy use.
 
-Assign a second TCP allocation to the Minecraft server in Pterodactyl Wings and set `port` to that allocation's port. Bind on the appropriate container interface or use `0.0.0.0` inside the container when the proxy reaches it through the published allocation. Restrict the allocation to the reverse proxy or a private network at the host or firewall. Use a private or otherwise protected connection for the HTTP hop carrying viewer tokens. [Wings allocation documentation](https://docs.pterodactyl.io/v1/wings/installing#node-allocations)
+Assign a second TCP allocation to the Minecraft server in Pterodactyl Wings and set `port` to that allocation's port. Bind on the appropriate container interface or use `0.0.0.0` inside the container when the proxy reaches it through the published allocation. Restrict the allocation to the reverse proxy or a private network at the host or firewall. Use a private or otherwise protected connection for the HTTP hop carrying the shared bearer token. [Wings allocation documentation](https://docs.pterodactyl.io/v1/wings/installing#node-allocations)
 
-Serve the static frontend from the HTTPS web origin. Forward the REST paths it needs and, when WebSocket is enabled for frontend routes, forward the exact path `/api/v1/ws` with HTTP/1.1 upgrade headers. Add the frontend's HTTPS origin to `websocketOrigins` in `webcraft-instance.toml`. Preserve the original request target and the `Origin` and `Authorization` headers, disable proxy and CDN caching of the API, and keep credentials and WebSocket message bodies out of logs. Apply request and connection limits at the proxy.
+Serve the static frontend from the HTTPS web origin. Forward the REST paths it needs and, when WebSocket is enabled for frontend routes, forward the exact path `/api/v1/ws` with HTTP/1.1 upgrade headers. Add the frontend's HTTPS origin to `websocketOrigins` in `webcraft-instance.toml`. Preserve the request target and `Origin`. Authorize the browser session and inject the shared bearer header upstream. Disable proxy and CDN caching, and keep credentials and WebSocket message bodies out of logs. Apply request and connection limits at the proxy.
 
-Exclude `/api/v1/internal/`, including `/api/v1/internal/ws`, from browser-facing forwarding. Also exclude any public REST path configured as loopback-only when the upstream proxy itself connects over loopback. The public WebSocket endpoint rejects all internal and loopback-only feeds, even when a proxy connects from loopback and the caller has a machine token.
+Exclude `/api/v1/internal/`, including `/api/v1/internal/ws`, from browser-facing forwarding. Also exclude any public REST path configured as loopback-only when the upstream proxy itself connects over loopback. The public WebSocket endpoint rejects all internal and loopback-only feeds, even when a proxy connects from loopback and the caller presents the shared bearer token.
 
-For example, add these locations inside an existing TLS-enabled nginx server. Adjust the upstream address for Wings or for a remote game server.
+These example locations belong inside a TLS-enabled nginx server. The private include must authorize the browser session and supply the upstream `Authorization` header from protected configuration. Expose the public WebSocket only to sessions authorized for all operations it makes available, or enforce authorization per operation in your proxy.
 
 ```nginx
 location ^~ /api/v1/internal/ { return 404; }
@@ -90,19 +86,19 @@ location = /api/v1/ws {
     proxy_set_header Connection "upgrade";
     proxy_set_header Host $http_host;
     proxy_set_header Origin $http_origin;
-    proxy_set_header Authorization $http_authorization;
+    include /etc/nginx/private/webcraft-auth.conf;
     proxy_read_timeout 90s;
     proxy_cache off;
 }
 
-location /api/v1/ {
+location = /api/v1/server-info {
     proxy_pass http://127.0.0.1:8765;
-    proxy_set_header Authorization $http_authorization;
+    include /etc/nginx/private/webcraft-auth.conf;
     proxy_cache off;
 }
 ```
 
-Equipment uses single-viewer private access. Anyone who holds the token can read the configured player's currently equipped items, including custom item names. Removing the UUID or rotating the token and restarting revokes access. A public player-facing equipment rollout needs account authentication, a verified mapping from accounts to player UUIDs and server-side visibility and consent controls. The enabled-module list and Item Catalog expose public metadata only.
+Equipment uses single-viewer private access. Anyone who holds the token can read the configured player's currently equipped items, including custom item names. Removing the UUID or rotating the token and restarting revokes access. A public player-facing equipment rollout needs account authentication, a verified mapping from accounts to player UUIDs and server-side visibility and consent controls. Discovery and Item Catalog use public exposure and require the shared bearer token.
 
 ## API transports
 
@@ -122,4 +118,4 @@ routeTransports = ["/api/v1/modules=BOTH"]
 onlinePlayersTransport = "HTTP"
 ```
 
-Transport settings leave listener and module enablement, feed exposure, bearer tokens and loopback requirements in force. REST clients receive `405 transport_disabled` with `X-WebCraft-Transport: websocket` when a route requires WebSocket and they pass any feed-level checks. Discovery returns the same `modules` and route links over either transport. If any module routes require WebSocket, its optional `websocketOnly` array lists those exact paths.
+Transport settings leave listener and module enablement, feed exposure, bearer authentication and loopback requirements in force. REST clients receive `405 transport_disabled` with `X-WebCraft-Transport: websocket` when a route requires WebSocket and they pass any feed-level checks. Discovery returns the same `modules` and route links over either transport. If any module routes require WebSocket, its optional `websocketOnly` array lists those exact paths.

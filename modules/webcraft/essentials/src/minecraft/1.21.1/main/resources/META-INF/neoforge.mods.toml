@@ -1,0 +1,40 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="webcraft_essentials"
+version="${mod_version}"
+displayName="WebCraft Essentials"
+authors="Universium"
+description="Minecraft server integrations for WebCraft."
+
+[[dependencies.webcraft_essentials]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.21.2)"
+ordering="NONE"
+side="BOTH"
+
+[[mixins]]
+config="webcraft_essentials.mixins.json"
+
+[[dependencies.webcraft_essentials]]
+modId="webcraft_core"
+type="required"
+versionRange="${webcraft_api_range}"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.webcraft_essentials]]
+modId="neoforge"
+type="required"
+versionRange="[${neo_version},)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.webcraft_essentials]]
+modId="ftbquests"
+type="optional"
+ordering="AFTER"
+side="BOTH"

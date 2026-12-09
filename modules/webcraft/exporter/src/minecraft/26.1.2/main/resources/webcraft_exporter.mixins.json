@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "package": "com.universium.webcraft.exporter.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "AutomaticExportWindowMixin",
+    "TooltipInputConstantsMixin",
+    "TooltipKeyMappingMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
