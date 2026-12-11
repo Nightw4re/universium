@@ -2,6 +2,22 @@ plugins {
     id "base"
 }
 
+def minecraftVersion = providers.gradleProperty("minecraftVersion").orElse("1.21.1").get()
+def targets = [
+        "1.21.1": [java: 21, neoForge: "21.1.230", ftbQuests: "2101.1.30", ftbTeams: "2101.1.10",
+                    ftbLibrary: "2101.1.35", jei: "19.43.0.393"],
+        "26.1.2": [java: 25, neoForge: "26.1.2.130", ftbQuests: "26.1.2.10", ftbTeams: "26.1.2.5",
+                    ftbLibrary: "26.1.2.12", jei: "29.54.0.123"]
+]
+if (!targets.containsKey(minecraftVersion)) {
+    throw new GradleException("Unsupported Minecraft target: ${minecraftVersion}. Select ${targets.keySet().join(' or ')}.")
+}
+
+ext.webcraftTarget = targets[minecraftVersion] + [minecraft: minecraftVersion, modern: minecraftVersion == "26.1.2"]
+ext.webcraftSources = { File module, String scope, String kind ->
+    [new File(module, "src/${scope}/${kind}"), new File(module, "src/minecraft/${minecraftVersion}/${scope}/${kind}")]
+}
+
 allprojects {
     group = "com.universium"
 
@@ -13,9 +29,29 @@ allprojects {
 subprojects {
     apply plugin: "java"
 
+    // Preserve the default artifact path used by the local 1.21.1 release tooling.
+    if (rootProject.webcraftTarget.modern) {
+        layout.buildDirectory.set(layout.projectDirectory.dir("build/mc${minecraftVersion}"))
+    }
+
+    sourceSets.configureEach {
+        if (name in ["main", "test"]) {
+            java.setSrcDirs(rootProject.webcraftSources(projectDir, name, "java"))
+            resources.setSrcDirs(rootProject.webcraftSources(projectDir, name, "resources"))
+        }
+    }
+
     java {
         toolchain {
-            languageVersion = JavaLanguageVersion.of(21)
+            languageVersion = JavaLanguageVersion.of(rootProject.webcraftTarget.java)
+        }
+    }
+
+    tasks.named("jar", Jar).configure {
+        def notice = rootProject.file(rootProject.webcraftTarget.modern ? "licenses/WebCraft-MIT.txt" : "LICENSE")
+        from(notice) {
+            into "META-INF"
+            rename { "LICENSE" }
         }
     }
 

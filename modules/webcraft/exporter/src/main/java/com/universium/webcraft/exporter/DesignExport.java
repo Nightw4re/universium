@@ -31,11 +31,12 @@ final class DesignExport {
     private final Map<ResourceLocation, String> sprites = new ConcurrentHashMap<>();
     private final Map<ResourceLocation, String> resources = new ConcurrentHashMap<>();
 
-    DesignExport(Minecraft minecraft, HolderLookup.Provider registries, InventoryIconRenderer renderer, ExportArchive archive) {
+    DesignExport(Minecraft minecraft, HolderLookup.Provider registries, InventoryIconRenderer renderer, ExportArchive archive, boolean exportBanners) {
         this.minecraft = minecraft;
         this.registries = registries;
         this.archive = archive;
-        banners = new BannerDesignExport(registries, renderer);
+        banners = exportBanners ? new BannerDesignExport(registries, renderer) : null;
+        bannersDone = !exportBanners;
     }
 
     Capture captureNext() {

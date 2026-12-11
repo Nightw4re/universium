@@ -1,6 +1,22 @@
 # Universium
 
-Universium is a Minecraft mod monorepo. [settings.gradle](settings.gradle) lists the active NeoForge projects. The development toolchain uses Java 21 and targets Minecraft 1.21.1.
+Universium is a Minecraft mod monorepo. The same Gradle project builds WebCraft Core and Essentials for Minecraft 1.21.1 and 26.1.2. WebCraft Core includes the client-only Exporter.
+
+## Minecraft build targets
+
+Run these commands from the same checkout with the Gradle 9.2.1 wrapper. Install JDK 21 and JDK 25 so Gradle can select the toolchain for each target.
+
+| Minecraft | NeoForge | Java | Build outputs in each module |
+| --- | --- | --- | --- |
+| 1.21.1 (default) | 21.1.230 | 21 | `build/libs/` |
+| 26.1.2 | 26.1.2.130 | 25 | `build/mc26.1.2/libs/` |
+
+```powershell
+.\gradlew.bat '-PminecraftVersion=1.21.1' :webcraft-core:assemble :webcraft-essentials:assemble
+.\gradlew.bat '-PminecraftVersion=26.1.2' :webcraft-core:assemble :webcraft-essentials:assemble
+```
+
+Shared Java sources and resources live in `src/main/`. Files that depend on a particular Minecraft or NeoForge API live under `src/minecraft/<version>/`. Gradle adds only the selected directory. For an installed CurseForge instance, the [export launcher](modules/webcraft/exports.md#run-a-curseforge-export-from-the-command-line) selects the build target from the profile.
 
 | Task | Start here |
 | --- | --- |
@@ -11,3 +27,7 @@ Universium is a Minecraft mod monorepo. [settings.gradle](settings.gradle) lists
 | Trace architecture or dependencies across modules | [Graphify](docs/graphify.md) |
 | Maintain or measure documentation | [Documentation maintenance](docs/documentation.md) |
 | Original bridge direction and Marketplace prototype | [Historical references](docs/documentation.md#historical-references) |
+
+## License
+
+The WebCraft Core and WebCraft Essentials distributions for Minecraft 26.1.2 use the [MIT License](licenses/WebCraft-MIT.txt). The Minecraft 1.21.1 distributions retain the [existing license notice](LICENSE). Bundled third-party components retain their respective licenses and notices.

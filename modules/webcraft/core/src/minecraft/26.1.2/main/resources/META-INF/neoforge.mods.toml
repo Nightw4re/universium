@@ -1,0 +1,27 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT"
+
+[[mods]]
+modId="webcraft_core"
+version="${mod_version}"
+displayName="WebCraft"
+authors="Universium"
+description="Minecraft HTTP and WebSocket integration with client-side catalog and preview export."
+
+[[dependencies.webcraft_core]]
+modId="minecraft"
+type="required"
+versionRange="[26.1.2]"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.webcraft_core]]
+modId="neoforge"
+type="required"
+versionRange="[${neo_version},)"
+ordering="NONE"
+side="BOTH"
+
+[[mixins]]
+config="webcraft_exporter.mixins.json"

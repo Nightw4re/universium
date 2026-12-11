@@ -2,6 +2,7 @@
 param(
     [Parameter(Mandatory)][string]$Mod,
     [string]$Version,
+    [ValidateSet('1.21.1', '26.1.2')][string]$MinecraftVersion,
     [ValidateSet('alpha', 'beta', 'release')][string]$ReleaseType,
     [switch]$DryRun,
     [switch]$BuildOnly,
@@ -22,6 +23,7 @@ if (-not $python) {
     throw 'Install Python 3.9 or later and put python on PATH.'
 }
 $releaseArgs = @('-B', (Join-Path $PSScriptRoot 'release.py'), '--mod', $Mod)
+if ($MinecraftVersion) { $releaseArgs += @('--minecraft-version', $MinecraftVersion) }
 if ($Version) { $releaseArgs += @('--version', $Version) }
 if ($ReleaseType) { $releaseArgs += @('--release-type', $ReleaseType) }
 if ($ApprovedChangelog) { $releaseArgs += @('--approved-changelog', $ApprovedChangelog) }

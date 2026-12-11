@@ -4,7 +4,7 @@ The [release registry](../releases/mods.json) lists the Gradle project, producti
 
 ## Windows setup
 
-Use PowerShell, Git, Python 3.9 or later and JDK 21. The committed Gradle Wrapper pins Gradle 8.13 and verifies the distribution against its SHA-256. The first build may download Gradle and build dependencies. Use `-Offline` after populating the Gradle cache.
+Use PowerShell, Git, Python 3.9 or later and the JDK for your Minecraft target (21 for 1.21.1 or 25 for 26.1.2). The committed Gradle Wrapper pins Gradle 9.2.1 and verifies the distribution against its SHA-256. The first build may download Gradle and build dependencies. Use `-Offline` after populating the Gradle cache.
 
 Install the pinned git-cliff 2.14.2 for changelog and publish modes.
 
@@ -19,7 +19,7 @@ You can also use the official release archive for your Windows architecture and 
 
 1. Copy [local.example.json](../releases/local.example.json) to `release.local.json` in the repository root. Remove the former `webcraft-exporter` entry from existing local configurations. Set each selected project's verified numeric `projectId` and its CurseForge slug. Check them in the author dashboard. Leaving a project ID unset keeps builds and changelogs available for that mod.
 2. Create an Author Upload API token in the CurseForge author dashboard. Set `CURSEFORGE_UPLOAD_TOKEN` in the PowerShell process environment, or copy [token.example.properties](../releases/token.example.properties) to `release.local.properties` and fill in the value. The environment value takes precedence, including an explicitly empty value. Use the same token for every project the author account can upload to. Restrict file access to your Windows account and revoke and replace the token if it is exposed. [Author API token setup](https://support.curseforge.com/support/solutions/articles/9000197321-curseforge-upload-api)
-3. The registry lists the exact game-version names to resolve. Publish resolves them through the Author API catalog, including the environment labels. If a name is missing or ambiguous, verify its ID in the catalog and add a name-to-ID mapping under `gameVersionIds`. A complete manually verified map skips the catalog request. The current Minecraft and loader labels are Minecraft 1.21.1 and NeoForge.
+3. The registry lists the exact game-version names to resolve. Publish resolves them through the Author API catalog, including the environment labels. If a name is missing or ambiguous, verify its ID in the catalog and add a name-to-ID mapping under `gameVersionIds`. A complete manually verified map skips the catalog request. Select the Minecraft target explicitly when publishing 26.1.2. The default is 1.21.1. Both targets use NeoForge and maintain separate local tags and upload journals.
 4. Publish WebCraft before Essentials. Essentials requires the verified WebCraft project ID and slug and a compatible WebCraft release tag reachable from the Essentials release commit. Its NeoForge compatibility range is `[1.0.0-beta.1,1.1.0-alpha.0)`. The upper endpoint keeps 1.1 prereleases outside the range under NeoForge's Maven version ordering. FTB Quests remains optional.
 
 ## Build, review and publish
@@ -29,11 +29,14 @@ Run the entry point from the repository root. The following commands show each m
 ```powershell
 .\scripts\release.ps1 -Mod webcraft -Version 1.0.0-beta.1 -ReleaseType beta -DryRun
 .\scripts\release.ps1 -Mod webcraft-essentials -BuildOnly -Offline
+.\scripts\release.ps1 -Mod webcraft -MinecraftVersion 26.1.2 -BuildOnly
 .\scripts\release.ps1 -Mod webcraft -ChangelogOnly
 .\scripts\release.ps1 -Mod webcraft
 
 .\scripts\release.ps1 -Mod webcraft -Version 1.0.0-beta.1 -Publish
 .\scripts\release.ps1 -Mod webcraft-essentials -Version 1.0.0-beta.1 -Publish
+.\scripts\release.ps1 -Mod webcraft -MinecraftVersion 26.1.2 -Version 1.0.0-beta.1 -Publish
+.\scripts\release.ps1 -Mod webcraft-essentials -MinecraftVersion 26.1.2 -Version 1.0.0-beta.1 -Publish
 ```
 
 - `-DryRun` prints the plan from the exact current commit. It never writes a release, tag or changelog.
@@ -69,7 +72,7 @@ The publisher locks the mod and version in the Git common directory, records the
 .\scripts\release.ps1 -Mod webcraft -Version 1.0.0-beta.1 -Finalize -ConfirmNoUpload
 ```
 
-The base workflow keeps tags local. When authorized to share a reviewed tag, run `git push origin refs/tags/webcraft/v1.0.0-beta.1` for that exact tag after verifying the remote. Namespaced mod tags are outside the frontend's GitHub Release trigger. The manual GitHub Actions build produces a verified JAR for each mod in the registry at the selected ref.
+The base workflow keeps tags local. When authorized to share a reviewed tag, run `git push origin refs/tags/webcraft/v1.0.0-beta.1` for that exact tag after verifying the remote. Namespaced mod tags are outside the frontend's GitHub Release trigger. The manual GitHub Actions build produces a verified JAR for each registered mod and Minecraft target at the selected ref. It uploads workflow artifacts to GitHub. CurseForge publication is a separate local action.
 
 Use one publishing checkout per project. Import verified prior release tags before moving to a new publishing clone, and reconcile uploads made outside this pipeline in the author dashboard. Local locks cover worktrees of one clone.
 
@@ -80,3 +83,5 @@ If moderation rejects a file, keep the receipt and tag history. Resolve the issu
 Add a registry entry with a unique tag prefix and an existing Java Gradle project that produces its shipping archive from `jar`. Include its own source paths and shared inputs affecting that archive. Set the expected Minecraft range, required and excluded JAR entries, and any dependencies. Create its module-local version and changelog files. The metadata validator understands NeoForge array-of-table metadata with quoted values. Match the existing mod descriptors and add a local fixture if the new mod uses different metadata conventions.
 
 Verify a new entry with `-DryRun`, `-BuildOnly` and `-ChangelogOnly`. Run the tooling tests with `python -B -m unittest discover -s scripts/tests`. The real changelog test runs when the verified git-cliff executable is available. The HTTP tests use an in-process mock.
+
+Use the [MIT License](../licenses/WebCraft-MIT.txt) for the Minecraft 26.1.2 WebCraft and Essentials distributions. Minecraft 1.21.1 retains the [existing JAR license notice](../LICENSE). Bundled third-party notices carry their own terms. Pass the original Minecraft target to `-Finalize` when recovering a 26.1.2 upload.

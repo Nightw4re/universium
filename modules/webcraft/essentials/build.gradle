@@ -1,10 +1,11 @@
 plugins {
-    id "net.neoforged.moddev" version "1.0.11"
+    id "net.neoforged.moddev" version "2.0.148"
 }
 
 version = property("modVersion")
 def core = project(":webcraft-core")
-def neoForgeVersion = core.property("neoVersion")
+def target = rootProject.webcraftTarget
+def neoForgeVersion = target.neoForge
 
 repositories {
     maven {
@@ -17,10 +18,13 @@ dependencies {
     implementation core
     def webpDecoder = "org.glavo:webp:0.2.0"
     jarJar(implementation(webpDecoder))
-    additionalRuntimeClasspath(webpDecoder)
-    compileOnly("dev.ftb.mods:ftb-quests-neoforge:${property('ftbQuestsVersion')}") { transitive = false }
-    compileOnly("dev.ftb.mods:ftb-teams-neoforge:${property('ftbTeamsVersion')}") { transitive = false }
-    compileOnly("dev.ftb.mods:ftb-library-neoforge:${property('ftbLibraryVersion')}") { transitive = false }
+    compileOnly("dev.ftb.mods:ftb-quests-neoforge:${target.ftbQuests}") { transitive = false }
+    compileOnly("dev.ftb.mods:ftb-teams-neoforge:${target.ftbTeams}") { transitive = false }
+    compileOnly("dev.ftb.mods:ftb-library-neoforge:${target.ftbLibrary}") { transitive = false }
+    if (target.modern) {
+        // The target FTB Library supplies this dependency at runtime.
+        compileOnly "de.marhali:json5-java:3.0.0"
+    }
 }
 
 testing {
@@ -45,6 +49,9 @@ tasks.named("test", Test).configure {
 
 neoForge {
     version = neoForgeVersion
+    if (!target.modern) {
+        accessTransformers.from(file("src/minecraft/1.21.1/main/resources/META-INF/accesstransformer.cfg"))
+    }
     mods {
         webcraft_core {
             sourceSet core.sourceSets.main

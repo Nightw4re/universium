@@ -1,5 +1,5 @@
 plugins {
-    id "net.neoforged.moddev" version "1.0.11"
+    id "net.neoforged.moddev" version "2.0.148"
 }
 
 base {
@@ -7,7 +7,8 @@ base {
 }
 
 version = property("modVersion")
-def neoForgeVersion = property("neoVersion")
+def target = rootProject.webcraftTarget
+def neoForgeVersion = target.neoForge
 def swaggerUiVersion = "5.34.1"
 
 configurations {
@@ -18,10 +19,9 @@ configurations {
 
 dependencies {
     swaggerUiAssets("org.webjars:swagger-ui:${swaggerUiVersion}")
-    // Minecraft supplies the other Netty modules at this version.
-    def nettyHttp = "io.netty:netty-codec-http:4.1.97.Final"
-    jarJar(implementation(nettyHttp))
-    additionalRuntimeClasspath(nettyHttp) { transitive = false }
+    if (!target.modern) {
+        jarJar(implementation("io.netty:netty-codec-http:4.1.97.Final"))
+    }
 }
 
 testing {
@@ -43,11 +43,11 @@ neoForge {
     runs {
         client {
             client()
-            gameDirectory = rootProject.file(".local-artifacts/webcraft-exporter/client")
+            gameDirectory = rootProject.file(".local-artifacts/webcraft-exporter/${target.minecraft}/client")
         }
         server {
             server()
-            gameDirectory = rootProject.file(".local-artifacts/webcraft-core/server")
+            gameDirectory = rootProject.file(".local-artifacts/webcraft-core/${target.minecraft}/server")
             programArgument "--nogui"
         }
     }

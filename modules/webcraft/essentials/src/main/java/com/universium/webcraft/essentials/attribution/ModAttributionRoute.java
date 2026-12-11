@@ -2,6 +2,7 @@ package com.universium.webcraft.essentials.attribution;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
 import com.universium.webcraft.api.WebCraftReadRoute;
 
@@ -20,13 +21,25 @@ public final class ModAttributionRoute implements WebCraftReadRoute.PublicRoute 
 
     ModAttributionRoute(Supplier<ModAttributionInventory.Snapshot> capture, Executor executor) {
         cached = CompletableFuture.supplyAsync(() -> Response.bytes(
-                        JSON.toJson(capture.get()).getBytes(StandardCharsets.UTF_8), "application/json; charset=utf-8"), executor)
+                        JSON.toJson(document(capture.get())).getBytes(StandardCharsets.UTF_8), "application/json; charset=utf-8"), executor)
                 .exceptionally(error -> {
                     LogUtils.getLogger().warn("WebCraft mod attribution inventory could not be captured ({})",
                             error.getCause() == null ? error.getClass().getSimpleName()
                                     : error.getCause().getClass().getSimpleName());
                     return UNAVAILABLE;
                 });
+    }
+
+    static JsonObject document(ModAttributionInventory.Snapshot snapshot) {
+        var document = JSON.toJsonTree(snapshot).getAsJsonObject();
+        var rows = document.getAsJsonArray("mods");
+        for (int i = 0; i < rows.size(); i++) {
+            var row = rows.get(i).getAsJsonObject();
+            row.remove("distribution");
+            var identity = snapshot.mods().get(i).distribution();
+            if (identity != null) identity.addTo(row);
+        }
+        return document;
     }
 
     /** Builds a single snapshot over the life of the feed. */

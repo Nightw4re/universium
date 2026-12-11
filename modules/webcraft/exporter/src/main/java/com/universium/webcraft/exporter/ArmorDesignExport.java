@@ -16,6 +16,7 @@ import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.armortrim.ArmorTrim;
 import net.minecraft.world.item.armortrim.TrimMaterial;
 import net.minecraft.world.item.armortrim.TrimPattern;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 
 import java.io.IOException;
 import java.util.Comparator;
@@ -23,13 +24,14 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 
 final class ArmorDesignExport {
     private final Minecraft minecraft;
-    private final boolean available;
     private final List<Holder.Reference<TrimPattern>> patterns;
     private final List<Holder.Reference<TrimMaterial>> materials;
     private final Iterator<ResourceLocation> items;
+    private final ArmorModelAssetsExport customModels;
     private final Set<String> capturedProfiles = new HashSet<>();
     private Holder<ArmorMaterial> trimArmor;
     private String trimProfile;
@@ -43,27 +45,35 @@ final class ArmorDesignExport {
     // The writer assembles these from captured rows and resolved texture hashes.
     private final JsonObject profiles = new JsonObject();
     private final JsonArray pieces = new JsonArray();
+    private final JsonObject customMeshes = new JsonObject();
 
     ArmorDesignExport(Minecraft minecraft, HolderLookup.Provider registries) {
         this.minecraft = minecraft;
+        customModels = new ArmorModelAssetsExport(path -> {
+            var resource = minecraft.getResourceManager().getResource(ResourceLocation.parse(path));
+            return resource.isPresent() ? resource.get().open() : null;
+        });
         var patternLookup = registries.lookup(Registries.TRIM_PATTERN);
         var materialLookup = registries.lookup(Registries.TRIM_MATERIAL);
-        available = patternLookup.isPresent() && materialLookup.isPresent();
         patterns = patternLookup.map(ArmorDesignExport::sorted).orElseGet(List::of);
         materials = materialLookup.map(ArmorDesignExport::sorted).orElseGet(List::of);
-        items = BuiltInRegistries.ITEM.keySet().stream().filter(id -> id.getNamespace().equals("minecraft"))
-                .filter(id -> BuiltInRegistries.ITEM.get(id) instanceof ArmorItem armor
-                        && armor.builtInRegistryHolder().is(ItemTags.TRIMMABLE_ARMOR))
+        items = armorItems();
+    }
+
+    static Iterator<ResourceLocation> armorItems() {
+        return BuiltInRegistries.ITEM.keySet().stream()
+                .filter(id -> ArmorModelAssetsExport.supports(id.toString()) || BuiltInRegistries.ITEM.get(id) instanceof ArmorItem)
                 .sorted().iterator();
     }
 
     DesignExport.Capture captureNext(DesignExport assets) {
-        if (!available || finished) return DesignExport.Capture.DONE;
+        if (finished) return DesignExport.Capture.DONE;
         if (manifestQueued) {
             if (geometryNeeded == null) return DesignExport.Capture.WAITING;
             finished = true;
             if (!geometryNeeded) return DesignExport.Capture.DONE;
             var geometry = ArmorGeometryExport.collect(minecraft);
+            customMeshes.entrySet().forEach(entry -> geometry.getAsJsonObject("meshes").add(entry.getKey(), entry.getValue()));
             assets.submit(writer -> assets.writeManifest(writer, "armor_geometry", geometry));
         } else if (trimArmor != null && patternIndex < patterns.size() && !materials.isEmpty()) {
             captureTrim(assets);
@@ -77,7 +87,12 @@ final class ArmorDesignExport {
     }
 
     private void capturePiece(DesignExport assets, ResourceLocation id) {
+        if (ArmorModelAssetsExport.supports(id.toString())) {
+            captureCustomPiece(assets, id);
+            return;
+        }
         var armor = (ArmorItem) BuiltInRegistries.ITEM.get(id);
+        if (usesCustomModel(armor)) return;
         EquipmentSlot slot = armor.getEquipmentSlot();
         boolean leggings = slot == EquipmentSlot.LEGS;
         var material = armor.getMaterial();
@@ -85,8 +100,10 @@ final class ArmorDesignExport {
         if (layers.isEmpty()) return;
         var textures = layers.stream().map(layer -> assets.resource(layer.texture(leggings))).toList();
         var tints = layers.stream().map(ArmorMaterial.Layer::dyeable).toList();
-        String profile = material.unwrapKey().orElseThrow().location() + (leggings ? "/inner" : "/outer");
-        if (capturedProfiles.add(profile)) {
+        var materialId = material.unwrapKey().map(key -> key.location()).orElse(id);
+        boolean trimmable = armor.builtInRegistryHolder().is(ItemTags.TRIMMABLE_ARMOR);
+        String profile = trimmable ? materialId + (leggings ? "/inner" : "/outer") : id + "/untrimmed";
+        if (trimmable && capturedProfiles.add(profile)) {
             trimArmor = material;
             trimProfile = profile;
             trimLeggings = leggings;
@@ -112,6 +129,40 @@ final class ArmorDesignExport {
             piece.add("layers", rows);
             pieces.add(piece);
         });
+    }
+
+    private void captureCustomPiece(DesignExport assets, ResourceLocation id) {
+        var model = customModels.read(id.toString());
+        if (model == null) return;
+        var item = BuiltInRegistries.ITEM.get(id);
+        var textures = model.parts().stream().map(part -> assets.resource(ResourceLocation.parse(part.texture()))).toList();
+        var piece = option(id, item.getDefaultInstance().getHoverName().getString());
+        piece.addProperty("slot", model.slot());
+        piece.addProperty("profile", id + "/custom");
+        assets.submit(writer -> {
+            var layers = new JsonArray();
+            for (int index = 0; index < textures.size(); index++) {
+                String hash = textures.get(index).write(writer);
+                if (hash == null) return;
+                var layer = new JsonObject();
+                layer.addProperty("texture", hash);
+                layer.addProperty("mesh", model.parts().get(index).key());
+                layers.add(layer);
+            }
+            model.parts().forEach(part -> customMeshes.add(part.key(), part.mesh()));
+            piece.add("layers", layers);
+            pieces.add(piece);
+        });
+    }
+
+    private static boolean usesCustomModel(ArmorItem item) {
+        for (var method : IClientItemExtensions.of(item).getClass().getMethods()) {
+            if (method.getDeclaringClass() != IClientItemExtensions.class
+                    && (method.getName().equals("getGenericArmorModel") || method.getName().equals("getHumanoidArmorModel"))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void captureTrim(DesignExport assets) {
@@ -141,14 +192,26 @@ final class ArmorDesignExport {
         });
     }
 
+    static Stream<ResourceLocation> trimItems(HolderLookup.Provider registries) {
+        return Stream.concat(
+                registries.lookup(Registries.TRIM_MATERIAL).stream().flatMap(HolderLookup.RegistryLookup::listElements)
+                        .map(material -> BuiltInRegistries.ITEM.getKey(material.value().ingredient().value())),
+                registries.lookup(Registries.TRIM_PATTERN).stream().flatMap(HolderLookup.RegistryLookup::listElements)
+                        .map(pattern -> BuiltInRegistries.ITEM.getKey(pattern.value().templateItem().value())));
+    }
+
     private void captureManifest(DesignExport assets) {
         var materialNames = new JsonArray();
         for (var material : materials) {
-            materialNames.add(option(material.key().location(), material.value().description().getString()));
+            var row = option(material.key().location(), material.value().description().getString());
+            row.addProperty("itemId", BuiltInRegistries.ITEM.getKey(material.value().ingredient().value()).toString());
+            materialNames.add(row);
         }
         var patternNames = new JsonArray();
         for (var pattern : patterns) {
-            patternNames.add(option(pattern.key().location(), pattern.value().description().getString()));
+            var row = option(pattern.key().location(), pattern.value().description().getString());
+            row.addProperty("itemId", BuiltInRegistries.ITEM.getKey(pattern.value().templateItem().value()).toString());
+            patternNames.add(row);
         }
         assets.submit(writer -> {
             if (pieces.isEmpty()) {
@@ -161,47 +224,10 @@ final class ArmorDesignExport {
             result.add("materials", materialNames);
             result.add("patterns", patternNames);
             result.add("profiles", profiles);
-            result.add("projection", projection());
+            result.add("projection", ArmorProjection.front());
             assets.writeManifest(writer, "armor", result);
             geometryNeeded = true;
         });
-    }
-
-    private static JsonObject projection() {
-        var projection = new JsonObject();
-        projection.addProperty("width", 24);
-        projection.addProperty("height", 36);
-        var slots = new JsonObject();
-        // Source rectangles are the front-face UVs of the vanilla 64 x 32 humanoid armor layer.
-        var head = face(8, 8, 8, 8, 8, 1, false);
-        var body = face(20, 20, 8, 12, 8, 10, false);
-        var rightLeg = face(4, 20, 4, 12, 8, 22, false);
-        var leftLeg = face(4, 20, 4, 12, 12, 22, true);
-        slots.add("head", faces(head, face(40, 8, 8, 8, 8, 1, false)));
-        slots.add("chest", faces(body, face(44, 20, 4, 12, 3, 9, false), face(44, 20, 4, 12, 17, 9, true)));
-        slots.add("legs", faces(body, rightLeg, leftLeg));
-        slots.add("feet", faces(rightLeg, leftLeg));
-        projection.add("slots", slots);
-        projection.add("mannequin", faces(head, body, face(44, 20, 4, 12, 4, 10, false),
-                face(44, 20, 4, 12, 16, 10, true), rightLeg, leftLeg));
-        return projection;
-    }
-
-    private static JsonArray faces(JsonArray... entries) {
-        var rows = new JsonArray();
-        for (var entry : entries) {
-            rows.add(entry);
-        }
-        return rows;
-    }
-
-    private static JsonArray face(int u, int v, int width, int height, int x, int y, boolean mirrored) {
-        var face = new JsonArray();
-        for (int value : new int[]{u, v, width, height, x, y}) {
-            face.add(value);
-        }
-        face.add(mirrored);
-        return face;
     }
 
     private static JsonObject option(ResourceLocation id, String label) {
