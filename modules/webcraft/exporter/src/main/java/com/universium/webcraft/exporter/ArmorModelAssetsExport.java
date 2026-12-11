@@ -121,7 +121,7 @@ final class ArmorModelAssetsExport {
         }
     }
 
-    private static boolean valid(JsonArray mesh) {
+    static boolean valid(JsonArray mesh) {
         return mesh != null && !mesh.isEmpty() && mesh.size() <= MESH_LIMIT && mesh.size() % 32 == 0;
     }
 }
