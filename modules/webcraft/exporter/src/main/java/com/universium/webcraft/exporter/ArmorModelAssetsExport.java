@@ -1,6 +1,7 @@
 package com.universium.webcraft.exporter;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
 
 import java.io.IOException;
@@ -40,6 +41,11 @@ final class ArmorModelAssetsExport {
 
     ArmorModelAssetsExport(ResourceLoader resources) {
         this.resources = resources;
+    }
+
+    void addSkinVisibility(JsonObject piece, String id) {
+        var regions = ArmorSkinVisibility.read(resources, id);
+        if (regions != null) piece.add("hideSkin", regions);
     }
 
     static boolean supports(String id) {

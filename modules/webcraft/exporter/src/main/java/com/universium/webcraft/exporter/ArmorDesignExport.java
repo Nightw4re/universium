@@ -32,6 +32,7 @@ final class ArmorDesignExport {
     private final List<Holder.Reference<TrimMaterial>> materials;
     private final Iterator<ResourceLocation> items;
     private final ArmorModelAssetsExport customModels;
+    private final ArmorVisibilityExport visibility;
     private final Set<String> capturedProfiles = new HashSet<>();
     private Holder<ArmorMaterial> trimArmor;
     private String trimProfile;
@@ -49,6 +50,7 @@ final class ArmorDesignExport {
 
     ArmorDesignExport(Minecraft minecraft, HolderLookup.Provider registries) {
         this.minecraft = minecraft;
+        visibility = new ArmorVisibilityExport(minecraft);
         customModels = new ArmorModelAssetsExport(path -> {
             var resource = minecraft.getResourceManager().getResource(ResourceLocation.parse(path));
             return resource.isPresent() ? resource.get().open() : null;
@@ -82,6 +84,7 @@ final class ArmorDesignExport {
         } else if (items.hasNext()) {
             capturePiece(assets, items.next());
         } else {
+            if (visibility.captureNext()) return DesignExport.Capture.PROGRESSED;
             manifestQueued = true;
             captureManifest(assets);
         }
@@ -116,7 +119,9 @@ final class ArmorDesignExport {
         piece.addProperty("id", id.toString());
         piece.addProperty("name", armor.getDefaultInstance().getHoverName().getString());
         piece.addProperty("slot", slot.getName());
+        visibility.register(id.toString(), slot.getName());
         piece.addProperty("profile", profile);
+        customModels.addSkinVisibility(piece, id.toString());
         assets.submit(writer -> {
             var rows = new JsonArray();
             for (int index = 0; index < textures.size(); index++) {
@@ -140,7 +145,9 @@ final class ArmorDesignExport {
         var textures = model.parts().stream().map(part -> assets.resource(ResourceLocation.parse(part.texture()))).toList();
         var piece = option(id, item.getDefaultInstance().getHoverName().getString());
         piece.addProperty("slot", model.slot());
+        visibility.register(id.toString(), model.slot());
         piece.addProperty("profile", id + "/custom");
+        customModels.addSkinVisibility(piece, id.toString());
         assets.submit(writer -> {
             var layers = new JsonArray();
             for (int index = 0; index < textures.size(); index++) {
@@ -223,6 +230,7 @@ final class ArmorDesignExport {
             }
             var result = new JsonObject();
             result.add("pieces", pieces);
+            visibility.write(result, pieces);
             result.add("materials", materialNames);
             result.add("patterns", patternNames);
             result.add("profiles", ArmorArchiveWriter.compactProfiles(pieces, profiles));

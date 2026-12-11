@@ -156,8 +156,32 @@ The Design Data JAR registers two independently configurable public modules. Eac
 
 A catalog export stores the manifests under `designs/webcraft_designs/` and shares content-addressed PNGs under `textures/`. The client resolves the active resource pack and current world's registered patterns. An older pack remains valid for inventory and catalog previews. Use a catalog export containing these manifests to enable the design views.
 
+Mods or resource packs can declare player skin coverage in `assets/<namespace>/webcraft/armor/<item-path>.json`. For example, `{"hideSkin":["head"]}` hides the skin and its outer layer around the head. Supported values are `head`, `chest` (torso and arms), `legs`, and `feet` (lower legs). An empty array keeps all regions visible. The exporter copies valid declarations to the corresponding piece in `armor.json`. Without a valid declaration, the piece leaves the skin visible.
+
 Catalog exports with **Items and previews** include armor designs on Minecraft 1.21.1 and 26.1.2. The exporter reads armor and trim textures per slot. On 26.1.2 it captures worn models selected by NeoForge’s armor model extension, reads armor layers from equipment assets, and marks layers that only render on dyed armor with `requiresDye`. AdvancedAE Quantum Armor and FTB Armory’s Aurichalcum, Adamantite, and Aeternium sets use their GeckoLib models. Mekanism MekaSuit uses its base OBJ model. The export captures the resting model and textures. Mod-specific animation, alternate styles, and installed modules are outside this preview.
 
 Armor designs include the four player slots `head`, `chest`, `legs`, and `feet`. Multiple pieces can reference the same profile when their complete trim rows match. Consumers resolve the `profile` value on each piece as a key in `profiles`.
+
+### Observed player visibility
+
+The exporter runs the active NeoForge player renderer on detached standing client players with all skin overlays enabled. It observes part and cube submissions with a discard buffer so textures, glass, lighting, and armor geometry do not influence which skin parts are reported. Minecraft 1.21.1 renders the probe directly through the player renderer and its event and layer pipeline. Minecraft 26.1.2 submits the same player render state through the live renderer and replays its base-model submissions against the discard buffer. The probe compares observations with an unequipped baseline for each skin model and restores the player model’s pose, scale and visibility in a finally block.
+
+The optional `playerVisibility` object has `version: 1` and a `loadouts` array. Each row declares the exact equipment IDs by slot and separate `classic` and `slim` part maps. For example:
+
+```json
+{"version":1,"loadouts":[{"equipment":{"head":"example:helmet"},"classic":{"head":"visible","hat":"hidden"},"slim":{"head":"partial"}}]}
+```
+
+Part names are `head`, `hat`, `body`, `jacket`, `leftArm`, `rightArm`, `leftSleeve`, `rightSleeve`, `leftLeg`, `rightLeg`, `leftPants`, and `rightPants`. `visible` means all baseline cubes were submitted, `hidden` means the part was suppressed, and `partial` means only some cubes were submitted. Omitted parts and the optional value `unknown` represent missing evidence. Capycraft hides only fully suppressed parts. Partial results are preserved, but custom cube topology is not transferable to the stock web skin mesh. Geometry removed inside an individual cube, GPU-level occlusion and shader masks are beyond this probe. A canceled or substituted render without observable base-model submissions remains unknown. The explicit resource-pack declaration remains available for behavior outside the probe.
+
+Sampling includes single pieces, complete sets identified by common registry-name suffixes, and a bounded set of mixed outfits and same-set subsets. Unobserved combinations remain unknown. The probe uses default stacks in a standing third-person pose. Player-specific configuration, installed suit modules, custom poses, and first-person render events are not included. No model is expanded to hide intersections.
+
+#### Mekanism 1.21.1 reference
+
+[MekanismArmorLayer](https://raw.githubusercontent.com/mekanism/Mekanism/1.21.x/src/main/java/mekanism/client/render/layer/MekanismArmorLayer.java) copies the player pose to its inner or outer armor model, selects the armor model’s visible parts by slot, and renders the suit as a separate layer. This third-person path does not set the player skin’s visibility. Its first-person arm hook renders the armored arm and cancels the normal arm draw. [First-person render hook](https://raw.githubusercontent.com/mekanism/Mekanism/1.21.x/src/main/java/mekanism/client/render/RenderTickHandler.java)
+
+The suit’s base OBJ transform rotates 180 degrees about the Z axis around the unit-block center and translates by `(-1, 0.5, 0)`. Left and right arm geometry subtract their model pivots of `(±5, 2, 0)` pixels. Legs subtract `(±2, 12, 0)` pixels before the live humanoid model part pose is applied. Wings follow the body and have pose-dependent adjustments. The adult armor path applies no extra scale. The young-model path compensates for the baby body scale and offset. Opaque, translucent and emissive armor routes are separate from base skin visibility. Some suit groups are shared by adjacent pieces while others are exclusive. The web export renders the base OBJ and does not reproduce every module, pose, or conditional armor group. [MekaSuit geometry and render path](https://raw.githubusercontent.com/mekanism/Mekanism/1.21.x/src/main/java/mekanism/client/render/armor/MekaSuitArmor.java), [rotation pivot](https://raw.githubusercontent.com/mekanism/Mekanism/1.21.x/src/main/java/mekanism/client/render/lib/QuadTransformation.java)
+
+### Banner slot previews
 
 The banner manifest can also include `slotPreviews.banner` and `slotPreviews.shield`. Each supplies 64 × 64 base renders keyed by dye ID and neutral pattern overlays keyed by pattern ID. These frames are captured in the inventory pose, with separate shield artwork and geometry. Tint each overlay with its selected dye and composite it in the original layer order. Shader blending and PNG quantization can produce small differences from a complete stack captured in one pass.

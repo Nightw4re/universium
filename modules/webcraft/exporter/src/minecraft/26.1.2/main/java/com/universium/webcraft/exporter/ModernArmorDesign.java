@@ -64,6 +64,7 @@ final class ModernArmorDesign {
     private final TrimItems trimItems;
     private final ExportArchive archive;
     private final ArmorModelAssetsExport customModels;
+    private final ArmorVisibilityExport visibility;
     private final Iterator<Identifier> items;
     private final List<Holder.Reference<TrimPattern>> patterns;
     private final List<Holder.Reference<TrimMaterial>> materials;
@@ -82,6 +83,7 @@ final class ModernArmorDesign {
 
     ModernArmorDesign(Minecraft minecraft, HolderLookup.Provider registries, ExportArchive archive, TrimItems trimItems) {
         this.minecraft = minecraft;
+        visibility = new ArmorVisibilityExport(minecraft);
         this.trimItems = trimItems;
         this.archive = archive;
         customModels = new ArmorModelAssetsExport(path -> {
@@ -144,6 +146,7 @@ final class ModernArmorDesign {
             capturePiece(items.next());
             return true;
         }
+        if (visibility.captureNext()) return true;
         var geometry = ModernArmorGeometry.collect(minecraft.getEntityModels());
         var materialNames = new JsonArray();
         materials.forEach(material -> materialNames.add(trimChoice(
@@ -156,6 +159,7 @@ final class ModernArmorDesign {
             meshes.entrySet().forEach(entry -> geometry.getAsJsonObject("meshes").add(entry.getKey(), entry.getValue()));
             var manifest = new JsonObject();
             manifest.add("pieces", pieces);
+            visibility.write(manifest, pieces);
             manifest.add("materials", materialNames);
             manifest.add("patterns", patternNames);
             manifest.add("profiles", profiles);
@@ -210,7 +214,9 @@ final class ModernArmorDesign {
     private void queuePiece(Identifier id, ItemStack stack, String slot, String profile, List<Layer> layers, JsonArray mesh) {
         var piece = ArmorArchiveWriter.choice(id.toString(), stack.getHoverName().getString());
         piece.addProperty("slot", slot);
+        visibility.register(id.toString(), slot);
         piece.addProperty("profile", profile);
+        customModels.addSkinVisibility(piece, id.toString());
         archive.submit(writer -> {
             var rows = new JsonArray();
             for (var layer : layers) {
