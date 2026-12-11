@@ -27,7 +27,7 @@ PACK_DIRECTORIES = ("config", "defaultconfigs", "configureddefaults", "kubejs", 
                     "datapacks", "moonlight-global-datapacks", "patchouli_books")
 COPIED_OPTIONS = ("version:", "lang:", "resourcePacks:", "incompatibleResourcePacks:")
 DEFAULT_SECTIONS = ("items", "recipes", "tooltips", "designs")
-SECTIONS = (*DEFAULT_SECTIONS, "licenses", "ponder", "ponder-legacy", "ponder-definitions")
+SECTIONS = (*DEFAULT_SECTIONS, "ponder", "ponder-legacy", "ponder-definitions")
 PROGRESS_INTERVAL = 60
 PROGRESS_MARKER = b"WebCraft export progress: "
 EXPORTS = REPO / ".local-artifacts" / "webcraft-instance-exports"
@@ -124,7 +124,7 @@ def expand(entries, placeholders):
 
 
 def java_arguments(plan, install, game, loader, heap, image_format, include_hidden, sections=None, boost=None,
-                   ponder_scenes=None, preview_atlas=None, reference_ticks=None, metadata_directory=None):
+                   ponder_scenes=None, preview_atlas=None, reference_ticks=None):
     vanilla, neo, classpath, _ = plan
     placeholders = {
         "natives_directory": game / "natives",
@@ -150,12 +150,11 @@ def java_arguments(plan, install, game, loader, heap, image_format, include_hidd
     ponder_option = ["-Dwebcraft.export.ponderScenes=" + ",".join(ponder_scenes)] if ponder_scenes is not None else []
     reference_option = ["-Dwebcraft.export.ponderReferenceTicks=" + ",".join(map(str, reference_ticks))] if reference_ticks else []
     atlas_option = [f"-Dwebcraft.export.previewAtlas={str(preview_atlas).lower()}"] if preview_atlas is not None else []
-    metadata_option = [f"-Dwebcraft.export.installationMetadata={metadata_directory}"] if metadata_directory else []
     return [
         "-Xms1G", f"-Xmx{heap}G", "-XX:+UseG1GC",
         "-Dwebcraft.automaticExport=true", f"-Dwebcraft.export.includeHidden={str(include_hidden).lower()}",
         f"-Dwebcraft.export.png={str(image_format == 'png').lower()}",
-        *section_option, *boost_option, *ponder_option, *atlas_option, *reference_option, *metadata_option,
+        *section_option, *boost_option, *ponder_option, *atlas_option, *reference_option,
         *expand(vanilla["arguments"]["jvm"], placeholders), *expand(neo["arguments"]["jvm"], placeholders),
         neo["mainClass"],
         *expand(neo["arguments"]["game"], placeholders), *expand(vanilla["arguments"]["game"], placeholders),
@@ -568,15 +567,16 @@ def validate_archive(archive, sections, preview_atlas=None):
             raise ValueError(f"The export did not pass ZIP validation: {archive}")
         diagnostics = json.loads(zip_file.read("export-diagnostics.json"))
         selected = diagnostics.get("selectedSections", list(DEFAULT_SECTIONS)) if isinstance(diagnostics, dict) else None
-        if not isinstance(selected, list) or not selected or any(canonical_section(section) not in SECTIONS for section in selected):
+        if not isinstance(selected, list) or not selected or any(
+                not isinstance(section, str) or section != "licenses" and canonical_section(section) not in SECTIONS
+                for section in selected):
             raise ValueError(f"The export has invalid section metadata: {archive}")
-        selected = set(map(canonical_section, selected))
+        # Older archives can declare the retired license section. Validate their remaining sections normally.
+        selected = {canonical_section(section) for section in selected if section != "licenses"}
         if sections is not None and selected != set(map(canonical_section, sections)):
             raise ValueError(f"The export does not contain the requested sections: {archive}")
         if selected & {"items", "tooltips"}:
             required.add("catalog.json")
-        if "licenses" in selected:
-            required.add("mod-licenses.json")
         if "recipes" in selected:
             required.add("catalog-data/recipes.json")
         if "ponder-legacy" in selected:
@@ -738,14 +738,14 @@ def main():
         if provided_jar is not None and not provided_jar.is_file():
             raise ValueError(f"Not a WebCraft JAR file: {provided_jar}")
         if minecraft == "26.1.2":
-            unsupported = set(args.sections or ()) - {"items", "recipes", "tooltips", "licenses"}
+            unsupported = set(args.sections or ()) - {"items", "recipes", "tooltips"}
             if unsupported or args.ponder_scenes:
-                raise ValueError("Minecraft 26.1.2 supports the items, recipes, tooltips and licenses export sections.")
+                raise ValueError("Minecraft 26.1.2 supports the items, recipes and tooltips export sections.")
         if provided_jar is not None:
             verify_exporter_jar(provided_jar, minecraft)
         if args.dry_run:
             java_arguments(plan, install, root / "client", loader, args.heap_gb, args.format,
-                           args.include_hidden, args.sections, args.boost, args.ponder_scenes, preview_atlas, args.ponder_reference_ticks, instance)
+                           args.include_hidden, args.sections, args.boost, args.ponder_scenes, preview_atlas, args.ponder_reference_ticks)
             print(f"Minecraft {minecraft}, {loader}, Java {java}")
             print(f"Static preview atlas: {'on' if preview_atlas else 'off'}")
             print(f"Isolated export directory: {root}")
@@ -772,7 +772,7 @@ def main():
             installed_exporter = prepare_game(instance, game, exporter, plan[3], last_world(root))
             print_build(installed_exporter)
             arguments = java_arguments(plan, install, game, loader, args.heap_gb, args.format,
-                                       args.include_hidden, args.sections, args.boost, args.ponder_scenes, preview_atlas, args.ponder_reference_ticks, instance)
+                                       args.include_hidden, args.sections, args.boost, args.ponder_scenes, preview_atlas, args.ponder_reference_ticks)
             archive = run_client(java, arguments, game, run, args.sections, parent_exited, preview_atlas)
             if args.ponder_reference_ticks and not any((game / "webcraft-exports" / "ponder-reference").glob("*.png")):
                 raise ValueError("None of the requested Ponder reference ticks were captured.")
