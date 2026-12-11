@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.zip.ZipFile;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
@@ -32,6 +33,44 @@ class ArmorArchiveWriterTest {
     private static final String DESIGNS = "designs/webcraft_designs/";
     private static final byte[] PNG = Base64.getDecoder().decode(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a+V0AAAAASUVORK5CYII=");
+
+    @Test
+    void armorDesignsUsePlayerSlots() {
+        for (String slot : List.of("head", "chest", "legs", "feet")) {
+            assertTrue(ArmorArchiveWriter.isPlayerSlot(slot));
+        }
+        for (String slot : List.of("body", "mainhand", "offhand")) {
+            assertFalse(ArmorArchiveWriter.isPlayerSlot(slot));
+        }
+    }
+
+    @Test
+    void sharesOnlyIdenticalTrimProfilesAndRepointsPieces() {
+        var profiles = JsonParser.parseString("""
+                {
+                  "test:iron/outer":[{"pattern":"test:stripe","material":"test:gold","texture":"outer","decal":false}],
+                  "test:steel/outer":[{"pattern":"test:stripe","material":"test:gold","texture":"outer","decal":false}],
+                  "test:iron/inner":[{"pattern":"test:stripe","material":"test:gold","texture":"inner","decal":false}],
+                  "test:decal/outer":[{"pattern":"test:stripe","material":"test:gold","texture":"outer","decal":true}]
+                }
+                """).getAsJsonObject();
+        var pieces = JsonParser.parseString("""
+                [{"profile":"test:steel/outer"},{"profile":"test:iron/inner"},
+                 {"profile":"test:decal/outer"},{"profile":"test:custom/no_trims"}]
+                """).getAsJsonArray();
+        var originalPieces = pieces.deepCopy();
+
+        var compact = ArmorArchiveWriter.compactProfiles(pieces, profiles);
+
+        assertEquals(3, compact.size());
+        assertFalse(compact.has("test:steel/outer"));
+        assertEquals("test:iron/outer", pieces.get(0).getAsJsonObject().get("profile").getAsString());
+        for (int i = 0; i < pieces.size(); i++) {
+            String original = originalPieces.get(i).getAsJsonObject().get("profile").getAsString();
+            String updated = pieces.get(i).getAsJsonObject().get("profile").getAsString();
+            assertEquals(profiles.get(original), compact.get(updated));
+        }
+    }
 
     @Test
     void geckoArmorAppliesParentBoneRotationToOrnaments() {
