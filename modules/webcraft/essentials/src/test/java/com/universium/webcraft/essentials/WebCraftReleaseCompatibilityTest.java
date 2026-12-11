@@ -12,10 +12,10 @@ final class WebCraftReleaseCompatibilityTest {
     void acceptsTheCompiledApiAndOtherCompatibleVersionsWithNeoForgeVersionOrdering() throws Exception {
         var supported = VersionRange.createFromVersionSpec(System.getProperty("universium.webcraftApiRange"));
         assertTrue(supported.containsVersion(version(System.getProperty("universium.webcraftApiVersion"))));
-        assertTrue(supported.containsVersion(version("1.0.0-beta.1")));
+        assertTrue(supported.containsVersion(version("1.0.0-beta.2")));
         assertTrue(supported.containsVersion(version("1.0.0-rc.2")));
         assertTrue(supported.containsVersion(version("1.0.3")));
-        assertFalse(supported.containsVersion(version("1.0.0-beta.0")));
+        assertFalse(supported.containsVersion(version("1.0.0-beta.1")));
         assertFalse(supported.containsVersion(version("1.1.0-alpha.0")));
         assertFalse(supported.containsVersion(version("1.1.0-beta.1")));
     }
