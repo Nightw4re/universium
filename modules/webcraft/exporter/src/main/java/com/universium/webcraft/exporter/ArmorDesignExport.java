@@ -62,7 +62,9 @@ final class ArmorDesignExport {
 
     static Iterator<ResourceLocation> armorItems() {
         return BuiltInRegistries.ITEM.keySet().stream()
-                .filter(id -> ArmorModelAssetsExport.supports(id.toString()) || BuiltInRegistries.ITEM.get(id) instanceof ArmorItem)
+                .filter(id -> ArmorModelAssetsExport.supports(id.toString())
+                        || (BuiltInRegistries.ITEM.get(id) instanceof ArmorItem armor
+                        && ArmorArchiveWriter.isPlayerSlot(armor.getEquipmentSlot().getName())))
                 .sorted().iterator();
     }
 
@@ -223,7 +225,7 @@ final class ArmorDesignExport {
             result.add("pieces", pieces);
             result.add("materials", materialNames);
             result.add("patterns", patternNames);
-            result.add("profiles", profiles);
+            result.add("profiles", ArmorArchiveWriter.compactProfiles(pieces, profiles));
             result.add("projection", ArmorProjection.front());
             assets.writeManifest(writer, "armor", result);
             geometryNeeded = true;
