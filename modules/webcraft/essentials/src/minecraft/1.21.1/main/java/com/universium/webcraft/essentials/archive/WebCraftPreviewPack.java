@@ -134,7 +134,7 @@ public final class WebCraftPreviewPack {
         return root.isJsonArray() ? root.getAsJsonArray() : new JsonArray();
     }
 
-    /** Reads default icon keys for recipe ingredients outside the exported item catalog. */
+    /** Reads supplemental default icon keys for armor and recipe ingredients. */
     public JsonObject readRecipeItemPreviews() {
         return readObject("catalog-data/recipe-item-previews.json", MAX_CATALOG_BYTES);
     }

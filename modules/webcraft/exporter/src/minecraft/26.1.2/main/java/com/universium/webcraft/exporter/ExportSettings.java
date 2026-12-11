@@ -25,7 +25,7 @@ final class ExportSettings {
                 .defineListAllowEmpty("sections", defaults, () -> ExportSection.ITEMS.id(),
                         value -> value instanceof String id && ExportSection.byId(id) != null);
         previewAtlas = builder.comment("Pack static item previews into lossless WebP atlases in WebP exports.")
-                .define("previewAtlas", false);
+                .define("previewAtlas", true);
         experimentalBackgroundBoost = builder.comment("Allow longer capture batches in automatic background exports.")
                 .define("experimentalBackgroundBoost", false);
         spec = builder.build();

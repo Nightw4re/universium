@@ -8,15 +8,21 @@ import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.lwjgl.opengl.GL11C;
+import org.lwjgl.opengl.GL15C;
+import org.lwjgl.opengl.GL21C;
 import org.lwjgl.opengl.GL30C;
 import org.lwjgl.system.MemoryStack;
 
+import java.nio.IntBuffer;
 import java.util.Set;
 
 final class InventoryIconRenderer implements AutoCloseable {
     static final int SIZE = 64;
     private static final int SLOT = 48;
     private static final int BORDER = (SIZE - SLOT) / 2;
+    private static final int[] PACK_PARAMETERS = {GL11C.GL_PACK_ALIGNMENT, GL11C.GL_PACK_ROW_LENGTH,
+            GL11C.GL_PACK_SKIP_PIXELS, GL11C.GL_PACK_SKIP_ROWS};
+    private static final int[] TIGHT_PACK = {4, 0, 0, 0};
 
     private final Minecraft minecraft;
     private final GuiItemAtlas atlas;
@@ -68,7 +74,7 @@ final class InventoryIconRenderer implements AutoCloseable {
             var pixels = memory.mallocInt(SLOT * SLOT);
             int x = Math.round(slot.u0() * atlas.textureSize());
             int y = Math.round(slot.v1() * atlas.textureSize());
-            GL11C.glReadPixels(x, y, SLOT, SLOT, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, pixels);
+            readPackedPixels(x, y, pixels, memory);
             int[] image = new int[SIZE * SIZE];
             for (int row = 0; row < SLOT; row++) {
                 pixels.get((SLOT - 1 - row) * SLOT, image, (row + BORDER) * SIZE + BORDER, SLOT);
@@ -76,6 +82,27 @@ final class InventoryIconRenderer implements AutoCloseable {
             return new PngPixels(SIZE, SIZE, image);
         } finally {
             GL30C.glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, previousRead);
+        }
+    }
+
+    private static void readPackedPixels(int x, int y, IntBuffer pixels, MemoryStack memory) {
+        int previousBuffer = GL11C.glGetInteger(GL21C.GL_PIXEL_PACK_BUFFER_BINDING);
+        var previousPack = memory.mallocInt(PACK_PARAMETERS.length);
+        for (int i = 0; i < PACK_PARAMETERS.length; i++) {
+            previousPack.put(i, GL11C.glGetInteger(PACK_PARAMETERS[i]));
+        }
+        // Other renderers may leave a row stride, skips or a pack buffer bound.
+        try {
+            if (previousBuffer != 0) GL15C.glBindBuffer(GL21C.GL_PIXEL_PACK_BUFFER, 0);
+            for (int i = 0; i < PACK_PARAMETERS.length; i++) {
+                if (previousPack.get(i) != TIGHT_PACK[i]) GL11C.glPixelStorei(PACK_PARAMETERS[i], TIGHT_PACK[i]);
+            }
+            GL11C.glReadPixels(x, y, SLOT, SLOT, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, pixels);
+        } finally {
+            for (int i = 0; i < PACK_PARAMETERS.length; i++) {
+                if (previousPack.get(i) != TIGHT_PACK[i]) GL11C.glPixelStorei(PACK_PARAMETERS[i], previousPack.get(i));
+            }
+            if (previousBuffer != 0) GL15C.glBindBuffer(GL21C.GL_PIXEL_PACK_BUFFER, previousBuffer);
         }
     }
 

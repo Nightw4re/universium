@@ -35,7 +35,7 @@ Importers should resolve each `previewKey` to `previews/<key>.webp`, `previews/<
 
 ### Static preview atlases
 
-Set `previewAtlas = true` in a client's `config/webcraft-export.toml` to enable atlas packing by default for its WebP exports. WebCraft defaults to `false`. The setting applies when the export includes **Items and previews**. Use atlas mode with updated WebCraft servers and atlas-aware ZIP importers. The current WebCraft server extracts atlas tiles as 64 × 64 PNGs for its single-icon responses. Legacy exports remain supported.
+WebP exports pack static previews into atlases by default when **Items and previews** is selected. Set `previewAtlas = false` in the client's `config/webcraft-export.toml` to opt out. Existing profile settings override the default. Use atlas mode with updated WebCraft servers and atlas-aware ZIP importers. The current WebCraft server extracts atlas tiles as 64 × 64 PNGs for its single-icon responses. Legacy exports remain supported.
 
 Atlas exports include a UTF-8 JSON document at `previews/atlas-index.json`.
 
@@ -60,10 +60,11 @@ To check an existing catalog ZIP without Minecraft, run `python modules/webcraft
 
 ### Run a CurseForge export from the command line
 
-On Windows x64, run the launcher against the installed CurseForge instance. It reads `manifest.json` or `minecraftinstance.json` and selects the matching Gradle build. Use Java 21 for Minecraft 1.21.1 or Java 25 for Minecraft 26.1.2. The FTB Evolution 2 shortcut targets the standard CurseForge install under your Windows user profile.
+On Windows x64, run the launcher against the installed CurseForge instance. It reads `manifest.json` or `minecraftinstance.json` and selects the matching Gradle build. Use Java 21 for Minecraft 1.21.1 or Java 25 for Minecraft 26.1.2. The FTB Evolution 2 and ATM10 shortcuts target the standard CurseForge install under your Windows user profile.
 
 ```powershell
 npm.cmd run export:ftb-evolution-2 -- --java "C:\Path\To\JDK25\bin\java.exe"
+npm.cmd run export:atm10 -- --java "C:\Path\To\JDK21\bin\java.exe"
 ```
 
 With a custom CurseForge library, use `npm.cmd run export -- "<instance path>" --java "<Java 25 executable>" --install "<CurseForge Install path>"`.
@@ -72,15 +73,17 @@ The Minecraft 26.1.2 exporter captures static inventory previews using OpenGL, i
 
 The launcher assembles WebCraft with Gradle and installs the resulting JAR in `mods/` inside the isolated pack copy under `.local-artifacts/webcraft-instance-exports/`. It prints the installed JAR path and the build time as reported by the JAR's last modification time on disk. The launcher then starts a small hidden OpenGL window with sound muted, opens the dedicated flat world and starts the export automatically. It copies that world from the last successful export of the same pack version when available. It creates a fresh flat world for the first run. The client exits after writing the catalog ZIP, and the launcher prints its path after verifying it. The first startup can take several minutes on a large pack. The launcher prints the client log path before starting Minecraft and omits Crash Assistant from the copy to keep crash dialogs out of the foreground.
 
-Each pack version and export configuration keeps its verified archive in latest/previews.zip and its working save in latest/world/ under the printed configuration directory. Image format, atlas mode, hidden items, section overrides and scene filters select independent outputs. The launcher serializes runs for the same configuration. After validation and client shutdown it replaces the previous pair and removes the temporary client. A failed or cancelled run retains the previous pair and writes the latest error and up to 64 KiB of client log to last-failure.log. The next successful export removes that log.
+Each pack version and export configuration keeps its verified archive in latest/previews.zip and its working save in latest/world/ under the printed configuration directory. Image format, atlas mode, hidden items, section overrides and scene filters select independent outputs. The launcher serializes runs for the same configuration. After validation and client shutdown it replaces the previous pair and removes the temporary client. A failed or cancelled run retains the previous pair and writes the latest error and up to 64 KiB of client log to last-failure.log. If HotSpot wrote a fatal error report, the launcher appends its first 64 KiB. If Windows prevents a verified export from replacing `latest`, the launcher retains the new archive and world in `pending`. Repeat the same command to finish saving them without building or starting Minecraft. The next successful export removes the failure log.
 
 Use `npm.cmd run export:check -- "<instance path>"` to check Java and CurseForge and see the current JAR timestamp without building, copying the pack or starting the game. Use `--webcraft-jar` with the path to an existing WebCraft JAR to skip Gradle. Use `--include-hidden` to export all registered items, `--format png` for PNG, or `--heap-gb` to adjust the default 8 GiB heap. Use `--install` for a nonstandard CurseForge installation folder.
 
-The launcher reads `previewAtlas` from the selected profile. Pass `--preview-atlas` or `--no-preview-atlas` to override it for one run. For ATM10 8.1, set `previewAtlas = true` in the installed profile's `config/webcraft-export.toml`, or run `npm.cmd run export -- "<ATM10 8.1 instance path>" --preview-atlas`.
+The launcher defaults to atlas packing for WebP and honors `previewAtlas` in the selected profile. Pass `--preview-atlas` or `--no-preview-atlas` to override the profile for one run.
 
 Press Ctrl+C in the export terminal or run `npm.cmd run export:cancel -- "<Export run path>"` from a second terminal at the Universium root. Copy the path printed as `Export run`. The launcher asks the isolated client to close and terminates it if it remains running after 20 seconds. With an updated WebCraft JAR, the isolated client also shuts down on its next tick if Python exits unexpectedly. The isolated world and log stay with that run.
 
 The launcher uses the modpack instance's `config/webcraft-export.toml` by default. Use `--sections recipes` to override the selection for a single run.
+
+Add `licenses` to the selection, for example `--sections items recipes tooltips licenses`, or use `--sections licenses` to export just the license inventory. Both Minecraft targets support this opt-in section. It writes `mod-licenses.json` with schema `version: 1` and a list of loaded `mods` with `modId`, `displayName`, `version` and `declaredLicense`. The latter preserves the license declared in the mod's NeoForge artifact metadata and is null when that declaration is missing. The file contains neither full license texts nor asset-specific terms. When the [local installation metadata](api.md#mod-attribution-inventory) matches the loaded JAR, a mod record also includes `provider`, `projectId`, and `fileId` as strings. The isolated launcher reads these records from the original profile and verifies them against its copied JARs. It does not include launcher metadata or local paths in the ZIP.
 
 Automatic background exports can use an experimental capture budget of 72 ms per render batch, up from 24 ms. Enable it for a single run with `--boost` or set `experimentalBackgroundBoost = true` in the instance's `config/webcraft-export.toml`. It defaults to `false`. Use `--no-boost` to override an enabled configuration for one launch.
 

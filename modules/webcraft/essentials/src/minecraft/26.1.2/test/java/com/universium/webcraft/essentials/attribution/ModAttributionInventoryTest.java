@@ -53,12 +53,13 @@ final class ModAttributionInventoryTest {
                 contactURL = "http://192.168.1.1/contact"
                 supportURL = "https://projects.example.org/contact?token=secret"
                 """, Map.of(
-                "LICENSE", bytes("Terms found at the artifact root."),
+                "LICENSE", bytes("Terms found at the artifact root.\n".repeat(1500)),
                 "META-INF/NOTICE.txt", bytes("Some bundled files have separate notices."),
                 "assets/alpha/textures/LICENSE.txt", bytes("Alpha textures have separate terms."),
                 "assets/alpha/textures/LICENSE.png", new byte[]{1, 2, 3},
                 "assets/elsewhere/LICENSE", bytes("Unrelated asset namespace."),
                 "META-INF/licenses/beta/ATTRIBUTION.md", bytes("Credits for Beta."),
+                "META-INF/licenses/beta/EXCEPTION.txt", bytes("  Additional permission.\nNo redistribution of assets.\n"),
                 "private.txt", bytes("Never include this file.")));
         var file = read(archive, ModFileDiscoveryAttributes.DEFAULT);
         try (var jar = close(file)) {
@@ -89,11 +90,16 @@ final class ModAttributionInventoryTest {
             assertEquals("notice_found", alpha.assetLicenseStatus());
             assertEquals("unknown", beta.assetLicenseStatus());
             assertEquals(List.of("LICENSE", "META-INF/NOTICE.txt", "META-INF/licenses/beta/ATTRIBUTION.md",
+                    "META-INF/licenses/beta/EXCEPTION.txt",
                     "assets/alpha/textures/LICENSE.txt"), artifact.documents().stream().map(doc -> doc.source().entry()).toList());
+            assertEquals("Terms found at the artifact root.\n".repeat(1500), artifact.documents().getFirst().text());
             assertEquals("ambiguous", artifact.documents().getFirst().association());
             assertNull(artifact.documents().getFirst().modId());
             assertEquals("beta", artifact.documents().get(2).modId());
-            assertEquals("assets", artifact.documents().get(3).scope());
+            assertEquals("exception", artifact.documents().get(3).kind());
+            assertEquals("beta", artifact.documents().get(3).modId());
+            assertEquals("  Additional permission.\nNo redistribution of assets.\n", artifact.documents().get(3).text());
+            assertEquals("assets", artifact.documents().get(4).scope());
         }
     }
 
@@ -143,7 +149,7 @@ final class ModAttributionInventoryTest {
                 modId = "broken"
                 version = "1"
                 """, Map.of(AttributionDocuments.FORGE_TOML, bytes("[[mods]"),
-                "LICENSE.txt", bytes("!".repeat(33 * 1024)),
+                "LICENSE.txt", bytes("!".repeat(257 * 1024)),
                 "NOTICE.txt", new byte[]{(byte) 0xC3, 0x28})), ModFileDiscoveryAttributes.DEFAULT);
         var other = read(writeJar("working.jar", """
                 license = "All Rights Reserved"

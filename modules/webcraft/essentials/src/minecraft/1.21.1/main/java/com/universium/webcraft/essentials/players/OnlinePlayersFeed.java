@@ -28,6 +28,7 @@ final class OnlinePlayersFeed {
                     var profile = player.getGameProfile();
                     var entry = row(profile.getName(), player.connection.latency(), player.getUUID(),
                             player.getMaxHealth(), player.getStats().getValue(Stats.CUSTOM.get(Stats.PLAY_TIME)));
+                    entry.addProperty("displayName", player.getDisplayName().getString());
                     entry.addProperty("gameMode", player.gameMode.getGameModeForPlayer().getName());
                     entry.addProperty("operator", server.getPlayerList().isOp(profile));
                     players.add(entry);

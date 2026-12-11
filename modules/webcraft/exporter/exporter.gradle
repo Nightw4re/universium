@@ -29,7 +29,8 @@ sourceSets {
                 "**/mixin/ItemColors*.java", "**/mixin/ItemRendererMixin.java", "**/mixin/LightTextureAccessor.java",
                 "**/mixin/ModelBakeryAccessor.java", "**/PreviewItemColors.java", "**/InventorySpriteCapture.java",
                 "**/DirectInventoryIcons.java", "**/ItemGlintExport.java", "**/InventoryAnimationExport.java",
-                "**/DesignExport.java", "**/Armor*Export.java", "**/Banner*Export.java", "**/BannerSlotLayers.java")
+                "**/DesignExport.java", "**/ArmorDesignExport.java", "**/ArmorGeometryExport.java",
+                "**/Banner*Export.java", "**/BannerSlotLayers.java")
         java.srcDir(archiveSources)
         java.srcDir(encoderSources)
         resources.srcDirs(rootProject.webcraftSources(exporter, "main", "resources"))

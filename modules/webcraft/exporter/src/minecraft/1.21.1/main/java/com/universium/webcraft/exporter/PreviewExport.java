@@ -22,6 +22,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -37,7 +38,7 @@ final class PreviewExport implements AutoCloseable {
     private final List<CatalogPreviewVariant> variants = new ArrayList<>();
     private final int catalogStart;
     private final JsonArray catalog = new JsonArray();
-    private final JsonObject ingredientPreviews = new JsonObject();
+    private final JsonObject additionalItemPreviews = new JsonObject();
     private final JsonObject advancementPreviews = new JsonObject();
     private final CompletableFuture<List<AdvancementIcon>> advancementIcons;
     private final RecipeExport recipes;
@@ -59,7 +60,7 @@ final class PreviewExport implements AutoCloseable {
     private final ExportDiagnostics diagnostics = new ExportDiagnostics();
     private Supplier<Iterator<ItemStack>> catalogSource;
     private Iterator<ItemStack> catalogItems;
-    private Iterator<ResourceLocation> ingredientItems;
+    private Iterator<ResourceLocation> additionalItems;
     private Iterator<AdvancementIcon> pendingAdvancementIcons;
     private Iterator<List<CatalogPreviewVariant>> villagerVariants;
     private JsonObject effects;
@@ -70,7 +71,7 @@ final class PreviewExport implements AutoCloseable {
     private int directIconsExported;
     private boolean prepared;
     private boolean recipesCaptured;
-    private boolean ingredientPreviewsCaptured;
+    private boolean additionalItemPreviewsCaptured;
     private boolean advancementPreviewsCaptured;
     private boolean machineRecipesCaptured;
     private boolean ponderCaptured;
@@ -105,8 +106,8 @@ final class PreviewExport implements AutoCloseable {
         if (!prepared) selectedPhases.add(Phase.CATALOG);
         if (exportPreviews || sections.contains(ExportSection.TOOLTIPS)) selectedPhases.add(itemPhase);
         if (exportRecipes) selectedPhases.add(Phase.RECIPES);
-        ingredientPreviewsCaptured = !exportRecipes || !exportPreviews;
-        if (!ingredientPreviewsCaptured) selectedPhases.add(Phase.INGREDIENT_PREVIEWS);
+        additionalItemPreviewsCaptured = !exportPreviews || (!exportRecipes && catalogStart < 0);
+        if (!additionalItemPreviewsCaptured) selectedPhases.add(Phase.ADDITIONAL_ITEM_PREVIEWS);
         if (!advancementPreviewsCaptured) selectedPhases.add(Phase.ADVANCEMENT_PREVIEWS);
         if (exportPreviews) selectedPhases.add(Phase.ANIMATIONS);
         if (machineRecipes != null) selectedPhases.add(Phase.MACHINE_RECIPES);
@@ -119,7 +120,7 @@ final class PreviewExport implements AutoCloseable {
                 ? startPonder(ponderScenes, ponderPhase() != Phase.PONDER, compactPonder, ponderAtlasPageSize) : null;
         if (ponderDefinitions != null) selectedPhases.add(Phase.PONDER_DEFINITIONS);
         if (ponder != null) selectedPhases.add(ponderPhase());
-        if (sections.contains(ExportSection.DESIGNS)) selectedPhases.add(Phase.DESIGNS);
+        if (exportsArmor()) selectedPhases.add(Phase.DESIGNS);
         selectedPhases.add(Phase.ARCHIVE);
         phases = List.copyOf(selectedPhases);
         animations = new InventoryAnimationExport(staticPreviews, ModList.get().isLoaded("sodium"));
@@ -167,8 +168,8 @@ final class PreviewExport implements AutoCloseable {
             recipesCaptured = !recipes.captureNext();
             return true;
         }
-        if (!ingredientPreviewsCaptured) {
-            captureIngredientPreview();
+        if (!additionalItemPreviewsCaptured) {
+            captureAdditionalItemPreview();
             return true;
         }
         if (!advancementPreviewsCaptured) return captureAdvancementPreview();
@@ -186,9 +187,9 @@ final class PreviewExport implements AutoCloseable {
             if (ponderCaptured) ponder.close();
             return true;
         }
-        if (sections.contains(ExportSection.DESIGNS)) {
+        if (exportsArmor()) {
             if (designs == null) {
-                designs = new DesignExport(minecraft, registries, renderer, archive);
+                designs = new DesignExport(minecraft, registries, renderer, archive, sections.contains(ExportSection.DESIGNS));
                 return true;
             }
             var capture = designs.captureNext();
@@ -222,6 +223,9 @@ final class PreviewExport implements AutoCloseable {
 
     private void writeDocuments(ExportArchive.EntryWriter writer) throws IOException {
         writer.write("format.txt", "webcraft-previews-v1/1.21.1\n".getBytes(StandardCharsets.US_ASCII));
+        if (sections.contains(ExportSection.LICENSES)) {
+            ExportMetadata.writeModLicenses(writer, gameDirectory);
+        }
         var metadata = ExportMetadata.read(gameDirectory);
         if (metadata != null) {
             writer.write("metadata.json", metadata.toString().getBytes(StandardCharsets.UTF_8));
@@ -230,8 +234,8 @@ final class PreviewExport implements AutoCloseable {
             writer.write("catalog.json", catalog.toString().getBytes(StandardCharsets.UTF_8));
         }
         if (recipes != null) recipes.write(writer);
-        if (!ingredientPreviews.isEmpty()) {
-            writer.write("catalog-data/recipe-item-previews.json", ingredientPreviews.toString().getBytes(StandardCharsets.UTF_8));
+        if (!additionalItemPreviews.isEmpty()) {
+            writer.write("catalog-data/recipe-item-previews.json", additionalItemPreviews.toString().getBytes(StandardCharsets.UTF_8));
         }
         if (!advancementPreviews.isEmpty()) {
             writer.write("catalog-data/advancement-previews.json", advancementPreviews.toString().getBytes(StandardCharsets.UTF_8));
@@ -252,21 +256,30 @@ final class PreviewExport implements AutoCloseable {
                 machineRecipes == null ? 0 : machineRecipes.skipped(), ponder == null ? null : ponder.diagnostics());
     }
 
-    private void captureIngredientPreview() throws IOException {
-        if (ingredientItems == null) ingredientItems = recipes.ingredientItems();
-        if (!ingredientItems.hasNext()) {
-            ingredientPreviewsCaptured = true;
+    private void captureAdditionalItemPreview() throws IOException {
+        if (additionalItems == null) {
+            var ids = new LinkedHashSet<ResourceLocation>();
+            if (recipes != null) recipes.ingredientItems().forEachRemaining(ids::add);
+            if (catalogStart >= 0) {
+                ArmorDesignExport.armorItems().forEachRemaining(ids::add);
+                ArmorDesignExport.trimItems(registries).forEach(ids::add);
+            }
+            additionalItems = ids.iterator();
+        }
+        if (!additionalItems.hasNext()) {
+            additionalItemPreviewsCaptured = true;
             return;
         }
-        var id = ingredientItems.next();
+        var id = additionalItems.next();
         String name = id.toString();
-        if (listings.containsKey(name)) return;
+        var listing = listings.get(name);
+        if (listing != null && listing.has("previewKey")) return;
         var stack = BuiltInRegistries.ITEM.get(id).getDefaultInstance();
         if (stack.isEmpty()) return;
         var entries = new StackEntries();
         String key = exportPreview(stack, entries, name, null);
         if (key == null) return;
-        ingredientPreviews.addProperty(name, key);
+        additionalItemPreviews.addProperty(name, key);
         if (!entries.work.isEmpty()) archive.submit(entries::writeAll);
     }
 
@@ -425,7 +438,7 @@ final class PreviewExport implements AutoCloseable {
     }
 
     boolean animating() {
-        return prepared && processed == items.size() + variants.size() && ingredientPreviewsCaptured && advancementPreviewsCaptured
+        return prepared && processed == items.size() + variants.size() && additionalItemPreviewsCaptured && advancementPreviewsCaptured
                 && (recipes == null || recipesCaptured) && animations.hasPending();
     }
 
@@ -452,17 +465,21 @@ final class PreviewExport implements AutoCloseable {
         return new Progress(phases, phase, detail);
     }
 
+    private boolean exportsArmor() {
+        return sections.contains(ExportSection.DESIGNS) || (catalogStart >= 0 && sections.contains(ExportSection.ITEMS));
+    }
+
     Phase phase() {
         if (!prepared) return Phase.CATALOG;
         if (processed < items.size() + variants.size()) return itemPhase;
         if (recipes != null && !recipesCaptured) return Phase.RECIPES;
-        if (!ingredientPreviewsCaptured) return Phase.INGREDIENT_PREVIEWS;
+        if (!additionalItemPreviewsCaptured) return Phase.ADDITIONAL_ITEM_PREVIEWS;
         if (!advancementPreviewsCaptured) return Phase.ADVANCEMENT_PREVIEWS;
         if (animations.hasPending()) return Phase.ANIMATIONS;
         if (machineRecipes != null && !machineRecipesCaptured) return Phase.MACHINE_RECIPES;
         if (ponderDefinitions != null && !ponderDefinitionsCaptured) return Phase.PONDER_DEFINITIONS;
         if (ponder != null && !ponderCaptured) return ponderPhase();
-        if (sections.contains(ExportSection.DESIGNS) && !finishRequested) return Phase.DESIGNS;
+        if (exportsArmor() && !finishRequested) return Phase.DESIGNS;
         return Phase.ARCHIVE;
     }
 
@@ -489,7 +506,7 @@ final class PreviewExport implements AutoCloseable {
         TOOLTIPS("Capture item tooltips"),
         ANIMATIONS("Capture animations"),
         RECIPES("Read world recipes"),
-        INGREDIENT_PREVIEWS("Render recipe ingredient previews"),
+        ADDITIONAL_ITEM_PREVIEWS("Render additional item previews"),
         ADVANCEMENT_PREVIEWS("Render advancement icons"),
         MACHINE_RECIPES("Read machine recipes"),
         PONDER_DEFINITIONS("Read Ponder definitions"),

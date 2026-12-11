@@ -24,12 +24,12 @@ import java.util.regex.Pattern;
 final class AttributionDocuments {
     static final String FORGE_TOML = "META-INF/mods.toml";
     private static final int MAX_TOML_BYTES = 64 * 1024;
-    private static final int MAX_NOTICE_BYTES = 32 * 1024;
+    private static final int MAX_NOTICE_BYTES = 256 * 1024;
     private static final int MAX_DOCUMENTS = 24;
     private static final int MAX_ENTRIES = 4_096;
     private static final Pattern SAFE_PATH = Pattern.compile("[a-zA-Z0-9._/-]{1,240}");
     private static final Pattern DOCUMENT_NAME = Pattern.compile(
-            "(?:(?:assets?|artwork)[-_.])?(license|licence|copying|notice|attribution|copyright|third[-_]party[-_]licenses?)"
+            "(?:(?:assets?|artwork)[-_.])?(license|licence|copying|notice|attribution|copyright|exceptions?|additional[-_]terms|terms|restrictions?|third[-_]party[-_]licenses?)"
                     + "(?:[-_][a-z0-9_-]+(?:\\.[0-9]+)*)?(?:\\.(?:txt|md|rst|license))?");
     private static final Pattern ASSET_NAME = Pattern.compile("(?:^|[-_.])(?:assets?|artwork)(?:[-_.]|$)");
 
@@ -48,7 +48,7 @@ final class AttributionDocuments {
     }
 
     static final class Budget {
-        private long remaining = 4L * 1024 * 1024;
+        private long remaining = 16L * 1024 * 1024;
 
         private boolean reserve(long size) {
             if (size > remaining) return false;
@@ -157,6 +157,7 @@ final class AttributionDocuments {
                         : modId != null ? "mod" : "artifact";
                 String kind = switch (match.group(1)) {
                     case "licence" -> "license";
+                    case "additional_terms" -> "additional-terms";
                     case "third-party-license", "third-party-licenses", "third_party_license", "third_party_licenses" -> "notice";
                     default -> match.group(1);
                 };

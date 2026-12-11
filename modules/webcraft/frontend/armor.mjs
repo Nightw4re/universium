@@ -107,15 +107,22 @@ export function armorComparison(root, data, texture, report, geometry, lookupSki
     render();
   }
 
-  async function atlas(style) {
+  async function atlases(slot, style) {
     const piece = catalog.pieces.get(style.id);
-    if (!piece) return null;
+    if (!piece) return [];
+    if (piece.mesh && !useGeometry) return [];
+    const layers = piece.layers.filter(layer => !layer.requiresDye);
+    if (!layers.length) return [];
+    if (layers[0].mesh) {
+      if (!useGeometry) return [];
+      return Promise.all(layers.map(async layer => [slot, await texture(layer.texture), layer.mesh]));
+    }
     const trim = catalog.trims(style.id).find(row => row.material === style.material && row.pattern === style.pattern);
     const [base, detail] = await Promise.all([
-      Promise.all(piece.layers.map(layer => texture(layer.texture))),
+      Promise.all(layers.map(layer => texture(layer.texture))),
       trim ? texture(trim.texture) : null,
     ]);
-    return armorAtlas(piece, base, detail, trim?.decal);
+    return [[slot, armorAtlas({ ...piece, layers }, base, detail, trim?.decal), piece.mesh]];
   }
 
   async function render() {
@@ -123,10 +130,10 @@ export function armorComparison(root, data, texture, report, geometry, lookupSki
     panels.forEach(panel => { panel.download.hidden = true; });
     try {
       const equipped = await Promise.all(state.sets.map(set => Promise.all(
-        drawOrder.map(async slot => [slot, await atlas(set[slot])]))));
+        drawOrder.map(slot => atlases(slot, set[slot])))));
       if (request !== revision) return;
       for (const [index, panel] of panels.entries()) {
-        const layers = equipped[index].filter(([, image]) => image);
+        const layers = equipped[index].flat();
         if (useGeometry) panel.scene.equip(layers);
         else drawArmorFront(panel.canvas, data.projection, layers);
       }

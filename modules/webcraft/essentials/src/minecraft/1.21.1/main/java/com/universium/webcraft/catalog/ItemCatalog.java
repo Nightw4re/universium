@@ -83,8 +83,9 @@ final class ItemCatalog {
         if (item == null && selection.variant() != null) {
             return Response.error(404, "preview_not_found");
         }
-        String key = item == null ? recipePreviewKeys.get(selection.id())
+        String key = item == null ? null
                 : selection.variant() == null ? item.key() : variantKey(item, selection.variant());
+        if (key == null && selection.variant() == null) key = recipePreviewKeys.get(selection.id());
         if (selection.secondVariant() == null && animated) {
             var animation = previews.readAnimationWithFormat(key);
             if (animation != null) {

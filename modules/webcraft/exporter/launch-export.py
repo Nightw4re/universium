@@ -14,7 +14,7 @@ import shutil
 import signal
 import subprocess
 import sys
-from time import monotonic
+from time import monotonic, sleep
 from uuid import uuid4
 from zipfile import BadZipFile, ZipFile
 from pack_ponder import pack_ponder_archive
@@ -27,7 +27,7 @@ PACK_DIRECTORIES = ("config", "defaultconfigs", "configureddefaults", "kubejs", 
                     "datapacks", "moonlight-global-datapacks", "patchouli_books")
 COPIED_OPTIONS = ("version:", "lang:", "resourcePacks:", "incompatibleResourcePacks:")
 DEFAULT_SECTIONS = ("items", "recipes", "tooltips", "designs")
-SECTIONS = (*DEFAULT_SECTIONS, "ponder", "ponder-legacy", "ponder-definitions")
+SECTIONS = (*DEFAULT_SECTIONS, "licenses", "ponder", "ponder-legacy", "ponder-definitions")
 PROGRESS_INTERVAL = 60
 PROGRESS_MARKER = b"WebCraft export progress: "
 EXPORTS = REPO / ".local-artifacts" / "webcraft-instance-exports"
@@ -124,7 +124,7 @@ def expand(entries, placeholders):
 
 
 def java_arguments(plan, install, game, loader, heap, image_format, include_hidden, sections=None, boost=None,
-                   ponder_scenes=None, preview_atlas=None, reference_ticks=None):
+                   ponder_scenes=None, preview_atlas=None, reference_ticks=None, metadata_directory=None):
     vanilla, neo, classpath, _ = plan
     placeholders = {
         "natives_directory": game / "natives",
@@ -150,11 +150,12 @@ def java_arguments(plan, install, game, loader, heap, image_format, include_hidd
     ponder_option = ["-Dwebcraft.export.ponderScenes=" + ",".join(ponder_scenes)] if ponder_scenes is not None else []
     reference_option = ["-Dwebcraft.export.ponderReferenceTicks=" + ",".join(map(str, reference_ticks))] if reference_ticks else []
     atlas_option = [f"-Dwebcraft.export.previewAtlas={str(preview_atlas).lower()}"] if preview_atlas is not None else []
+    metadata_option = [f"-Dwebcraft.export.installationMetadata={metadata_directory}"] if metadata_directory else []
     return [
         "-Xms1G", f"-Xmx{heap}G", "-XX:+UseG1GC",
         "-Dwebcraft.automaticExport=true", f"-Dwebcraft.export.includeHidden={str(include_hidden).lower()}",
         f"-Dwebcraft.export.png={str(image_format == 'png').lower()}",
-        *section_option, *boost_option, *ponder_option, *atlas_option, *reference_option,
+        *section_option, *boost_option, *ponder_option, *atlas_option, *reference_option, *metadata_option,
         *expand(vanilla["arguments"]["jvm"], placeholders), *expand(neo["arguments"]["jvm"], placeholders),
         neo["mainClass"],
         *expand(neo["arguments"]["game"], placeholders), *expand(vanilla["arguments"]["game"], placeholders),
@@ -272,7 +273,7 @@ def last_world(root):
 def profile_preview_atlas(instance):
     config = instance / "config" / "webcraft-export.toml"
     if not config.is_file():
-        return False
+        return True
     # The NeoForge export config uses top-level, single-line boolean settings.
     for line in config.read_text(encoding="utf-8-sig").splitlines():
         if line.lstrip().startswith("[") and re.match(r"\[\[?\s*[\w\"']", line.lstrip()):
@@ -280,7 +281,7 @@ def profile_preview_atlas(instance):
         match = re.fullmatch(r"""\s*(?:previewAtlas|"previewAtlas"|'previewAtlas')\s*=\s*(true|false)\s*(?:#.*)?""", line)
         if match:
             return match[1] == "true"
-    return False
+    return True
 
 
 def configuration_key(pack, image_format, hidden, sections, scenes, preview_atlas=False, reference_ticks=None):
@@ -309,15 +310,52 @@ def pack_lock(root):
             raise ValueError(f"Another export is using {root}") from error
         previous = root / "previous"
         if previous.exists() and not (root / "latest").exists():
-            previous.rename(root / "latest")
+            rename_export(previous, root / "latest")
         yield
 
 
-def publish_export(run, archive):
-    root = run.parent
+def rename_export(source, target):
+    for delay in (0.25, 0.5, 1, 2, 4):
+        try:
+            source.rename(target)
+            return
+        except OSError as error:
+            if getattr(error, "winerror", None) not in (5, 32, 33):
+                raise
+            sleep(delay)
+    source.rename(target)
+
+
+def remove_export_directory(path):
+    if path.resolve() != path.parent.resolve() / path.name:
+        raise ValueError(f"Unexpected export directory: {path}")
+    shutil.rmtree(path)
+
+
+def promote_pending(root):
+    pending = root / "pending"
     latest = root / "latest"
     previous = root / "previous"
-    world = run / "client" / "saves" / WORLD
+    if previous.exists():
+        remove_export_directory(previous)
+    if latest.exists():
+        rename_export(latest, previous)
+    try:
+        rename_export(pending, latest)
+    except OSError:
+        if previous.exists() and not latest.exists():
+            rename_export(previous, latest)
+        raise
+    try:
+        if previous.exists():
+            remove_export_directory(previous)
+        (root / "last-failure.log").unlink(missing_ok=True)
+    except OSError as error:
+        print(f"WebCraft launcher could not clean up the previous export: {error}", file=sys.stderr)
+    return latest / "previews.zip"
+
+
+def check_export_world(world):
     if not (world / "level.dat").is_file():
         raise ValueError("The completed export is missing its working world.")
     try:
@@ -328,27 +366,42 @@ def publish_export(run, archive):
                 pass  # Read through the gzip checksum before replacing the previous world.
     except EOFError as error:
         raise ValueError("The export world has truncated level data.") from error
-    ready = run / "ready"
-    ready.mkdir()
-    archive.rename(ready / "previews.zip")
-    world.rename(ready / "world")
+
+
+def publish_export(run, archive):
+    root = run.parent
+    world = run / "client" / "saves" / WORLD
+    check_export_world(world)
+    pending = root / "pending"
+    if (pending / "previews.zip").exists():
+        raise ValueError(f"A finished export is already awaiting publication: {pending}")
+    if pending.exists():
+        remove_export_directory(pending)
+    pending.mkdir()
+    rename_export(world, pending / "world")
     references = run / "client" / "webcraft-exports" / "ponder-reference"
     if references.is_dir():
-        references.rename(ready / "ponder-reference")
-    if previous.exists():
-        shutil.rmtree(previous)
-    if latest.exists():
-        latest.rename(previous)
+        rename_export(references, pending / "ponder-reference")
+    # Move the verified ZIP last. Its presence marks a complete pending export.
+    rename_export(archive, pending / "previews.zip")
+    return recover_pending(root, verify=False)
+
+
+def recover_pending(root, sections=None, preview_atlas=None, *, verify=True):
+    pending = root / "pending"
+    archive = pending / "previews.zip"
+    if not archive.is_file():
+        return None
+    if pending.resolve() != root.resolve() / "pending":
+        raise ValueError(f"Unexpected pending export directory: {pending}")
+    if verify:
+        validate_archive(archive, sections, preview_atlas)
+        check_export_world(pending / "world")
     try:
-        ready.rename(latest)
-    except OSError:
-        if previous.exists():
-            previous.rename(latest)
-        raise
-    if previous.exists():
-        shutil.rmtree(previous)
-    (root / "last-failure.log").unlink(missing_ok=True)
-    return latest / "previews.zip"
+        return promote_pending(root)
+    except OSError as error:
+        raise OSError(f"{error}. Verified archive retained at {archive}. "
+                      "Repeat the same command to finish saving it without restarting Minecraft.") from error
 
 
 @contextmanager
@@ -364,6 +417,11 @@ def staging_run(root):
                 with (run / "client.log").open("rb") as log:
                     log.seek(max(0, log.seek(0, os.SEEK_END) - 65536))
                     report.write(log.read())
+            # HotSpot writes fatal error reports inside the isolated client's working directory.
+            for crash in sorted((run / "client").glob("hs_err_pid*.log"))[:1]:
+                report.write(b"\n--- JVM fatal error report (first 64 KiB) ---\n")
+                with crash.open("rb") as details:
+                    report.write(details.read(65536))
         raise
     finally:
         shutil.rmtree(run)
@@ -458,7 +516,7 @@ def run_client(java, arguments, game, run, sections=None, parent_exited=None, pr
             raise ExportCancelled
         archive = game / "webcraft-exports" / "previews.zip"
         if code != 0 or not archive.is_file():
-            raise ValueError(f"Minecraft exited without a completed export (exit {code}). See {log}")
+            raise ValueError(f"Minecraft exited without a completed export (exit {code}). See {run.parent / 'last-failure.log'}")
         validate_archive(archive, sections, preview_atlas)
         if cancel_requested():
             raise ExportCancelled
@@ -517,6 +575,8 @@ def validate_archive(archive, sections, preview_atlas=None):
             raise ValueError(f"The export does not contain the requested sections: {archive}")
         if selected & {"items", "tooltips"}:
             required.add("catalog.json")
+        if "licenses" in selected:
+            required.add("mod-licenses.json")
         if "recipes" in selected:
             required.add("catalog-data/recipes.json")
         if "ponder-legacy" in selected:
@@ -678,14 +738,14 @@ def main():
         if provided_jar is not None and not provided_jar.is_file():
             raise ValueError(f"Not a WebCraft JAR file: {provided_jar}")
         if minecraft == "26.1.2":
-            unsupported = set(args.sections or ()) - {"items", "recipes", "tooltips"}
+            unsupported = set(args.sections or ()) - {"items", "recipes", "tooltips", "licenses"}
             if unsupported or args.ponder_scenes:
-                raise ValueError("Minecraft 26.1.2 supports the items, recipes and tooltips export sections.")
+                raise ValueError("Minecraft 26.1.2 supports the items, recipes, tooltips and licenses export sections.")
         if provided_jar is not None:
             verify_exporter_jar(provided_jar, minecraft)
         if args.dry_run:
             java_arguments(plan, install, root / "client", loader, args.heap_gb, args.format,
-                           args.include_hidden, args.sections, args.boost, args.ponder_scenes, preview_atlas, args.ponder_reference_ticks)
+                           args.include_hidden, args.sections, args.boost, args.ponder_scenes, preview_atlas, args.ponder_reference_ticks, instance)
             print(f"Minecraft {minecraft}, {loader}, Java {java}")
             print(f"Static preview atlas: {'on' if preview_atlas else 'off'}")
             print(f"Isolated export directory: {root}")
@@ -697,18 +757,22 @@ def main():
             return 0
         if parent_exited():
             raise ExportCancelled
+        resources.enter_context(pack_lock(root))
+        recovered = recover_pending(root, args.sections, preview_atlas)
+        if recovered is not None:
+            print(f"Export ready: {recovered}", flush=True)
+            return 0
         exporter = provided_jar or build_exporter(java, minecraft)
         if provided_jar is None:
             verify_exporter_jar(exporter, minecraft)
         if parent_exited():
             raise ExportCancelled
-        resources.enter_context(pack_lock(root))
         with staging_run(root) as run:
             game = run / "client"
             installed_exporter = prepare_game(instance, game, exporter, plan[3], last_world(root))
             print_build(installed_exporter)
             arguments = java_arguments(plan, install, game, loader, args.heap_gb, args.format,
-                                       args.include_hidden, args.sections, args.boost, args.ponder_scenes, preview_atlas, args.ponder_reference_ticks)
+                                       args.include_hidden, args.sections, args.boost, args.ponder_scenes, preview_atlas, args.ponder_reference_ticks, instance)
             archive = run_client(java, arguments, game, run, args.sections, parent_exited, preview_atlas)
             if args.ponder_reference_ticks and not any((game / "webcraft-exports" / "ponder-reference").glob("*.png")):
                 raise ValueError("None of the requested Ponder reference ticks were captured.")

@@ -38,14 +38,14 @@ final class ExportSettingsTest {
     }
 
     @Test
-    void disablesPreviewAtlasesByDefaultAndKeepsAnExplicitOptIn() {
+    void enablesPreviewAtlasesByDefaultAndKeepsAnExplicitOptOut() {
         var config = CommentedConfig.inMemory();
         var settings = new ExportSettings();
         settings.spec.correct(config);
-        assertEquals(Boolean.FALSE, config.get("previewAtlas"));
-        config.set("previewAtlas", true);
-        settings.spec.correct(config);
         assertEquals(Boolean.TRUE, config.get("previewAtlas"));
+        config.set("previewAtlas", false);
+        settings.spec.correct(config);
+        assertEquals(Boolean.FALSE, config.get("previewAtlas"));
     }
 
     @Test

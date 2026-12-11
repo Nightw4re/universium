@@ -100,7 +100,7 @@ final class ItemCatalogTest {
     }
 
     @Test
-    void servesRecipeIngredientIconsWithoutAddingTheirItemsToTheCatalog(@TempDir Path directory) throws IOException {
+    void servesSupplementalIconsWithoutAddingTheirItemsToTheCatalog(@TempDir Path directory) throws IOException {
         var archive = directory.resolve("previews.zip");
         String key = "b".repeat(64);
         var png = new ByteArrayOutputStream();
@@ -109,8 +109,8 @@ final class ItemCatalogTest {
             write(zip, "format.txt", "webcraft-previews-v1/1.21.1\n".getBytes(StandardCharsets.UTF_8));
             write(zip, "catalog.json", "[{\"id\":\"sample:listed\"}]".getBytes(StandardCharsets.UTF_8));
             write(zip, "catalog-data/recipe-item-previews.json", ("""
-                    {"sample:ingredient":"%s","sample:client_only":"%s","sample:invalid":"/bad"}
-                    """).formatted(key, key).getBytes(StandardCharsets.UTF_8));
+                    {"sample:ingredient":"%s","sample:listed":"%s","sample:client_only":"%s","sample:invalid":"/bad"}
+                    """).formatted(key, key, key).getBytes(StandardCharsets.UTF_8));
             write(zip, "previews/" + key + ".png", png.toByteArray());
         }
         var catalog = new ItemCatalog(Set.of(ResourceLocation.parse("sample:listed"),
@@ -121,6 +121,7 @@ final class ItemCatalogTest {
         assertEquals("sample:listed", items.get(0).getAsJsonObject().get("id").getAsString());
         assertEquals(404, catalog.detail("id=sample:ingredient").status());
         assertArrayEquals(png.toByteArray(), catalog.icon("id=sample:ingredient").image());
+        assertArrayEquals(png.toByteArray(), catalog.icon("id=sample:listed").image());
         assertArrayEquals(png.toByteArray(), catalog.icon("id=sample:ingredient&animated=1").image());
         assertEquals(404, catalog.icon("id=sample:ingredient&variant=other").status());
         assertEquals(404, catalog.icon("id=sample:client_only").status());

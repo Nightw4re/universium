@@ -21,6 +21,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -36,7 +37,7 @@ final class PreviewExport implements AutoCloseable {
     private final List<CatalogPreviewVariant> variants = new ArrayList<>();
     private final int catalogStart;
     private final JsonArray catalog = new JsonArray();
-    private final JsonObject ingredientPreviews = new JsonObject();
+    private final JsonObject additionalItemPreviews = new JsonObject();
     private final JsonObject advancementPreviews = new JsonObject();
     private final CompletableFuture<List<AdvancementIcon>> advancementIcons;
     private final RecipeExport recipes;
@@ -53,7 +54,7 @@ final class PreviewExport implements AutoCloseable {
     private final ExportDiagnostics diagnostics = new ExportDiagnostics();
     private Supplier<Iterator<ItemStack>> catalogSource;
     private Iterator<ItemStack> catalogItems;
-    private Iterator<Identifier> ingredientItems;
+    private Iterator<Identifier> additionalItems;
     private Iterator<AdvancementIcon> pendingAdvancementIcons;
     private Iterator<List<CatalogPreviewVariant>> villagerVariants;
     private int dyedIndex;
@@ -61,9 +62,12 @@ final class PreviewExport implements AutoCloseable {
     private int skipped;
     private boolean prepared;
     private boolean recipesCaptured;
-    private boolean ingredientPreviewsCaptured;
+    private boolean additionalItemPreviewsCaptured;
     private boolean advancementPreviewsCaptured;
     private boolean machineRecipesCaptured;
+    private boolean armorCaptured;
+    private ModernArmorDesign armor;
+    private final CompletableFuture<ModernArmorDesign.TrimItems> trimItems;
     private boolean finishRequested;
     private int fullArchiveQueueChecks;
 
@@ -94,10 +98,13 @@ final class PreviewExport implements AutoCloseable {
         if (!prepared) selectedPhases.add(Phase.CATALOG);
         if (exportPreviews || sections.contains(ExportSection.TOOLTIPS)) selectedPhases.add(itemPhase);
         if (exportRecipes) selectedPhases.add(Phase.RECIPES);
-        ingredientPreviewsCaptured = !exportRecipes || !exportPreviews;
-        if (!ingredientPreviewsCaptured) selectedPhases.add(Phase.INGREDIENT_PREVIEWS);
+        armorCaptured = !exportPreviews || catalogStart < 0;
+        trimItems = armorCaptured ? null : ModernArmorDesign.trimItems(minecraft);
+        additionalItemPreviewsCaptured = !exportPreviews || (!exportRecipes && armorCaptured);
+        if (!additionalItemPreviewsCaptured) selectedPhases.add(Phase.ADDITIONAL_ITEM_PREVIEWS);
         if (!advancementPreviewsCaptured) selectedPhases.add(Phase.ADVANCEMENT_PREVIEWS);
         if (machineRecipes != null) selectedPhases.add(Phase.MACHINE_RECIPES);
+        if (!armorCaptured) selectedPhases.add(Phase.ARMOR);
         selectedPhases.add(Phase.ARCHIVE);
         phases = List.copyOf(selectedPhases);
         gameDirectory = minecraft.gameDirectory.toPath();
@@ -132,13 +139,22 @@ final class PreviewExport implements AutoCloseable {
             recipesCaptured = !recipes.captureNext();
             return true;
         }
-        if (!ingredientPreviewsCaptured) {
-            captureIngredientPreview();
+        if (!additionalItemPreviewsCaptured) {
+            if (trimItems != null && !trimItems.isDone()) return false;
+            captureAdditionalItemPreview();
             return true;
         }
         if (!advancementPreviewsCaptured) return captureAdvancementPreview();
         if (machineRecipes != null && !machineRecipesCaptured) {
             machineRecipesCaptured = !machineRecipes.captureNext();
+            return true;
+        }
+        if (!armorCaptured) {
+            if (armor == null) {
+                armor = new ModernArmorDesign(minecraft, registries, archive, trimItems.join());
+                return true;
+            }
+            armorCaptured = !armor.captureNext();
             return true;
         }
         archive.finish(this::writeDocuments);
@@ -168,6 +184,9 @@ final class PreviewExport implements AutoCloseable {
 
     private void writeDocuments(ExportArchive.EntryWriter writer) throws IOException {
         writer.write("format.txt", "webcraft-previews-v1/1.21.1\n".getBytes(StandardCharsets.US_ASCII));
+        if (sections.contains(ExportSection.LICENSES)) {
+            ExportMetadata.writeModLicenses(writer, gameDirectory);
+        }
         var metadata = ExportMetadata.read(gameDirectory);
         if (metadata != null) {
             writer.write("metadata.json", metadata.toString().getBytes(StandardCharsets.UTF_8));
@@ -176,8 +195,8 @@ final class PreviewExport implements AutoCloseable {
             writer.write("catalog.json", catalog.toString().getBytes(StandardCharsets.UTF_8));
         }
         if (recipes != null) recipes.write(writer);
-        if (!ingredientPreviews.isEmpty()) {
-            writer.write("catalog-data/recipe-item-previews.json", ingredientPreviews.toString().getBytes(StandardCharsets.UTF_8));
+        if (!additionalItemPreviews.isEmpty()) {
+            writer.write("catalog-data/recipe-item-previews.json", additionalItemPreviews.toString().getBytes(StandardCharsets.UTF_8));
         }
         if (!advancementPreviews.isEmpty()) {
             writer.write("catalog-data/advancement-previews.json", advancementPreviews.toString().getBytes(StandardCharsets.UTF_8));
@@ -187,21 +206,30 @@ final class PreviewExport implements AutoCloseable {
                 machineRecipes == null ? 0 : machineRecipes.skipped(), null);
     }
 
-    private void captureIngredientPreview() throws IOException {
-        if (ingredientItems == null) ingredientItems = recipes.ingredientItems();
-        if (!ingredientItems.hasNext()) {
-            ingredientPreviewsCaptured = true;
+    private void captureAdditionalItemPreview() throws IOException {
+        if (additionalItems == null) {
+            var ids = new LinkedHashSet<Identifier>();
+            if (recipes != null) recipes.ingredientItems().forEachRemaining(ids::add);
+            if (!armorCaptured) {
+                ModernArmorDesign.armorItems().forEachRemaining(ids::add);
+                trimItems.join().ids().forEach(ids::add);
+            }
+            additionalItems = ids.iterator();
+        }
+        if (!additionalItems.hasNext()) {
+            additionalItemPreviewsCaptured = true;
             return;
         }
-        var id = ingredientItems.next();
+        var id = additionalItems.next();
         String name = id.toString();
-        if (listings.containsKey(name)) return;
+        var listing = listings.get(name);
+        if (listing != null && listing.has("previewKey")) return;
         var stack = BuiltInRegistries.ITEM.getValue(id).getDefaultInstance();
         if (stack.isEmpty()) return;
         var entries = new StackEntries();
         String key = exportPreview(stack, entries, name, null);
         if (key == null) return;
-        ingredientPreviews.addProperty(name, key);
+        additionalItemPreviews.addProperty(name, key);
         if (!entries.work.isEmpty()) archive.submit(entries::writeAll);
     }
 
@@ -356,9 +384,10 @@ final class PreviewExport implements AutoCloseable {
         if (!prepared) return Phase.CATALOG;
         if (processed < items.size() + variants.size()) return itemPhase;
         if (recipes != null && !recipesCaptured) return Phase.RECIPES;
-        if (!ingredientPreviewsCaptured) return Phase.INGREDIENT_PREVIEWS;
+        if (!additionalItemPreviewsCaptured) return Phase.ADDITIONAL_ITEM_PREVIEWS;
         if (!advancementPreviewsCaptured) return Phase.ADVANCEMENT_PREVIEWS;
         if (machineRecipes != null && !machineRecipesCaptured) return Phase.MACHINE_RECIPES;
+        if (!armorCaptured) return Phase.ARMOR;
         return Phase.ARCHIVE;
     }
 
@@ -377,9 +406,10 @@ final class PreviewExport implements AutoCloseable {
         PREVIEWS("Render item previews"),
         TOOLTIPS("Capture item tooltips"),
         RECIPES("Read world recipes"),
-        INGREDIENT_PREVIEWS("Render recipe ingredient previews"),
+        ADDITIONAL_ITEM_PREVIEWS("Render additional item previews"),
         ADVANCEMENT_PREVIEWS("Render advancement icons"),
         MACHINE_RECIPES("Read machine recipes"),
+        ARMOR("Capture armor designs"),
         ARCHIVE("Write and save archive");
 
         final String label;

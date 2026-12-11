@@ -34,7 +34,7 @@ final class ExportSettings {
         ponderAtlasPageSize = builder.comment("Maximum width and height in pixels for Ponder texture atlas regions.")
                 .defineInRange("ponderAtlasPageSize", 2048, 256, 2048);
         previewAtlas = builder.comment("Pack static item previews into lossless WebP atlases in WebP exports.")
-                .define("previewAtlas", false);
+                .define("previewAtlas", true);
         experimentalCuda = builder.comment("Try CUDA for comparing inventory animation frames and Ponder text textures.")
                 .define("experimentalCuda", true);
         experimentalBackgroundBoost = builder.comment("Allow longer capture batches in automatic background exports.")

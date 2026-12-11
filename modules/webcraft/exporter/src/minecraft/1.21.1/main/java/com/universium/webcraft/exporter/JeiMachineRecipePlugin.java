@@ -155,7 +155,7 @@ public final class JeiMachineRecipePlugin implements IModPlugin {
         view.getSlotName().filter(name -> !name.isBlank() && name.length() <= 128)
                 .ifPresent(name -> slot.addProperty("name", name));
         if (view instanceof IRecipeSlotDrawable drawable) {
-            var rect = drawable.getRect();
+            var rect = drawable.getAreaIncludingBackground();
             if (validDimension(rect.getWidth()) && validDimension(rect.getHeight())
                     && Math.abs((long) rect.getX()) <= MAX_DIMENSION && Math.abs((long) rect.getY()) <= MAX_DIMENSION) {
                 var bounds = new JsonObject();

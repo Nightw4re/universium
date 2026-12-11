@@ -1,5 +1,6 @@
 package com.universium.webcraft.essentials.attribution;
 
+import com.universium.webcraft.distribution.ModDistributionIndex;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforgespi.language.IModInfo;
 import net.neoforged.neoforgespi.locating.IModFile;
@@ -22,7 +23,7 @@ final class ModAttributionInventory {
 
     record Mod(String modId, String displayName, String version, String kind, String artifactId,
                AttributionMetadata.Source identitySource, AttributionMetadata.Details metadata,
-               String assetLicenseStatus) {}
+               String assetLicenseStatus, ModDistributionIndex.Identity distribution) {}
 
     record Artifact(String artifactId, List<String> modIds, boolean bundled, String parentArtifactId,
                     AttributionMetadata.Details metadata, List<AttributionDocuments.Document> documents,
@@ -46,18 +47,20 @@ final class ModAttributionInventory {
         var budget = new AttributionDocuments.Budget();
         var artifacts = new ArrayList<Artifact>();
         var mods = new ArrayList<Mod>();
+        var distribution = ModDistributionIndex.read(instance, instance);
         groups.forEach((file, members) ->
-                artifacts.add(captureArtifact(file, ids, members, budget, mods)));
+                artifacts.add(captureArtifact(file, ids, members, budget, mods, distribution)));
         mods.sort(Comparator.comparing(Mod::modId));
         var modpack = new ModpackAttribution(instance).readAttribution();
         return new Snapshot(1, Instant.now().toString(), List.copyOf(mods), List.copyOf(artifacts), modpack);
     }
 
     private static Artifact captureArtifact(IModFile file, IdentityHashMap<IModFile, String> ids, List<IModInfo> members,
-                                            AttributionDocuments.Budget budget, List<Mod> mods) {
+                                            AttributionDocuments.Budget budget, List<Mod> mods, ModDistributionIndex distribution) {
         var artifactId = ids.get(file);
         var modIds = members.stream().map(IModInfo::getModId).toList();
         var parent = file.getDiscoveryAttributes().parent();
+        var identity = parent == null ? distribution.identify(file.getFilePath()) : null;
         var fileInfo = members.getFirst().getOwningFile();
         var metadata = new AttributionMetadata();
         var issues = new ArrayList<AttributionDocuments.Issue>();
@@ -99,7 +102,7 @@ final class ModAttributionInventory {
             };
             mods.add(new Mod(id, member.getDisplayName(), member.getVersion().toString(), kind, artifactId, IDENTITY,
                     details.details(artifactMetadata.license(), ambiguousLicense),
-                    assetNotice ? "notice_found" : "unknown"));
+                    assetNotice ? "notice_found" : "unknown", identity));
         }
         return new Artifact(artifactId, modIds, parent != null, ids.get(parent), artifactMetadata,
                 notices, List.copyOf(issues));

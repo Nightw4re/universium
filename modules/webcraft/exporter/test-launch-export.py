@@ -452,6 +452,54 @@ class LaunchExportTest(unittest.TestCase):
             self.assertEqual(gzip.decompress((launcher.last_world(root) / "level.dat").read_bytes()), b"\x0asecond")
             self.assertEqual(list(root.iterdir()), [root / "latest"])
 
+    def test_retries_windows_access_denied_when_moving_an_export(self):
+        error = PermissionError("locked")
+        error.winerror = 5
+        source = Mock()
+        source.rename.side_effect = [error, error, None]
+        with patch.object(launcher, "sleep") as pause:
+            launcher.rename_export(source, "latest")
+        self.assertEqual(source.rename.call_count, 3)
+        self.assertEqual([call.args[0] for call in pause.call_args_list], [0.25, 0.5])
+
+    def test_recovers_a_verified_export_after_a_failed_promotion(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            latest = root / "latest"
+            latest.mkdir()
+            (latest / "previews.zip").write_bytes(b"old")
+            rename = launcher.rename_export
+
+            def deny_promotion(source, target):
+                if source.name == "pending":
+                    raise PermissionError("locked")
+                rename(source, target)
+
+            with patch.object(launcher, "rename_export", side_effect=deny_promotion):
+                with self.assertRaisesRegex(OSError, "Verified archive retained"), launcher.staging_run(root) as run:
+                    world = run / "client/saves" / launcher.WORLD
+                    world.mkdir(parents=True)
+                    (world / "level.dat").write_bytes(gzip.compress(b"\x0anew"))
+                    archive = run / "previews.zip"
+                    with ZipFile(archive, "w") as output:
+                        output.writestr("format.txt", "webcraft-previews-v1/1.21.1\n")
+                        output.writestr("export-diagnostics.json", '{"selectedSections":["licenses"]}')
+                        output.writestr("mod-licenses.json", '{"version":1,"mods":[]}')
+                    launcher.publish_export(run, archive)
+
+            self.assertFalse(run.exists())
+            self.assertEqual((latest / "previews.zip").read_bytes(), b"old")
+            pending = root / "pending/previews.zip"
+            self.assertTrue(pending.is_file())
+            with self.assertRaisesRegex(ValueError, "requested sections"):
+                launcher.recover_pending(root, ["recipes"], False)
+            self.assertTrue(pending.is_file())
+            self.assertEqual(launcher.recover_pending(root, ["licenses"], False), latest / "previews.zip")
+            with ZipFile(latest / "previews.zip") as archive:
+                self.assertIn("mod-licenses.json", archive.namelist())
+            self.assertEqual(gzip.decompress((latest / "world/level.dat").read_bytes()), b"\x0anew")
+            self.assertEqual(list(root.iterdir()), [latest])
+
     def test_reordered_sections_share_output_but_filtered_exports_are_independent(self):
         def key(sections, scenes=None):
             return launcher.configuration_key("pack", "webp", False, sections, scenes)
@@ -466,18 +514,18 @@ class LaunchExportTest(unittest.TestCase):
         self.assertNotEqual(key(None), launcher.configuration_key("pack", "webp", False, None, None, True))
         self.assertNotEqual(key(["recipes"]), launcher.configuration_key("pack", "webp", False, ["recipes"], None, True))
 
-    def test_reads_preview_atlas_only_from_the_selected_profile(self):
+    def test_preview_atlas_defaults_to_enabled_and_honors_the_selected_profile(self):
         with TemporaryDirectory() as directory:
             instance = Path(directory)
             config = instance / "config" / "webcraft-export.toml"
-            self.assertFalse(launcher.profile_preview_atlas(instance))
-            config.parent.mkdir()
-            config.write_text('# previewAtlas = true\nsections = ["items"]\n', encoding="utf-8")
-            self.assertFalse(launcher.profile_preview_atlas(instance))
-            config.write_text('  "previewAtlas" = true # pack default\n', encoding="utf-8-sig")
             self.assertTrue(launcher.profile_preview_atlas(instance))
-            config.write_text('[unrelated]\npreviewAtlas = true\n', encoding="utf-8")
+            config.parent.mkdir()
+            config.write_text('# previewAtlas = false\nsections = ["items"]\n', encoding="utf-8")
+            self.assertTrue(launcher.profile_preview_atlas(instance))
+            config.write_text('  "previewAtlas" = false # pack override\n', encoding="utf-8-sig")
             self.assertFalse(launcher.profile_preview_atlas(instance))
+            config.write_text('[unrelated]\npreviewAtlas = false\n', encoding="utf-8")
+            self.assertTrue(launcher.profile_preview_atlas(instance))
 
     def test_atlas_mode_is_validated_before_publication(self):
         with TemporaryDirectory() as directory:
@@ -636,6 +684,9 @@ class LaunchExportTest(unittest.TestCase):
 
             recipes = launcher.java_arguments(expected, install, game, "neoforge-21.1.249", 8, "png", False, ["recipes"])
             self.assertIn("-Dwebcraft.export.sections=recipes", recipes)
+            metadata = launcher.java_arguments(expected, install, game, "neoforge-21.1.249", 8, "png", False,
+                                               metadata_directory=Path(directory) / "original profile")
+            self.assertIn(f"-Dwebcraft.export.installationMetadata={Path(directory) / 'original profile'}", metadata)
 
             scenes = launcher.java_arguments(expected, install, game, "neoforge-21.1.249", 8, "png", False,
                                              ponder_scenes=["create:smart_pipe", "create:fluid_tank/storage"], reference_ticks=[0, 150])
@@ -658,6 +709,28 @@ class LaunchExportTest(unittest.TestCase):
             launcher.validate_archive(archive, ["recipes"])
             with self.assertRaisesRegex(ValueError, "requested sections"):
                 launcher.validate_archive(archive, ["items", "recipes"])
+
+    def test_licenses_only_requires_its_document_and_no_catalog(self):
+        with TemporaryDirectory() as directory:
+            archive = Path(directory) / "previews.zip"
+            with ZipFile(archive, "w") as output:
+                output.writestr("format.txt", "webcraft-previews-v1/1.21.1\n")
+                output.writestr("export-diagnostics.json", json.dumps({"selectedSections": ["licenses"]}))
+            with self.assertRaisesRegex(ValueError, "ZIP validation"):
+                launcher.validate_archive(archive, ["licenses"])
+            with ZipFile(archive, "a") as output:
+                output.writestr("mod-licenses.json", '{"version":1,"mods":[]}')
+            launcher.validate_archive(archive, ["licenses"])
+
+    def test_preserves_fatal_error_report_after_removing_the_client(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaisesRegex(ValueError, "process failed"), launcher.staging_run(root) as run:
+                (run / "client").mkdir()
+                (run / "client/hs_err_pid123.log").write_bytes(b"native frame")
+                raise ValueError("process failed")
+            self.assertFalse(run.exists())
+            self.assertIn(b"native frame", (root / "last-failure.log").read_bytes())
 
     def test_legacy_ponder_archive_requires_its_scene_index(self):
         with TemporaryDirectory() as directory:

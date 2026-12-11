@@ -56,7 +56,7 @@ public final class AccountLinkFeature {
             player.sendSystemMessage(Component.literal("WebCraft account linking is unavailable."));
             return 0;
         }
-        String code = accountLinks.issue(player.getUUID(), player.getDisplayName().getString());
+        String code = accountLinks.issue(player.getUUID(), player.getGameProfile().name());
         if (code == null) {
             player.sendSystemMessage(Component.literal("WebCraft account linking is busy. Try again later."));
             return 0;
