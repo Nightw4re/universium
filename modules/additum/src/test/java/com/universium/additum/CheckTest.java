@@ -217,9 +217,69 @@ class CheckTest {
         assertThrows(IOException.class, () -> Throttle.Settings.load(config));
     }
 
-    private static final class Counter implements Throttle.Sink {
+    @Test
+    void filesArriveOneByOneAndASlowPlayerHoldsUpNobody() throws IOException {
+        Path config = work.resolve("source");
+        Files.createDirectories(config.resolve("sets"));
+        Files.createDirectories(config.resolve("blocks"));
+        Definitions.writeDefaults(config);
+        var offer = Mirror.offer(config);
+        var download = new Mirror.Download(Mirror.parse(offer.manifest()), work.resolve("fetched"));
+        var throttle = new Throttle(Throttle.Settings.load(config));
+        var sink = new Counter() {
+            boolean complete;
+
+            @Override
+            public void send(String hash, int offset, byte[] data) {
+                super.send(hash, offset, data);
+                try {
+                    complete = download.receive(hash, offset, data);
+                } catch (IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+            }
+        };
+        var slow = new Counter();
+        slow.ready = false;
+        throttle.offer("slow", "x", new byte[1000], slow);
+        for (int files = 0; !sink.complete; files++) {
+            assertTrue(files < 10);
+            String next = download.missing().get(0);
+            assertTrue(throttle.offer("fast", next, offer.files().get(next), sink));
+            throttle.pump(50, 20);
+            assertTrue(!throttle.pending("fast"));
+        }
+        download.assemble(work.resolve("assembled"));
+        assertTrue(new Mirror.Download(download.entries, work.resolve("fetched")).missing().isEmpty());
+        assertEquals(0, slow.bytes);
+        slow.ready = true;
+        throttle.pump(50, 20);
+        assertEquals(1000, slow.bytes);
+        var broken = new Counter() {
+            @Override
+            public void send(String hash, int offset, byte[] data) {
+                throw new IllegalStateException();
+            }
+        };
+        var other = new Counter();
+        throttle.offer("broken", "x", new byte[10], broken);
+        throttle.offer("other", "x", new byte[10], other);
+        throttle.pump(50, 20);
+        assertTrue(!throttle.pending("broken"));
+        assertEquals(10, other.bytes);
+        Files.writeString(config.resolve("download.json"), "{\"chunk_kb\": \"abc\"}");
+        assertThrows(IOException.class, () -> Throttle.Settings.load(config));
+    }
+
+    private static class Counter implements Throttle.Sink {
         int bytes;
         boolean open = true;
+        boolean ready = true;
+
+        @Override
+        public boolean ready() {
+            return ready;
+        }
 
         @Override
         public void send(String hash, int offset, byte[] data) {

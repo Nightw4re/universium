@@ -32,7 +32,12 @@ final class Throttle {
                 Files.createDirectories(config);
                 Files.writeString(file, new Gson().newBuilder().setPrettyPrinting().create().toJson(new Settings()));
             }
-            Settings settings = new Gson().fromJson(Guard.json(Files.readAllBytes(file), 1 << 16), Settings.class);
+            Settings settings;
+            try {
+                settings = new Gson().fromJson(Guard.json(Files.readAllBytes(file), 1 << 16), Settings.class);
+            } catch (RuntimeException e) {
+                throw new IOException("download.json: " + e.getMessage(), e);
+            }
             Guard.range(settings.chunk_kb, 16, Mirror.CHUNK / 1024, "download.json: chunk_kb");
             Guard.range(settings.player_kb_per_second, 64, 1 << 20, "download.json: player_kb_per_second");
             Guard.range(settings.total_kb_per_second, 64, 1 << 20, "download.json: total_kb_per_second");
@@ -47,6 +52,15 @@ final class Throttle {
         void send(String hash, int offset, byte[] data);
 
         boolean open();
+
+        /** False while what was sent before has not left yet: more would only pile up in the server's memory. */
+        default boolean ready() {
+            return true;
+        }
+
+        /** Sending threw; the player cannot be served. */
+        default void failed(Throwable error) {
+        }
     }
 
     private static final class Job {
@@ -101,15 +115,23 @@ final class Throttle {
             Job job = jobs.get(player);
             job.allowance = Math.min(job.allowance + each, chunk + each);
             boolean sent = false;
-            while (job.offset <= job.bytes.length) {
-                int size = Math.min(chunk, job.bytes.length - job.offset);
-                if (size > job.allowance || size > allowance) break;
-                job.sink.send(job.hash, job.offset, Arrays.copyOfRange(job.bytes, job.offset, job.offset + size));
-                job.allowance -= size;
-                allowance -= size;
-                job.offset += size;
-                sent = true;
-                if (job.offset >= job.bytes.length) break;
+            try {
+                if (!job.sink.ready()) continue;
+                while (job.offset <= job.bytes.length) {
+                    int size = Math.min(chunk, job.bytes.length - job.offset);
+                    if (size > job.allowance || size > allowance) break;
+                    job.sink.send(job.hash, job.offset, Arrays.copyOfRange(job.bytes, job.offset, job.offset + size));
+                    job.allowance -= size;
+                    allowance -= size;
+                    job.offset += size;
+                    sent = true;
+                    if (job.offset >= job.bytes.length) break;
+                }
+            } catch (RuntimeException e) {
+                // One player's broken connection must not hold up the others.
+                jobs.remove(player);
+                job.sink.failed(e);
+                continue;
             }
             if (sent) {
                 // Who was just served waits behind the others when the total is not enough for all.

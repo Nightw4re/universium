@@ -181,6 +181,17 @@ final class Sync {
             public boolean open() {
                 return context.connection().isConnected();
             }
+
+            @Override
+            public boolean ready() {
+                return context.connection().channel.isWritable();
+            }
+
+            @Override
+            public void failed(Throwable error) {
+                LOG.error("Additum: sending a file to a player failed", error);
+                context.disconnect(Component.literal("Additum: model data could not be sent"));
+            }
         };
         if (bytes == null || !sent.add(request.hash)
                 || !throttle.offer(context.connection(), request.hash, bytes, sink)) {
