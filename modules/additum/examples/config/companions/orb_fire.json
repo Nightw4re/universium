@@ -2,7 +2,7 @@
   "id": "orb_fire",
   "block": "minecraft:shroomlight",
   "type": "orbit",
-  "scale": 0.22,
+  "scale": 0.34,
   "icon": "minecraft:item/blaze_powder",
   "rarity": "epic",
   "name": {
@@ -23,7 +23,7 @@
   },
   "glow": {
     "color": "#ff7a1a",
-    "size": 0.8,
+    "size": 1.15,
     "strength": 0.75,
     "pulse": 2
   },
@@ -37,7 +37,8 @@
         0,
         0.3,
         0
-      ]
+      ],
+      "size": 1.0
     }
   ]
 }

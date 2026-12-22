@@ -2,7 +2,7 @@
   "id": "orb_magic",
   "block": "minecraft:amethyst_block",
   "type": "orbit",
-  "scale": 0.22,
+  "scale": 0.23,
   "icon": "minecraft:item/amethyst_shard",
   "rarity": "epic",
   "name": {
@@ -23,7 +23,7 @@
   },
   "glow": {
     "color": "#b45cff",
-    "size": 0.8,
+    "size": 0.85,
     "strength": 0.75,
     "pulse": 4
   },
