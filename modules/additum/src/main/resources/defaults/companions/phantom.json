@@ -1,0 +1,103 @@
+{
+  "id": "phantom",
+  "entity": "minecraft:phantom",
+  "type": "follow",
+  "show": "inventory",
+  "rarity": "epic",
+  "name": {
+    "en_us": "Phantom",
+    "cs_cz": "Fantom"
+  },
+  "icon": "minecraft:item/phantom_membrane",
+  "scale": 0.6,
+  "follow": {
+    "distance": 2.2,
+    "speed": 0.35,
+    "hop": 0,
+    "hover": 1.4
+  },
+  "click": {
+    "action": "ender_chest",
+    "cooldown": 60,
+    "anyone": true
+  },
+  "sounds": {
+    "ambient": {
+      "sound": "minecraft:entity.phantom.ambient",
+      "volume": 0.25,
+      "pitch": 1.4,
+      "every": 30
+    },
+    "ability": {
+      "sound": "minecraft:block.ender_chest.open",
+      "volume": 0.5,
+      "pitch": 1.0
+    }
+  },
+  "loot": [
+    {
+      "table": "minecraft:chests/village/village_armorer",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_butcher",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_cartographer",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_desert_house",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_fisher",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_fletcher",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_mason",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_plains_house",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_savanna_house",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_shepherd",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_snowy_house",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_taiga_house",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_tannery",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_temple",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_toolsmith",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_weaponsmith",
+      "chance": 0.03
+    }
+  ]
+}

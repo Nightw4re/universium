@@ -46,9 +46,7 @@ final class Abilities {
         if (granting == null) return;
         PetSounds.play(player, granting, "ability", player.getX(), player.getY(), player.getZ());
         if (ability.equals(ENDER_CHEST)) {
-            player.openMenu(new SimpleMenuProvider(
-                    (id, inventory, p) -> ChestMenu.threeRows(id, inventory, p.getEnderChestInventory()),
-                    Component.translatable("container.enderchest")));
+            openEnderChest(player);
         } else {
             player.openMenu(new SimpleMenuProvider((id, inventory, p) ->
                     // There is no crafting table block to stay close to.
@@ -59,6 +57,12 @@ final class Abilities {
                         }
                     }, Component.translatable("container.crafting")));
         }
+    }
+
+    static void openEnderChest(Player player) {
+        player.openMenu(new SimpleMenuProvider(
+                (id, inventory, p) -> ChestMenu.threeRows(id, inventory, p.getEnderChestInventory()),
+                Component.translatable("container.enderchest")));
     }
 
     private static Companion granting(Player player, String ability) {

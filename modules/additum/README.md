@@ -6,9 +6,27 @@ MCglTF 26.3-2.5.4 on the client is optional: without it .glb models are not draw
 The mod ships no models or items of its own: a server adds them, and players receive them when they
 connect. **[Tutorial: adding your own content](docs/tutorial.md).**
 
-The one exception is a baby fox pet, drawn by the game itself. A fresh installation gets
-`config/additum/companions/baby_fox.json`: it cannot be crafted and turns up in village chests (3 % each).
-Edit `loot` or `recipes` there to change that, or delete the file to remove the pet; it is not written again.
+The one exception are four pets drawn by the game itself. A fresh installation gets
+`config/additum/companions/{baby_fox,baby_rabbit,phantom,squid}.json`. None can be crafted; each turns up in village
+chests (3 % each). Edit `loot` or `recipes` to change that, or delete a file to remove the pet; it is not written again.
+
+| Pet | Right click with an empty hand |
+|---|---|
+| Baby fox | stays or follows |
+| Baby rabbit | the owner gets a carrot, once a minute |
+| Phantom | anyone opens their **own** ender chest, once a minute |
+| Squid | anyone gets darkness for 3 seconds |
+
+The wait belongs to the clicking player and the kind of pet: a second phantom, anyone's, does not shorten it. It lasts
+until the server restarts. A pet with a `click` is told to stay with sneak + right click, or with something in hand.
+
+```json
+"click": {"action": "give", "item": "minecraft:carrot", "count": 1, "cooldown": 60}
+"click": {"action": "effect", "effect": "minecraft:darkness", "seconds": 3, "anyone": true}
+"click": {"action": "ender_chest", "cooldown": 60, "anyone": true}
+```
+
+`follow.hover` lets a pet float that many blocks above the ground.
 
 ## Build and test
 

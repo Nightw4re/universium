@@ -44,6 +44,25 @@ public final class Companion extends Obtainable {
     /** For an animated model of a following companion; absent: the model is drawn as it is. */
     public Animations animations;
 
+    /** What a right click with an empty hand does; absent: it commands the pet as usual. */
+    public Click click;
+
+    public static final class Click {
+        /** give, effect or ender_chest. */
+        public String action;
+        /** For "give". */
+        public String item;
+        public int count = 1;
+        /** For "effect". */
+        public String effect;
+        public float seconds = 3;
+        public int amplifier;
+        /** Seconds before the same player may do it again, with any pet of this kind. */
+        public float cooldown;
+        /** Other players may click it too. */
+        public boolean anyone;
+    }
+
     /** on, off, stay, follow and ability are things the owner does; ambient and walk happen by themselves. */
     static final List<String> EVENTS = List.of("on", "off", "stay", "follow", "ability", "ambient", "walk");
 
@@ -182,6 +201,8 @@ public final class Companion extends Obtainable {
         public float teleport = 14.0f;
         /** Height of the little hop while moving. */
         public float hop = 0.12f;
+        /** How high above the ground it floats, in blocks. */
+        public float hover;
     }
 
     private static boolean resource(String id) {
@@ -245,6 +266,23 @@ public final class Companion extends Obtainable {
         Guard.range(follow.speed, 0, 2, id + ": follow.speed");
         Guard.range(follow.teleport, 1, 128, id + ": follow.teleport");
         Guard.range(follow.hop, 0, 4, id + ": follow.hop");
+        Guard.range(follow.hover, 0, 4, id + ": follow.hover");
+        if (click != null) {
+            Guard.require(type.equals("follow") && needsItem(), id + ": \"click\" needs a following pet with an item");
+            Guard.require(click.action != null && List.of("give", "effect", "ender_chest").contains(click.action),
+                    id + ": click.action is give, effect or ender_chest");
+            Guard.range(click.cooldown, 0, 86400, id + ": click.cooldown");
+            if (click.action.equals("give")) {
+                Guard.require(resource(click.item), id + ": click.item is an id like minecraft:carrot");
+                Guard.range(click.count, 1, 64, id + ": click.count");
+                Guard.range(click.cooldown, 1, 86400, id + ": click.cooldown of \"give\"");
+            }
+            if (click.action.equals("effect")) {
+                Guard.require(resource(click.effect), id + ": click.effect is an id like minecraft:darkness");
+                Guard.range(click.seconds, 1, 60, id + ": click.seconds");
+                Guard.range(click.amplifier, 0, 4, id + ": click.amplifier");
+            }
+        }
         if (place != null && place.scale == null) place.scale = scale;
         Guard.require(bonus.size() <= 4, id + ": at most 4 bonuses");
         Guard.require(abilities.size() <= Abilities.ALL.size() && Abilities.ALL.containsAll(abilities),

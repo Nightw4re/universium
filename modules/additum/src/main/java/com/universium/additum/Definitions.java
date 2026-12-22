@@ -96,17 +96,22 @@ public final class Definitions {
         client = definitions;
     }
 
+    /** The pets the mod brings itself; the game draws them, so they need no files. */
+    static final List<String> DEFAULTS = List.of("baby_fox", "baby_rabbit", "phantom", "squid");
+
     /**
-     * Puts the mod's own definition, a baby fox that needs no model, into an installation that has no companions yet.
-     * Once the folder exists nothing is written again, so deleting or editing the file is respected.
+     * Puts {@link #DEFAULTS} into an installation that has no companions yet. Once the folder exists nothing is
+     * written again, so deleting or editing a file is respected.
      */
     static void writeDefaults(Path config) throws IOException {
         Path companions = config.resolve("companions");
         if (Files.exists(companions)) return;
         Files.createDirectories(companions);
-        try (var in = Definitions.class.getResourceAsStream("/defaults/companions/baby_fox.json")) {
-            if (in == null) throw new IOException("the default definition is missing from the mod");
-            Files.copy(in, companions.resolve("baby_fox.json"));
+        for (String id : DEFAULTS) {
+            try (var in = Definitions.class.getResourceAsStream("/defaults/companions/" + id + ".json")) {
+                if (in == null) throw new IOException("the default definition " + id + " is missing from the mod");
+                Files.copy(in, companions.resolve(id + ".json"));
+            }
         }
     }
 

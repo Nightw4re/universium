@@ -56,6 +56,7 @@ final class CompanionRenderer {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level != level) {
             FOLLOWERS.clear();
+            PetState.forget();
             Lights.forget();
             level = minecraft.level;
         }
@@ -168,6 +169,9 @@ final class CompanionRenderer {
     /** The wait order on the item of a companion; others' items are only known while held. */
     private static Stay stay(AbstractClientPlayer player, Companion companion) {
         if (!companion.needsItem()) return null;
+        PetState.Pet told = player == Minecraft.getInstance().player ? null
+                : PetState.of(player.getUUID(), companion.id);
+        if (told != null) return told.stay();
         ItemStack stack = player == Minecraft.getInstance().player ? GenericItem.find(player, companion)
                 : GenericItem.active(player.getMainHandItem(), companion) ? player.getMainHandItem()
                 : player.getOffhandItem();
@@ -190,7 +194,9 @@ final class CompanionRenderer {
     private static long commandedAt;
 
     /**
-     * Right click on your own pet tells it to stay or to follow; with sneak it changes the pose it waits in.
+     * Right click on your own pet tells it to stay or to follow; with sneak it changes the pose it waits in. A pet
+     * with a "click" does that instead on an empty hand, for its owner when not sneaking and, if it says so, for
+     * anyone.
      */
     static void interact(InputEvent.InteractionKeyMappingTriggered event) {
         Minecraft minecraft = Minecraft.getInstance();
@@ -205,19 +211,30 @@ final class CompanionRenderer {
                 ? Double.MAX_VALUE : minecraft.hitResult.getLocation().distanceToSqr(eye) + 0.25;
         Companion aimed = null;
         Follower pet = null;
-        for (Companion companion : Definitions.client().companions) {
-            if (!companion.type.equals("follow") || !companion.needsItem()) continue;
-            Follower follower = FOLLOWERS.get(key(player.getUUID(), companion));
-            if (follower == null || !here(follower.stay)) continue;
-            double half = Math.max(0.25, Definitions.client().reach.getOrDefault(companion.id, 0.3f));
-            double tall = Math.max(0.4, Definitions.client().height.getOrDefault(companion.id, 0.6f));
-            Vec3 at = follower.position;
-            var box = new AABB(at.x - half, at.y, at.z - half, at.x + half, at.y + tall, at.z + half);
-            var hit = box.clip(eye, end);
-            if (hit.isPresent() && hit.get().distanceToSqr(eye) < nearest) {
-                nearest = hit.get().distanceToSqr(eye);
-                aimed = companion;
-                pet = follower;
+        AbstractClientPlayer keeper = null;
+        boolean click = false;
+        boolean empty = player.getMainHandItem().isEmpty() && connection.hasChannel(PetClick.TYPE);
+        for (AbstractClientPlayer owner : level.players()) {
+            boolean own = owner == player;
+            for (Companion companion : Definitions.client().companions) {
+                if (!companion.type.equals("follow") || !companion.needsItem()) continue;
+                boolean clicks = companion.click != null && empty
+                        && (own ? !player.isShiftKeyDown() : companion.click.anyone);
+                if (!own && !clicks) continue;
+                Follower follower = FOLLOWERS.get(key(owner.getUUID(), companion));
+                if (follower == null || !here(follower.stay)) continue;
+                double half = Math.max(0.25, Definitions.client().reach.getOrDefault(companion.id, 0.3f));
+                double tall = Math.max(0.4, Definitions.client().height.getOrDefault(companion.id, 0.6f));
+                Vec3 at = follower.position.add(0, companion.follow.hover, 0);
+                var box = new AABB(at.x - half, at.y, at.z - half, at.x + half, at.y + tall, at.z + half);
+                var hit = box.clip(eye, end);
+                if (hit.isPresent() && hit.get().distanceToSqr(eye) < nearest) {
+                    nearest = hit.get().distanceToSqr(eye);
+                    aimed = companion;
+                    pet = follower;
+                    keeper = owner;
+                    click = clicks;
+                }
             }
         }
         if (aimed == null) return;
@@ -230,6 +247,10 @@ final class CompanionRenderer {
             return;
         }
         event.setSwingHand(true);
+        if (click) {
+            ClientPacketDistributor.sendToServer(new PetClick(keeper.getUUID(), aimed.id));
+            return;
+        }
         boolean stay = pet.stay == null;
         int pose = -1;
         if (player.isShiftKeyDown() && pet.animator != null && !aimed.animations.rest.isEmpty()) {
@@ -312,7 +333,8 @@ final class CompanionRenderer {
                     if (follower.animator != null && follower.clips == Definitions.client().clips.get(companion.id)) {
                         scene = follower.animator.scene();
                     }
-                    position = follower.previous.lerp(follower.position, partial).add(0, hop, 0);
+                    position = follower.previous.lerp(follower.position, partial)
+                            .add(0, hop + companion.follow.hover, 0);
                     yaw = follower.previousYaw + (follower.yaw - follower.previousYaw) * partial;
                 }
                 PoseStack pose = event.getPoseStack();
@@ -346,9 +368,9 @@ final class CompanionRenderer {
         if (!companion.needsItem()) return true;
         Predicate<ItemStack> own = stack -> GenericItem.active(stack, companion);
         if (own.test(player.getMainHandItem()) || own.test(player.getOffhandItem())) return true;
-        // Only the local player's inventory is known to the client; others show it when they hold it.
-        return companion.show.equals("inventory") && player == Minecraft.getInstance().player
-                && player.getInventory().contains(own);
+        // Only the local player's inventory is known to the client; about others the server tells.
+        if (player != Minecraft.getInstance().player) return PetState.of(player.getUUID(), companion.id) != null;
+        return companion.show.equals("inventory") && player.getInventory().contains(own);
     }
 
     private static String key(UUID player, Companion companion) {

@@ -86,6 +86,8 @@ final class Sync {
         var registrar = event.registrar("1").optional();
         registrar.playToServer(Abilities.Use.TYPE, Abilities.Use.CODEC, Abilities::requested);
         registrar.playToServer(PetCommand.TYPE, PetCommand.CODEC, PetCommand::received);
+        registrar.playToServer(PetClick.TYPE, PetClick.CODEC, PetClick::received);
+        registrar.playToClient(PetState.TYPE, PetState.CODEC, PetState::received);
         registrar.configurationToClient(Manifest.TYPE, Manifest.CODEC);
         registrar.configurationToClient(Chunk.TYPE, Chunk.CODEC);
         registrar.configurationToServer(Request.TYPE, Request.CODEC, Sync::send);

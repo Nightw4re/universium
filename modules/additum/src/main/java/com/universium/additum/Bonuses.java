@@ -61,7 +61,8 @@ final class Bonuses {
                 && effect.getDuration() <= DURATION;
     }
 
-    private static boolean has(Player player, Companion companion) {
+    /** True when the companion is with the player, by the rule of its "show". */
+    static boolean has(Player player, Companion companion) {
         if (!companion.needsItem()) return true;
         Predicate<ItemStack> own = stack -> GenericItem.active(stack, companion);
         if (own.test(player.getMainHandItem()) || own.test(player.getOffhandItem())) return true;

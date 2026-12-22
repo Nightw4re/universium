@@ -107,11 +107,41 @@ class CheckTest {
         Path config = work.resolve("fresh");
         Definitions.writeDefaults(config);
         var loaded = Definitions.load(config, work.resolve("out"), true);
-        var fox = loaded.companions.get(0);
-        assertTrue(fox.recipes.isEmpty() && fox.loot.size() == 16);
+        assertEquals(Definitions.DEFAULTS.size(), loaded.companions.size());
+        for (Companion pet : loaded.companions) {
+            assertTrue(pet.recipes.isEmpty() && pet.loot.size() == 16, pet.id);
+        }
         Files.delete(config.resolve("companions/baby_fox.json"));
         Definitions.writeDefaults(config);
-        assertTrue(Definitions.load(config, work.resolve("again"), true).byName.isEmpty());
+        assertTrue(!Files.exists(config.resolve("companions/baby_fox.json")));
+    }
+
+    @Test
+    void refusesAClickThatCouldBeAbused() throws IOException {
+        Path config = work.resolve("clicks");
+        Files.createDirectories(config.resolve("companions"));
+        String pet = "{\"id\":\"a\",\"entity\":\"minecraft:fox\",\"type\":\"follow\",\"click\":%s}";
+        String[] refused = {"{\"action\":\"command\"}",
+                "{\"action\":\"give\",\"item\":\"minecraft:diamond\"}",
+                "{\"action\":\"give\",\"item\":\"minecraft:diamond\",\"count\":1000,\"cooldown\":60}",
+                "{\"action\":\"effect\",\"effect\":\"minecraft:darkness\",\"seconds\":100000}"};
+        for (String click : refused) {
+            Files.writeString(config.resolve("companions/a.json"), pet.formatted(click));
+            assertThrows(IOException.class, () -> Definitions.load(config, work.resolve("no"), true), click);
+        }
+    }
+
+    @Test
+    void theWaitBelongsToTheClickingPlayer() {
+        var cooldowns = new Cooldowns();
+        var first = java.util.UUID.randomUUID();
+        var second = java.util.UUID.randomUUID();
+        cooldowns.start(first, "phantom", 100, 60);
+        // Whoever's phantom it is, the same player waits; another player does not.
+        assertEquals(1200, cooldowns.left(first, "phantom", 100));
+        assertEquals(0, cooldowns.left(second, "phantom", 100));
+        assertEquals(0, cooldowns.left(first, "baby_rabbit", 100));
+        assertEquals(0, cooldowns.left(first, "phantom", 1300));
     }
 
     /** Needs a complete config with models: -PadditumConfig=... and optionally -PadditumPetConfig=... */

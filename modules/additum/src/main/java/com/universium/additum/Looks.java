@@ -16,6 +16,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.fox.Fox;
+import net.minecraft.world.entity.animal.rabbit.Rabbit;
+import net.minecraft.world.entity.animal.squid.Squid;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntitySpawnRequest;
 import net.minecraft.world.entity.LivingEntity;
@@ -39,6 +41,8 @@ final class Looks {
     private static final Set<Companion> BROKEN = new HashSet<>();
 
     private static int nextId = -1;
+    /** Length of the game's hop animation. */
+    private static final int HOP_TICKS = 15;
 
     static Entity create(Companion companion, ClientLevel level) {
         if (companion.entity == null || BROKEN.contains(companion)) return null;
@@ -74,6 +78,17 @@ final class Looks {
             if (fresh) entity.setOldPosAndRot();
             entity.tickCount++;
             if (entity instanceof EndCrystal crystal) crystal.time++;
+            // What these move by is worked out when they tick, which a stand-in never does.
+            if (entity instanceof Rabbit rabbit) {
+                if (step <= 0.02f) rabbit.hopAnimationState.stop();
+                else if (!rabbit.hopAnimationState.isStarted() || entity.tickCount % HOP_TICKS == 0) {
+                    rabbit.hopAnimationState.start(entity.tickCount);
+                }
+            }
+            if (entity instanceof Squid squid) {
+                squid.oldTentacleAngle = squid.tentacleAngle;
+                squid.tentacleAngle = (float) Math.abs(Math.sin(entity.tickCount * 0.12)) * 0.8f;
+            }
             if (entity instanceof LivingEntity living) {
                 // Shorter legs take more steps over the same ground.
                 living.walkAnimation.update(Math.min(1, step * 4), 0.4f, Math.clamp(1 / companion.scale, 0.25f, 4));
