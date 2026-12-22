@@ -3,24 +3,31 @@ package com.universium.additum;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import com.mojang.logging.LogUtils;
 import net.minecraft.network.Connection;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ConfigurationTask;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.network.configuration.ICustomConfigurationTask;
 import net.neoforged.neoforge.network.event.RegisterConfigurationTasksEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+import org.slf4j.Logger;
 
 /** While a player connects, a server offers its definition files and waits until the client has loaded them. */
 final class Sync {
@@ -38,11 +45,11 @@ final class Sync {
         }
     }
 
-    /** Hashes the client does not have yet, separated by commas. */
-    record Request(String hashes) implements CustomPacketPayload {
+    /** The hash of one file the client does not have yet. */
+    record Request(String hash) implements CustomPacketPayload {
         static final Type<Request> TYPE = payloadType("request");
         static final StreamCodec<FriendlyByteBuf, Request> CODEC = StreamCodec.of(
-                (buffer, p) -> buffer.writeUtf(p.hashes), buffer -> new Request(buffer.readUtf()));
+                (buffer, p) -> buffer.writeUtf(p.hash, 64), buffer -> new Request(buffer.readUtf(64)));
 
         @Override
         public Type<Request> type() {
@@ -78,7 +85,10 @@ final class Sync {
         return new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(AdditumMod.ID, name));
     }
 
+    private static final Logger LOG = LogUtils.getLogger();
     private static volatile Mirror.Offer offer;
+    private static volatile Throttle throttle;
+    private static ScheduledExecutorService pump;
     /** What each connection has been sent already: a request cannot make the server send a file twice. */
     private static final Map<Connection, Set<String>> SENT = Collections.synchronizedMap(new WeakHashMap<>());
 
@@ -91,7 +101,7 @@ final class Sync {
         registrar.configurationToClient(Manifest.TYPE, Manifest.CODEC);
         registrar.configurationToClient(Chunk.TYPE, Chunk.CODEC);
         registrar.configurationToServer(Request.TYPE, Request.CODEC, Sync::send);
-        registrar.configurationToServer(Done.TYPE, Done.CODEC, (done, context) -> context.finishCurrentTask(TASK));
+        registrar.configurationToServer(Done.TYPE, Done.CODEC, Sync::done);
     }
 
     static void registerTask(RegisterConfigurationTasksEvent event) {
@@ -115,22 +125,75 @@ final class Sync {
     static void prepare(ServerAboutToStartEvent event) {
         try {
             offer = Mirror.offer(AdditumMod.configDir());
+            Throttle.Settings settings = Throttle.Settings.load(AdditumMod.configDir());
+            stop();
+            throttle = new Throttle(settings);
+            start(event.getServer());
         } catch (IOException e) {
             throw new UncheckedIOException("Additum cannot offer its definitions to players", e);
         }
     }
 
+    /**
+     * Chunks go out from a thread of their own: the game may not tick at all while the only players are still
+     * connecting.
+     */
+    private static void start(MinecraftServer server) {
+        Throttle sender = throttle;
+        pump = Executors.newSingleThreadScheduledExecutor(task -> {
+            Thread thread = new Thread(task, "Additum download");
+            thread.setDaemon(true);
+            return thread;
+        });
+        long[] last = {System.nanoTime()};
+        pump.scheduleWithFixedDelay(() -> {
+            long now = System.nanoTime();
+            long millis = (now - last[0]) / 1_000_000;
+            last[0] = now;
+            try {
+                sender.pump(millis, server.getAverageTickTimeNanos() / 1e6);
+            } catch (Throwable e) {
+                // An exception would end the schedule and leave everyone waiting.
+                LOG.error("Additum: sending files failed", e);
+            }
+        }, 50, 50, TimeUnit.MILLISECONDS);
+    }
+
+    static void stopped(ServerStoppedEvent event) {
+        stop();
+    }
+
+    private static void stop() {
+        if (pump != null) pump.shutdownNow();
+        pump = null;
+    }
+
     private static void send(Request request, IPayloadContext context) {
         Set<String> sent = SENT.computeIfAbsent(context.connection(), key -> new HashSet<>());
-        for (String hash : request.hashes.split(",")) {
-            byte[] bytes = offer.files().get(hash);
-            if (bytes == null || !sent.add(hash)) continue;
-            int offset = 0;
-            do {
-                int end = Math.min(bytes.length, offset + Mirror.CHUNK);
-                context.reply(new Chunk(hash, offset, Arrays.copyOfRange(bytes, offset, end)));
-                offset = end;
-            } while (offset < bytes.length);
+        byte[] bytes = offer.files().get(request.hash);
+        Throttle.Sink sink = new Throttle.Sink() {
+            @Override
+            public void send(String hash, int offset, byte[] data) {
+                context.reply(new Chunk(hash, offset, data));
+            }
+
+            @Override
+            public boolean open() {
+                return context.connection().isConnected();
+            }
+        };
+        if (bytes == null || !sent.add(request.hash)
+                || !throttle.offer(context.connection(), request.hash, bytes, sink)) {
+            context.disconnect(Component.literal("Additum: unexpected request for model data"));
+        }
+    }
+
+    /** The player enters the world only after this, and it does not count while a file is still being sent. */
+    private static void done(Done done, IPayloadContext context) {
+        if (throttle.pending(context.connection())) {
+            context.disconnect(Component.literal("Additum: model data was not finished"));
+        } else {
+            context.finishCurrentTask(TASK);
         }
     }
 }

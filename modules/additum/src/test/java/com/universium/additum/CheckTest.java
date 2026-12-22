@@ -185,6 +185,54 @@ class CheckTest {
     }
 
     @Test
+    void downloadsKeepToTheLimits() throws IOException {
+        Path config = work.resolve("limits");
+        var settings = Throttle.Settings.load(config);
+        assertTrue(Files.exists(config.resolve("download.json")));
+        settings.chunk_kb = 16;
+        settings.player_kb_per_second = 160;
+        settings.total_kb_per_second = 240;
+        var throttle = new Throttle(settings);
+        var first = new Counter();
+        var second = new Counter();
+        assertTrue(throttle.offer("a", "x", new byte[1 << 20], first));
+        assertTrue(!throttle.offer("a", "y", new byte[1], first));
+        assertTrue(throttle.offer("b", "x", new byte[1 << 20], second));
+        for (int i = 0; i < 20; i++) throttle.pump(50, 20);
+        // One second: at most 240 kB for both, shared, and never more than 160 kB for one.
+        assertTrue(first.bytes + second.bytes <= 256 * 1024 && first.bytes + second.bytes >= 200 * 1024);
+        assertTrue(Math.abs(first.bytes - second.bytes) <= 32 * 1024);
+        int before = first.bytes + second.bytes;
+        for (int i = 0; i < 20; i++) throttle.pump(50, 80);
+        assertTrue(first.bytes + second.bytes - before <= 80 * 1024);
+        first.open = false;
+        second.open = false;
+        throttle.pump(50, 20);
+        assertTrue(!throttle.pending("a") && !throttle.pending("b"));
+        var small = new Counter();
+        assertTrue(throttle.offer("c", "z", new byte[5], small));
+        throttle.pump(50, 20);
+        assertTrue(small.bytes == 5 && !throttle.pending("c"));
+        Files.writeString(config.resolve("download.json"), "{\"player_kb_per_second\": 0}");
+        assertThrows(IOException.class, () -> Throttle.Settings.load(config));
+    }
+
+    private static final class Counter implements Throttle.Sink {
+        int bytes;
+        boolean open = true;
+
+        @Override
+        public void send(String hash, int offset, byte[] data) {
+            bytes += data.length;
+        }
+
+        @Override
+        public boolean open() {
+            return open;
+        }
+    }
+
+    @Test
     void theWaitBelongsToTheClickingPlayer() {
         var cooldowns = new Cooldowns();
         var first = java.util.UUID.randomUUID();

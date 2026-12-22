@@ -212,6 +212,19 @@ Any definition (a pet, an orbiting object, a placed block, one armor piece) may 
 Armor particles go on the piece (`"pieces": {"boots": {"particles": [...]}}`). Each player's "Particles" video setting
 applies. Screen-covering and self-multiplying particles are refused.
 
+## Download speed (server operators)
+
+A player enters the world only once all files are there. `config/additum/download.json` (written at the first start,
+read at each start) says how fast they are sent:
+
+| Field | Default | Meaning |
+|---|---|---|
+| `chunk_kb` | 128 | size of one piece, 16 to 256 |
+| `player_kb_per_second` | 2048 | per player |
+| `total_kb_per_second` | 8192 | all downloading players together |
+| `busy_tick_ms` | 45 | the server is busy when an average tick takes longer |
+| `busy_share` | 0.25 | part of the speed left while busy |
+
 ## 7. Change something later
 
 Replace the file or edit the JSON, **restart the server**, and have players reconnect. They download only what
