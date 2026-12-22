@@ -13,6 +13,8 @@ final class PetAnimator {
     private static final float RISE = 3;
     /** Pause between two runs of the idle animation. */
     private static final float PAUSE = 2;
+    /** The rest stages an entity look has instead of animations: still poses, one frame each. */
+    static final Map<String, int[]> POSES = Map.of("sit", new int[] {1, 1}, "sleep", new int[] {2, 1});
 
     private final Companion.Animations settings;
     private final Map<String, int[]> clips;

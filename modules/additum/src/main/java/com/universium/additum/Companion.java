@@ -205,7 +205,11 @@ public final class Companion extends Obtainable {
         Guard.require(entity == null || resource(entity), id + ": \"entity\" is an id like minecraft:warden");
         Guard.require(block == null || resource(block), id + ": \"block\" is an id like minecraft:grass_block");
         Guard.require(model != null || place == null, id + ": \"place\" needs a \"model\"");
-        Guard.require(model != null || animations == null, id + ": \"animations\" need a \"model\"");
+        Guard.require(model != null || animations == null || entity != null && animations.idle == null
+                        && animations.walk == null && animations.extra == null
+                        && animations.rest.stream().allMatch(r -> PetAnimator.POSES.containsKey(r.animation)),
+                id + ": \"animations\" need a \"model\"; an \"entity\" has only \"rest\" with "
+                        + PetAnimator.POSES.keySet());
         Guard.require(type != null && List.of("orbit", "follow").contains(type), id + ": \"type\" is orbit or follow");
         Guard.require(List.of("inventory", "hand", "always").contains(show),
                 id + ": \"show\" is inventory, hand or always");

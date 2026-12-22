@@ -74,7 +74,8 @@ final class CompanionRenderer {
                     follower = spawn(player, companion);
                     FOLLOWERS.put(key, follower);
                 }
-                Map<String, int[]> clips = Definitions.client().clips.get(companion.id);
+                Map<String, int[]> clips = companion.model == null && companion.animations != null
+                        ? PetAnimator.POSES : Definitions.client().clips.get(companion.id);
                 if (follower.clips != clips) {
                     follower.clips = clips;
                     follower.animator = clips == null ? null : new PetAnimator(companion.animations, clips);
@@ -98,6 +99,9 @@ final class CompanionRenderer {
                                 follower.position.z - follower.previous.z);
                 if (follower.dummy != null) {
                     Looks.tick(companion, follower.dummy, follower.position, step, fresh);
+                    if (follower.animator != null && companion.model == null) {
+                        Looks.pose(companion, follower.dummy, follower.animator.clip());
+                    }
                     String next = follower.gestures.tick(companion.gestures, follows && step > 0.02f);
                     if (!java.util.Objects.equals(next, follower.gesture)) {
                         Looks.gesture(companion, follower.dummy, follower.gesture, next);
@@ -125,7 +129,8 @@ final class CompanionRenderer {
         Companion companion = follower.companion;
         if (companion.sounds.isEmpty()) return;
         PetAnimator animator = follower.animator;
-        for (String key : follower.voice.tick(companion.sounds, animator == null ? follower.gesture : animator.clip(), step,
+        for (String key : follower.voice.tick(companion.sounds,
+                animator == null || animator.clip() == null ? follower.gesture : animator.clip(), step,
                 follower.stay != null || animator != null && animator.down())) {
             Companion.Sound sound = companion.sounds.get(key);
             Vec3 at = follower.position;

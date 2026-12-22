@@ -97,6 +97,20 @@ public final class Definitions {
     }
 
     /**
+     * Puts the mod's own definition, a baby fox that needs no model, into an installation that has no companions yet.
+     * Once the folder exists nothing is written again, so deleting or editing the file is respected.
+     */
+    static void writeDefaults(Path config) throws IOException {
+        Path companions = config.resolve("companions");
+        if (Files.exists(companions)) return;
+        Files.createDirectories(companions);
+        try (var in = Definitions.class.getResourceAsStream("/defaults/companions/baby_fox.json")) {
+            if (in == null) throw new IOException("the default definition is missing from the mod");
+            Files.copy(in, companions.resolve("baby_fox.json"));
+        }
+    }
+
+    /**
      * Reads and checks the definitions in {@code config} and generates their packs into {@code generated}.
      * Nothing is activated. With {@code data} false, no recipes are written: that is for a server's definitions,
      * whose recipes belong to the server.

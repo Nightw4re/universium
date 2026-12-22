@@ -14,6 +14,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.AnimationState;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.animal.fox.Fox;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntitySpawnRequest;
 import net.minecraft.world.entity.LivingEntity;
@@ -78,6 +80,23 @@ final class Looks {
             }
         } catch (Throwable e) {
             broken(companion, "the entity cannot be moved", e);
+        }
+    }
+
+    /** Sits it down or puts it to sleep ({@code pose} "sit" or "sleep"), or lets it stand (null). */
+    static void pose(Companion companion, Entity entity, String pose) {
+        if (BROKEN.contains(companion)) return;
+        try {
+            boolean sit = "sit".equals(pose);
+            if (entity instanceof Fox fox) {
+                fox.setSitting(sit);
+                fox.setSleeping("sleep".equals(pose));
+            } else if (entity instanceof TamableAnimal animal) {
+                // Wolves, cats and parrots only sit; their lying down needs ticks a stand-in does not get.
+                animal.setInSittingPose(pose != null);
+            }
+        } catch (Throwable e) {
+            broken(companion, "it cannot take the pose", e);
         }
     }
 

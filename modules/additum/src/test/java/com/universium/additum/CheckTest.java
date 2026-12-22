@@ -1,6 +1,7 @@
 package com.universium.additum;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -74,13 +75,43 @@ class CheckTest {
     void acceptsAPetThatLooksLikeAGameEntity() throws IOException {
         Path config = work.resolve("config");
         Files.createDirectories(config.resolve("companions"));
-        Path fox = Path.of("../../examples/config/companions/baby_fox.json");
-        if (!Files.exists(fox)) fox = Path.of("examples/config/companions/baby_fox.json");
         Path copy = config.resolve("companions/baby_fox.json");
-        Files.copy(fox, copy);
+        try (var fox = Definitions.class.getResourceAsStream("/defaults/companions/baby_fox.json")) {
+            Files.copy(fox, copy);
+        }
         assertTrue(Definitions.load(config, work.resolve("out"), true).byName.containsKey("baby_fox"));
         Files.writeString(copy, Files.readString(copy).replace("\"entity\"", "\"block\""));
         assertThrows(IOException.class, () -> Definitions.load(config, work.resolve("refused"), true));
+    }
+
+    @Test
+    void anEntityPetSitsThenSleepsAndGetsUp() {
+        var settings = new Companion.Animations();
+        for (String pose : new String[] {"sit", "sleep"}) {
+            var stage = new Companion.Rest();
+            stage.animation = pose;
+            stage.after = settings.rest.size() * 30;
+            settings.rest.add(stage);
+        }
+        var pet = new PetAnimator(settings, PetAnimator.POSES);
+        pet.waitTick(-1);
+        assertEquals("sit", pet.clip());
+        for (int tick = 0; tick < 20 * 31; tick++) pet.waitTick(-1);
+        assertEquals("sleep", pet.clip());
+        pet.tick(true, 0.1f);
+        assertNull(pet.clip());
+    }
+
+    @Test
+    void writesTheDefaultOnceAndRespectsItsRemoval() throws IOException {
+        Path config = work.resolve("fresh");
+        Definitions.writeDefaults(config);
+        var loaded = Definitions.load(config, work.resolve("out"), true);
+        var fox = loaded.companions.get(0);
+        assertTrue(fox.recipes.isEmpty() && fox.loot.size() == 16);
+        Files.delete(config.resolve("companions/baby_fox.json"));
+        Definitions.writeDefaults(config);
+        assertTrue(Definitions.load(config, work.resolve("again"), true).byName.isEmpty());
     }
 
     /** Needs a complete config with models: -PadditumConfig=... and optionally -PadditumPetConfig=... */

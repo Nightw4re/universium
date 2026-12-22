@@ -6,6 +6,10 @@ MCglTF 26.3-2.5.4 on the client is optional: without it .glb models are not draw
 The mod ships no models or items of its own: a server adds them, and players receive them when they
 connect. **[Tutorial: adding your own content](docs/tutorial.md).**
 
+The one exception is a baby fox pet, drawn by the game itself. A fresh installation gets
+`config/additum/companions/baby_fox.json`: it cannot be crafted and turns up in village chests (3 % each).
+Edit `loot` or `recipes` there to change that, or delete the file to remove the pet; it is not written again.
+
 ## Build and test
 
 A Gradle build of its own, run with the repository's wrapper from the repository root. It needs JDK 25 and the MCglTF
@@ -129,7 +133,9 @@ Instead of `"model"`, a companion (following or orbiting) may name something the
 
 `block` also takes block entities with a special item model (chests, shulker boxes) and plain items. It is drawn as
 its item, so a block without one (fire, water) shows nothing and flat items stay flat. An entity is only a picture:
-it has no behaviour and takes no data. `place` and `animations` need a `model`.
+it has no behaviour and takes no data. `place` and `animations` need a `model`, except that an entity may have
+`"animations": {"rest": [{"animation": "sit", "after": 8}, {"animation": "sleep", "after": 30}]}`: foxes sit and
+sleep; wolves, cats and parrots only sit.
 
 ### Orbit, glow and entity animations
 

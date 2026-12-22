@@ -136,6 +136,7 @@ public final class AdditumMod {
     }
 
     static Definitions loadLocal() throws IOException {
+        Definitions.writeDefaults(configDir());
         return Definitions.load(configDir(), configDir().resolve("generated"), true);
     }
 
