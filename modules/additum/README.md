@@ -46,7 +46,8 @@ the invisible "holy" set.
 ## Servers
 
 While a player connects, the server sends its definitions, models and icons. The client keeps them in
-`config/additum/server/` (cache by hash), draws them until it disconnects and then returns to its own.
+`config/additum/server/` (cache by hash, one file at a time, at most 256 MB with the longest unused dropped
+first), draws them until it disconnects and then returns to its own.
 Recipes, loot and drops stay on the server. Definition changes apply after a server restart.
 
 Items are generic: `additum:helmet`, `chestplate`, `leggings`, `boots`, `companion`, `block`. The component

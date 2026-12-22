@@ -170,6 +170,21 @@ class CheckTest {
     }
 
     @Test
+    void theCacheDropsWhatWasUnusedLongest() throws IOException {
+        Path cache = work.resolve("lru");
+        Files.createDirectories(cache);
+        for (String name : new String[] {"old", "wanted", "recent"}) {
+            Files.write(cache.resolve(name), new byte[10]);
+        }
+        long now = System.currentTimeMillis();
+        cache.resolve("wanted").toFile().setLastModified(now - 300_000);
+        cache.resolve("old").toFile().setLastModified(now - 200_000);
+        Mirror.trim(cache, java.util.Set.of("wanted"), 20);
+        assertTrue(Files.exists(cache.resolve("wanted")) && Files.exists(cache.resolve("recent")));
+        assertTrue(!Files.exists(cache.resolve("old")));
+    }
+
+    @Test
     void theWaitBelongsToTheClickingPlayer() {
         var cooldowns = new Cooldowns();
         var first = java.util.UUID.randomUUID();

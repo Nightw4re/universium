@@ -8,14 +8,17 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.FileTime;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /**
@@ -130,6 +133,26 @@ final class Mirror {
         return entries;
     }
 
+    /**
+     * Throws out the files unused for the longest until the others fit into {@code room}. Files of the server being
+     * joined are kept.
+     */
+    static void trim(Path cache, Set<String> wanted, long room) throws IOException {
+        List<Path> files;
+        try (Stream<Path> stream = Files.list(cache)) {
+            files = stream.filter(Files::isRegularFile)
+                    .sorted(Comparator.comparingLong((Path p) -> p.toFile().lastModified())).toList();
+        }
+        long total = 0;
+        for (Path file : files) total += Files.size(file);
+        for (Path file : files) {
+            if (total <= room) return;
+            if (wanted.contains(file.getFileName().toString())) continue;
+            total -= Files.size(file);
+            Files.delete(file);
+        }
+    }
+
     /** Collects one server's files: ask for {@link #missing}, feed {@link #receive}, then {@link #assemble}. */
     static final class Download {
         final Map<String, Entry> entries;
@@ -141,27 +164,23 @@ final class Mirror {
             this.entries = entries;
             this.cache = cache;
             Files.createDirectories(cache);
-            trim(cache);
+            Set<String> wanted = new HashSet<>();
+            long incoming = 0;
+            for (Entry entry : entries.values()) {
+                if (wanted.add(entry.hash)) incoming += entry.size;
+            }
+            trim(cache, wanted, MAX_CACHE - incoming);
             for (Entry entry : entries.values()) {
                 Path cached = cache.resolve(entry.hash);
                 // The content is checked again: a cached file is only as good as its hash.
                 if (!Files.exists(cached) || Files.size(cached) != entry.size
                         || !Mirror.hash(Files.readAllBytes(cached)).equals(entry.hash)) {
                     pending.put(entry.hash, entry.size);
+                } else {
+                    // Used now, so among the last to be thrown out.
+                    Files.setLastModifiedTime(cached, FileTime.fromMillis(System.currentTimeMillis()));
                 }
             }
-        }
-
-        /** Starts over once the files of all servers together grow too large. */
-        private static void trim(Path cache) throws IOException {
-            List<Path> files;
-            try (Stream<Path> stream = Files.list(cache)) {
-                files = stream.filter(Files::isRegularFile).toList();
-            }
-            long total = 0;
-            for (Path file : files) total += Files.size(file);
-            if (total <= MAX_CACHE) return;
-            for (Path file : files) Files.delete(file);
         }
 
         List<String> missing() {

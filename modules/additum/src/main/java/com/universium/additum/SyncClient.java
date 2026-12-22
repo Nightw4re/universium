@@ -53,7 +53,8 @@ final class SyncClient {
             if (missing.isEmpty()) {
                 apply(context);
             } else {
-                context.reply(new Sync.Request(String.join(",", missing)));
+                // One file at a time: the server never has more than one queued for a player.
+                context.reply(new Sync.Request(missing.get(0)));
             }
         } catch (Throwable e) {
             fail(context, e);
@@ -63,7 +64,11 @@ final class SyncClient {
     private static void chunk(Sync.Chunk payload, IPayloadContext context) {
         if (download == null || context.listener() != phase) return;
         try {
-            if (download.receive(payload.hash(), payload.offset(), payload.data())) apply(context);
+            if (download.receive(payload.hash(), payload.offset(), payload.data())) {
+                apply(context);
+            } else if (!download.missing().contains(payload.hash())) {
+                context.reply(new Sync.Request(download.missing().get(0)));
+            }
         } catch (Throwable e) {
             fail(context, e);
         }
