@@ -1,0 +1,271 @@
+package com.universium.additum;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+
+/** Turns the set definitions into an ordinary resource pack and datapack on every start. */
+final class PackGenerator {
+    static final String MOD = AdditumMod.ID;
+    /** Pack formats of Minecraft 26.3. */
+    private static final int RESOURCE_FORMAT = 97;
+    private static final int DATA_FORMAT = 121;
+    /** Largest placed or worn model, in blocks. */
+    private static final float MAX_SIZE = 256;
+    /** Limits for everything together: a server may send many definitions that each pass on their own. */
+    private static final long MAX_TRIANGLES = 1_000_000;
+    private static final long MAX_PIXELS = 128L << 20;
+
+    private static final class Budget {
+        long triangles;
+        long pixels;
+
+        void add(long moreTriangles, long morePixels) throws IOException {
+            triangles += moreTriangles;
+            pixels += morePixels;
+            Guard.require(triangles <= MAX_TRIANGLES, "all models together have too many triangles");
+            Guard.require(pixels <= MAX_PIXELS, "all textures and icons together are too large");
+        }
+    }
+
+    static void generate(Path config, Definitions definitions, List<BlockDef> blocks, boolean withData)
+            throws IOException {
+        Path generated = definitions.generated;
+        delete(generated);
+        Path resources = generated.resolve("resources");
+        Path data = withData ? generated.resolve("data") : null;
+        meta(resources, resources, RESOURCE_FORMAT);
+        if (data != null) meta(data, data, DATA_FORMAT);
+
+        Map<String, JsonObject> languages = new LinkedHashMap<>();
+        Path assets = resources.resolve("assets/" + MOD);
+        Budget budget = new Budget();
+
+        for (ArmorSet set : definitions.sets) {
+            byte[] glb = set.model == null ? null : model(config, set.model);
+            if (glb != null) model(assets, budget, "set_" + set.id, GlbSplitter.split(glb, set));
+
+            for (var entry : set.pieces.entrySet()) {
+                String slot = entry.getKey();
+                ArmorSet.Piece piece = entry.getValue();
+                String item = set.id + "_" + slot;
+                item(config, assets, data, budget, languages, item, slot, piece);
+                if (set.look != null) look(assets, data, set.look, item, slot, piece);
+                if (piece.place != null) {
+                    placed(definitions, assets, budget, languages, item, piece, GlbSplitter.split(glb, set, piece));
+                }
+            }
+        }
+        for (Companion companion : definitions.companions) {
+            if (companion.model == null) {
+                // Drawn from the game's own registries; an entity's size is only known once it exists.
+                if (companion.block != null) reach(definitions, companion, new float[] {1, 1, 1});
+                if (companion.hasItem()) {
+                    item(config, assets, data, budget, languages, companion.id, "companion", companion);
+                }
+                continue;
+            }
+            byte[] glb;
+            if (companion.animations == null) {
+                glb = model(config, companion.model);
+                float[] size = new float[3];
+                byte[] anchored = GlbSplitter.anchor(glb, companion.type.equals("follow"), size);
+                bounded(companion.id, size, companion.scale);
+                reach(definitions, companion, size);
+                model(assets, budget, "companion_" + companion.id, anchored);
+            } else {
+                GlbBaker.Result baked = baked(config, companion.model, companion.animations.names());
+                bounded(companion.id, baked.size(), companion.scale);
+                reach(definitions, companion, baked.size());
+                model(assets, budget, "companion_" + companion.id, baked.glb());
+                definitions.clips.put(companion.id, baked.clips());
+                // Set down, it stands still.
+                glb = baked(config, companion.model, List.of()).glb();
+            }
+            if (companion.hasItem()) {
+                item(config, assets, data, budget, languages, companion.id, "companion", companion);
+            }
+            if (companion.place != null) placed(definitions, assets, budget, languages, companion.id, companion, glb);
+        }
+        for (BlockDef block : blocks) {
+            item(config, assets, data, budget, languages, block.id, "block", block);
+            placed(definitions, assets, budget, languages, block.id, block, model(config, block.model));
+        }
+        for (var entry : languages.entrySet()) {
+            write(assets, assets.resolve("lang/" + entry.getKey() + ".json"), entry.getValue().toString());
+        }
+    }
+
+    /** The original file never reaches the model loader, only what the sanitizer rebuilt from it. */
+    private static byte[] model(Path config, String name) throws IOException {
+        Path file = config.resolve("models").resolve(name);
+        Guard.require(Files.size(file) <= GlbSanitizer.MAX_FILE, "model is larger than 16 MB: " + name);
+        try {
+            return GlbSanitizer.clean(Files.readAllBytes(file));
+        } catch (IOException e) {
+            throw new IOException(name + ": " + e.getMessage(), e);
+        }
+    }
+
+    private static void reach(Definitions definitions, Companion companion, float[] size) {
+        definitions.reach.put(companion.id, Math.min(1.0f, Math.max(size[0], size[2]) * companion.scale / 2));
+        definitions.height.put(companion.id, size[1] * companion.scale);
+    }
+
+    private static GlbBaker.Result baked(Path config, String name, List<String> clips) throws IOException {
+        Path file = config.resolve("models").resolve(name);
+        Guard.require(Files.size(file) <= GlbSanitizer.MAX_FILE, "model is larger than 16 MB: " + name);
+        try {
+            return GlbBaker.bake(Files.readAllBytes(file), clips);
+        } catch (IOException e) {
+            throw new IOException(name + ": " + e.getMessage(), e);
+        }
+    }
+
+    private static void model(Path assets, Budget budget, String name, byte[] glb) throws IOException {
+        GlbSanitizer.Cost cost = GlbSanitizer.measure(glb);
+        budget.add(cost.triangles(), cost.pixels());
+        write(assets, assets.resolve("models/" + name + ".glb"), glb);
+    }
+
+    private static void bounded(String name, float[] size, float scale) throws IOException {
+        for (float side : size) Guard.range(side * scale, 0, MAX_SIZE, name + ": model size in blocks");
+    }
+
+    /** The game's own icon for a set that borrows its look, and dyeing for leather. */
+    private static void look(Path assets, Path data, String look, String item, String slot, Obtainable piece)
+            throws IOException {
+        boolean leather = look.equals("minecraft:leather");
+        if (look.startsWith("minecraft:") && piece.icon.equals(new Obtainable().icon)) {
+            String material = look.equals("minecraft:gold") ? "golden" : look.substring("minecraft:".length());
+            JsonObject model = new JsonObject();
+            model.addProperty("type", "minecraft:model");
+            model.addProperty("model", "minecraft:item/" + material + "_" + slot);
+            if (leather) {
+                JsonObject tint = new JsonObject();
+                tint.addProperty("type", "minecraft:dye");
+                tint.addProperty("default", -6265536);
+                JsonArray tints = new JsonArray();
+                tints.add(tint);
+                model.add("tints", tints);
+            }
+            JsonObject definition = new JsonObject();
+            definition.add("model", model);
+            write(assets, assets.resolve("items/" + item + ".json"), definition.toString());
+        }
+        if (data == null || !leather) return;
+        JsonObject components = new JsonObject();
+        components.addProperty(MOD + ":definition", item);
+        JsonObject target = new JsonObject();
+        target.addProperty("neoforge:ingredient_type", "neoforge:components");
+        target.addProperty("items", MOD + ":" + slot);
+        target.add("components", components);
+        JsonObject result = new JsonObject();
+        result.addProperty("id", MOD + ":" + slot);
+        JsonObject recipe = new JsonObject();
+        recipe.addProperty("type", "minecraft:crafting_dye");
+        recipe.addProperty("dye", "#minecraft:dyes");
+        recipe.addProperty("group", "dyed_armor");
+        recipe.add("target", target);
+        recipe.add("result", result);
+        write(data, data.resolve("data/" + MOD + "/recipe/" + item + "_dyed.json"), recipe.toString());
+    }
+
+    /** Name, icon and recipes of one item. */
+    private static void item(Path config, Path assets, Path data, Budget budget,
+            Map<String, JsonObject> languages, String item,
+            String kind, Obtainable source) throws IOException {
+        icon(config, assets, budget, item, source.icon);
+        source.name.forEach((language, name) -> languages
+                .computeIfAbsent(language, key -> new JsonObject())
+                .addProperty("item." + MOD + "." + item, name));
+        if (data == null) return;
+        int index = 0;
+        for (JsonObject recipe : source.recipes) {
+            JsonObject copy = recipe.deepCopy();
+            JsonObject result = new JsonObject();
+            result.addProperty("id", MOD + ":" + kind);
+            // Only what the recipe book and the preview show; the rest is stamped onto the crafted stack.
+            JsonObject components = new JsonObject();
+            components.addProperty(MOD + ":definition", item);
+            components.addProperty("minecraft:item_model", MOD + ":" + item);
+            JsonObject title = new JsonObject();
+            title.addProperty("translate", "item." + MOD + "." + item);
+            components.add("minecraft:item_name", title);
+            result.add("components", components);
+            copy.add("result", result);
+            write(data, data.resolve("data/" + MOD + "/recipe/" + item + "_" + index++ + ".json"), copy.toString());
+        }
+    }
+
+    /** Standing model, block state and names of a placeable item. */
+    private static void placed(Definitions definitions, Path assets, Budget budget,
+            Map<String, JsonObject> languages, String name, Obtainable source,
+            byte[] glb) throws IOException {
+        float[] size = new float[3];
+        byte[] anchored = GlbSplitter.anchor(glb, true, size);
+        bounded(name, size, source.place.scale == null ? 1.0f : source.place.scale);
+        model(assets, budget, "placed_" + name, anchored);
+        definitions.sizes.put(name, size);
+        source.name.forEach((language, text) -> languages
+                .computeIfAbsent(language, key -> new JsonObject())
+                .addProperty("block." + MOD + "." + name, text));
+    }
+
+    private static void icon(Path config, Path assets, Budget budget, String item, String icon) throws IOException {
+        String texture = icon;
+        if (icon.endsWith(".png")) {
+            texture = MOD + ":item/" + item;
+            Path file = config.resolve("icons").resolve(icon);
+            Guard.require(Files.size(file) <= 1 << 20, "icon is larger than 1 MB: " + icon);
+            Guard.Image image = Guard.png(Files.readAllBytes(file), 512);
+            budget.add(0, image.pixels());
+            write(assets, assets.resolve("textures/item/" + item + ".png"), image.data());
+        }
+        JsonObject textures = new JsonObject();
+        textures.addProperty("layer0", texture);
+        JsonObject model = new JsonObject();
+        model.addProperty("parent", "minecraft:item/generated");
+        model.add("textures", textures);
+        write(assets, assets.resolve("models/item/" + item + ".json"), model.toString());
+
+        JsonObject reference = new JsonObject();
+        reference.addProperty("type", "minecraft:model");
+        reference.addProperty("model", MOD + ":item/" + item);
+        JsonObject definition = new JsonObject();
+        definition.add("model", reference);
+        write(assets, assets.resolve("items/" + item + ".json"), definition.toString());
+    }
+
+    private static void meta(Path root, Path folder, int format) throws IOException {
+        write(root, folder.resolve("pack.mcmeta"), "{\"pack\":{\"description\":\"Additum (generated)\",\"min_format\":"
+                + format + ",\"max_format\":" + format + "}}");
+    }
+
+    private static void write(Path root, Path file, String text) throws IOException {
+        write(root, file, text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Names are checked before this; the root check is a second barrier. */
+    private static void write(Path root, Path file, byte[] bytes) throws IOException {
+        Path target = file.toAbsolutePath().normalize();
+        Guard.require(target.startsWith(root.toAbsolutePath().normalize()), "refusing to write outside " + root);
+        Files.createDirectories(target.getParent());
+        Files.write(target, bytes);
+    }
+
+    private static void delete(Path root) throws IOException {
+        if (!Files.exists(root)) return;
+        try (Stream<Path> stream = Files.walk(root)) {
+            for (Path path : stream.sorted(Comparator.reverseOrder()).toList()) Files.delete(path);
+        }
+    }
+}

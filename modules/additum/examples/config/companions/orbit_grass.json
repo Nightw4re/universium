@@ -1,0 +1,16 @@
+{
+  "id": "orbit_grass",
+  "block": "minecraft:grass_block",
+  "type": "orbit",
+  "scale": 0.35,
+  "name": {
+    "en_us": "Orbiting Grass Block",
+    "cs_cz": "Obíhající tráva"
+  },
+  "icon": "minecraft:item/wheat_seeds",
+  "orbit": {
+    "shape": "circle",
+    "radius": 1.3,
+    "height": 1.0
+  }
+}

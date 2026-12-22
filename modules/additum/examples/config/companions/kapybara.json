@@ -1,0 +1,91 @@
+{
+  "id": "kapybara",
+  "model": "kapybara.glb",
+  "type": "follow",
+  "show": "inventory",
+  "rarity": "epic",
+  "scale": 0.45,
+  "name": {
+    "en_us": "Capybara",
+    "cs_cz": "Kapybara"
+  },
+  "icon": "kapybara.png",
+  "follow": {
+    "distance": 2.0,
+    "speed": 0.32
+  },
+  "animations": {
+    "idle": "Blink",
+    "walk": "Walk",
+    "extra": "Eat",
+    "extra_every": 14,
+    "walk_speed": 0.35,
+    "rest": [
+      {
+        "animation": "Sit",
+        "after": 8
+      },
+      {
+        "animation": "Lie Down",
+        "after": 22
+      },
+      {
+        "animation": "Sleep",
+        "after": 40,
+        "from": 0.05
+      }
+    ],
+    "walk_max": 4
+  },
+  "recipes": [
+    {
+      "type": "minecraft:crafting_shapeless",
+      "ingredients": [
+        "minecraft:carrot",
+        "minecraft:apple",
+        "minecraft:wheat"
+      ]
+    }
+  ],
+  "place": {
+    "sound": "wool",
+    "hardness": 0.5,
+    "scale": 0.45
+  },
+  "bonus": [
+    {
+      "effect": "minecraft:night_vision",
+      "strength": 0.3
+    }
+  ],
+  "abilities": [
+    "ender_chest"
+  ],
+  "sounds": {
+    "ambient": {
+      "sound": "minecraft:entity.fox.ambient",
+      "every": 25,
+      "volume": 0.3,
+      "pitch": 0.7
+    },
+    "walk": {
+      "sound": "minecraft:block.wool.step",
+      "every": 0.8,
+      "volume": 0.4
+    },
+    "Eat": {
+      "sound": "minecraft:entity.generic.eat",
+      "volume": 0.4
+    },
+    "Sleep": {
+      "sound": "minecraft:entity.fox.sleep",
+      "every": 4,
+      "volume": 0.4,
+      "pitch": 0.7
+    },
+    "stay": {
+      "sound": "minecraft:entity.fox.sniff",
+      "volume": 0.6
+    }
+  }
+}

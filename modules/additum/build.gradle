@@ -1,0 +1,91 @@
+plugins {
+    id "java"
+    id "net.neoforged.moddev" version "2.0.148"
+}
+
+group = "com.universium"
+version = property("modVersion")
+
+base {
+    // The file name players already have in their mods folder.
+    archivesName = "additum"
+}
+
+tasks.named("jar", Jar).configure {
+    archiveClassifier = "neoforge-26.3"
+    from("LICENSE") {
+        into "META-INF"
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+// MCglTF is optional at run time and has no Maven repository, so compiling needs the jar itself.
+def mcgltf = providers.gradleProperty("mcgltfJar").orElse(providers.environmentVariable("MCGLTF_JAR"))
+
+dependencies {
+    if (mcgltf.isPresent()) {
+        compileOnly files(mcgltf.get())
+        testImplementation files(mcgltf.get())
+    }
+}
+
+tasks.named("compileJava").configure {
+    def present = mcgltf.isPresent()
+    doFirst {
+        if (!present) {
+            throw new GradleException("Set -PmcgltfJar=<MCglTF-NeoForge-26.3-2.5.4.jar> or MCGLTF_JAR.")
+        }
+    }
+}
+
+testing {
+    suites {
+        test {
+            useJUnitJupiter("5.10.2")
+        }
+    }
+}
+
+neoForge {
+    version = "26.3.0.119"
+    mods {
+        additum {
+            sourceSet sourceSets.main
+        }
+    }
+    unitTest {
+        enable()
+        testedMod = mods.additum
+    }
+}
+
+tasks.named("test", Test).configure {
+    // Optional folders with a complete config, models included, for the checks that need real assets.
+    ["additumConfig", "additumPetConfig"].each { name ->
+        def folder = providers.gradleProperty(name)
+        if (folder.isPresent()) {
+            inputs.dir(folder.get())
+            systemProperty name, file(folder.get()).absolutePath
+        }
+    }
+    testLogging {
+        events "passed", "skipped", "failed"
+    }
+}
+
+tasks.named("processResources", ProcessResources).configure {
+    def metadata = [mod_version: project.version.toString()]
+    inputs.properties(metadata)
+    filesMatching("META-INF/neoforge.mods.toml") {
+        expand(metadata)
+    }
+}

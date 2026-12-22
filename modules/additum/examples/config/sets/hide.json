@@ -1,0 +1,46 @@
+{
+  "id": "hide",
+  "look": "minecraft:leather",
+  "rarity": "rare",
+  "fire_resistant": true,
+  "material": {
+    "durability": 37,
+    "enchantability": 15,
+    "toughness": 3,
+    "knockback_resistance": 0.1,
+    "equip_sound": "minecraft:item.armor.equip_leather"
+  },
+  "repair": [
+    "minecraft:netherite_ingot"
+  ],
+  "pieces": {
+    "helmet": {
+      "defense": 3,
+      "name": {
+        "en_us": "Netherite Leather Cap",
+        "cs_cz": "Netheritová kukla"
+      }
+    },
+    "chestplate": {
+      "defense": 8,
+      "name": {
+        "en_us": "Netherite Leather Tunic",
+        "cs_cz": "Netheritová tunika"
+      }
+    },
+    "leggings": {
+      "defense": 6,
+      "name": {
+        "en_us": "Netherite Leather Pants",
+        "cs_cz": "Netheritové kožené kalhoty"
+      }
+    },
+    "boots": {
+      "defense": 3,
+      "name": {
+        "en_us": "Netherite Leather Boots",
+        "cs_cz": "Netheritové kožené boty"
+      }
+    }
+  }
+}

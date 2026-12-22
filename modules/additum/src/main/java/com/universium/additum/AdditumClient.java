@@ -1,0 +1,99 @@
+package com.universium.additum;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.LoadingOverlay;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+
+@Mod(value = AdditumMod.ID, dist = Dist.CLIENT)
+public final class AdditumClient {
+    public AdditumClient(IEventBus modBus) {
+        // Fires once all mods are constructed and before the first resource reload, when MCglTF is ready.
+        modBus.addListener(AddClientReloadListenersEvent.class, event -> registerModels());
+        modBus.addListener(SyncClient::register);
+        modBus.addListener(AbilityKeys::register);
+        NeoForge.EVENT_BUS.addListener(AbilityKeys::tick);
+        NeoForge.EVENT_BUS.addListener(CompanionRenderer::interact);
+        NeoForge.EVENT_BUS.addListener(SyncClient::loggedOut);
+        NeoForge.EVENT_BUS.addListener(AdditumClient::switchDefinitions);
+        NeoForge.EVENT_BUS.addListener(SyncClient::loggingIn);
+        modBus.addListener(EntityRenderersEvent.RegisterRenderers.class, event -> event.registerBlockEntityRenderer(
+                AdditumMod.PLACED.get(), context -> new PlacedRenderer()));
+        NeoForge.EVENT_BUS.addListener(CompanionRenderer::tick);
+        NeoForge.EVENT_BUS.addListener(CompanionRenderer::submit);
+        modBus.addListener(EntityRenderersEvent.AddLayers.class, AdditumClient::addLayers);
+    }
+
+    private static Definitions wanted;
+    private static final List<CompletableFuture<Void>> WAITING = new ArrayList<>();
+
+    /**
+     * Draws other definitions. The switch happens on a tick without a resource reload in progress, because MCglTF
+     * reads its list of models while reloading. Only the latest request is carried out.
+     */
+    static CompletableFuture<Void> draw(Definitions definitions) {
+        wanted = definitions;
+        CompletableFuture<Void> done = new CompletableFuture<>();
+        WAITING.add(done);
+        return done;
+    }
+
+    private static void switchDefinitions(ClientTickEvent.Post event) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (wanted == null || minecraft.gui.overlay() instanceof LoadingOverlay) return;
+        Definitions.useForDrawing(wanted);
+        wanted = null;
+        List<CompletableFuture<Void>> waiting = List.copyOf(WAITING);
+        WAITING.clear();
+        registerModels();
+        minecraft.reloadResourcePacks().whenComplete((done, error) -> waiting.forEach(future -> {
+            if (error == null) future.complete(null);
+            else future.completeExceptionally(error);
+        }));
+    }
+
+    /** MCglTF loads the registered models on every resource reload. */
+    private static void registerModels() {
+        Gltf.clear();
+        Definitions definitions = Definitions.client();
+        for (ArmorSet set : definitions.sets) {
+            if (set.model != null) Gltf.register("set_" + set.id);
+        }
+        for (Companion companion : definitions.companions) {
+            if (companion.model != null) Gltf.register("companion_" + companion.id);
+        }
+        for (Definitions.Def def : definitions.byName.values()) {
+            if (def.place() != null) Gltf.register("placed_" + def.name());
+        }
+    }
+
+    private static void addLayers(EntityRenderersEvent.AddLayers event) {
+        for (var skin : event.getSkins()) {
+            attach(event.getPlayerRenderer(skin));
+            attach(event.getMannequinRenderer(skin));
+        }
+        // Armor stands, zombies, skeletons, piglins and every other humanoid that can wear armor.
+        for (var type : event.getEntityTypes()) {
+            Object renderer = event.getRenderer(type);
+            attach(renderer);
+        }
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void attach(Object renderer) {
+        if (renderer instanceof LivingEntityRenderer living && living.getModel() instanceof HumanoidModel<?> model) {
+            BodyHider.track(model);
+            living.addLayer(new AdditumArmorLayer(living));
+        }
+    }
+}

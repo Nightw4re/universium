@@ -1,0 +1,42 @@
+{
+  "id": "boulder",
+  "model": "boulder.glb",
+  "name": {
+    "en_us": "Mossy Boulder",
+    "cs_cz": "Mechový balvan"
+  },
+  "icon": "boulder.png",
+  "show": "inventory",
+  "drops": [],
+  "type": "orbit",
+  "scale": 0.5,
+  "orbit": {
+    "shape": "figure8",
+    "radius": 1.6,
+    "height": 1.2,
+    "wave": 0.5,
+    "period": 6,
+    "spin": 45
+  },
+  "recipes": [
+    {
+      "type": "minecraft:crafting_shapeless",
+      "ingredients": [
+        "minecraft:cobblestone",
+        "minecraft:cobblestone",
+        "minecraft:moss_block",
+        "minecraft:amethyst_shard"
+      ]
+    }
+  ],
+  "loot": [
+    {
+      "table": "minecraft:chests/simple_dungeon",
+      "chance": 0.1
+    }
+  ],
+  "place": {
+    "sound": "stone",
+    "hardness": 1.5
+  }
+}
