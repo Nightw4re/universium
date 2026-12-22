@@ -6,6 +6,8 @@ import java.util.HashSet;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -28,7 +30,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
 import org.slf4j.Logger;
 
 /**
@@ -144,8 +145,8 @@ final class Looks {
      *
      * @param standing true for a companion on the ground, false for one centred on its position
      */
-    static void submit(SubmitCustomGeometryEvent event, Companion companion, Entity entity, PoseStack shared,
-            int light, float partial, boolean standing) {
+    static void submit(SubmitNodeCollector collector, CameraRenderState camera, Companion companion, Entity entity,
+            PoseStack shared, int light, float partial, boolean standing) {
         if (BROKEN.contains(companion)) return;
         // A copy: a renderer of another mod that fails half way must not leave the shared stack unbalanced.
         PoseStack pose = new PoseStack();
@@ -162,8 +163,7 @@ final class Looks {
                 state.nameTag = null;
                 state.displayFireAnimation = false;
                 state.outlineColor = 0;
-                dispatcher.submit(state, event.getLevelRenderState().cameraRenderState, 0, 0, 0, pose,
-                        event.getSubmitNodeCollector());
+                dispatcher.submit(state, camera, 0, 0, 0, pose, collector);
             } else {
                 Item item = item(companion.block);
                 if (item == Items.AIR) {
@@ -175,7 +175,7 @@ final class Looks {
                 var state = new ItemStackRenderState();
                 Minecraft.getInstance().getItemModelResolver().updateForTopItem(state, new ItemStack(item),
                         ItemDisplayContext.NONE, Minecraft.getInstance().level, null, 0);
-                state.submit(pose, event.getSubmitNodeCollector(), light, OverlayTexture.NO_OVERLAY, 0);
+                state.submit(pose, collector, light, OverlayTexture.NO_OVERLAY, 0);
             }
         } catch (Throwable e) {
             broken(companion, "it cannot be drawn", e);

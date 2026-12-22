@@ -45,6 +45,230 @@ belongs to the clicking player and the kind of pet and ends when the server rest
 Armor, and later tools and weapons, take no `place` and no click actions: they behave as in the game and get
 into the world on an armor stand, an item frame or another mod's pedestal.
 
+Everything else can be set down as a block if it has `place`, whether it has a model of its own or looks like
+an entity or block of the game. The shipped pets and orbs use `"place": {"keys": "alt"}`.
+
+## Build and test
+
+A Gradle build of its own, run with the repository's wrapper from the repository root. It needs JDK 25 and the MCglTF
+jar (compile only):
+
+```powershell
+.\gradlew.bat -p modules/additum "-PmcgltfJar=<path to MCglTF-NeoForge-26.3-2.5.4.jar>" build
+```
+
+The jar appears in `modules/additum/build/libs/`. The checks that need real models run when you add
+`-PadditumConfig=<config/additum folder>` (and `-PadditumPetConfig=<folder>` for the animated pet).
+
+`examples/config/` holds definitions; their `.glb` models and pictures are not in the repository, except the icons of
+the invisible "holy" set.
+
+## Servers
+
+While a player connects, the server sends its definitions, models and icons. The client keeps them in
+`config/additum/server/` (cache by hash, one file at a time, at most 256 MB with the longest unused dropped
+first; speed in `config/additum/download.json`, see the tutorial), draws them until it disconnects and then returns to its own.
+Recipes, loot and drops stay on the server. Definition changes apply after a server restart.
+
+Items are generic: `additum:helmet`, `chestplate`, `leggings`, `boots`, `companion`, `block`. The component
+`additum:definition` says which definition a stack is, e.g.
+`/give @p additum:helmet[additum:definition="void_helmet"]`. The creative tab "Additum" lists them all.
+
+### What a client accepts from a server
+
+The server is treated as untrusted. A join is refused if anything below is broken.
+
+- only `.json`, `.glb` and `.png` files with plain names (letters, digits, `-`, `_`), never paths
+- every file is checked against its SHA-256; limits: 200 files, 64 MB together, model 16 MB, definition 256 KB
+- models are not passed on: they are rebuilt from static triangles (at most 100,000), simple materials and
+  embedded PNG images (at most 4096 px, 8 bit). Animated companions are posed by the mod into static frames (20 per
+  second, at most 500). External references, extensions, skins and animations never reach
+  MCglTF; images are decoded completely before anything is loaded
+- all definitions together: 1,000,000 triangles and 128 million texture pixels
+- numbers and names in definitions are range-checked; `null`, `NaN` and unknown values are refused
+
+## Files (`<instance>/config/additum/`)
+
+| Path | Content |
+|---|---|
+| `sets/<name>.json` | one armor set |
+| `companions/<name>.json` | one companion |
+| `models/*.glb` | models (no glTF extensions; skins and animations only for animated companions) |
+| `icons/*.png` | inventory icons |
+| `generated/` | rebuilt on every start, do not edit |
+| `server/` | what servers sent, safe to delete |
+
+File names use only letters, digits, `-` and `_`.
+
+Changes apply after restarting the game.
+
+## Set definition
+
+- `id` (a-z, 0-9, `_`): definitions are named `<id>_helmet`, `_chestplate`, `_leggings`, `_boots`
+- `model`, `fire_resistant`, `rarity` (`common`, `uncommon`, `rare`, `epic`)
+- `material`: `durability` (netherite 37), `enchantability` (15), `toughness` (3.0), `knockback_resistance` (0.1), `equip_sound`
+- `repair`: item ids usable on an anvil
+- `transform`: `scale` and `offset` `[x, y, z]` for the whole set, in blocks (+X wearer's left, +Y up, +Z forward)
+- `pieces.<helmet|chestplate|leggings|boots>`:
+  - `name`: per language, e.g. `en_us`, `cs_cz`
+  - `defense`, `icon` (PNG in `icons/` or a texture id)
+  - `parts`: `node` (name in the model), `bone` (`head`, `body`, `left_arm`, `right_arm`, `left_leg`, `right_leg`),
+    optional `scale`, `offset` and `rotation` `[x, y, z]` in degrees around the bone pivot
+  - `hide`: bones of the wearer's body not drawn while the piece is worn. While another piece of the set that
+    belongs on the same bone is missing, the body part is drawn thinner instead (`"shrink": 0.7` on the set).
+    A node may be listed in two pieces (a waist in the chestplate and the leggings): it is drawn once.
+    A bone is only hidden when every piece of the set with a part on it is worn (e.g. torso: chestplate and leggings)
+  - `recipes`: ordinary datapack recipes without `result`
+  - `loot`: `{"table": "minecraft:chests/end_city_treasure", "chance": 0.03}`
+  - `drops`: `{"entity": "minecraft:warden", "chance": 0.25}`
+
+The model is expected to stand upright, facing +Z, feet at the origin, in blocks (player height 2).
+
+## Companions
+
+Decorative models that accompany a player. No entity is created, so they cannot be hit and block nothing.
+
+- `id` (also the definition name), `model`, `name`, `icon`, `rarity`, `recipes`, `loot`, `drops`
+- `type`: `orbit` or `follow`; `scale`; `yaw` (facing correction in degrees)
+- `show`: `inventory` (carried; players nearby see it too), `hand`, or `always`
+- `orbit`: `shape`, `radius`, `height`, `period` (seconds), `spin` (degrees/s); shapes are `figure8`
+  (around the body, height varies by `wave`), `figure8_flat` (crosses above the head; `depth`, `bob`) and `circle`
+- `follow`: `distance`, `speed` (blocks/tick), `teleport`, `hop`
+
+### Animated pets
+
+A `follow` companion may name animations of its model in `animations` (all optional):
+
+```json
+"animations": {
+  "idle": "Blink", "walk": "Walk", "extra": "Eat", "extra_every": 14, "walk_speed": 1.6,
+  "rest": [
+    {"animation": "Sit", "after": 8},
+    {"animation": "Lie Down", "after": 22},
+    {"animation": "Sleep", "after": 40, "from": 1.5}
+  ]
+}
+```
+
+`walk` advances with the distance covered (`walk_speed`: blocks per second at its recorded pace, `walk_max`:
+the fastest it plays, as a multiple). `rest` stages are
+played once after `after` seconds of standing still and held; `from` starts a stage later in its animation when the
+previous one already ends in that pose. The pet gets up by playing the stage backwards. Skinned models are supported
+(linear or step keys). Large textures can be shrunk with `python examples/optimize_model.py in.glb out.glb`.
+
+Right click with a companion's item (without placing it) switches it off and on again, together with its bonus.
+The state is kept on the item.
+
+### Looks from the game
+
+Instead of `"model"`, a companion (following or orbiting) may name something the game or another installed mod has:
+
+```json
+"entity": "minecraft:warden", "scale": 0.35
+"block": "minecraft:grass_block", "scale": 0.4
+```
+
+`"baby": true` shows an entity as its young one (`"entity": "minecraft:fox", "baby": true`).
+
+`block` also takes block entities with a special item model (chests, shulker boxes) and plain items. It is drawn as
+its item, so a block without one (fire, water) shows nothing and flat items stay flat. An entity is only a picture:
+it has no behaviour and takes no data. It can be set down like any other
+(`place`), with its glow, light and particles. `animations` need a `model`, except that an entity may have
+`"animations": {"rest": [{"animation": "sit", "after": 8}, {"animation": "sleep", "after": 30}]}`: foxes sit and
+sleep; wolves, cats and parrots only sit.
+
+### Orbit, glow and entity animations
+
+```json
+"orbit": {"shape": "circle", "radius": 1.5, "height": 1.2, "period": 5, "tilt": 25, "turn": 90, "phase": 0.5,
+          "reverse": false},
+"glow": {"color": "#33ccff", "size": 0.9, "strength": 0.6, "pulse": 3, "bright": true}
+```
+
+`scale` sets the size, `period` the seconds per lap; `tilt` leans the path and `turn` rotates it around the player.
+Circles with one `height`, no `bob` and different radii never meet. The glow is drawn around the object and does not
+light the world. An entity look can play the entity's own animations (public `...AnimationState` fields):
+
+```json
+"gestures": [{"animation": "sniff", "every": 12}, {"animation": "roar", "every": 45}],
+"sounds": {"sniff": {"sound": "minecraft:entity.warden.sniff", "volume": 0.3}}
+```
+
+### Invisible armor and own icons
+
+A set without `"model"` (and pieces without `"parts"`) is not drawn on the wearer: only its stats, light and icons
+remain. `"icon"` may name a PNG in `config/additum/icons` (up to 1 MB); the server sends it to the client. This works
+for armor pieces, companions and blocks alike.
+
+### Without .glb
+
+MCglTF is optional: without it `.glb` models are simply not drawn. A set does not need a model at all:
+`"look": "minecraft:leather"` (or `iron`, `gold`, `diamond`, ...) makes the game draw that armor with the set's own
+stats. The leather look is dyed in a crafting grid and washed in a cauldron like real leather.
+
+### Light
+
+`"light": 6` (0-15) on a companion or on an armor piece makes it light up its surroundings like a torch. The light
+exists only on the client: it is white, mobs still spawn in it, and nothing is written to the world.
+
+### Sounds
+
+```json
+"sounds": {
+  "ambient": {"sound": "minecraft:entity.cat.ambient", "every": 15, "volume": 0.5},
+  "walk": {"sound": "minecraft:block.wool.step", "every": 0.9},
+  "stay": {"sound": "minecraft:entity.cat.purreow"},
+  "Sleep": {"sound": "minecraft:entity.fox.sleep", "every": 4, "volume": 0.4}
+}
+```
+
+Keys: `on`, `off`, `stay`, `follow`, `ability` (played by the server, at most twice a second per player), `ambient`,
+`walk` (`every` = blocks between steps) and the name of any of the companion's animations. Sounds are ids the game
+or a mod already has; sound files cannot be sent.
+
+### Stay
+
+As set in `clicks`; by default right click on your own following pet makes it wait where it stands, and again has it
+follow. A waiting pet takes its `rest` stages one after another; sneak + right click switches to the next by hand.
+The order is kept on the item; switching the companion off and on ends it, which fetches a pet left behind.
+
+### Abilities
+
+```json
+"abilities": ["ender_chest", "crafting"]
+```
+
+While the companion's item is in the inventory and switched on, the owner can open their ender chest (key H) or a
+crafting grid (key J) anywhere; by default sneak + right click with the item in the air uses the first one (see
+`uses`). The server checks the
+inventory itself.
+
+### Bonuses
+
+Any companion may give its owner status effects while it is with them (as `show` says):
+
+```json
+"bonus": [{"effect": "minecraft:night_vision", "strength": 0.3}]
+```
+
+`effect` is an effect id, `amplifier` 0-4. `strength` (night vision only) makes it dimmer than a potion. The server
+applies the effects from its own definitions; potions are left alone.
+
+MCglTF draws every triangle each frame; keep models to a few thousand. `examples/voxelize.py` reduces blocky models.
+`python examples/make_companions.py <rock.glb> <dog.glb> <instance>/config/additum` recreates the two companions.
+
+## Placing as blocks
+
+Add `place` to a companion or a block and its item can be set down, whether it has a model or looks like something of
+the game. Armor cannot. The block faces the player, keeps the exact item (enchantments, damage) and drops it when
+removed.
+
+- `keys` (keys that must be held, such as `alt`), `scale`, `yaw`, `hardness`, `light` (0-15), `solid`, `sound`
+  (`stone`, `wood`, `metal`, `wool`, `glass`, `grass`)
+
+Standalone decorative blocks: `blocks/<name>.json` with `id`, `model`, `name`, `icon`, `rarity`, `recipes`, `loot`,
+`drops` and `place`.
+
 ## Particles
 
 Any definition (a pet, an orbiting object, a placed block, one armor piece) may give off particles, up to 4 kinds:

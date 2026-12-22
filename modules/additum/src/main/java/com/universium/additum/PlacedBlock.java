@@ -1,5 +1,7 @@
 package com.universium.additum;
 
+import net.minecraft.resources.Identifier;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
@@ -72,13 +74,26 @@ final class PlacedBlock extends BaseEntityBlock {
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         Definitions.Def def = definition(level, pos);
         float[] size = def == null || !(level.getBlockEntity(pos) instanceof PlacedBlockEntity placed)
-                ? null : placed.definitions().sizes.get(def.name());
+                ? null : size(placed.definitions(), def);
         if (size == null) return Shapes.block();
         float scale = scale(def);
         boolean turned = state.getValue(FACING).getAxis() == Direction.Axis.X;
         double x = clamp((turned ? size[2] : size[0]) * scale, 1.0) / 2;
         double z = clamp((turned ? size[0] : size[2]) * scale, 1.0) / 2;
         return Shapes.box(0.5 - x, 0, 0.5 - z, 0.5 + x, clamp(size[1] * scale, 1.5), 0.5 + z);
+    }
+
+    /**
+     * The size of what stands there, before scaling; null when unknown. Read from the registry for a look of the
+     * game, so that the server and the client collide with the same box.
+     */
+    static float[] size(Definitions definitions, Definitions.Def def) {
+        if (!(def.source() instanceof Companion c) || c.model != null) return definitions.sizes.get(def.name());
+        if (c.entity == null) return new float[] {1, 1, 1};
+        var type = BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.parse(c.entity)).orElse(null);
+        if (type == null) return null;
+        float age = c.baby ? 0.5f : 1;
+        return new float[] {type.getWidth() * age, type.getHeight() * age, type.getWidth() * age};
     }
 
     @Override

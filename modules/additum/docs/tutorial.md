@@ -118,6 +118,9 @@ belongs to the clicking player and the kind of pet and ends when the server rest
 Armor, and later tools and weapons, take no `place` and no click actions: they behave as in the game and get
 into the world on an armor stand, an item frame or another mod's pedestal.
 
+Everything else can be set down as a block if it has `place`, whether it has a model of its own or looks like
+an entity or block of the game. The shipped pets and orbs use `"place": {"keys": "alt"}`.
+
 ## 5. An orbiting orb, without any model
 
 A companion may look like something the game already has, so no file is needed. `companions/orb_fire.json`:

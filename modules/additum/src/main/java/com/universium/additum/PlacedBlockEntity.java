@@ -14,6 +14,9 @@ import net.minecraft.world.level.storage.ValueOutput;
 /** Keeps the placed item, with its definition, enchantments and damage. */
 final class PlacedBlockEntity extends BlockEntity {
     private ItemStack stack = ItemStack.EMPTY;
+    /** For the client: the entity it shows, and the definition that one was made for. */
+    Object standIn;
+    Object standInFor;
 
     PlacedBlockEntity(BlockPos pos, BlockState state) {
         super(AdditumMod.PLACED.get(), pos, state);

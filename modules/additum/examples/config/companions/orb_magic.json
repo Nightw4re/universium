@@ -37,5 +37,8 @@
       "lifetime": 1.2,
       "size": 0.7
     }
-  ]
+  ],
+  "place": {
+    "keys": "alt"
+  }
 }

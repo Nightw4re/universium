@@ -110,6 +110,7 @@ class CheckTest {
         assertEquals(Definitions.DEFAULTS.size(), loaded.companions.size());
         for (Companion pet : loaded.companions) {
             assertTrue(pet.recipes.isEmpty() && pet.loot.size() == 16, pet.id);
+            assertEquals("alt", pet.place.keys, pet.id);
         }
         Files.delete(config.resolve("companions/baby_fox.json"));
         Definitions.writeDefaults(config);
@@ -322,6 +323,21 @@ class CheckTest {
         place.keys = "alt+sprint";
         Place.validate(place, "a");
         assertTrue(place.wanted("sneak+sprint+alt") && !place.wanted("sprint") && !place.wanted("plain"));
+    }
+
+    @Test
+    void looksOfTheGameCanBeSetDown() throws IOException {
+        Path config = work.resolve("down");
+        Files.createDirectories(config.resolve("companions"));
+        Path file = config.resolve("companions/a.json");
+        String thing = "{\"id\":\"a\",%s,\"type\":\"orbit\",\"light\":6,\"place\":{%s}}";
+        for (String look : new String[] {"\"entity\":\"minecraft:fox\"", "\"block\":\"minecraft:stone\""}) {
+            Files.writeString(file, thing.formatted(look, ""));
+            var set = Definitions.load(config, work.resolve("set"), true).companions.get(0);
+            assertEquals(6, set.place.light);
+            Files.writeString(file, thing.formatted(look, "\"scale\":10"));
+            assertThrows(IOException.class, () -> Definitions.load(config, work.resolve("no"), true));
+        }
     }
 
     @Test

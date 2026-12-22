@@ -276,7 +276,6 @@ public final class Companion extends Obtainable {
                 id + ": \"model\" is a .glb file name (letters, digits, - and _)");
         Guard.require(entity == null || resource(entity), id + ": \"entity\" is an id like minecraft:warden");
         Guard.require(block == null || resource(block), id + ": \"block\" is an id like minecraft:grass_block");
-        Guard.require(model != null || place == null, id + ": \"place\" needs a \"model\"");
         Guard.require(model != null || animations == null || entity != null && animations.idle == null
                         && animations.walk == null && animations.extra == null
                         && animations.rest.stream().allMatch(r -> PetAnimator.POSES.containsKey(r.animation)),
@@ -323,7 +322,13 @@ public final class Companion extends Obtainable {
         for (var entry : clicks.entrySet()) validate(entry.getValue(), "clicks." + entry.getKey());
         uses = Keys.normal(uses, id + ": uses");
         Place.validate(place, id);
-        if (place != null && place.scale == null) place.scale = scale;
+        if (place != null) {
+            if (place.scale == null) place.scale = scale;
+            // What shines while carried along shines when set down too.
+            if (place.light == 0) place.light = light;
+            // A model of its own is measured; a look of the game is not, so its size is bounded here.
+            if (model == null) Guard.range(place.scale, 0.01f, 4, id + ": place.scale of a look of the game");
+        }
         Guard.require(bonus.size() <= 4, id + ": at most 4 bonuses");
         Guard.require(abilities.size() <= Abilities.ALL.size() && Abilities.ALL.containsAll(abilities),
                 id + ": abilities are " + Abilities.ALL);

@@ -34,7 +34,19 @@ public final class AdditumClient {
         PlacedBlock.clientTicker = (level, pos, state, placed) -> {
             var def = placed.definition();
             if (def == null) return;
-            Particles.emit(def.source().particles, net.minecraft.world.phys.Vec3.atBottomCenterOf(pos),
+            if (def.source() instanceof Companion c && c.model == null) {
+                var standIn = PlacedRenderer.standIn(placed, c);
+                // Moved by nothing; ticked so that wings and tentacles do not freeze.
+                if (standIn != null) {
+                    Looks.tick(c, standIn, net.minecraft.world.phys.Vec3.atBottomCenterOf(pos), 0, false);
+                }
+            }
+            var from = net.minecraft.world.phys.Vec3.atBottomCenterOf(pos);
+            if (def.source() instanceof Companion c && c.type.equals("orbit")) {
+                float[] size = PlacedBlock.size(placed.definitions(), def);
+                if (size != null) from = from.add(0, size[1] * PlacedBlock.scale(def) / 2, 0);
+            }
+            Particles.emit(def.source().particles, from,
                     -state.getValue(PlacedBlock.FACING).toYRot(), false);
         };
         NeoForge.EVENT_BUS.addListener(CompanionRenderer::tick);

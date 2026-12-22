@@ -36,5 +36,8 @@
       "size": 0.6,
       "spread": 0.15
     }
-  ]
+  ],
+  "place": {
+    "keys": "alt"
+  }
 }

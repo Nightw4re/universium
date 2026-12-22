@@ -68,6 +68,8 @@ final class PackGenerator {
                 if (companion.hasItem()) {
                     item(config, assets, data, budget, languages, companion.id, "companion", companion);
                 }
+                // Set down it needs a name; the game draws it.
+                if (companion.place != null) blockName(languages, companion.id, companion);
                 continue;
             }
             byte[] glb;
@@ -212,6 +214,10 @@ final class PackGenerator {
         bounded(name, size, source.place.scale == null ? 1.0f : source.place.scale);
         model(assets, budget, "placed_" + name, anchored);
         definitions.sizes.put(name, size);
+        blockName(languages, name, source);
+    }
+
+    private static void blockName(Map<String, JsonObject> languages, String name, Obtainable source) {
         source.name.forEach((language, text) -> languages
                 .computeIfAbsent(language, key -> new JsonObject())
                 .addProperty("block." + MOD + "." + name, text));

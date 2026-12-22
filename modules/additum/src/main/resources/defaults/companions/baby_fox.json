@@ -72,6 +72,9 @@
     "plain": "toggle",
     "sneak": "ender_chest"
   },
+  "place": {
+    "keys": "alt"
+  },
   "loot": [
     {
       "table": "minecraft:chests/village/village_armorer",

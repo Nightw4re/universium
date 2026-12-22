@@ -44,6 +44,9 @@
     "plain": "toggle",
     "sneak": "toggle"
   },
+  "place": {
+    "keys": "alt"
+  },
   "loot": [
     {
       "table": "minecraft:chests/village/village_armorer",

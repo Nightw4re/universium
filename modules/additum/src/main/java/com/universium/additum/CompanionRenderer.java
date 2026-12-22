@@ -362,7 +362,8 @@ final class CompanionRenderer {
                     Gltf.submit(mesh, scene, pose, event.getSubmitNodeCollector(), light,
                             net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
                 } else {
-                    Looks.submit(event, companion, follower == null ? null : follower.dummy, pose, light, partial,
+                    Looks.submit(event.getSubmitNodeCollector(), event.getLevelRenderState().cameraRenderState, companion,
+                            follower == null ? null : follower.dummy, pose, light, partial,
                             follows);
                 }
                 pose.popPose();
@@ -370,7 +371,8 @@ final class CompanionRenderer {
                     // An orbiting thing is centred on its position, a following one stands on it.
                     double up = follows
                             ? Definitions.client().height.getOrDefault(companion.id, companion.scale) / 2 : 0;
-                    Halo.submit(event, companion.glow, position.subtract(camera).add(0, up, 0), seconds);
+                    Halo.submit(event.getSubmitNodeCollector(), event.getLevelRenderState().cameraRenderState,
+                            event.getPoseStack(), companion.glow, position.subtract(camera).add(0, up, 0), seconds);
                 }
             }
         }
