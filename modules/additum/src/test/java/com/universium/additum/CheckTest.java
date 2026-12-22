@@ -145,6 +145,31 @@ class CheckTest {
     }
 
     @Test
+    void particlesStayWithinLimits() throws IOException {
+        Path config = work.resolve("sparks");
+        Files.createDirectories(config.resolve("companions"));
+        String orb = "{\"id\":\"a\",\"block\":\"minecraft:stone\",\"type\":\"orbit\",\"particles\":[%s]}";
+        Path file = config.resolve("companions/a.json");
+        Files.writeString(file, orb.formatted("{\"type\":\"minecraft:dust\",\"color\":\"#ff0000\",\"rate\":8,"
+                + "\"velocity\":[0,1,0]}"));
+        assertEquals(1, Definitions.load(config, work.resolve("ok"), true).companions.get(0).particles.size());
+        for (String refused : new String[] {"{\"type\":\"minecraft:elder_guardian\"}",
+                "{\"type\":\"minecraft:flame\",\"rate\":100000}",
+                "{\"type\":\"minecraft:flame\",\"velocity\":[0,1]}",
+                "{\"type\":\"minecraft:flame\",\"color\":\"red\"}", "null",
+                "{\"type\":\"minecraft:flame\"},".repeat(4) + "{\"type\":\"minecraft:flame\"}"}) {
+            Files.writeString(file, orb.formatted(refused));
+            assertThrows(IOException.class, () -> Definitions.load(config, work.resolve("no"), true), refused);
+        }
+        int second = 0;
+        for (long tick = 1000; tick < 1020; tick++) second += Emitter.due(7, tick);
+        assertEquals(7, second);
+        double[] ahead = Emitter.turn(new float[] {0, 0, 1}, 90);
+        assertEquals(1, ahead[0], 1e-6);
+        assertEquals(0, ahead[2], 1e-6);
+    }
+
+    @Test
     void theWaitBelongsToTheClickingPlayer() {
         var cooldowns = new Cooldowns();
         var first = java.util.UUID.randomUUID();

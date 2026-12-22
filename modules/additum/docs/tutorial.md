@@ -189,6 +189,29 @@ No model and no MCglTF needed; `"look": "minecraft:leather"` can also be dyed:
 }
 ```
 
+## Particles on anything
+
+Any definition (a pet, an orbiting object, a placed block, one armor piece) may give off particles, up to 4 kinds:
+
+```json
+"particles": [{"type": "minecraft:end_rod", "color": "#c06bff", "rate": 6,
+               "offset": [0, 0.3, 0], "velocity": [0, 0.5, 0], "outward": 0.4}]
+```
+
+| Field | Meaning |
+|---|---|
+| `type` | `minecraft:dust` or any particle without settings of its own, such as `flame`, `end_rod`, `heart` |
+| `color` | `#rrggbb`. Exact for `dust`; for others it tints their picture, best on white ones |
+| `rate` | particles a second, up to 40 |
+| `offset` | where they start: to the object's left, up, forward |
+| `velocity` | direction and speed in blocks a second, along the same directions |
+| `outward`, `spread` | speed in a random direction; size of the area they start in |
+| `size`, `lifetime` | size factor; seconds (0: the usual) |
+| `when` | `always`, `moving` or `standing` |
+
+Armor particles go on the piece (`"pieces": {"boots": {"particles": [...]}}`). Each player's "Particles" video setting
+applies. Screen-covering and self-multiplying particles are refused.
+
 ## 7. Change something later
 
 Replace the file or edit the JSON, **restart the server**, and have players reconnect. They download only what

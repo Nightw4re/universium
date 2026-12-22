@@ -27,5 +27,17 @@
     "strength": 0.75,
     "pulse": 2
   },
-  "light": 6
+  "light": 6,
+  "particles": [
+    {
+      "type": "minecraft:flame",
+      "rate": 8,
+      "spread": 0.1,
+      "velocity": [
+        0,
+        0.3,
+        0
+      ]
+    }
+  ]
 }

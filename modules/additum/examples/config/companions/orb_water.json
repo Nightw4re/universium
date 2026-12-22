@@ -27,5 +27,14 @@
     "strength": 0.75,
     "pulse": 0
   },
-  "light": 6
+  "light": 6,
+  "particles": [
+    {
+      "type": "minecraft:dust",
+      "color": "#3fa9ff",
+      "rate": 10,
+      "size": 0.8,
+      "spread": 0.15
+    }
+  ]
 }

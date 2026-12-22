@@ -29,6 +29,12 @@ public final class AdditumClient {
         NeoForge.EVENT_BUS.addListener(SyncClient::loggingIn);
         modBus.addListener(EntityRenderersEvent.RegisterRenderers.class, event -> event.registerBlockEntityRenderer(
                 AdditumMod.PLACED.get(), context -> new PlacedRenderer()));
+        PlacedBlock.clientTicker = (level, pos, state, placed) -> {
+            var def = placed.definition();
+            if (def == null) return;
+            Particles.emit(def.source().particles, net.minecraft.world.phys.Vec3.atBottomCenterOf(pos),
+                    -state.getValue(PlacedBlock.FACING).toYRot(), false);
+        };
         NeoForge.EVENT_BUS.addListener(CompanionRenderer::tick);
         NeoForge.EVENT_BUS.addListener(CompanionRenderer::submit);
         modBus.addListener(EntityRenderersEvent.AddLayers.class, AdditumClient::addLayers);

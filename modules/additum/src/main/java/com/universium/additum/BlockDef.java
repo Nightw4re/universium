@@ -16,5 +16,6 @@ public final class BlockDef extends Obtainable {
         Guard.require(Guard.id(id), "block \"id\" must use a-z, 0-9 and _");
         Guard.require(Guard.fileName(model, ".glb"), id + ": \"model\" is a .glb file name (letters, digits, - and _)");
         if (place == null) place = new Place();
+        Emitter.validate(particles, id);
     }
 }

@@ -15,6 +15,8 @@ public class Obtainable {
     public List<JsonObject> recipes = new ArrayList<>();
     public List<Loot> loot = new ArrayList<>();
     public List<Drop> drops = new ArrayList<>();
+    /** Particles it gives off while carried along, worn or set down. */
+    public List<Emitter> particles = new ArrayList<>();
     /** Present: the item can be set down as a block. */
     public Place place;
 

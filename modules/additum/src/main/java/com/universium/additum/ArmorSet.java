@@ -81,6 +81,7 @@ public final class ArmorSet {
         check(transform);
         Guard.range(shrink, 0.1f, 1, id + ": shrink");
         for (var entry : pieces.entrySet()) {
+            if (entry.getValue() != null) Emitter.validate(entry.getValue().particles, id + ": " + entry.getKey());
             Guard.require(List.of("helmet", "chestplate", "leggings", "boots").contains(entry.getKey()),
                     id + ": unknown piece " + entry.getKey());
             Piece piece = entry.getValue();

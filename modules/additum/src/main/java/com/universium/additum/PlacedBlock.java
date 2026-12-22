@@ -11,7 +11,10 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -28,6 +31,15 @@ final class PlacedBlock extends BaseEntityBlock {
     static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     static final IntegerProperty LIGHT = BlockStateProperties.LEVEL;
     static final BooleanProperty SOLID = BooleanProperty.create("solid");
+
+    /** Set by the client, which has something to do for a placed model every tick; the server has not. */
+    static BlockEntityTicker<PlacedBlockEntity> clientTicker;
+
+    @Override
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state,
+            BlockEntityType<T> type) {
+        return level.isClientSide() ? createTickerHelper(type, AdditumMod.PLACED.get(), clientTicker) : null;
+    }
 
     PlacedBlock(BlockBehaviour.Properties properties) {
         super(properties);

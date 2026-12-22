@@ -27,5 +27,15 @@
     "strength": 0.75,
     "pulse": 4
   },
-  "light": 6
+  "light": 6,
+  "particles": [
+    {
+      "type": "minecraft:end_rod",
+      "color": "#c06bff",
+      "rate": 6,
+      "outward": 0.4,
+      "lifetime": 1.2,
+      "size": 0.7
+    }
+  ]
 }

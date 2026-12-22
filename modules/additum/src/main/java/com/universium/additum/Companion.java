@@ -267,6 +267,7 @@ public final class Companion extends Obtainable {
         Guard.range(follow.teleport, 1, 128, id + ": follow.teleport");
         Guard.range(follow.hop, 0, 4, id + ": follow.hop");
         Guard.range(follow.hover, 0, 4, id + ": follow.hover");
+        Emitter.validate(particles, id);
         if (click != null) {
             Guard.require(type.equals("follow") && needsItem(), id + ": \"click\" needs a following pet with an item");
             Guard.require(click.action != null && List.of("give", "effect", "ender_chest").contains(click.action),

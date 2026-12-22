@@ -61,6 +61,7 @@ final class CompanionRenderer {
             level = minecraft.level;
         }
         if (level == null || minecraft.isPaused()) return;
+        Particles.nextTick();
         for (Companion companion : Definitions.client().companions) {
             boolean follows = companion.type.equals("follow");
             for (AbstractClientPlayer player : level.players()) {
@@ -110,6 +111,11 @@ final class CompanionRenderer {
                     }
                 }
                 speak(follower, follows ? step : 0);
+                Particles.emit(companion.particles,
+                        follows ? follower.position.add(0, companion.follow.hover, 0) : follower.position,
+                        (follows ? follower.yaw
+                                : level.getGameTime() % 1_000_000L / 20.0 * companion.orbit.spin) + companion.yaw,
+                        !follows || step > 0.02f);
                 // Orbits are too quick to carry a light of their own; theirs is at the player.
                 Lights.want(level, follows ? follower.position.add(0, 0.5, 0) : player.getEyePosition(),
                         companion.light);
@@ -120,7 +126,9 @@ final class CompanionRenderer {
             for (var slot : net.minecraft.world.entity.EquipmentSlot.values()) {
                 if (!slot.isArmor()) continue;
                 var def = GenericItem.definition(Definitions.client(), player.getItemBySlot(slot));
-                if (def != null && def.piece() != null) Lights.want(level, player.getEyePosition(), def.piece().light);
+                if (def == null || def.piece() == null) continue;
+                Lights.want(level, player.getEyePosition(), def.piece().light);
+                Particles.worn(player, slot, def.piece().particles);
             }
         }
         Lights.apply(level);
