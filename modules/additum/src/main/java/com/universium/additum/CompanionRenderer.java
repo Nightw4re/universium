@@ -24,7 +24,7 @@ import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
 import org.joml.Matrix4f;
 
-/** Draws companions. They are purely visual: no entity exists, so the server does not need to know about them. */
+/** Draws companions. They are purely visual: no entity exists, and each client moves them itself. */
 final class CompanionRenderer {
     /** Where one follower is now and was a tick ago. */
     private static final class Follower {

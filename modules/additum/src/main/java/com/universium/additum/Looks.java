@@ -41,8 +41,6 @@ final class Looks {
     private static final Set<Companion> BROKEN = new HashSet<>();
 
     private static int nextId = -1;
-    /** Length of the game's hop animation. */
-    private static final int HOP_TICKS = 15;
 
     static Entity create(Companion companion, ClientLevel level) {
         if (companion.entity == null || BROKEN.contains(companion)) return null;
@@ -81,9 +79,8 @@ final class Looks {
             // What these move by is worked out when they tick, which a stand-in never does.
             if (entity instanceof Rabbit rabbit) {
                 if (step <= 0.02f) rabbit.hopAnimationState.stop();
-                else if (!rabbit.hopAnimationState.isStarted() || entity.tickCount % HOP_TICKS == 0) {
-                    rabbit.hopAnimationState.start(entity.tickCount);
-                }
+                // The game's hop repeats by itself.
+                else rabbit.hopAnimationState.startIfStopped(entity.tickCount);
             }
             if (entity instanceof Squid squid) {
                 squid.oldTentacleAngle = squid.tentacleAngle;

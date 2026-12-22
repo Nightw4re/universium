@@ -27,6 +27,8 @@ record PetState(UUID owner, List<Pet> pets) implements CustomPacketPayload {
     /** What the client was last told; an entry that is not renewed is forgotten. */
     private static final Map<UUID, Map.Entry<Long, PetState>> KNOWN = new ConcurrentHashMap<>();
     private static final long FRESH_NANOS = 3_000_000_000L;
+    /** A server cannot make the client remember more owners than this. */
+    private static final int MOST_OWNERS = 512;
 
     static final Type<PetState> TYPE = new Type<>(Identifier.fromNamespaceAndPath(AdditumMod.ID, "pets"));
     static final StreamCodec<FriendlyByteBuf, PetState> CODEC = StreamCodec.of((buffer, state) -> {
@@ -63,7 +65,19 @@ record PetState(UUID owner, List<Pet> pets) implements CustomPacketPayload {
     }
 
     static void received(PetState state, IPayloadContext context) {
-        KNOWN.put(state.owner, Map.entry(System.nanoTime(), state));
+        // Only of players this client has around it; the next report covers one that has not arrived yet.
+        if (context.player().level().getPlayerByUUID(state.owner) != null) remember(state, System.nanoTime());
+    }
+
+    static void remember(PetState state, long now) {
+        KNOWN.values().removeIf(known -> now - known.getKey() > FRESH_NANOS);
+        if (KNOWN.size() < MOST_OWNERS || KNOWN.containsKey(state.owner)) {
+            KNOWN.put(state.owner, Map.entry(now, state));
+        }
+    }
+
+    static int remembered() {
+        return KNOWN.size();
     }
 
     /** Client side: the companion of another player, or null. */

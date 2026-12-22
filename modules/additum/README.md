@@ -109,7 +109,7 @@ Decorative models that accompany a player. No entity is created, so they cannot 
 
 - `id` (also the definition name), `model`, `name`, `icon`, `rarity`, `recipes`, `loot`, `drops`
 - `type`: `orbit` or `follow`; `scale`; `yaw` (facing correction in degrees)
-- `show`: `inventory` (carried; other players see it only while it is held), `hand`, or `always`
+- `show`: `inventory` (carried; players nearby see it too), `hand`, or `always`
 - `orbit`: `shape`, `radius`, `height`, `period` (seconds), `spin` (degrees/s); shapes are `figure8`
   (around the body, height varies by `wave`), `figure8_flat` (crosses above the head; `depth`, `bob`) and `circle`
 - `follow`: `distance`, `speed` (blocks/tick), `teleport`, `hop`

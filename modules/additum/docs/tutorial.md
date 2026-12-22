@@ -88,6 +88,22 @@ Copy a model to `models/dog.glb` and write `companions/dog.json`:
 The pet is active while its item is in your inventory. Right click the item to switch it off and on, right click the
 pet to make it stay or follow. If your model has animations, name them in `animations` (see the reference).
 
+### Something on an empty-hand click
+
+A following pet with an item may do something when it is right clicked with an empty hand:
+
+```json
+"click": {"action": "give", "item": "minecraft:carrot", "cooldown": 60}
+```
+
+`action` is `give` (`item`, `count`; needs a `cooldown`), `effect` (`effect`, `seconds`, `amplifier`) or `ender_chest`
+(always the chest of the player who clicks). `"anyone": true` lets other players click it too; they can while the
+owner is nearby. The `cooldown` in seconds belongs to the clicking player and the kind of pet and ends when the server
+restarts. The owner then tells the pet to stay with sneak + right click, or with something in hand. The click is not a
+replacement for `abilities`: a pet with `"abilities": ["ender_chest"]` also opens it by key, without any wait.
+
+`"follow": {"hover": 1.4}` lets a pet float that many blocks above the ground.
+
 ## 5. An orbiting orb, without any model
 
 A companion may look like something the game already has, so no file is needed. `companions/orb_fire.json`:

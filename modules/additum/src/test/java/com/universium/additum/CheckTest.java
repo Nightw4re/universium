@@ -132,6 +132,19 @@ class CheckTest {
     }
 
     @Test
+    void aServerCannotFillTheClientWithOwners() {
+        PetState.forget();
+        for (int i = 0; i < 2000; i++) {
+            PetState.remember(new PetState(java.util.UUID.randomUUID(), java.util.List.of()), 0);
+        }
+        assertEquals(512, PetState.remembered());
+        // Old reports are dropped, not only ignored.
+        PetState.remember(new PetState(java.util.UUID.randomUUID(), java.util.List.of()), 10_000_000_000L);
+        assertEquals(1, PetState.remembered());
+        PetState.forget();
+    }
+
+    @Test
     void theWaitBelongsToTheClickingPlayer() {
         var cooldowns = new Cooldowns();
         var first = java.util.UUID.randomUUID();
