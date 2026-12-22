@@ -44,8 +44,10 @@ final class GenericItem extends Item {
             // Everything else behaves like any item: armor is put on, through its equippable component.
             return super.use(level, player, hand);
         }
-        if (player.isShiftKeyDown() && !companion.abilities.isEmpty()) {
-            if (!level.isClientSide()) Abilities.use(player, companion.abilities.get(0));
+        String does = companion.onUse(Modifiers.held(player));
+        if (does.equals("none")) return super.use(level, player, hand);
+        if (!does.equals("toggle")) {
+            if (!level.isClientSide()) Abilities.use(player, does);
             return InteractionResult.SUCCESS;
         }
         if (!level.isClientSide()) {
@@ -80,7 +82,7 @@ final class GenericItem extends Item {
     public InteractionResult useOn(UseOnContext use) {
         var player = use.getPlayer();
         Definitions.Def def = definition(Definitions.of(use.getLevel().isClientSide()), use.getItemInHand());
-        if (player == null || def == null || def.place() == null || (def.place().sneak && !player.isShiftKeyDown())) {
+        if (player == null || def == null || def.place() == null || !def.place().wanted(Modifiers.held(player))) {
             return InteractionResult.PASS;
         }
         BlockPlaceContext context = new BlockPlaceContext(use);

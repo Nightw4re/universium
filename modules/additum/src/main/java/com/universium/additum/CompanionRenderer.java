@@ -202,9 +202,8 @@ final class CompanionRenderer {
     private static long commandedAt;
 
     /**
-     * Right click on your own pet tells it to stay or to follow; with sneak it changes the pose it waits in. A pet
-     * with a "click" does that instead on an empty hand, for its owner when not sneaking and, if it says so, for
-     * anyone.
+     * Right click on a pet does what its "click" or "sneak_click" says; without them the owner tells it to stay or to
+     * follow, and with sneak changes the pose it waits in.
      */
     static void interact(InputEvent.InteractionKeyMappingTriggered event) {
         Minecraft minecraft = Minecraft.getInstance();
@@ -220,15 +219,21 @@ final class CompanionRenderer {
         Companion aimed = null;
         Follower pet = null;
         AbstractClientPlayer keeper = null;
-        boolean click = false;
+        String order = null;
+        String held = Modifiers.held(player);
+        boolean sneak = player.isShiftKeyDown();
         boolean empty = player.getMainHandItem().isEmpty() && connection.hasChannel(PetClick.TYPE);
         for (AbstractClientPlayer owner : level.players()) {
             boolean own = owner == player;
             for (Companion companion : Definitions.client().companions) {
                 if (!companion.type.equals("follow") || !companion.needsItem()) continue;
-                boolean clicks = companion.click != null && empty
-                        && (own ? !player.isShiftKeyDown() : companion.click.anyone);
-                if (!own && !clicks) continue;
+                Companion.Click does = companion.onClick(held);
+                String wanted;
+                if (does.reward() && empty && (own || does.anyone)) wanted = "reward";
+                // With something in hand, a pet that gives a reward can still be told what to do.
+                else if (does.reward()) wanted = own ? sneak ? "pose" : "stay" : null;
+                else wanted = own && !does.action.equals("none") ? does.action : null;
+                if (wanted == null) continue;
                 Follower follower = FOLLOWERS.get(key(owner.getUUID(), companion));
                 if (follower == null || !here(follower.stay)) continue;
                 double half = Math.max(0.25, Definitions.client().reach.getOrDefault(companion.id, 0.3f));
@@ -241,7 +246,7 @@ final class CompanionRenderer {
                     aimed = companion;
                     pet = follower;
                     keeper = owner;
-                    click = clicks;
+                    order = wanted;
                 }
             }
         }
@@ -255,13 +260,13 @@ final class CompanionRenderer {
             return;
         }
         event.setSwingHand(true);
-        if (click) {
-            ClientPacketDistributor.sendToServer(new PetClick(keeper.getUUID(), aimed.id));
+        if (order.equals("reward")) {
+            ClientPacketDistributor.sendToServer(new PetClick(keeper.getUUID(), aimed.id, held));
             return;
         }
         boolean stay = pet.stay == null;
         int pose = -1;
-        if (player.isShiftKeyDown() && pet.animator != null && !aimed.animations.rest.isEmpty()) {
+        if (order.equals("pose") && pet.animator != null && !aimed.animations.rest.isEmpty()) {
             stay = true;
             pose = (pet.animator.stage() + 1) % aimed.animations.rest.size();
         }

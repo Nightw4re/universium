@@ -64,12 +64,7 @@
       "drops": [],
       "hide": [
         "head"
-      ],
-      "place": {
-        "sneak": true,
-        "sound": "metal",
-        "hardness": 2.0
-      }
+      ]
     },
     "chestplate": {
       "name": {
@@ -149,12 +144,7 @@
         "body",
         "left_arm",
         "right_arm"
-      ],
-      "place": {
-        "sneak": true,
-        "sound": "metal",
-        "hardness": 2.0
-      }
+      ]
     },
     "leggings": {
       "name": {
@@ -228,12 +218,7 @@
       "hide": [
         "left_leg",
         "right_leg"
-      ],
-      "place": {
-        "sneak": true,
-        "sound": "metal",
-        "hardness": 2.0
-      }
+      ]
     },
     "boots": {
       "name": {
@@ -289,12 +274,7 @@
         }
       ],
       "drops": [],
-      "hide": [],
-      "place": {
-        "sneak": true,
-        "sound": "metal",
-        "hardness": 2.0
-      }
+      "hide": []
     }
   }
 }

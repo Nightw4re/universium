@@ -59,9 +59,6 @@ final class PackGenerator {
                 String item = set.id + "_" + slot;
                 item(config, assets, data, budget, languages, item, slot, piece);
                 if (set.look != null) look(assets, data, set.look, item, slot, piece);
-                if (piece.place != null) {
-                    placed(definitions, assets, budget, languages, item, piece, GlbSplitter.split(glb, set, piece));
-                }
             }
         }
         for (Companion companion : definitions.companions) {

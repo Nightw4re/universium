@@ -23,11 +23,6 @@
       "lasts": 4
     }
   ],
-  "click": {
-    "action": "give",
-    "item": "minecraft:carrot",
-    "cooldown": 60
-  },
   "sounds": {
     "ambient": {
       "sound": "minecraft:entity.rabbit.ambient",
@@ -41,6 +36,20 @@
       "pitch": 1.3,
       "every": 1.2
     }
+  },
+  "clicks": {
+    "plain": {
+      "action": "give",
+      "item": "minecraft:carrot",
+      "cooldown": 60
+    },
+    "sneak": {
+      "action": "pose"
+    }
+  },
+  "uses": {
+    "plain": "toggle",
+    "sneak": "toggle"
   },
   "loot": [
     {

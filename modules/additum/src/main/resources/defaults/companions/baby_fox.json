@@ -60,6 +60,18 @@
       }
     ]
   },
+  "clicks": {
+    "plain": {
+      "action": "stay"
+    },
+    "sneak": {
+      "action": "pose"
+    }
+  },
+  "uses": {
+    "plain": "toggle",
+    "sneak": "ender_chest"
+  },
   "loot": [
     {
       "table": "minecraft:chests/village/village_armorer",

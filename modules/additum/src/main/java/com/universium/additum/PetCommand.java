@@ -42,7 +42,7 @@ record PetCommand(String companion, boolean stay, int pose, double x, double y, 
     private void apply(Player player) {
         if (player.isSpectator()) return;
         for (Companion c : Definitions.local().companions) {
-            if (!c.id.equals(companion) || !c.type.equals("follow") || !c.needsItem()) continue;
+            if (!c.id.equals(companion) || !c.type.equals("follow") || !c.needsItem() || !c.commandable()) continue;
             ItemStack stack = GenericItem.find(player, c);
             if (stack.isEmpty()) return;
             if (stay) {

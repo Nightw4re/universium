@@ -23,6 +23,8 @@ public final class AdditumClient {
         modBus.addListener(SyncClient::register);
         modBus.addListener(AbilityKeys::register);
         NeoForge.EVENT_BUS.addListener(AbilityKeys::tick);
+        NeoForge.EVENT_BUS.addListener(AbilityKeys::modifier);
+        Modifiers.client = AbilityKeys::held;
         NeoForge.EVENT_BUS.addListener(CompanionRenderer::interact);
         NeoForge.EVENT_BUS.addListener(SyncClient::loggedOut);
         NeoForge.EVENT_BUS.addListener(AdditumClient::switchDefinitions);

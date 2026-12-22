@@ -97,6 +97,7 @@ final class Sync {
         registrar.playToServer(Abilities.Use.TYPE, Abilities.Use.CODEC, Abilities::requested);
         registrar.playToServer(PetCommand.TYPE, PetCommand.CODEC, PetCommand::received);
         registrar.playToServer(PetClick.TYPE, PetClick.CODEC, PetClick::received);
+        registrar.playToServer(Modifiers.Alt.TYPE, Modifiers.Alt.CODEC, Modifiers::received);
         registrar.playToClient(PetState.TYPE, PetState.CODEC, PetState::received);
         registrar.configurationToClient(Manifest.TYPE, Manifest.CODEC);
         registrar.configurationToClient(Chunk.TYPE, Chunk.CODEC);

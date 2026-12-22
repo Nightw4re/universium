@@ -132,6 +132,7 @@ public final class AdditumMod {
         NeoForge.EVENT_BUS.addListener(PetState::tick);
         NeoForge.EVENT_BUS.addListener(PetClick::stopped);
         NeoForge.EVENT_BUS.addListener(Sync::stopped);
+        NeoForge.EVENT_BUS.addListener(Modifiers::left);
     }
 
     static Path configDir() {

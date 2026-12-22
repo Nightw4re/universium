@@ -17,5 +17,6 @@ public final class BlockDef extends Obtainable {
         Guard.require(Guard.fileName(model, ".glb"), id + ": \"model\" is a .glb file name (letters, digits, - and _)");
         if (place == null) place = new Place();
         Emitter.validate(particles, id);
+        Place.validate(place, id);
     }
 }

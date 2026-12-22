@@ -16,12 +16,6 @@
     "hop": 0,
     "hover": 0.9
   },
-  "click": {
-    "action": "effect",
-    "effect": "minecraft:darkness",
-    "seconds": 3,
-    "anyone": true
-  },
   "sounds": {
     "ambient": {
       "sound": "minecraft:entity.squid.ambient",
@@ -34,6 +28,21 @@
       "volume": 0.6,
       "pitch": 1.0
     }
+  },
+  "clicks": {
+    "plain": {
+      "action": "effect",
+      "effect": "minecraft:darkness",
+      "seconds": 3,
+      "anyone": true
+    },
+    "sneak": {
+      "action": "stay"
+    }
+  },
+  "uses": {
+    "plain": "toggle",
+    "sneak": "toggle"
   },
   "loot": [
     {

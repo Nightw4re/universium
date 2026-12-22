@@ -18,12 +18,13 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  * A player clicked a companion with an empty hand. The client only says which one; what happens, whether this player
  * may, and how long they have to wait is decided by the server from its own definitions.
  */
-record PetClick(UUID owner, String companion) implements CustomPacketPayload {
+record PetClick(UUID owner, String companion, String keys) implements CustomPacketPayload {
     static final Type<PetClick> TYPE = new Type<>(Identifier.fromNamespaceAndPath(AdditumMod.ID, "click"));
     static final StreamCodec<FriendlyByteBuf, PetClick> CODEC = StreamCodec.of((buffer, c) -> {
         buffer.writeUUID(c.owner);
         buffer.writeUtf(c.companion, 48);
-    }, buffer -> new PetClick(buffer.readUUID(), buffer.readUtf(48)));
+        buffer.writeUtf(c.keys, 32);
+    }, buffer -> new PetClick(buffer.readUUID(), buffer.readUtf(48), buffer.readUtf(32)));
 
     /** How far from where the pet should be the clicking player may stand. */
     private static final double REACH = 6;
@@ -47,19 +48,24 @@ record PetClick(UUID owner, String companion) implements CustomPacketPayload {
         ServerPlayer keeper = clicker.level().getServer().getPlayerList().getPlayer(owner);
         if (keeper == null || keeper.level() != clicker.level() || keeper.isSpectator() || keeper.isInvisible()) return;
         for (Companion c : Definitions.local().companions) {
-            if (!c.id.equals(companion) || c.click == null || !Bonuses.has(keeper, c)) continue;
-            if (keeper != clicker && !c.click.anyone) return;
+            if (!c.id.equals(companion) || !c.type.equals("follow") || !c.needsItem() || !Bonuses.has(keeper, c)) {
+                continue;
+            }
+            Companion.Click does = c.onClick(keys);
+            if (!does.reward() || keeper != clicker && !does.anyone) return;
             ItemStack stack = GenericItem.find(keeper, c);
             if (!near(clicker, keeper, c, stack.get(AdditumMod.STAY.get()))) return;
             long now = clicker.level().getServer().getTickCount();
-            long left = COOLDOWNS.left(clicker.getUUID(), c.id, now);
+            // Both clicks of a pet doing the same thing share one wait, or the second would be a way around it.
+            String kind = c.id + "/" + does.action + "/" + does.item + "/" + does.effect;
+            long left = COOLDOWNS.left(clicker.getUUID(), kind, now);
             if (left > 0) {
                 clicker.sendOverlayMessage(Component.translatableWithFallback("additum.companion.wait",
                         "%s: ready in %s s", stack.getHoverName(), (left + 19) / 20));
                 return;
             }
-            if (perform(clicker, c.click)) {
-                COOLDOWNS.start(clicker.getUUID(), c.id, now, c.click.cooldown);
+            if (perform(clicker, does)) {
+                COOLDOWNS.start(clicker.getUUID(), kind, now, does.cooldown);
                 PetSounds.play(clicker, c, "ability", clicker.getX(), clicker.getY(), clicker.getZ());
             }
             return;
@@ -79,6 +85,10 @@ record PetClick(UUID owner, String companion) implements CustomPacketPayload {
         if (click.action.equals("ender_chest")) {
             // Always the clicker's own chest, never the owner's.
             Abilities.openEnderChest(player);
+            return true;
+        }
+        if (click.action.equals("crafting")) {
+            Abilities.openCrafting(player);
             return true;
         }
         if (click.action.equals("effect")) {

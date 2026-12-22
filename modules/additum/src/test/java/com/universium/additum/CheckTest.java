@@ -120,7 +120,7 @@ class CheckTest {
     void refusesAClickThatCouldBeAbused() throws IOException {
         Path config = work.resolve("clicks");
         Files.createDirectories(config.resolve("companions"));
-        String pet = "{\"id\":\"a\",\"entity\":\"minecraft:fox\",\"type\":\"follow\",\"click\":%s}";
+        String pet = "{\"id\":\"a\",\"entity\":\"minecraft:fox\",\"type\":\"follow\",\"clicks\":{\"plain\":%s}}";
         String[] refused = {"{\"action\":\"command\"}",
                 "{\"action\":\"give\",\"item\":\"minecraft:diamond\"}",
                 "{\"action\":\"give\",\"item\":\"minecraft:diamond\",\"count\":1000,\"cooldown\":60}",
@@ -290,6 +290,38 @@ class CheckTest {
         public boolean open() {
             return open;
         }
+    }
+
+    @Test
+    void everyRightClickCanBeSetAndDefaultsStayAsBefore() throws IOException {
+        Path config = work.resolve("actions");
+        Files.createDirectories(config.resolve("companions"));
+        Path file = config.resolve("companions/a.json");
+        String pet = "{\"id\":\"a\",\"entity\":\"minecraft:fox\",\"type\":\"follow\"%s}";
+        Files.writeString(file, pet.formatted(""));
+        var plain = Definitions.load(config, work.resolve("one"), true).companions.get(0);
+        assertEquals("stay", plain.onClick("plain").action);
+        assertEquals("pose", plain.onClick("sneak").action);
+        // Sprinting or holding alt changes nothing unless it was set.
+        assertEquals("stay", plain.onClick("sprint+alt").action);
+        assertEquals("toggle", plain.onUse("sneak"));
+        Files.writeString(file, pet.formatted(",\"abilities\":[\"crafting\"],\"clicks\":{\"plain\":{\"action\":\"none\"},"
+                + "\"alt+sneak\":{\"action\":\"crafting\",\"anyone\":true}},\"uses\":{\"sprint\":\"none\"}"));
+        var set = Definitions.load(config, work.resolve("two"), true).companions.get(0);
+        assertEquals("crafting", set.onClick("sneak+alt").action);
+        assertEquals("pose", set.onClick("sneak").action);
+        assertEquals("none", set.onUse("sprint"));
+        assertEquals("crafting", set.onUse("sneak"));
+        for (String refused : new String[] {",\"clicks\":{\"sneak\":{\"action\":\"stay\",\"anyone\":true}}",
+                ",\"clicks\":{\"sneak\":{\"action\":\"op\"}}", ",\"clicks\":{\"tab\":{\"action\":\"stay\"}}",
+                ",\"clicks\":{\"plain\":null}", ",\"uses\":{\"plain\":\"ender_chest\"}"}) {
+            Files.writeString(file, pet.formatted(refused));
+            assertThrows(IOException.class, () -> Definitions.load(config, work.resolve("no"), true), refused);
+        }
+        var place = new Place();
+        place.keys = "alt+sprint";
+        Place.validate(place, "a");
+        assertTrue(place.wanted("sneak+sprint+alt") && !place.wanted("sprint") && !place.wanted("plain"));
     }
 
     @Test

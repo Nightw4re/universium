@@ -16,11 +16,6 @@
     "hop": 0,
     "hover": 1.4
   },
-  "click": {
-    "action": "ender_chest",
-    "cooldown": 60,
-    "anyone": true
-  },
   "sounds": {
     "ambient": {
       "sound": "minecraft:entity.phantom.ambient",
@@ -33,6 +28,20 @@
       "volume": 0.5,
       "pitch": 1.0
     }
+  },
+  "clicks": {
+    "plain": {
+      "action": "ender_chest",
+      "cooldown": 60,
+      "anyone": true
+    },
+    "sneak": {
+      "action": "stay"
+    }
+  },
+  "uses": {
+    "plain": "toggle",
+    "sneak": "toggle"
   },
   "loot": [
     {

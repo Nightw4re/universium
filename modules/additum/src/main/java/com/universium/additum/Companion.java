@@ -44,11 +44,13 @@ public final class Companion extends Obtainable {
     /** For an animated model of a following companion; absent: the model is drawn as it is. */
     public Animations animations;
 
-    /** What a right click with an empty hand does; absent: it commands the pet as usual. */
-    public Click click;
+    /** What a right click on the pet does, by the keys held with it ("plain", "sneak", "sneak+alt"). */
+    public Map<String, Click> clicks = new LinkedHashMap<>();
+    /** What a right click with its item in hand does: toggle, ender_chest, crafting or none. */
+    public Map<String, String> uses = new LinkedHashMap<>();
 
     public static final class Click {
-        /** give, effect or ender_chest. */
+        /** stay, pose, none, give, effect, ender_chest or crafting. */
         public String action;
         /** For "give". */
         public String item;
@@ -61,6 +63,55 @@ public final class Companion extends Obtainable {
         public float cooldown;
         /** Other players may click it too. */
         public boolean anyone;
+
+        /** Gives the clicking player something; the server does it. The other actions only move the pet. */
+        boolean reward() {
+            return REWARDS.contains(action);
+        }
+
+        private static Click of(String action) {
+            Click click = new Click();
+            click.action = action;
+            return click;
+        }
+    }
+
+    private static final List<String> REWARDS = List.of("give", "effect", "ender_chest", "crafting");
+    private static final Click STAY_CLICK = Click.of("stay");
+    private static final Click POSE_CLICK = Click.of("pose");
+
+    Click onClick(String held) {
+        return Keys.pick(clicks, held, STAY_CLICK, POSE_CLICK);
+    }
+
+    String onUse(String held) {
+        return Keys.pick(uses, held, "toggle", abilities.isEmpty() ? "toggle" : abilities.get(0));
+    }
+
+    /** False when no click lets the owner move it. */
+    boolean commandable() {
+        return !(onClick(Keys.PLAIN).action.equals("none") && onClick("sneak").action.equals("none")
+                && clicks.values().stream().allMatch(c -> c.action.equals("none")));
+    }
+
+    private void validate(Click set, String name) throws IOException {
+        if (set == null) return;
+        String where = id + ": " + name;
+        Guard.require(type.equals("follow") && needsItem(), where + " needs a following pet with an item");
+        Guard.require(set.action != null && (set.reward() || List.of("stay", "pose", "none").contains(set.action)),
+                where + ".action is stay, pose, none, give, effect, ender_chest or crafting");
+        Guard.require(!set.anyone || set.reward(), where + ": only the owner can move a pet");
+        Guard.range(set.cooldown, 0, 86400, where + ".cooldown");
+        if (set.action.equals("give")) {
+            Guard.require(resource(set.item), where + ".item is an id like minecraft:carrot");
+            Guard.range(set.count, 1, 64, where + ".count");
+            Guard.range(set.cooldown, 1, 86400, where + ".cooldown of \"give\"");
+        }
+        if (set.action.equals("effect")) {
+            Guard.require(resource(set.effect), where + ".effect is an id like minecraft:darkness");
+            Guard.range(set.seconds, 1, 60, where + ".seconds");
+            Guard.range(set.amplifier, 0, 4, where + ".amplifier");
+        }
     }
 
     /** on, off, stay, follow and ability are things the owner does; ambient and walk happen by themselves. */
@@ -268,27 +319,19 @@ public final class Companion extends Obtainable {
         Guard.range(follow.hop, 0, 4, id + ": follow.hop");
         Guard.range(follow.hover, 0, 4, id + ": follow.hover");
         Emitter.validate(particles, id);
-        if (click != null) {
-            Guard.require(type.equals("follow") && needsItem(), id + ": \"click\" needs a following pet with an item");
-            Guard.require(click.action != null && List.of("give", "effect", "ender_chest").contains(click.action),
-                    id + ": click.action is give, effect or ender_chest");
-            Guard.range(click.cooldown, 0, 86400, id + ": click.cooldown");
-            if (click.action.equals("give")) {
-                Guard.require(resource(click.item), id + ": click.item is an id like minecraft:carrot");
-                Guard.range(click.count, 1, 64, id + ": click.count");
-                Guard.range(click.cooldown, 1, 86400, id + ": click.cooldown of \"give\"");
-            }
-            if (click.action.equals("effect")) {
-                Guard.require(resource(click.effect), id + ": click.effect is an id like minecraft:darkness");
-                Guard.range(click.seconds, 1, 60, id + ": click.seconds");
-                Guard.range(click.amplifier, 0, 4, id + ": click.amplifier");
-            }
-        }
+        clicks = Keys.normal(clicks, id + ": clicks");
+        for (var entry : clicks.entrySet()) validate(entry.getValue(), "clicks." + entry.getKey());
+        uses = Keys.normal(uses, id + ": uses");
+        Place.validate(place, id);
         if (place != null && place.scale == null) place.scale = scale;
         Guard.require(bonus.size() <= 4, id + ": at most 4 bonuses");
         Guard.require(abilities.size() <= Abilities.ALL.size() && Abilities.ALL.containsAll(abilities),
                 id + ": abilities are " + Abilities.ALL);
         Guard.require(abilities.isEmpty() || needsItem(), id + ": abilities need an item, so \"show\" is not always");
+        for (String set : uses.values()) {
+            Guard.require(needsItem() && (set.equals("toggle") || set.equals("none") || abilities.contains(set)),
+                    id + ": uses are toggle, none or one of its \"abilities\"");
+        }
         for (Bonus b : bonus) {
             Guard.require(resource(b.effect), id + ": bonus.effect is an id like minecraft:speed");
             Guard.range(b.amplifier, 0, 4, id + ": bonus.amplifier");

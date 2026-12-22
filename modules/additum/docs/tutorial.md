@@ -88,21 +88,35 @@ Copy a model to `models/dog.glb` and write `companions/dog.json`:
 The pet is active while its item is in your inventory. Right click the item to switch it off and on, right click the
 pet to make it stay or follow. If your model has animations, name them in `animations` (see the reference).
 
-### Something on an empty-hand click
+### What the right clicks do
 
-A following pet with an item may do something when it is right clicked with an empty hand:
+A right click can be set for each combination of keys: `plain` (none), `sneak` (Shift), `sprint` (Ctrl) and `alt`
+(Left Alt; players can rebind all three), joined with `+`. A combination that is not listed counts as `sneak` or
+`plain`, so only what differs has to be written.
+
+| Field | When | Values | Default |
+|---|---|---|---|
+| `clicks` | on a following pet | an action, see below | `plain`: `stay`, `sneak`: `pose` |
+| `uses` | its item in hand | `toggle`, `ender_chest`, `crafting`, `none` | `toggle`; `sneak`: first of `abilities` |
+| `place.keys` | on blocks and companions with `place` | keys that must be held | any |
 
 ```json
-"click": {"action": "give", "item": "minecraft:carrot", "cooldown": 60}
+"clicks": {"plain": {"action": "give", "item": "minecraft:carrot", "cooldown": 60}, "sneak": {"action": "pose"}},
+"uses": {"plain": "toggle", "sneak+alt": "none"},
+"place": {"keys": "alt"}
 ```
 
-`action` is `give` (`item`, `count`; needs a `cooldown`), `effect` (`effect`, `seconds`, `amplifier`) or `ender_chest`
-(always the chest of the player who clicks). `"anyone": true` lets other players click it too; they can while the
-owner is nearby. The `cooldown` in seconds belongs to the clicking player and the kind of pet and ends when the server
-restarts. The owner then tells the pet to stay with sneak + right click, or with something in hand. The click is not a
-replacement for `abilities`: a pet with `"abilities": ["ender_chest"]` also opens it by key, without any wait.
+Actions of `clicks`: `stay` (wait here or follow), `pose` (next pose it waits in), `none`, and the rewards `give`
+(`item`, `count`; needs a `cooldown`), `effect` (`effect`, `seconds`, `amplifier`), `ender_chest` (always the chest of
+the player who clicks) and `crafting`. A reward needs an empty hand; with something in hand the owner can still tell
+the pet to stay. `"anyone": true` lets other players use a reward while the owner is nearby. `cooldown` is in seconds,
+belongs to the clicking player and the kind of pet and ends when the server restarts.
 
-`"follow": {"hover": 1.4}` lets a pet float that many blocks above the ground.
+`ender_chest` and `crafting` in `uses` must also be listed in `abilities`, which opens them by key without any wait.
+`follow.hover` lets a pet float that many blocks above the ground.
+
+Armor, and later tools and weapons, take no `place` and no click actions: they behave as in the game and get
+into the world on an armor stand, an item frame or another mod's pedestal.
 
 ## 5. An orbiting orb, without any model
 

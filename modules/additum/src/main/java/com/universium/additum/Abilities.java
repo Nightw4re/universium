@@ -48,15 +48,19 @@ final class Abilities {
         if (ability.equals(ENDER_CHEST)) {
             openEnderChest(player);
         } else {
-            player.openMenu(new SimpleMenuProvider((id, inventory, p) ->
-                    // There is no crafting table block to stay close to.
-                    new CraftingMenu(id, inventory, ContainerLevelAccess.create(p.level(), p.blockPosition())) {
-                        @Override
-                        public boolean stillValid(Player viewer) {
-                            return viewer.isAlive();
-                        }
-                    }, Component.translatable("container.crafting")));
+            openCrafting(player);
         }
+    }
+
+    static void openCrafting(Player player) {
+        player.openMenu(new SimpleMenuProvider((id, inventory, p) ->
+                // There is no crafting table block to stay close to.
+                new CraftingMenu(id, inventory, ContainerLevelAccess.create(p.level(), p.blockPosition())) {
+                    @Override
+                    public boolean stillValid(Player viewer) {
+                        return viewer.isAlive();
+                    }
+                }, Component.translatable("container.crafting")));
     }
 
     static void openEnderChest(Player player) {

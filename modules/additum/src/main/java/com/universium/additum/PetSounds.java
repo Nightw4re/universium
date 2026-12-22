@@ -46,14 +46,15 @@ final class PetSounds {
                     && BuiltInRegistries.ITEM.getOptional(Identifier.parse(companion.block)).isEmpty()) {
                 LOG.warn("Additum: {}: there is no block or item {}", companion.id, companion.block);
             }
-            var click = companion.click;
-            if (click != null && "give".equals(click.action)
-                    && BuiltInRegistries.ITEM.getOptional(Identifier.parse(click.item)).isEmpty()) {
-                LOG.warn("Additum: {}: there is no item {}", companion.id, click.item);
-            }
-            if (click != null && "effect".equals(click.action)
-                    && BuiltInRegistries.MOB_EFFECT.getOptional(Identifier.parse(click.effect)).isEmpty()) {
-                LOG.warn("Additum: {}: there is no effect {}", companion.id, click.effect);
+            for (Companion.Click click : companion.clicks.values()) {
+                if ("give".equals(click.action)
+                        && BuiltInRegistries.ITEM.getOptional(Identifier.parse(click.item)).isEmpty()) {
+                    LOG.warn("Additum: {}: there is no item {}", companion.id, click.item);
+                }
+                if ("effect".equals(click.action)
+                        && BuiltInRegistries.MOB_EFFECT.getOptional(Identifier.parse(click.effect)).isEmpty()) {
+                    LOG.warn("Additum: {}: there is no effect {}", companion.id, click.effect);
+                }
             }
             companion.sounds.forEach((key, sound) -> {
                 if (BuiltInRegistries.SOUND_EVENT.getOptional(Identifier.parse(sound.sound)).isEmpty()) {

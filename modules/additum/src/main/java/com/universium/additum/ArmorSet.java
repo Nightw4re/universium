@@ -86,10 +86,12 @@ public final class ArmorSet {
                     id + ": unknown piece " + entry.getKey());
             Piece piece = entry.getValue();
             Guard.range(piece.defense, 0, 1000, id + ": defense");
+            // Equipment behaves as in the game: into the world only on an armor stand or another mod's display.
+            Guard.require(piece.place == null, id + ": armor cannot have \"place\"; remove it from " + entry.getKey());
             Guard.range(piece.light, 0, 15, id + ": light");
             if (model == null) {
-                Guard.require(piece.parts.isEmpty() && piece.hide.isEmpty() && piece.place == null,
-                        id + ": a set without a model has no \"parts\", \"hide\" or \"place\"");
+                Guard.require(piece.parts.isEmpty() && piece.hide.isEmpty(),
+                        id + ": a set without a model has no \"parts\" or \"hide\"");
             } else {
                 Guard.require(!piece.parts.isEmpty() && piece.parts.size() <= 16 && piece.hide.size() <= 16,
                         id + ": a piece has 1 to 16 parts");
