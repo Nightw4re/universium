@@ -1,5 +1,11 @@
 # Additum
 
+NeoForge 26.3 mod (MIT). Adds armor sets, companions and placeable blocks with `.glb` models from JSON files.
+MCglTF 26.3-2.5.4 on the client is optional: without it .glb models are not drawn. Server and clients need the mod; only the server needs the definitions.
+
+The mod ships no models or items of its own: a server adds them, and players receive them when they
+connect. **[Tutorial: adding your own content](docs/tutorial.md).**
+
 ## Build and test
 
 A Gradle build of its own, run with the repository's wrapper from the repository root. It needs JDK 25 and the MCglTF
@@ -14,9 +20,6 @@ The jar appears in `modules/additum/build/libs/`. The checks that need real mode
 
 `examples/config/` holds definitions; their `.glb` models and pictures are not in the repository, except the icons of
 the invisible "holy" set.
-
-NeoForge 26.3 mod (MIT). Adds armor sets, companions and placeable blocks with `.glb` models from JSON files.
-MCglTF 26.3-2.5.4 on the client is optional: without it .glb models are not drawn. Server and clients need the mod; only the server needs the definitions.
 
 ## Servers
 

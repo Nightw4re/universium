@@ -1,0 +1,189 @@
+# Adding your own content
+
+Additum ships **no models and no items of its own**. Everything comes from files on the server, and players receive
+them when they connect. This walks from an empty server to a block, a pet, an orb and an armor set.
+The full list of settings is in the [reference](../README.md).
+
+## 1. Install
+
+| Where | Needed |
+|---|---|
+| Server | `additum-<version>-neoforge-26.3.jar` in `mods/` |
+| Every player | the same Additum jar, and MCglTF 26.3-2.5.4 to see `.glb` models |
+
+Players put nothing in their config folder.
+
+Start the server once and stop it. It creates `config/additum/` with `sets/`, `companions/` and `blocks/`. Create the
+two other folders yourself if they are missing:
+
+```text
+config/additum/
+  sets/         one armor set per .json
+  companions/   one pet or orbiting object per .json
+  blocks/       one decorative block per .json
+  models/       your .glb files
+  icons/        your .png inventory pictures
+```
+
+File names use only letters, digits, `-` and `_`.
+
+## 2. Prepare a model
+
+- Binary glTF 2 (`.glb`), one file, textures embedded as **PNG** (JPEG is refused).
+- No glTF extensions (no Draco or meshopt compression).
+- At most 16 MB and 100,000 triangles. A few thousand is a good size.
+- Standing upright, facing +Z, feet at the origin, in blocks.
+
+A large model or one with JPEG textures can be converted first (needs Python with Pillow). From the module folder:
+
+```powershell
+python examples/optimize_model.py original.glb models/boulder.glb
+```
+
+## 3. A decorative block
+
+Copy your model to `models/boulder.glb` and write `blocks/mossy_rock.json`:
+
+```json
+{
+  "id": "mossy_rock",
+  "model": "boulder.glb",
+  "name": {"en_us": "Mossy Rock"},
+  "icon": "minecraft:item/mossy_cobblestone",
+  "place": {"sound": "stone", "hardness": 1.5},
+  "recipes": [
+    {"type": "minecraft:crafting_shapeless", "ingredients": ["minecraft:cobblestone", "minecraft:moss_block"]}
+  ]
+}
+```
+
+Start the server, connect, and take it from the creative tab **Additum**, or:
+
+```text
+/give @p additum:block[additum:definition="mossy_rock"]
+```
+
+`icon` is either a texture the game has, or the name of your own picture in `icons/` (`"icon": "rock.png"`,
+at most 512x512 and 1 MB).
+
+## 4. A pet
+
+Copy a model to `models/dog.glb` and write `companions/dog.json`:
+
+```json
+{
+  "id": "dog",
+  "model": "dog.glb",
+  "type": "follow",
+  "scale": 0.5,
+  "name": {"en_us": "Dog"},
+  "icon": "minecraft:item/bone",
+  "follow": {"distance": 2.0, "speed": 0.32},
+  "sounds": {"ambient": {"sound": "minecraft:entity.wolf.ambient", "every": 25, "volume": 0.3}},
+  "bonus": [{"effect": "minecraft:night_vision", "strength": 0.3}],
+  "abilities": ["crafting"]
+}
+```
+
+The pet is active while its item is in your inventory. Right click the item to switch it off and on, right click the
+pet to make it stay or follow. If your model has animations, name them in `animations` (see the reference).
+
+## 5. An orbiting orb, without any model
+
+A companion may look like something the game already has, so no file is needed. `companions/orb_fire.json`:
+
+```json
+{
+  "id": "orb_fire",
+  "block": "minecraft:shroomlight",
+  "type": "orbit",
+  "scale": 0.22,
+  "name": {"en_us": "Fire Orb"},
+  "icon": "minecraft:item/blaze_powder",
+  "orbit": {"shape": "circle", "radius": 1.0, "height": 1.2, "bob": 0, "tilt": 30, "period": 4},
+  "glow": {"color": "#ff7a1a", "size": 0.8, "strength": 0.75, "pulse": 2},
+  "light": 6
+}
+```
+
+Use `"entity": "minecraft:warden"` instead of `"block"` for a creature. Several orbs with one height, no bob and
+different radii never collide.
+
+## 6. An armor set
+
+### Your own shape
+
+The model holds one **named node per body part**. In Blender, the object name becomes the node name. A part is moved
+with one bone of the player:
+
+| Piece | Nodes (example names) | Bones |
+|---|---|---|
+| helmet | `Helmet` | `head` |
+| chestplate | `Body`, `LeftArm`, `RightArm` | `body`, `left_arm`, `right_arm` |
+| leggings | `LeftLeg`, `RightLeg` | `left_leg`, `right_leg` |
+| boots | `LeftBoot`, `RightBoot` | `left_leg`, `right_leg` |
+
+Armor models must not be skinned. Copy yours to `models/my_armor.glb` and write `sets/my_armor.json`; any pieces may
+be left out:
+
+```json
+{
+  "id": "my_armor",
+  "model": "my_armor.glb",
+  "material": {"durability": 37, "enchantability": 15, "toughness": 3},
+  "repair": ["minecraft:netherite_ingot"],
+  "pieces": {
+    "helmet": {
+      "name": {"en_us": "My Helmet"},
+      "defense": 3,
+      "parts": [{"node": "Helmet", "bone": "head", "scale": 1.0, "offset": [0, 0, 0], "rotation": [0, 0, 0]}],
+      "hide": ["head"]
+    },
+    "boots": {
+      "name": {"en_us": "My Boots"},
+      "defense": 3,
+      "parts": [
+        {"node": "LeftBoot", "bone": "left_leg"},
+        {"node": "RightBoot", "bone": "right_leg"}
+      ]
+    }
+  }
+}
+```
+
+Fit it in the game by changing each part and restarting the server:
+
+- too small or large: `scale`;
+- shifted: `offset` in blocks (+X the wearer's left, +Y up, +Z forward);
+- turned: `rotation` in degrees (most often the middle value);
+- the player shows through: add the bone to `hide`.
+
+### A look the game already has
+
+No model and no MCglTF needed; `"look": "minecraft:leather"` can also be dyed:
+
+```json
+{
+  "id": "hide",
+  "look": "minecraft:leather",
+  "pieces": {
+    "chestplate": {"name": {"en_us": "Tough Tunic"}, "defense": 8}
+  }
+}
+```
+
+## 7. Change something later
+
+Replace the file or edit the JSON, **restart the server**, and have players reconnect. They download only what
+changed. They restart the game only when the Additum jar itself changes.
+
+## 8. When it does not work
+
+| What you see | Look for |
+|---|---|
+| The server does not start | `Additum could not read` in `logs/latest.log`; the cause below it names the file and value |
+| A player cannot join | `Additum: refused the server's definitions` in the player's log |
+| The item works but nothing is drawn | the player has no MCglTF, or a `glTF`/`Additum` line in their log |
+| A player sees an old model | reconnect; deleting `config/additum/server/` on their side forces a new download |
+
+A player's own `config/additum/` is read at their start too, so a broken file there stops their game.
