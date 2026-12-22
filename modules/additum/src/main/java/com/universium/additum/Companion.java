@@ -201,6 +201,8 @@ public final class Companion extends Obtainable {
         public float period = 6.0f;
         /** Degrees per second around the model's own vertical axis. */
         public float spin = 45.0f;
+        /** Degrees per second around the two level axes: tumbling head over heels, and rolling sideways. */
+        public float spin_x, spin_z;
         /** Leans the whole path, in degrees. */
         public float tilt;
         /** Turns the leaning path around the player, in degrees. */
@@ -291,7 +293,9 @@ public final class Companion extends Obtainable {
             Guard.range(value, -16, 16, id + ": orbit");
         }
         Guard.range(orbit.period, 0.1f, 3600, id + ": orbit.period");
-        Guard.range(orbit.spin, -3600, 3600, id + ": orbit.spin");
+        for (float value : new float[] {orbit.spin, orbit.spin_x, orbit.spin_z}) {
+            Guard.range(value, -3600, 3600, id + ": orbit.spin");
+        }
         Guard.range(orbit.tilt, -90, 90, id + ": orbit.tilt");
         Guard.range(orbit.turn, -360, 360, id + ": orbit.turn");
         Guard.range(orbit.phase, 0, 1, id + ": orbit.phase");

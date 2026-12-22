@@ -341,6 +341,19 @@ class CheckTest {
     }
 
     @Test
+    void anOrbitingThingTurnsAroundEveryAxis() throws IOException {
+        Path config = work.resolve("tumble");
+        Files.createDirectories(config.resolve("companions"));
+        Path file = config.resolve("companions/a.json");
+        String orb = "{\"id\":\"a\",\"block\":\"minecraft:stone\",\"type\":\"orbit\",\"orbit\":{%s}}";
+        Files.writeString(file, orb.formatted("\"spin\":10,\"spin_x\":20,\"spin_z\":-30"));
+        var loaded = Definitions.load(config, work.resolve("ok"), true).companions.get(0);
+        assertEquals(-30, loaded.orbit.spin_z);
+        Files.writeString(file, orb.formatted("\"spin_x\":100000"));
+        assertThrows(IOException.class, () -> Definitions.load(config, work.resolve("no"), true));
+    }
+
+    @Test
     void theWaitBelongsToTheClickingPlayer() {
         var cooldowns = new Cooldowns();
         var first = java.util.UUID.randomUUID();

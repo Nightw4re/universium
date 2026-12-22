@@ -19,7 +19,9 @@
     "period": 4,
     "phase": 0.0,
     "spin": 90,
-    "reverse": false
+    "reverse": false,
+    "spin_x": 55,
+    "spin_z": 30
   },
   "glow": {
     "color": "#ff7a1a",

@@ -143,6 +143,8 @@ Use `"entity": "minecraft:warden"` instead of `"block"` for a creature, and add 
 (see the `baby_fox.json` the mod writes on a fresh installation). Several orbs with one height, no bob and
 different radii never collide.
 
+An orbiting thing can turn around all three axes: `"orbit": {"spin": 90, "spin_x": 55, "spin_z": 30}` (degrees per second).
+
 ## 6. An armor set
 
 ### Your own shape

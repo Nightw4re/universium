@@ -18,8 +18,10 @@
     "turn": 120,
     "period": 9,
     "phase": 0.66,
-    "spin": 90,
-    "reverse": false
+    "spin": 60,
+    "reverse": false,
+    "spin_x": 110,
+    "spin_z": 0
   },
   "glow": {
     "color": "#b45cff",

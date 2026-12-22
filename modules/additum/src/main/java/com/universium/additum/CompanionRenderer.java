@@ -354,6 +354,12 @@ final class CompanionRenderer {
                 pose.pushPose();
                 pose.translate(position.x - camera.x, position.y - camera.y, position.z - camera.z);
                 pose.mulPose(new Matrix4f().rotationY((float) Math.toRadians(yaw + companion.yaw)));
+                if (!follows) {
+                    // Around its own middle, which is where a flying object is drawn.
+                    pose.mulPose(new Matrix4f()
+                            .rotationX((float) Math.toRadians(seconds * companion.orbit.spin_x % 360))
+                            .rotateZ((float) Math.toRadians(seconds * companion.orbit.spin_z % 360)));
+                }
                 pose.scale(companion.scale, companion.scale, companion.scale);
                 int light = companion.glow != null && companion.glow.bright ? LightCoordsUtil.FULL_BRIGHT
                         : LightCoordsUtil.getLightCoords(world,
