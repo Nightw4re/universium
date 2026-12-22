@@ -106,7 +106,8 @@ A companion may look like something the game already has, so no file is needed. 
 }
 ```
 
-Use `"entity": "minecraft:warden"` instead of `"block"` for a creature. Several orbs with one height, no bob and
+Use `"entity": "minecraft:warden"` instead of `"block"` for a creature, and add `"baby": true` for its young one
+(see `examples/config/companions/baby_fox.json`). Several orbs with one height, no bob and
 different radii never collide.
 
 ## 6. An armor set

@@ -125,6 +125,8 @@ Instead of `"model"`, a companion (following or orbiting) may name something the
 "block": "minecraft:grass_block", "scale": 0.4
 ```
 
+`"baby": true` shows an entity as its young one (`"entity": "minecraft:fox", "baby": true`).
+
 `block` also takes block entities with a special item model (chests, shulker boxes) and plain items. It is drawn as
 its item, so a block without one (fire, water) shows nothing and flat items stay flat. An entity is only a picture:
 it has no behaviour and takes no data. `place` and `animations` need a `model`.

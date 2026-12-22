@@ -13,6 +13,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.AnimationState;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntitySpawnRequest;
 import net.minecraft.world.entity.LivingEntity;
@@ -49,6 +50,10 @@ final class Looks {
             }
             // The level numbers only what it holds, and renderers ask for the number. Negative ones are free.
             entity.setId(nextId--);
+            if (companion.baby) {
+                if (entity instanceof Mob mob) mob.setBaby(true);
+                else LOG.warn("Additum: {}: {} has no young one", companion.id, companion.entity);
+            }
             entity.setSilent(true);
             if (entity instanceof EndCrystal crystal) crystal.setShowBottom(false);
             return entity;

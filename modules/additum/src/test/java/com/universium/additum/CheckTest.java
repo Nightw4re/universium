@@ -1,6 +1,7 @@
 package com.universium.additum;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -67,6 +68,19 @@ class CheckTest {
         }
         Definitions loaded = Definitions.load(config, work.resolve("out"), true);
         assertEquals(8, loaded.byName.size());
+    }
+
+    @Test
+    void acceptsAPetThatLooksLikeAGameEntity() throws IOException {
+        Path config = work.resolve("config");
+        Files.createDirectories(config.resolve("companions"));
+        Path fox = Path.of("../../examples/config/companions/baby_fox.json");
+        if (!Files.exists(fox)) fox = Path.of("examples/config/companions/baby_fox.json");
+        Path copy = config.resolve("companions/baby_fox.json");
+        Files.copy(fox, copy);
+        assertTrue(Definitions.load(config, work.resolve("out"), true).byName.containsKey("baby_fox"));
+        Files.writeString(copy, Files.readString(copy).replace("\"entity\"", "\"block\""));
+        assertThrows(IOException.class, () -> Definitions.load(config, work.resolve("refused"), true));
     }
 
     /** Needs a complete config with models: -PadditumConfig=... and optionally -PadditumPetConfig=... */

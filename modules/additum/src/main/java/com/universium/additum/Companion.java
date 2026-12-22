@@ -30,6 +30,8 @@ public final class Companion extends Obtainable {
     public Orbit orbit = new Orbit();
     /** A coloured glow around it; absent: none. */
     public Glow glow;
+    /** For an entity look: show it as the young one, where the entity has one. */
+    public boolean baby;
     /** Light it gives off like a torch, 0 to 15; 0: none. */
     public int light;
     /** For an entity look: the entity's own animations, played now and then while the pet stands. */
@@ -219,6 +221,7 @@ public final class Companion extends Obtainable {
         Guard.range(orbit.turn, -360, 360, id + ": orbit.turn");
         Guard.range(orbit.phase, 0, 1, id + ": orbit.phase");
         Guard.range(light, 0, 15, id + ": light");
+        Guard.require(!baby || entity != null, id + ": \"baby\" needs an \"entity\"");
         if (glow != null) {
             Guard.require(glow.color != null && glow.color.matches("#[0-9a-fA-F]{6}"), id + ": glow.color is #rrggbb");
             Guard.range(glow.size, 0.05f, 4, id + ": glow.size");
