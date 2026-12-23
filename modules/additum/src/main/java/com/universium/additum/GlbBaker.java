@@ -23,6 +23,8 @@ import org.joml.Vector3f;
  */
 final class GlbBaker {
     static final int FPS = 20;
+    /** A bow has its rest pose and this many stages up to full draw. */
+    static final int DRAW_STAGES = 10;
     private static final int MAX_FRAMES = 500;
     private static final int MAX_VERTEX_FRAMES = 1_500_000;
     private static final int MAX_JOINTS = 256;
@@ -33,7 +35,7 @@ final class GlbBaker {
     record Result(byte[] glb, Map<String, int[]> clips, float[] size) {}
 
     private record Primitive(int node, int skin, float[] positions, float[] normals, float[] weights, int[] joints,
-            int uvAccessor, int indexAccessor, Integer material) {}
+            int uvAccessor, int indexAccessor, int[] indices, Integer material) {}
 
     private record Skin(int[] joints, Matrix4f[] inverse) {}
 
@@ -61,6 +63,191 @@ final class GlbBaker {
         } catch (RuntimeException e) {
             throw new IOException("damaged model", e);
         }
+    }
+
+    /**
+     * The draw stages of a bow: scene 0 of {@code glb} at rest, scene {@link #DRAW_STAGES} fully drawn. The limbs
+     * are bent by their joints, and a string of unchanging length and, while drawing, an arrow are added. The model
+     * is not moved: its grip stays at the origin.
+     *
+     * <p>The trim is not in {@code glb}. {@code trim[stage]} holds its triangles, six numbers for every corner
+     * (position and normal), so that it can be drawn in any colour at no further cost; null if there is no trim.
+     */
+    record Bow(byte[] glb, float[][] trim) {}
+
+    static Bow bow(byte[] glb, float bend, String trim) throws IOException {
+        GlbSanitizer model = GlbSanitizer.open(glb);
+        try {
+            return new GlbBaker(model).draw(bend, trim);
+        } catch (RuntimeException e) {
+            throw new IOException("damaged model", e);
+        }
+    }
+
+    private Bow draw(float bend, String trim) throws IOException {
+        JsonObject source = model.source;
+        Guard.require(GlbSanitizer.array(source, "extensionsRequired").isEmpty(), "model requires glTF extensions");
+        JsonArray images = model.images();
+        JsonArray samplers = model.samplers();
+        JsonArray textures = model.textures(images.size(), samplers.size());
+        JsonArray materials = model.materials(textures.size());
+        nodes = new JsonArray();
+        model.nodes(GlbSanitizer.array(source, "meshes").size(), nodes, new JsonArray());
+        skins();
+        primitives(materials.size());
+
+        List<Integer> left = new ArrayList<>();
+        List<Integer> right = new ArrayList<>();
+        int[] anchors = {-1, -1};
+        for (int i = 0; i < nodes.size(); i++) {
+            String name = name(i);
+            if (name.equals("StringAnchor_Left")) anchors[0] = i;
+            if (name.equals("StringAnchor_Right")) anchors[1] = i;
+            if (name.startsWith("Limb_Left")) left.add(i);
+            if (name.startsWith("Limb_Right")) right.add(i);
+        }
+        Guard.require(anchors[0] >= 0 && anchors[1] >= 0, "a bow needs StringAnchor_Left and StringAnchor_Right");
+        Guard.require((long) vertices * (DRAW_STAGES + 1) <= MAX_VERTEX_FRAMES, "model is too large to bake");
+        List<Primitive> coloured = primitives.stream().filter(part -> name(part.node).equals(trim)).toList();
+        primitives.removeAll(coloured);
+        Guard.require(!primitives.isEmpty(), "a bow is more than its trim");
+
+        int string = materials.size();
+        for (float[] colour : new float[][] {{0.75f, 0.72f, 0.8f}, {0.25f, 0.14f, 0.06f}, {0.3f, 0.3f, 0.32f},
+                {0.85f, 0.85f, 0.85f}}) {
+            materials.add(plain(colour));
+        }
+        Matrix4f[] rest = world(List.of(), 0);
+        float half = origin(rest[anchors[0]]).distance(origin(rest[anchors[1]])) / 2;
+        Guard.require(half > 0.01f, "the string anchors of a bow lie apart");
+
+        JsonArray meshes = new JsonArray();
+        JsonArray outNodes = new JsonArray();
+        JsonArray scenes = new JsonArray();
+        float[][] trimmed = coloured.isEmpty() ? null : new float[DRAW_STAGES + 1][];
+        for (int stage = 0; stage <= DRAW_STAGES; stage++) {
+            float drawn = (float) stage / DRAW_STAGES;
+            List<Channel> channels = new ArrayList<>();
+            // Towards +Y: a limb that reaches to -X turns one way around Z, its partner the other.
+            bend(channels, left, -bend * drawn);
+            bend(channels, right, bend * drawn);
+            frame(channels, 0, new float[3], null, meshes, outNodes, scenes);
+
+            Matrix4f[] world = world(channels, 0);
+            if (trimmed != null) trimmed[stage] = corners(coloured, world);
+            Vector3f a = origin(world[anchors[0]]);
+            Vector3f b = origin(world[anchors[1]]);
+            Vector3f nock = new Vector3f(a).add(b).mul(0.5f);
+            float across = a.distance(b) / 2;
+            nock.y += (float) Math.sqrt(Math.max(0, half * half - across * across));
+            JsonArray parts = meshes.get(stage).getAsJsonObject().getAsJsonArray("primitives");
+            rod(parts, a, nock, 0.004f, string);
+            rod(parts, nock, b, 0.004f, string);
+            if (stage > 0) {
+                Vector3f head = new Vector3f(nock.x, nock.y - 0.62f, nock.z);
+                rod(parts, nock, head, 0.007f, string + 1);
+                rod(parts, new Vector3f(head).add(0, 0.05f, 0), new Vector3f(head).add(0, -0.01f, 0), 0.018f,
+                        string + 2);
+                rod(parts, new Vector3f(nock).add(0, -0.02f, 0), new Vector3f(nock).add(0, -0.12f, 0), 0.02f,
+                        string + 3);
+            }
+        }
+
+        JsonObject root = new JsonObject();
+        root.addProperty("scene", 0);
+        GlbSanitizer.put(root, "scenes", scenes);
+        GlbSanitizer.put(root, "nodes", outNodes);
+        GlbSanitizer.put(root, "meshes", meshes);
+        GlbSanitizer.put(root, "materials", materials);
+        GlbSanitizer.put(root, "textures", textures);
+        GlbSanitizer.put(root, "images", images);
+        GlbSanitizer.put(root, "samplers", samplers);
+        return new Bow(model.finish(root), trimmed);
+    }
+
+    private String name(int node) {
+        JsonObject object = nodes.get(node).getAsJsonObject();
+        return object.has("name") ? object.get("name").getAsString() : "";
+    }
+
+    private float[] corners(List<Primitive> parts, Matrix4f[] world) throws IOException {
+        int total = 0;
+        for (Primitive part : parts) total += part.indices.length;
+        float[] result = new float[total * 6];
+        int at = 0;
+        for (Primitive part : parts) {
+            float[] positions = new float[part.positions.length];
+            float[] normals = new float[part.positions.length];
+            pose(part, world, positions, normals);
+            for (float value : positions) Guard.range(value, -MAX_VALUE, MAX_VALUE, "posed vertex");
+            for (int index : part.indices) {
+                System.arraycopy(positions, index * 3, result, at, 3);
+                System.arraycopy(normals, index * 3, result, at + 3, 3);
+                at += 6;
+            }
+        }
+        return result;
+    }
+
+    /** Spreads {@code degrees} around Z evenly over the joints of one limb. */
+    private void bend(List<Channel> channels, List<Integer> joints, float degrees) {
+        for (int joint : joints) {
+            float[] at = values(nodes.get(joint).getAsJsonObject(), "rotation", 0, 0, 0, 1);
+            Quaternionf turn = new Quaternionf(at[0], at[1], at[2], at[3]).normalize()
+                    .rotateZ((float) Math.toRadians(degrees / joints.size()));
+            channels.add(new Channel(joint, 1, new float[] {0}, new float[] {turn.x, turn.y, turn.z, turn.w}, true));
+        }
+    }
+
+    private static Vector3f origin(Matrix4f world) {
+        return world.getTranslation(new Vector3f());
+    }
+
+    private static JsonObject plain(float[] colour) {
+        JsonArray factor = new JsonArray();
+        for (float channel : colour) factor.add(channel);
+        factor.add(1);
+        JsonObject pbr = new JsonObject();
+        pbr.add("baseColorFactor", factor);
+        pbr.addProperty("metallicFactor", 0);
+        JsonObject material = new JsonObject();
+        material.add("pbrMetallicRoughness", pbr);
+        material.addProperty("doubleSided", true);
+        return material;
+    }
+
+    /** A square rod between two points. */
+    private void rod(JsonArray parts, Vector3f from, Vector3f to, float half, int material) throws IOException {
+        Vector3f along = new Vector3f(to).sub(from);
+        if (along.lengthSquared() < 1e-10f) return;
+        along.normalize();
+        Vector3f side = along.cross(Math.abs(along.x) < 0.9f ? new Vector3f(1, 0, 0) : new Vector3f(0, 0, 1),
+                new Vector3f()).normalize().mul(half);
+        Vector3f other = along.cross(side, new Vector3f());
+        Vector3f[] ring = {new Vector3f(side).add(other), new Vector3f(other).sub(side),
+                new Vector3f(side).add(other).negate(), new Vector3f(side).sub(other)};
+        float[] positions = new float[4 * 6 * 3];
+        int at = 0;
+        for (int face = 0; face < 4; face++) {
+            Vector3f a = new Vector3f(from).add(ring[face]);
+            Vector3f b = new Vector3f(from).add(ring[(face + 1) % 4]);
+            Vector3f c = new Vector3f(to).add(ring[(face + 1) % 4]);
+            Vector3f d = new Vector3f(to).add(ring[face]);
+            for (Vector3f corner : new Vector3f[] {a, b, c, a, c, d}) {
+                corner.get(positions, at);
+                at += 3;
+            }
+        }
+        int[] indices = new int[at / 3];
+        for (int i = 0; i < indices.length; i++) indices[i] = i;
+        JsonObject attributes = new JsonObject();
+        attributes.addProperty("POSITION", model.store(positions, "VEC3", true));
+        attributes.addProperty("NORMAL", model.store(flat(positions), "VEC3", false));
+        JsonObject part = new JsonObject();
+        part.add("attributes", attributes);
+        part.addProperty("indices", model.storeIndices(indices));
+        part.addProperty("material", material);
+        parts.add(part);
     }
 
     private Result run(List<String> clips) throws IOException {
@@ -215,7 +402,7 @@ final class GlbBaker {
                 Integer material = primitive.has("material")
                         ? GlbSanitizer.index(primitive.get("material"), materials) : null;
                 primitives.add(new Primitive(node, skin, positions, normals, weights, joints, uv,
-                        model.storeIndices(indices), material));
+                        model.storeIndices(indices), indices, material));
             }
         }
         Guard.require(!primitives.isEmpty(), "model has nothing to draw");
@@ -344,38 +531,7 @@ final class GlbBaker {
         for (Primitive primitive : primitives) {
             float[] outPositions = new float[primitive.positions.length];
             float[] outNormals = primitive.normals == null ? null : new float[primitive.normals.length];
-            Matrix4f[] joints = null;
-            if (primitive.skin >= 0) {
-                Skin skin = skins.get(primitive.skin);
-                joints = new Matrix4f[skin.joints.length];
-                for (int j = 0; j < joints.length; j++) {
-                    joints[j] = new Matrix4f(world[skin.joints[j]]).mul(skin.inverse[j]);
-                }
-            }
-            Matrix4f blend = new Matrix4f();
-            Matrix3f turn = new Matrix3f();
-            float[] sum = new float[16];
-            float[] one = new float[16];
-            for (int v = 0; v < primitive.positions.length / 3; v++) {
-                if (joints == null) {
-                    blend.set(world[primitive.node]);
-                } else {
-                    Arrays.fill(sum, 0);
-                    for (int k = 0; k < 4; k++) {
-                        float weight = primitive.weights[v * 4 + k];
-                        if (weight == 0) continue;
-                        joints[primitive.joints[v * 4 + k]].get(one);
-                        for (int m = 0; m < 16; m++) sum[m] += weight * one[m];
-                    }
-                    blend.set(sum);
-                }
-                blend.transformPosition(point.set(primitive.positions, v * 3)).get(outPositions, v * 3);
-                if (outNormals != null) {
-                    blend.get3x3(turn).transform(point.set(primitive.normals, v * 3));
-                    if (point.lengthSquared() > 1e-12f) point.normalize();
-                    point.get(outNormals, v * 3);
-                }
-            }
+            pose(primitive, world, outPositions, outNormals);
             positions.add(outPositions);
             normals.add(outNormals);
         }
@@ -427,6 +583,43 @@ final class GlbBaker {
         JsonObject scene = new JsonObject();
         scene.add("nodes", sceneNodes);
         scenes.add(scene);
+    }
+
+    /** Where the vertices of one primitive are with the nodes placed as in {@code world}. */
+    private void pose(Primitive primitive, Matrix4f[] world, float[] outPositions, float[] outNormals) {
+        Vector3f point = new Vector3f();
+        Matrix4f[] joints = null;
+        if (primitive.skin >= 0) {
+            Skin skin = skins.get(primitive.skin);
+            joints = new Matrix4f[skin.joints.length];
+            for (int j = 0; j < joints.length; j++) {
+                joints[j] = new Matrix4f(world[skin.joints[j]]).mul(skin.inverse[j]);
+            }
+        }
+        Matrix4f blend = new Matrix4f();
+        Matrix3f turn = new Matrix3f();
+        float[] sum = new float[16];
+        float[] one = new float[16];
+        for (int v = 0; v < primitive.positions.length / 3; v++) {
+            if (joints == null) {
+                blend.set(world[primitive.node]);
+            } else {
+                Arrays.fill(sum, 0);
+                for (int k = 0; k < 4; k++) {
+                    float weight = primitive.weights[v * 4 + k];
+                    if (weight == 0) continue;
+                    joints[primitive.joints[v * 4 + k]].get(one);
+                    for (int m = 0; m < 16; m++) sum[m] += weight * one[m];
+                }
+                blend.set(sum);
+            }
+            blend.transformPosition(point.set(primitive.positions, v * 3)).get(outPositions, v * 3);
+            if (outNormals != null) {
+                blend.get3x3(turn).transform(point.set(primitive.normals, v * 3));
+                if (point.lengthSquared() > 1e-12f) point.normalize();
+                point.get(outNormals, v * 3);
+            }
+        }
     }
 
     /** World transform of every node with the channels applied at {@code time}. */

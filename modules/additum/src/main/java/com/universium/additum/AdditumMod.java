@@ -72,6 +72,10 @@ public final class AdditumMod {
     static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> DEFINITION =
             COMPONENTS.register("definition", () -> DataComponentType.<String>builder()
                     .persistent(Codec.STRING).networkSynchronized(ByteBufCodecs.STRING_UTF8).build());
+    /** What a bow's trim was recoloured with, as an item id; absent: the definition's default. */
+    static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> TRIM =
+            COMPONENTS.register("trim", () -> DataComponentType.<String>builder()
+                    .persistent(Codec.STRING).networkSynchronized(ByteBufCodecs.STRING_UTF8).build());
     /** Which state of the definitions the stack's properties were taken from. */
     static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> REVISION =
             COMPONENTS.register("revision", () -> DataComponentType.<Integer>builder()
@@ -91,7 +95,7 @@ public final class AdditumMod {
                 .build());
     }
 
-    private static final Map<String, DeferredHolder<Item, GenericItem>> GENERIC = new LinkedHashMap<>();
+    private static final Map<String, DeferredHolder<Item, ? extends Item>> GENERIC = new LinkedHashMap<>();
 
     static {
         for (ArmorType type : List.of(ArmorType.HELMET, ArmorType.CHESTPLATE, ArmorType.LEGGINGS, ArmorType.BOOTS)) {
@@ -99,6 +103,8 @@ public final class AdditumMod {
         }
         generic("companion", properties -> properties.stacksTo(1));
         generic("block", properties -> properties);
+        GENERIC.put("bow", ITEMS.registerItem("bow", GenericBow::new,
+                properties -> properties.durability(384).enchantable(1)));
     }
 
     static final DeferredBlock<PlacedBlock> PLACED_BLOCK = BLOCKS.registerBlock("placed", PlacedBlock::new,

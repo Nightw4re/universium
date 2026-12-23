@@ -26,10 +26,10 @@ import net.minecraft.world.item.Rarity;
 public final class Definitions {
     /** Names the generic registrations already use. */
     private static final List<String> RESERVED =
-            List.of("helmet", "chestplate", "leggings", "boots", "companion", "block", "placed");
+            List.of("helmet", "chestplate", "leggings", "boots", "companion", "block", "bow", "placed");
     private static final int MAX_DEFINITIONS = 128;
 
-    /** One item. {@code kind} is an armor slot, "companion" or "block". */
+    /** One item. {@code kind} is an armor slot, "companion", "block" or "bow". */
     public record Def(String name, String kind, Obtainable source, ArmorSet set) {
         public ArmorSet.Piece piece() {
             return source instanceof ArmorSet.Piece piece ? piece : null;
@@ -43,6 +43,7 @@ public final class Definitions {
             return switch (source) {
                 case Companion companion -> companion.rarity;
                 case BlockDef block -> block.rarity;
+                case WeaponDef weapon -> weapon.rarity;
                 default -> set.rarity;
             };
         }
@@ -57,6 +58,8 @@ public final class Definitions {
     public final Map<String, Def> byName = new LinkedHashMap<>();
     /** Width, height and depth of every placeable model, in model units. */
     final Map<String, float[]> sizes = new LinkedHashMap<>();
+    /** The part of each bow that is coloured while drawing: per draw stage, position and normal of every corner. */
+    final Map<String, float[][]> trims = new LinkedHashMap<>();
     /** Animated companions: animation name to first scene and frame count in their model. */
     final Map<String, Map<String, int[]>> clips = new LinkedHashMap<>();
     /** Half the length of each companion in blocks, for keeping it out of the terrain. */
@@ -128,6 +131,8 @@ public final class Definitions {
         for (byte[] file : files(config, "companions", texts)) companions.add(parse(file, Companion.class));
         List<BlockDef> blocks = new ArrayList<>();
         for (byte[] file : files(config, "blocks", texts)) blocks.add(parse(file, BlockDef.class));
+        List<WeaponDef> weapons = new ArrayList<>();
+        for (byte[] file : files(config, "weapons", texts)) weapons.add(parse(file, WeaponDef.class));
 
         Definitions definitions =
                 new Definitions(sets, companions, String.join("\n", texts).hashCode(), generated);
@@ -146,6 +151,10 @@ public final class Definitions {
         for (BlockDef block : blocks) {
             block.validate();
             definitions.add(block.id, "block", block, null);
+        }
+        for (WeaponDef weapon : weapons) {
+            weapon.validate();
+            definitions.add(weapon.id, "bow", weapon, null);
         }
         PackGenerator.generate(config, definitions, blocks, data);
         return definitions;

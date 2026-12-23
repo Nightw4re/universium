@@ -37,7 +37,8 @@ final class Mirror {
     /** Every file the definitions in {@code config} need, with its location. */
     static Map<String, Path> files(Path config) throws IOException {
         Map<String, Path> files = new LinkedHashMap<>();
-        for (String folder : List.of("sets", "companions", "blocks")) {
+        for (String folder : List.of("sets", "companions", "blocks", "weapons")) {
+            if (!Files.isDirectory(config.resolve(folder))) continue;
             try (Stream<Path> stream = Files.list(config.resolve(folder))) {
                 for (Path file : stream.filter(p -> p.toString().endsWith(".json")).sorted().toList()) {
                     files.put(folder + "/" + file.getFileName(), file);
@@ -55,6 +56,10 @@ final class Mirror {
         }
         if (object.has("icon") && object.get("icon").getAsString().endsWith(".png")) {
             String icon = object.get("icon").getAsString();
+            files.put("icons/" + icon, config.resolve("icons").resolve(icon));
+        }
+        if (object.has("trim_icon")) {
+            String icon = object.get("trim_icon").getAsString();
             files.put("icons/" + icon, config.resolve("icons").resolve(icon));
         }
         if (object.has("pieces")) {
@@ -82,7 +87,7 @@ final class Mirror {
         if (slash < 0) return -1;
         String name = path.substring(slash + 1);
         return switch (path.substring(0, slash)) {
-            case "sets", "companions", "blocks" -> Guard.fileName(name, ".json") ? Guard.MAX_DEFINITION : -1;
+            case "sets", "companions", "blocks", "weapons" -> Guard.fileName(name, ".json") ? Guard.MAX_DEFINITION : -1;
             case "models" -> Guard.fileName(name, ".glb") ? GlbSanitizer.MAX_FILE : -1;
             case "icons" -> Guard.fileName(name, ".png") ? 1 << 20 : -1;
             default -> -1;
@@ -212,7 +217,7 @@ final class Mirror {
                     for (Path path : stream.sorted(Comparator.reverseOrder()).toList()) Files.delete(path);
                 }
             }
-            for (String folder : List.of("sets", "companions", "blocks", "models", "icons")) {
+            for (String folder : List.of("sets", "companions", "blocks", "weapons", "models", "icons")) {
                 Files.createDirectories(view.resolve(folder));
             }
             for (var entry : entries.entrySet()) {

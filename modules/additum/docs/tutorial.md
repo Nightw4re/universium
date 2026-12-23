@@ -162,6 +162,25 @@ One `.glb` can hold extra parts and extra skins; every look is its own definitio
   counts towards the limit of 1,000,000 triangles over all models and animation frames.
 - Textures must be PNG.
 
+## Bows
+
+A weapon works like the game's own: it is drawn and loosed, uses arrows and wears out, takes bow enchantments and is
+never set down. Its files come from the server like any other: `weapons/<name>.json` with a model in `models/`.
+
+```json
+{"id": "void_bow", "model": "void_bow.glb", "icon": "void_bow.png", "trim_icon": "void_bow_trim.png",
+ "durability": 384, "bend": 32, "name": {"en_us": "Void Bow"}}
+```
+
+- **Model:** skinned, limbs along X with joints named `Limb_Left...` and `Limb_Right...`, the string side towards +Y,
+  the grip at the origin, and nodes `StringAnchor_Left` and `StringAnchor_Right` at the tips. The mod bends the
+  limbs and adds the string and the arrow. Textures are PNG.
+- **Recolouring:** the part named `Trim` (`trim`) takes another colour at a smithing table: the bow and the material,
+  no template; enchantments and wear stay. `trims` maps item ids to `#RRGGBB` (default: the materials of armor
+  trims), `trim_default` is amethyst. `trim_icon` is a white picture of only the trim, tinted over `icon`.
+  Any number of colours costs no more memory than one.
+- Without MCglTF only the icon is shown.
+
 ## 6. An armor set
 
 ### Your own shape

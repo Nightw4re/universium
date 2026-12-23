@@ -10,6 +10,10 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.client.event.ComputeFovModifierEvent;
+import net.neoforged.neoforge.client.event.RegisterSpecialModelRendererEvent;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
@@ -21,6 +25,9 @@ public final class AdditumClient {
         // Fires once all mods are constructed and before the first resource reload, when MCglTF is ready.
         modBus.addListener(AddClientReloadListenersEvent.class, event -> registerModels());
         modBus.addListener(SyncClient::register);
+        modBus.addListener(RegisterSpecialModelRendererEvent.class, event -> event.register(
+                Identifier.fromNamespaceAndPath(AdditumMod.ID, "glb"), BowRenderer.Unbaked.MAP_CODEC));
+        NeoForge.EVENT_BUS.addListener(AdditumClient::zoomWhileDrawing);
         modBus.addListener(AbilityKeys::register);
         NeoForge.EVENT_BUS.addListener(AbilityKeys::tick);
         NeoForge.EVENT_BUS.addListener(AbilityKeys::modifier);
@@ -52,6 +59,15 @@ public final class AdditumClient {
         NeoForge.EVENT_BUS.addListener(CompanionRenderer::tick);
         NeoForge.EVENT_BUS.addListener(CompanionRenderer::submit);
         modBus.addListener(EntityRenderersEvent.AddLayers.class, AdditumClient::addLayers);
+    }
+
+    /** The game narrows the view while its own bow is drawn, and only asks for that one. */
+    private static void zoomWhileDrawing(ComputeFovModifierEvent event) {
+        var player = event.getPlayer();
+        if (!player.isUsingItem() || !(player.getUseItem().getItem() instanceof GenericBow)) return;
+        float drawn = Math.min(player.getTicksUsingItem() / 20.0f, 1);
+        event.setNewFovModifier(Mth.lerp(event.getFovScale(), 1.0f,
+                event.getFovModifier() * (1 - drawn * drawn * 0.15f)));
     }
 
     private static Definitions wanted;
@@ -93,6 +109,7 @@ public final class AdditumClient {
             if (companion.model != null) Gltf.register("companion_" + companion.id);
         }
         for (Definitions.Def def : definitions.byName.values()) {
+            if (def.source() instanceof WeaponDef) Gltf.register("weapon_" + def.name());
             if (def.place() != null) Gltf.register("placed_" + def.name());
         }
     }

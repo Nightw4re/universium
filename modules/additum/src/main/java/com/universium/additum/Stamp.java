@@ -56,6 +56,7 @@ final class Stamp {
         stack.set(DataComponents.RARITY, Rarity.valueOf(def.rarity().toUpperCase(Locale.ROOT)));
         stack.set(DataComponents.MAX_STACK_SIZE, def.kind().equals("block") ? 64 : 1);
         if (def.piece() != null) armor(stack, def, registries);
+        if (def.source() instanceof WeaponDef weapon) stack.set(DataComponents.MAX_DAMAGE, weapon.durability);
     }
 
     private static void armor(ItemStack stack, Definitions.Def def, HolderLookup.Provider registries) {

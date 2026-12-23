@@ -10,6 +10,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import net.neoforged.fml.ModList;
 import java.util.stream.Stream;
 
 /** Turns the set definitions into an ordinary resource pack and datapack on every start. */
@@ -98,6 +99,11 @@ final class PackGenerator {
             item(config, assets, data, budget, languages, block.id, "block", block);
             placed(definitions, assets, budget, languages, block.id, block, model(config, block.model, List.of(), null));
         }
+        for (Definitions.Def def : definitions.byName.values()) {
+            if (def.source() instanceof WeaponDef weapon) {
+                weapon(config, definitions, assets, data, budget, languages, weapon);
+            }
+        }
         for (var entry : languages.entrySet()) {
             write(assets, assets.resolve("lang/" + entry.getKey() + ".json"), entry.getValue().toString());
         }
@@ -128,6 +134,178 @@ final class PackGenerator {
         } catch (IOException e) {
             throw new IOException(name + ": " + e.getMessage(), e);
         }
+    }
+
+    private static void weapon(Path config, Definitions definitions, Path assets, Path data, Budget budget,
+            Map<String, JsonObject> languages, WeaponDef weapon) throws IOException {
+        String id = weapon.id;
+        item(config, assets, data, budget, languages, id, "bow", weapon);
+        Path file = config.resolve("models").resolve(weapon.model);
+        Guard.require(Files.size(file) <= GlbSanitizer.MAX_FILE, "model is larger than 16 MB: " + weapon.model);
+        GlbBaker.Bow baked;
+        try {
+            // Baked even where nothing draws it, so that the server refuses a broken model itself.
+            baked = GlbBaker.bow(Files.readAllBytes(file), weapon.bend, weapon.trim);
+        } catch (IOException e) {
+            throw new IOException(weapon.model + ": " + e.getMessage(), e);
+        }
+        model(assets, budget, "weapon_" + id, baked.glb());
+        if (baked.trim() != null) {
+            for (float[] stage : baked.trim()) budget.add(stage.length / 18, 0);
+            definitions.trims.put(id, baked.trim());
+            if (data != null) trimRecipes(data, weapon);
+        }
+        if (weapon.trim_icon != null) {
+            Path icon = config.resolve("icons").resolve(weapon.trim_icon);
+            Guard.require(Files.size(icon) <= 1 << 20, "icon is larger than 1 MB: " + weapon.trim_icon);
+            Guard.Image image = Guard.png(Files.readAllBytes(icon), 512);
+            budget.add(0, image.pixels());
+            write(assets, assets.resolve("textures/item/" + id + "_trim.png"), image.data());
+            JsonObject textures = new JsonObject();
+            textures.addProperty("layer0",
+                    weapon.icon.endsWith(".png") ? MOD + ":item/" + id : weapon.icon);
+            textures.addProperty("layer1", MOD + ":item/" + id + "_trim");
+            JsonObject flat = new JsonObject();
+            flat.addProperty("parent", "minecraft:item/generated");
+            flat.add("textures", textures);
+            write(assets, assets.resolve("models/item/" + id + ".json"), flat.toString());
+        }
+        // Without MCglTF only the icon is shown.
+        write(assets, assets.resolve("items/" + id + ".json"),
+                bowItem(weapon, baked.trim() != null, ModList.get().isLoaded("mcgltf")).toString());
+    }
+
+    /** Recolouring at a smithing table: no template, the bow keeps its enchantments and wear. */
+    private static void trimRecipes(Path data, WeaponDef weapon) throws IOException {
+        int index = 0;
+        for (var trim : weapon.trims.entrySet()) {
+            JsonObject definition = new JsonObject();
+            definition.addProperty(MOD + ":definition", weapon.id);
+            JsonObject base = new JsonObject();
+            base.addProperty("neoforge:ingredient_type", "neoforge:components");
+            base.addProperty("items", MOD + ":bow");
+            base.add("components", definition);
+            JsonObject name = new JsonObject();
+            String item = trim.getKey();
+            name.addProperty("translate", "item." + item.replace(':', '.'));
+            name.addProperty("fallback", item);
+            name.addProperty("color", trim.getValue());
+            name.addProperty("italic", false);
+            JsonArray lore = new JsonArray();
+            lore.add(name);
+            JsonObject components = new JsonObject();
+            components.addProperty(MOD + ":trim", item);
+            components.add("minecraft:lore", lore);
+            JsonObject result = new JsonObject();
+            result.addProperty("id", MOD + ":bow");
+            result.add("components", components);
+            JsonObject recipe = new JsonObject();
+            recipe.addProperty("type", "minecraft:smithing_transform");
+            recipe.add("base", base);
+            recipe.addProperty("addition", item);
+            recipe.add("result", result);
+            write(data, data.resolve("data/" + MOD + "/recipe/" + weapon.id + "_trim_" + index++ + ".json"),
+                    recipe.toString());
+        }
+    }
+
+    /**
+     * How the game shows its own bow, with a draw stage of the model in place of each sprite: the flat icon in
+     * inventories and on the ground, the model in the hand. One such tree for every trim colour.
+     */
+    static JsonObject bowItem(WeaponDef weapon, boolean trimmed, boolean in3d) {
+        List<String> materials = List.copyOf(weapon.trims.keySet());
+        List<Integer> colours = weapon.trims.values().stream()
+                .map(colour -> 0xFF000000 | Integer.parseInt(colour.substring(1), 16)).toList();
+        int usual = materials.indexOf(weapon.trim_default);
+        JsonArray cases = new JsonArray();
+        for (int i = 0; i < materials.size(); i++) {
+            if (i == usual) continue;
+            JsonObject one = new JsonObject();
+            one.addProperty("when", materials.get(i));
+            one.add("model", bowTree(weapon, trimmed, colours.get(i), in3d));
+            cases.add(one);
+        }
+        JsonObject model = bowTree(weapon, trimmed, colours.get(usual), in3d);
+        if (!cases.isEmpty()) {
+            JsonObject select = new JsonObject();
+            select.addProperty("type", "minecraft:select");
+            select.addProperty("property", "minecraft:component");
+            select.addProperty("component", MOD + ":trim");
+            select.add("cases", cases);
+            select.add("fallback", model);
+            model = select;
+        }
+        JsonObject definition = new JsonObject();
+        definition.add("model", model);
+        return definition;
+    }
+
+    private static JsonObject bowTree(WeaponDef weapon, boolean trimmed, int colour, boolean in3d) {
+        JsonObject icon = new JsonObject();
+        icon.addProperty("type", "minecraft:model");
+        icon.addProperty("model", MOD + ":item/" + weapon.id);
+        if (weapon.trim_icon != null) {
+            JsonArray tints = new JsonArray();
+            for (int tint : new int[] {-1, colour}) {
+                JsonObject constant = new JsonObject();
+                constant.addProperty("type", "minecraft:constant");
+                constant.addProperty("value", tint);
+                tints.add(constant);
+            }
+            icon.add("tints", tints);
+        }
+        if (!in3d) return icon;
+
+        JsonArray flat = new JsonArray();
+        for (String context : List.of("gui", "ground", "fixed", "on_shelf")) flat.add(context);
+        JsonObject one = new JsonObject();
+        one.add("when", flat);
+        one.add("model", icon);
+        JsonArray cases = new JsonArray();
+        cases.add(one);
+
+        JsonArray entries = new JsonArray();
+        for (int stage = 1; stage <= GlbBaker.DRAW_STAGES; stage++) {
+            JsonObject entry = new JsonObject();
+            entry.addProperty("threshold", (float) stage / GlbBaker.DRAW_STAGES);
+            entry.add("model", stage(weapon.id, stage, trimmed ? colour : 0));
+            entries.add(entry);
+        }
+        JsonObject drawing = new JsonObject();
+        drawing.addProperty("type", "minecraft:range_dispatch");
+        drawing.addProperty("property", "minecraft:use_duration");
+        // Ticks to the share of the game's full draw of one second.
+        drawing.addProperty("scale", 0.05f);
+        drawing.add("fallback", stage(weapon.id, 0, trimmed ? colour : 0));
+        drawing.add("entries", entries);
+        JsonObject held = new JsonObject();
+        held.addProperty("type", "minecraft:condition");
+        held.addProperty("property", "minecraft:using_item");
+        held.add("on_false", stage(weapon.id, 0, trimmed ? colour : 0));
+        held.add("on_true", drawing);
+
+        JsonObject select = new JsonObject();
+        select.addProperty("type", "minecraft:select");
+        select.addProperty("property", "minecraft:display_context");
+        select.add("cases", cases);
+        select.add("fallback", held);
+        return select;
+    }
+
+    private static JsonObject stage(String id, int scene, int colour) {
+        JsonObject renderer = new JsonObject();
+        renderer.addProperty("type", MOD + ":glb");
+        renderer.addProperty("name", "weapon_" + id);
+        renderer.addProperty("scene", scene);
+        // 0: no trim to draw.
+        renderer.addProperty("color", colour);
+        JsonObject model = new JsonObject();
+        model.addProperty("type", "minecraft:special");
+        // Its hand positions; its picture is not drawn.
+        model.addProperty("base", "minecraft:item/bow");
+        model.add("model", renderer);
+        return model;
     }
 
     private static void model(Path assets, Budget budget, String name, byte[] glb) throws IOException {

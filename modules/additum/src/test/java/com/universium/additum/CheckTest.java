@@ -423,6 +423,72 @@ class CheckTest {
         });
     }
 
+    /** Two limbs of one joint each, a string anchor at both tips, a body triangle and a trim triangle. */
+    private static byte[] bowModel() {
+        String json = """
+                {"asset":{"version":"2.0"},"scenes":[{"nodes":[0,5,6]}],
+                "nodes":[{"name":"Grip","children":[1,3]},{"name":"Limb_Left_01","children":[2]},
+                  {"name":"StringAnchor_Left","translation":[-0.5,0.2,0]},{"name":"Limb_Right_01","children":[4]},
+                  {"name":"StringAnchor_Right","translation":[0.5,0.2,0]},{"name":"Base","mesh":0},{"name":"Trim","mesh":0}],
+                "meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],
+                "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"}],
+                "bufferViews":[{"buffer":0,"byteLength":36}],"buffers":[{"byteLength":36}]}
+                """;
+        var bin = java.nio.ByteBuffer.allocate(36).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        for (float value : new float[] {0, 0, 0, 1, 0, 0, 0, 1, 0}) bin.putFloat(value);
+        return GlbSanitizer.write(Check.parse(json).getAsJsonObject(), bin.array());
+    }
+
+    /** The far end of the first piece of string in a scene: where the arrow is nocked. */
+    private static float[] nock(byte[] glb, int scene) throws IOException {
+        float[] string = Check.positions(glb, scene);
+        // After the body triangle come the rods; a rod is 4 sides of 6 corners, the third of them at its end.
+        float[] end = new float[3];
+        for (int side = 0; side < 4; side++) {
+            for (int axis = 0; axis < 3; axis++) end[axis] += string[9 + (side * 6 + 2) * 3 + axis] / 4;
+        }
+        return end;
+    }
+
+    @Test
+    void aBowBendsDrawsItsStringAndKeepsTheTrimApart() throws Exception {
+        GlbBaker.Bow bow = GlbBaker.bow(bowModel(), 40, "Trim");
+        assertEquals(GlbBaker.DRAW_STAGES + 1, bow.trim().length);
+        assertEquals(18, bow.trim()[0].length);
+        float[] rest = nock(bow.glb(), 0);
+        float[] drawn = nock(bow.glb(), GlbBaker.DRAW_STAGES);
+        assertEquals(0.2f, rest[1], 0.01f);
+        // The tips come towards the archer and the string, as long as before, further still.
+        float tip = (float) (0.5 * Math.sin(Math.toRadians(40)) + 0.2 * Math.cos(Math.toRadians(40)));
+        float across = (float) (0.5 * Math.cos(Math.toRadians(40)) - 0.2 * Math.sin(Math.toRadians(40)));
+        assertEquals(tip + (float) Math.sqrt(0.25 - across * across), drawn[1], 0.01f);
+        assertNull(GlbBaker.bow(bowModel(), 40, "Gem").trim());
+        assertThrows(IOException.class, () -> GlbBaker.bow(dressed(), 40, "Trim"));
+    }
+
+    @Test
+    void aBowIsAWeaponAndNotABlock() throws Exception {
+        Path config = work.resolve("bows");
+        Files.createDirectories(config.resolve("weapons"));
+        Files.createDirectories(config.resolve("models"));
+        Files.write(config.resolve("models/b.glb"), bowModel());
+        Path file = config.resolve("weapons/b.json");
+        Files.writeString(file, "{\"id\":\"b\",\"model\":\"b.glb\"}");
+        var loaded = Definitions.load(config, work.resolve("bow_out"), true);
+        assertEquals("bow", loaded.byName.get("b").kind());
+        assertEquals(11, loaded.trims.get("b").length);
+        Path recipes = work.resolve("bow_out/data/data/additum/recipe");
+        try (var found = Files.list(recipes)) {
+            assertEquals(11, found.filter(p -> p.getFileName().toString().startsWith("b_trim_")).count());
+        }
+        assertTrue(Mirror.files(config).containsKey("weapons/b.json"));
+        assertTrue(Mirror.files(config).containsKey("models/b.glb"));
+        var shown = PackGenerator.bowItem((WeaponDef) loaded.byName.get("b").source(), true, true).toString();
+        assertTrue(shown.contains("minecraft:use_duration") && shown.contains("additum:trim"));
+        Files.writeString(file, "{\"id\":\"b\",\"model\":\"b.glb\",\"place\":{}}");
+        assertThrows(IOException.class, () -> Definitions.load(config, work.resolve("bow_no"), true));
+    }
+
     @Test
     void theWaitBelongsToTheClickingPlayer() {
         var cooldowns = new Cooldowns();
