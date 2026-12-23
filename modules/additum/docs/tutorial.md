@@ -174,12 +174,12 @@ never set down. Its files come from the server like any other: `weapons/<name>.j
 
 - **Model:** skinned, limbs along X with joints named `Limb_Left...` and `Limb_Right...`, the string side towards +Y,
   the grip at the origin, and nodes `StringAnchor_Left` and `StringAnchor_Right` at the tips. The mod bends the
-  limbs and adds the string and the arrow. Textures are PNG.
+  limbs, adds the string and puts the game's arrow on it. Textures are PNG.
 - **Recolouring:** the part named `Trim` (`trim`) takes another colour at a smithing table: the bow and the material,
   no template; enchantments and wear stay. `trims` maps item ids to `#RRGGBB` (default: the materials of armor
   trims), `trim_default` is amethyst. `trim_icon` is a white picture of only the trim, tinted over `icon`.
   Any number of colours costs no more memory than one.
-- `scale` (default 1.1) is how large others see it in the hand, `first_person_scale` (0.75) how large you do.
+- `scale` (default 1.1) is how large others see it in the hand, `first_person_scale` (1.2) how large you do.
 - Without MCglTF only the icon is shown.
 
 ## 6. An armor set

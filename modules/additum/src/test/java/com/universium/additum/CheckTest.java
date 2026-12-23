@@ -458,6 +458,8 @@ class CheckTest {
         float[] rest = nock(bow.glb(), 0);
         float[] drawn = nock(bow.glb(), GlbBaker.DRAW_STAGES);
         assertEquals(0.2f, rest[1], 0.01f);
+        // The arrow sits where the string is held.
+        assertEquals(drawn[1], bow.nock()[GlbBaker.DRAW_STAGES][1], 0.01f);
         // The tips come towards the archer and the string, as long as before, further still.
         float tip = (float) (0.5 * Math.sin(Math.toRadians(40)) + 0.2 * Math.cos(Math.toRadians(40)));
         float across = (float) (0.5 * Math.cos(Math.toRadians(40)) - 0.2 * Math.sin(Math.toRadians(40)));
@@ -499,7 +501,7 @@ class CheckTest {
         Files.writeString(file, "{\"id\":\"b\",\"model\":\"b.glb\"}");
         var loaded = Definitions.load(config, work.resolve("bow_out"), true);
         assertEquals("bow", loaded.byName.get("b").kind());
-        assertEquals(11, loaded.trims.get("b").length);
+        assertEquals(11, loaded.bows.get("b").trim().length);
         Path recipes = work.resolve("bow_out/data/data/additum/recipe");
         try (var found = Files.list(recipes)) {
             assertEquals(11, found.filter(p -> p.getFileName().toString().startsWith("b_trim_")).count());
@@ -509,7 +511,9 @@ class CheckTest {
         var shown = PackGenerator.bowItem((WeaponDef) loaded.byName.get("b").source(), true, true).toString();
         assertTrue(shown.contains("minecraft:use_duration") && shown.contains("additum:trim"));
         // Every texture the renderer names has to come with the mod, or the part is drawn black.
-        assertTrue(Definitions.class.getResource("/assets/additum/textures/misc/white.png") != null);
+        for (String texture : new String[] {"trim_metal", "trim_glint"}) {
+            assertTrue(Definitions.class.getResource("/assets/additum/textures/misc/" + texture + ".png") != null);
+        }
         gameReads((WeaponDef) loaded.byName.get("b").source());
         Files.writeString(file, "{\"id\":\"b\",\"model\":\"b.glb\",\"place\":{}}");
         assertThrows(IOException.class, () -> Definitions.load(config, work.resolve("bow_no"), true));

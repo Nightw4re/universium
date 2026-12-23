@@ -58,8 +58,8 @@ public final class Definitions {
     public final Map<String, Def> byName = new LinkedHashMap<>();
     /** Width, height and depth of every placeable model, in model units. */
     final Map<String, float[]> sizes = new LinkedHashMap<>();
-    /** The part of each bow that is coloured while drawing: per draw stage, position and normal of every corner. */
-    final Map<String, float[][]> trims = new LinkedHashMap<>();
+    /** What the client draws itself of each bow: the coloured part and where the arrow sits. */
+    final Map<String, GlbBaker.Bow> bows = new LinkedHashMap<>();
     /** Animated companions: animation name to first scene and frame count in their model. */
     final Map<String, Map<String, int[]>> clips = new LinkedHashMap<>();
     /** Half the length of each companion in blocks, for keeping it out of the terrain. */

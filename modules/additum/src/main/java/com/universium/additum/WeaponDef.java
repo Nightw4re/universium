@@ -25,7 +25,7 @@ public final class WeaponDef extends Obtainable {
 
     /** How large the model is held, seen by others and by the archer. */
     public float scale = 1.1f;
-    public float first_person_scale = 0.75f;
+    public float first_person_scale = 1.2f;
     /** The part of the model, by node name, that a smithing table recolours. A model without it has no trim. */
     public String trim = "Trim";
     /** What recolours it, as an item id, and the colour that gives. No smithing template is needed. */

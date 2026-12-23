@@ -67,13 +67,13 @@ final class GlbBaker {
 
     /**
      * The draw stages of a bow: scene 0 of {@code glb} at rest, scene {@link #DRAW_STAGES} fully drawn. The limbs
-     * are bent by their joints, and a string of unchanging length and, while drawing, an arrow are added. The model
-     * is not moved: its grip stays at the origin.
+     * are bent by their joints and a string of unchanging length is added. The model is not moved: its grip stays at
+     * the origin. {@code nock[stage]} is where the string is held, for the arrow the client draws there.
      *
      * <p>The trim is not in {@code glb}. {@code trim[stage]} holds its triangles, six numbers for every corner
      * (position and normal), so that it can be drawn in any colour at no further cost; null if there is no trim.
      */
-    record Bow(byte[] glb, float[][] trim) {}
+    record Bow(byte[] glb, float[][] trim, float[][] nock) {}
 
     static Bow bow(byte[] glb, float bend, String trim) throws IOException {
         GlbSanitizer model = GlbSanitizer.open(glb);
@@ -113,10 +113,7 @@ final class GlbBaker {
         Guard.require(!primitives.isEmpty(), "a bow is more than its trim");
 
         int string = materials.size();
-        for (float[] colour : new float[][] {{0.75f, 0.72f, 0.8f}, {0.25f, 0.14f, 0.06f}, {0.3f, 0.3f, 0.32f},
-                {0.85f, 0.85f, 0.85f}}) {
-            materials.add(plain(colour));
-        }
+        materials.add(plain(new float[] {0.75f, 0.72f, 0.8f}));
         Matrix4f[] rest = world(List.of(), 0);
         float half = origin(rest[anchors[0]]).distance(origin(rest[anchors[1]])) / 2;
         Guard.require(half > 0.01f, "the string anchors of a bow lie apart");
@@ -125,6 +122,7 @@ final class GlbBaker {
         JsonArray outNodes = new JsonArray();
         JsonArray scenes = new JsonArray();
         float[][] trimmed = coloured.isEmpty() ? null : new float[DRAW_STAGES + 1][];
+        float[][] nocks = new float[DRAW_STAGES + 1][];
         for (int stage = 0; stage <= DRAW_STAGES; stage++) {
             float drawn = (float) stage / DRAW_STAGES;
             List<Channel> channels = new ArrayList<>();
@@ -143,14 +141,7 @@ final class GlbBaker {
             JsonArray parts = meshes.get(stage).getAsJsonObject().getAsJsonArray("primitives");
             rod(parts, a, nock, 0.004f, string);
             rod(parts, nock, b, 0.004f, string);
-            if (stage > 0) {
-                Vector3f head = new Vector3f(nock.x, nock.y - 0.76f, nock.z);
-                rod(parts, nock, head, 0.007f, string + 1);
-                rod(parts, new Vector3f(head).add(0, 0.05f, 0), new Vector3f(head).add(0, -0.01f, 0), 0.018f,
-                        string + 2);
-                rod(parts, new Vector3f(nock).add(0, -0.02f, 0), new Vector3f(nock).add(0, -0.12f, 0), 0.02f,
-                        string + 3);
-            }
+            nocks[stage] = new float[] {nock.x, nock.y, nock.z};
         }
 
         JsonObject root = new JsonObject();
@@ -162,7 +153,7 @@ final class GlbBaker {
         GlbSanitizer.put(root, "textures", textures);
         GlbSanitizer.put(root, "images", images);
         GlbSanitizer.put(root, "samplers", samplers);
-        return new Bow(model.finish(root), trimmed);
+        return new Bow(model.finish(root), trimmed, nocks);
     }
 
     private String name(int node) {

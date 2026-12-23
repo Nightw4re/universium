@@ -150,9 +150,9 @@ final class PackGenerator {
             throw new IOException(weapon.model + ": " + e.getMessage(), e);
         }
         model(assets, budget, "weapon_" + id, baked.glb());
+        definitions.bows.put(id, baked);
         if (baked.trim() != null) {
             for (float[] stage : baked.trim()) budget.add(stage.length / 18, 0);
-            definitions.trims.put(id, baked.trim());
             if (data != null) trimRecipes(data, weapon);
         }
         if (weapon.trim_icon != null) {
