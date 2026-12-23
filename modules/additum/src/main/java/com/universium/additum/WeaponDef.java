@@ -24,8 +24,10 @@ public final class WeaponDef extends Obtainable {
     public float bend = 32;
 
     /** How large the model is held, seen by others and by the archer. */
-    public float scale = 1.1f;
+    public float scale = 1.5f;
     public float first_person_scale = 1.2f;
+    /** Added all around the model, in its own units, to give a slender one more body; 0: as modelled. */
+    public float thickness;
     /** The part of the model, by node name, that a smithing table recolours. A model without it has no trim. */
     public String trim = "Trim";
     /** What recolours it, as an item id, and the colour that gives. No smithing template is needed. */
@@ -62,6 +64,7 @@ public final class WeaponDef extends Obtainable {
         Guard.require(Guard.fileName(model, ".glb"), id + ": \"model\" is a .glb file name (letters, digits, - and _)");
         Guard.require(durability >= 1 && durability <= 100_000, id + ": \"durability\" is 1 to 100000");
         Guard.range(bend, 0, 60, id + ": bend");
+        Guard.range(thickness, 0, 0.05f, id + ": thickness");
         Guard.range(scale, 0.05f, 4, id + ": scale");
         Guard.range(first_person_scale, 0.05f, 4, id + ": first_person_scale");
         Guard.require(place == null, id + ": a weapon cannot be set down; it goes on an armor stand like any other");

@@ -452,7 +452,7 @@ class CheckTest {
 
     @Test
     void aBowBendsDrawsItsStringAndKeepsTheTrimApart() throws Exception {
-        GlbBaker.Bow bow = GlbBaker.bow(bowModel(), 40, "Trim");
+        GlbBaker.Bow bow = GlbBaker.bow(bowModel(), 40, "Trim", 0);
         assertEquals(GlbBaker.DRAW_STAGES + 1, bow.trim().length);
         assertEquals(18, bow.trim()[0].length);
         float[] rest = nock(bow.glb(), 0);
@@ -464,8 +464,10 @@ class CheckTest {
         float tip = (float) (0.5 * Math.sin(Math.toRadians(40)) + 0.2 * Math.cos(Math.toRadians(40)));
         float across = (float) (0.5 * Math.cos(Math.toRadians(40)) - 0.2 * Math.sin(Math.toRadians(40)));
         assertEquals(tip + (float) Math.sqrt(0.25 - across * across), drawn[1], 0.01f);
-        assertNull(GlbBaker.bow(bowModel(), 40, "Gem").trim());
-        assertThrows(IOException.class, () -> GlbBaker.bow(dressed(), 40, "Trim"));
+        // Body: the trim triangle grows away from its face, which looks towards +Z.
+        assertEquals(0.02f, GlbBaker.bow(bowModel(), 40, "Trim", 0.02f).trim()[0][2], 1e-4f);
+        assertNull(GlbBaker.bow(bowModel(), 40, "Gem", 0).trim());
+        assertThrows(IOException.class, () -> GlbBaker.bow(dressed(), 40, "Trim", 0));
     }
 
     /** The item definitions are read by the client only, so nothing else would notice a mistake in them. */

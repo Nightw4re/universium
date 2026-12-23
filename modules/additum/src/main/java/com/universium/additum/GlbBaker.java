@@ -75,16 +75,16 @@ final class GlbBaker {
      */
     record Bow(byte[] glb, float[][] trim, float[][] nock) {}
 
-    static Bow bow(byte[] glb, float bend, String trim) throws IOException {
+    static Bow bow(byte[] glb, float bend, String trim, float thickness) throws IOException {
         GlbSanitizer model = GlbSanitizer.open(glb);
         try {
-            return new GlbBaker(model).draw(bend, trim);
+            return new GlbBaker(model).draw(bend, trim, thickness);
         } catch (RuntimeException e) {
             throw new IOException("damaged model", e);
         }
     }
 
-    private Bow draw(float bend, String trim) throws IOException {
+    private Bow draw(float bend, String trim, float thickness) throws IOException {
         JsonObject source = model.source;
         Guard.require(GlbSanitizer.array(source, "extensionsRequired").isEmpty(), "model requires glTF extensions");
         JsonArray images = model.images();
@@ -95,6 +95,7 @@ final class GlbBaker {
         model.nodes(GlbSanitizer.array(source, "meshes").size(), nodes, new JsonArray());
         skins();
         primitives(materials.size());
+        if (thickness > 0) inflate(thickness);
 
         List<Integer> left = new ArrayList<>();
         List<Integer> right = new ArrayList<>();
@@ -154,6 +155,34 @@ final class GlbBaker {
         GlbSanitizer.put(root, "images", images);
         GlbSanitizer.put(root, "samplers", samplers);
         return new Bow(model.finish(root), trimmed, nocks);
+    }
+
+    /**
+     * Moves every vertex outwards. Corners that lie on each other go the same way, the average of their normals, so
+     * faces with normals of their own stay joined.
+     */
+    private void inflate(float distance) {
+        Map<List<Float>, Vector3f> outwards = new LinkedHashMap<>();
+        for (Primitive part : primitives) {
+            for (int i = 0; i + 3 <= part.positions.length; i += 3) {
+                outwards.computeIfAbsent(at(part.positions, i), key -> new Vector3f())
+                        .add(part.normals[i], part.normals[i + 1], part.normals[i + 2]);
+            }
+        }
+        for (Primitive part : primitives) {
+            for (int i = 0; i + 3 <= part.positions.length; i += 3) {
+                Vector3f way = new Vector3f(outwards.get(at(part.positions, i)));
+                if (way.lengthSquared() < 1e-12f) continue;
+                way.normalize().mul(distance);
+                part.positions[i] += way.x;
+                part.positions[i + 1] += way.y;
+                part.positions[i + 2] += way.z;
+            }
+        }
+    }
+
+    private static List<Float> at(float[] values, int from) {
+        return List.of(values[from], values[from + 1], values[from + 2]);
     }
 
     private String name(int node) {

@@ -179,7 +179,8 @@ never set down. Its files come from the server like any other: `weapons/<name>.j
   no template; enchantments and wear stay. `trims` maps item ids to `#RRGGBB` (default: the materials of armor
   trims), `trim_default` is amethyst. `trim_icon` is a white picture of only the trim, tinted over `icon`.
   Any number of colours costs no more memory than one.
-- `scale` (default 1.1) is how large others see it in the hand, `first_person_scale` (1.2) how large you do.
+- `thickness` (0 to 0.05, in model units) gives a slender model more body.
+- `scale` (default 1.5) is how large others see it in the hand, `first_person_scale` (1.2) how large you do.
 - While drawn, the bow in the hotbar shows the model instead of `icon`.
 - Without MCglTF only the icon is shown.
 
