@@ -144,6 +144,9 @@ Use `"entity": "minecraft:warden"` instead of `"block"` for a creature, and add 
 (see the `baby_fox.json` the mod writes on a fresh installation). Several orbs with one height, no bob and
 different radii never collide.
 
+Leave out `model`, `entity` and `block` for something that is only its `glow` and `particles` (with `light`
+if wanted), such as a wisp circling the player. It cannot be set down.
+
 With `"first_person": false` the owner does not see it in first person; in third person and for others it stays.
 
 An orbiting thing can turn around all three axes: `"orbit": {"spin": 90, "spin_x": 55, "spin_z": 30}` (degrees per second).

@@ -367,7 +367,7 @@ final class CompanionRenderer {
                 if (mesh != null) {
                     Gltf.submit(mesh, scene, pose, event.getSubmitNodeCollector(), light,
                             net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
-                } else {
+                } else if (companion.entity != null || companion.block != null) {
                     Looks.submit(event.getSubmitNodeCollector(), event.getLevelRenderState().cameraRenderState, companion,
                             follower == null ? null : follower.dummy, pose, light, partial,
                             follows);

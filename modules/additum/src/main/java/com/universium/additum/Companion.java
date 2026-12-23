@@ -291,8 +291,11 @@ public final class Companion extends Obtainable {
 
     void validate() throws IOException {
         Guard.require(Guard.id(id), "companion \"id\" must use a-z, 0-9 and _");
-        Guard.require(Stream.of(model, entity, block).filter(Objects::nonNull).count() == 1,
-                id + ": exactly one of \"model\", \"entity\" and \"block\"");
+        long bodies = Stream.of(model, entity, block).filter(Objects::nonNull).count();
+        Guard.require(bodies <= 1, id + ": only one of \"model\", \"entity\" and \"block\"");
+        Guard.require(bodies == 1 || glow != null || particles != null && !particles.isEmpty(),
+                id + ": without \"model\", \"entity\" or \"block\" it needs \"glow\" or \"particles\" to be seen");
+        Guard.require(bodies == 1 || place == null, id + ": there is nothing to set down, so no \"place\"");
         Guard.require(model == null || Guard.fileName(model, ".glb"),
                 id + ": \"model\" is a .glb file name (letters, digits, - and _)");
         Guard.require(wear != null && wear.size() <= 32

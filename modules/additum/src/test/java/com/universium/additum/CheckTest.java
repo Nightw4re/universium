@@ -574,4 +574,16 @@ class CheckTest {
         assertThrows(IOException.class, () -> GlbMirror.check(java.util.List.of("+z", "-z"), "a"));
         assertThrows(IOException.class, () -> GlbMirror.check(java.util.List.of("front"), "a"));
     }
+
+    @Test
+    void somethingMayBeOnlyItsGlow() throws Exception {
+        var wisp = new Companion();
+        wisp.id = "wisp";
+        wisp.type = "orbit";
+        assertThrows(IOException.class, wisp::validate);
+        wisp.glow = new Companion.Glow();
+        wisp.validate();
+        wisp.place = new Place();
+        assertThrows(IOException.class, wisp::validate);
+    }
 }

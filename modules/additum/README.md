@@ -179,6 +179,9 @@ One `.glb` can hold extra parts and extra skins; every look is its own definitio
 
 ### Looks from the game
 
+Leave out `model`, `entity` and `block` for something that is only its `glow` and `particles` (with `light`
+if wanted), such as a wisp circling the player. It cannot be set down.
+
 Instead of `"model"`, a companion (following or orbiting) may name something the game or another installed mod has:
 
 ```json
