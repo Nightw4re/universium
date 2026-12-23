@@ -12,6 +12,15 @@ final class GenericBow extends BowItem {
         super(properties);
     }
 
+    /**
+     * Never merged in the crafting grid: the game would make a fresh stack of the generic item, without its
+     * definition, name or enchantments, and would merge two different things of this mod just as well.
+     */
+    @Override
+    public boolean isCombineRepairable(ItemStack stack) {
+        return false;
+    }
+
     @Override
     public void inventoryTick(ItemStack stack, ServerLevel level, Entity entity, EquipmentSlot slot) {
         Stamp.apply(Definitions.local(), stack, level.registryAccess());

@@ -12,6 +12,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ComputeFovModifierEvent;
 import net.neoforged.neoforge.client.event.RegisterSpecialModelRendererEvent;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.neoforged.fml.common.Mod;
@@ -28,6 +29,7 @@ public final class AdditumClient {
         modBus.addListener(RegisterSpecialModelRendererEvent.class, event -> event.register(
                 Identifier.fromNamespaceAndPath(AdditumMod.ID, "glb"), BowRenderer.Unbaked.MAP_CODEC));
         NeoForge.EVENT_BUS.addListener(AdditumClient::zoomWhileDrawing);
+        NeoForge.EVENT_BUS.addListener(AdditumClient::oneHandWhileDrawing);
         modBus.addListener(AbilityKeys::register);
         NeoForge.EVENT_BUS.addListener(AbilityKeys::tick);
         NeoForge.EVENT_BUS.addListener(AbilityKeys::modifier);
@@ -68,6 +70,15 @@ public final class AdditumClient {
         float drawn = Math.min(player.getTicksUsingItem() / 20.0f, 1);
         event.setNewFovModifier(Mth.lerp(event.getFovScale(), 1.0f,
                 event.getFovModifier() * (1 - drawn * drawn * 0.15f)));
+    }
+
+    /** As with its own bow, the game shows no other hand while one is drawn; it only knows its own. */
+    private static void oneHandWhileDrawing(RenderHandEvent event) {
+        var player = Minecraft.getInstance().player;
+        if (player != null && player.isUsingItem() && player.getUseItem().getItem() instanceof GenericBow
+                && event.getHand() != player.getUsedItemHand()) {
+            event.setCanceled(true);
+        }
     }
 
     private static Definitions wanted;

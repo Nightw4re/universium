@@ -466,6 +466,29 @@ class CheckTest {
         assertThrows(IOException.class, () -> GlbBaker.bow(dressed(), 40, "Trim"));
     }
 
+    /** The item definitions are read by the client only, so nothing else would notice a mistake in them. */
+    @SuppressWarnings("unchecked")
+    private static void gameReads(WeaponDef weapon) throws ReflectiveOperationException {
+        net.minecraft.client.renderer.item.ItemModels.bootstrap();
+        net.minecraft.client.renderer.special.SpecialModelRenderers.bootstrap();
+        net.minecraft.client.renderer.item.properties.select.SelectItemModelProperties.bootstrap();
+        net.minecraft.client.renderer.item.properties.numeric.RangeSelectItemModelProperties.bootstrap();
+        net.minecraft.client.renderer.item.properties.conditional.ConditionalItemModelProperties.bootstrap();
+        net.minecraft.client.color.item.ItemTintSources.bootstrap();
+        // NeoForge adds the mod's own renderer when the client starts, which a test does not do.
+        var renderers = net.minecraft.client.renderer.special.SpecialModelRenderers.class.getDeclaredField("ID_MAPPER");
+        renderers.setAccessible(true);
+        ((net.minecraft.util.ExtraCodecs.LateBoundIdMapper<net.minecraft.resources.Identifier,
+                com.mojang.serialization.MapCodec<? extends net.minecraft.client.renderer.special.SpecialModelRenderer.Unbaked<?>>>)
+                renderers.get(null)).put(net.minecraft.resources.Identifier.fromNamespaceAndPath("additum", "glb"),
+                BowRenderer.Unbaked.MAP_CODEC);
+        for (boolean in3d : new boolean[] {true, false}) {
+            var read = net.minecraft.client.renderer.item.ClientItem.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE,
+                    PackGenerator.bowItem(weapon, true, in3d));
+            assertTrue(read.result().isPresent(), () -> read.error().orElseThrow().message());
+        }
+    }
+
     @Test
     void aBowIsAWeaponAndNotABlock() throws Exception {
         Path config = work.resolve("bows");
@@ -485,6 +508,7 @@ class CheckTest {
         assertTrue(Mirror.files(config).containsKey("models/b.glb"));
         var shown = PackGenerator.bowItem((WeaponDef) loaded.byName.get("b").source(), true, true).toString();
         assertTrue(shown.contains("minecraft:use_duration") && shown.contains("additum:trim"));
+        gameReads((WeaponDef) loaded.byName.get("b").source());
         Files.writeString(file, "{\"id\":\"b\",\"model\":\"b.glb\",\"place\":{}}");
         assertThrows(IOException.class, () -> Definitions.load(config, work.resolve("bow_no"), true));
     }

@@ -144,7 +144,7 @@ final class GlbBaker {
             rod(parts, a, nock, 0.004f, string);
             rod(parts, nock, b, 0.004f, string);
             if (stage > 0) {
-                Vector3f head = new Vector3f(nock.x, nock.y - 0.62f, nock.z);
+                Vector3f head = new Vector3f(nock.x, nock.y - 0.76f, nock.z);
                 rod(parts, nock, head, 0.007f, string + 1);
                 rod(parts, new Vector3f(head).add(0, 0.05f, 0), new Vector3f(head).add(0, -0.01f, 0), 0.018f,
                         string + 2);
