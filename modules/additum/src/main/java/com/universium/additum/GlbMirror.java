@@ -16,6 +16,7 @@ import org.joml.Vector3f;
 /**
  * Lets an author model one half, or one good side. A mirrored side such as {@code "+z"} is kept, what reaches past
  * the plane through the origin of the model is flattened onto it, and everything is shown a second time, reflected.
+ * A bow has its plane in z through the string instead.
  * Like {@link GlbVariant} it rewrites the parsed source, before the sanitizer or the baker read and check it.
  */
 final class GlbMirror {
@@ -46,15 +47,24 @@ final class GlbMirror {
     private long vertices;
     private long corners;
 
-    private GlbMirror(GlbSanitizer model) {
+    /** The node whose z is the middle of the model, or null for the origin. */
+    private final String centre;
+    private final Vector3f middle = new Vector3f();
+
+    private GlbMirror(GlbSanitizer model, String centre) {
         this.model = model;
+        this.centre = centre;
         this.start = model.binaryLength();
     }
 
     static void apply(GlbSanitizer model, List<String> sides) throws IOException {
+        apply(model, sides, null);
+    }
+
+    static void apply(GlbSanitizer model, List<String> sides, String centre) throws IOException {
         if (sides.isEmpty()) return;
         check(sides, "model");
-        new GlbMirror(model).run(sides);
+        new GlbMirror(model, centre).run(sides);
     }
 
     private void run(List<String> sides) throws IOException {
@@ -70,6 +80,16 @@ final class GlbMirror {
         }
         for (int i = 0; i < nodes.size(); i++) {
             if (!child[i]) place(nodes, i, new Matrix4f(), world, 0);
+        }
+
+        for (int i = 0; i < nodes.size(); i++) {
+            JsonObject node = nodes.get(i).getAsJsonObject();
+            if (centre != null && world[i] != null && node.has("name")
+                    && node.get("name").getAsString().equals(centre)) {
+                float z = world[i].m32();
+                Guard.require(Float.isFinite(z), "the middle of the model is nowhere");
+                middle.z = z;
+            }
         }
 
         // A mesh used by several nodes is reflected differently by each, so every node gets its own.
@@ -190,7 +210,7 @@ final class GlbMirror {
         boolean[] beyond = new boolean[count];
         for (int v = 0; v < count; v++) {
             Vector3f point = out.transformPosition(read(positions, v));
-            beyond[v] = point.get(axis) * side < 0;
+            beyond[v] = (point.get(axis) - middle.get(axis)) * side < 0;
             placed[v] = point;
         }
         // A face that only made up the other side is left out.
@@ -226,9 +246,9 @@ final class GlbMirror {
         ByteBuffer moved = ByteBuffer.wrap(part.data[0]).order(ByteOrder.LITTLE_ENDIAN);
         for (int v = 0; v < count; v++) {
             Vector3f point = placed[v];
-            if (beyond[v]) point.setComponent(axis, 0);
+            if (beyond[v]) point.setComponent(axis, middle.get(axis));
             write(moved, v, back.transformPosition(point, new Vector3f()));
-            point.setComponent(axis, -point.get(axis));
+            point.setComponent(axis, 2 * middle.get(axis) - point.get(axis));
             write(moved, count + v, back.transformPosition(point, new Vector3f()));
         }
         if (part.data[1] != null) {

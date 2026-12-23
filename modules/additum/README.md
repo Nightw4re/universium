@@ -341,7 +341,8 @@ names, flattens what reaches past the model's origin and shows that side on the 
 
 - Use it for a model with one good side, or model only one half to make the file smaller. It saves geometry,
   not textures, and the client still draws the whole model.
-- Model the half so that the plane of symmetry goes through the origin.
+- Model the half so that the plane of symmetry goes through the origin. For a bow, `z` goes through the
+  string anchors instead.
 - Both halves look the same: leave it off for a model with details on one side only, such as a bag or a text.
 - A reflected half follows the same joints as the original. On an animated or worn model mirror `z` (front and
   back), not `x`, where left and right limbs move differently.

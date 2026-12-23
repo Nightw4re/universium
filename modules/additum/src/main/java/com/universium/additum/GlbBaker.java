@@ -85,7 +85,7 @@ final class GlbBaker {
             throws IOException {
         GlbSanitizer model = GlbSanitizer.open(glb);
         try {
-            GlbMirror.apply(model, mirror);
+            GlbMirror.apply(model, mirror, "StringAnchor_Left");
             return new GlbBaker(model).draw(bend, trim, thickness);
         } catch (RuntimeException e) {
             throw new IOException("damaged model", e);

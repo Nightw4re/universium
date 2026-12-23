@@ -428,8 +428,8 @@ class CheckTest {
         String json = """
                 {"asset":{"version":"2.0"},"scenes":[{"nodes":[0,5,6]}],
                 "nodes":[{"name":"Grip","children":[1,3]},{"name":"Limb_Left_01","children":[2]},
-                  {"name":"StringAnchor_Left","translation":[-0.5,0.2,0]},{"name":"Limb_Right_01","children":[4]},
-                  {"name":"StringAnchor_Right","translation":[0.5,0.2,0]},{"name":"Base","mesh":0},{"name":"Trim","mesh":0}],
+                  {"name":"StringAnchor_Left","translation":[-0.5,0.2,-0.1]},{"name":"Limb_Right_01","children":[4]},
+                  {"name":"StringAnchor_Right","translation":[0.5,0.2,-0.1]},{"name":"Base","mesh":0},{"name":"Trim","mesh":0}],
                 "meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],
                 "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"}],
                 "bufferViews":[{"buffer":0,"byteLength":36}],"buffers":[{"byteLength":36}]}
@@ -469,6 +469,15 @@ class CheckTest {
         assertEquals(36, both.length);
         assertEquals(1, both[5], 1e-4f);
         assertEquals(-1, both[23], 1e-4f);
+        // The string is the middle: whatever is mirrored lies as far on one side of it as on the other.
+        float string = GlbBaker.bow(bowModel(), 40, "Trim", 0, java.util.List.of()).nock()[0][2];
+        float low = Float.MAX_VALUE;
+        float high = -Float.MAX_VALUE;
+        for (int i = 2; i < both.length; i += 6) {
+            low = Math.min(low, both[i]);
+            high = Math.max(high, both[i]);
+        }
+        assertEquals(string, (low + high) / 2, 1e-4f);
         // Body: the trim triangle grows away from its face, which looks towards +Z.
         assertEquals(0.02f, GlbBaker.bow(bowModel(), 40, "Trim", 0.02f, java.util.List.of()).trim()[0][2], 1e-4f);
         assertNull(GlbBaker.bow(bowModel(), 40, "Gem", 0, java.util.List.of()).trim());
