@@ -144,6 +144,8 @@ Use `"entity": "minecraft:warden"` instead of `"block"` for a creature, and add 
 (see the `baby_fox.json` the mod writes on a fresh installation). Several orbs with one height, no bob and
 different radii never collide.
 
+With `"first_person": false` the owner does not see it in first person; in third person and for others it stays.
+
 An orbiting thing can turn around all three axes: `"orbit": {"spin": 90, "spin_x": 55, "spin_z": 30}` (degrees per second).
 
 ## Several looks from one model
@@ -180,7 +182,7 @@ never set down. Its files come from the server like any other: `weapons/<name>.j
   trims), `trim_default` is amethyst. `trim_icon` is a white picture of only the trim, tinted over `icon`.
   Any number of colours costs no more memory than one.
 - `thickness` (0 to 0.05, in model units) gives a slender model more body.
-- `scale` (default 1.5) is how large others see it in the hand, `first_person_scale` (1.2) how large you do.
+- `scale` (default 1.8) is how large others see it in the hand, `first_person_scale` (1.2) how large you do.
 - While drawn, the bow in the hotbar shows the model instead of `icon`.
 - Without MCglTF only the icon is shown.
 

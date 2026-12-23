@@ -111,7 +111,7 @@ final class CompanionRenderer {
                     }
                 }
                 speak(follower, follows ? step : 0);
-                Particles.emit(companion.particles,
+                if (!inTheEyes(player, companion)) Particles.emit(companion.particles,
                         follows ? follower.position.add(0, companion.follow.hover, 0) : follower.position,
                         (follows ? follower.yaw
                                 : level.getGameTime() % 1_000_000L / 20.0 * companion.orbit.spin) + companion.yaw,
@@ -328,7 +328,7 @@ final class CompanionRenderer {
             String mesh = companion.model == null ? null : "companion_" + companion.id;
             if (mesh != null && !Gltf.ready(mesh)) continue;
             for (AbstractClientPlayer player : world.players()) {
-                if (!visible(player, companion)) continue;
+                if (!visible(player, companion) || inTheEyes(player, companion)) continue;
                 Follower follower = FOLLOWERS.get(key(player.getUUID(), companion));
                 Vec3 position;
                 float yaw;
@@ -382,6 +382,13 @@ final class CompanionRenderer {
                 }
             }
         }
+    }
+
+    /** Whether it is hidden from the one looking through the eyes of its owner. */
+    private static boolean inTheEyes(AbstractClientPlayer player, Companion companion) {
+        Minecraft minecraft = Minecraft.getInstance();
+        return !companion.first_person && player == minecraft.player
+                && minecraft.options.getCameraType().isFirstPerson();
     }
 
     private static boolean visible(AbstractClientPlayer player, Companion companion) {

@@ -24,7 +24,7 @@ public final class WeaponDef extends Obtainable {
     public float bend = 32;
 
     /** How large the model is held, seen by others and by the archer. */
-    public float scale = 1.5f;
+    public float scale = 1.8f;
     public float first_person_scale = 1.2f;
     /** Added all around the model, in its own units, to give a slender one more body; 0: as modelled. */
     public float thickness;

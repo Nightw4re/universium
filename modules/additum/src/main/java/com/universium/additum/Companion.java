@@ -36,6 +36,8 @@ public final class Companion extends Obtainable {
     public Glow glow;
     /** For an entity look: show it as the young one, where the entity has one. */
     public boolean baby;
+    /** false: its owner does not see it, nor its particles, while looking through their own eyes. */
+    public boolean first_person = true;
     /** Light it gives off like a torch, 0 to 15; 0: none. */
     public int light;
     /** For an entity look: the entity's own animations, played now and then while the pet stands. */

@@ -131,6 +131,7 @@ Decorative models that accompany a player. No entity is created, so they cannot 
 
 - `id` (also the definition name), `model`, `name`, `icon`, `rarity`, `recipes`, `loot`, `drops`
 - `type`: `orbit` or `follow`; `scale`; `yaw` (facing correction in degrees)
+- `first_person`: `false` hides it, its glow and its particles from its owner in first person; others still see it
 - `show`: `inventory` (carried; players nearby see it too), `hand`, or `always`
 - `orbit`: `shape`, `radius`, `height`, `period` (seconds), `spin`, `spin_x`, `spin_z` (degrees/s around the upright axis and the two level ones); shapes are `figure8`
   (around the body, height varies by `wave`), `figure8_flat` (crosses above the head; `depth`, `bob`) and `circle`
@@ -292,7 +293,7 @@ never set down. Its files come from the server like any other: `weapons/<name>.j
   trims), `trim_default` is amethyst. `trim_icon` is a white picture of only the trim, tinted over `icon`.
   Any number of colours costs no more memory than one.
 - `thickness` (0 to 0.05, in model units) gives a slender model more body.
-- `scale` (default 1.5) is how large others see it in the hand, `first_person_scale` (1.2) how large you do.
+- `scale` (default 1.8) is how large others see it in the hand, `first_person_scale` (1.2) how large you do.
 - While drawn, the bow in the hotbar shows the model instead of `icon`.
 - Without MCglTF only the icon is shown.
 
