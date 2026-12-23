@@ -145,7 +145,7 @@ final class PackGenerator {
         GlbBaker.Bow baked;
         try {
             // Baked even where nothing draws it, so that the server refuses a broken model itself.
-            baked = GlbBaker.bow(Files.readAllBytes(file), weapon.bend, weapon.trim, weapon.thickness);
+            baked = GlbBaker.bow(Files.readAllBytes(file), weapon.bend, weapon.trim, weapon.thickness, weapon.mirror);
         } catch (IOException e) {
             throw new IOException(weapon.model + ": " + e.getMessage(), e);
         }
