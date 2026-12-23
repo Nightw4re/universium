@@ -121,7 +121,9 @@ public final class AdditumClient {
         }
         for (Definitions.Def def : definitions.byName.values()) {
             if (def.source() instanceof WeaponDef) Gltf.register("weapon_" + def.name());
-            if (def.place() != null) Gltf.register("placed_" + def.name());
+            // A look of the game set down has no model of its own; the game draws it.
+            boolean look = def.source() instanceof Companion c && c.model == null;
+            if (def.place() != null && !look) Gltf.register("placed_" + def.name());
         }
     }
 
