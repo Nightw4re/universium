@@ -411,6 +411,19 @@ class CheckTest {
     }
 
     @Test
+    void sharedPartsCannotStallTheClient() {
+        var nodes = new StringBuilder("{\"name\":\"Opt_0\",\"children\":[1,1]}");
+        for (int i = 1; i < 30; i++) nodes.append(",{\"children\":[").append(i + 1).append(',').append(i + 1).append("]}");
+        String json = "{\"asset\":{\"version\":\"2.0\"},\"scenes\":[{\"nodes\":[0]}],\"nodes\":[" + nodes + ",{}]}";
+        byte[] glb = GlbSanitizer.write(Check.parse(json).getAsJsonObject(), new byte[4]);
+        var none = java.util.List.<String>of();
+        org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(5), () -> {
+            assertThrows(IOException.class, () -> GlbSanitizer.clean(glb));
+            assertThrows(IOException.class, () -> GlbBaker.bake(glb, none));
+        });
+    }
+
+    @Test
     void theWaitBelongsToTheClickingPlayer() {
         var cooldowns = new Cooldowns();
         var first = java.util.UUID.randomUUID();

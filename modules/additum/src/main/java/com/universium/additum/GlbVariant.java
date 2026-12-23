@@ -23,13 +23,14 @@ final class GlbVariant {
         JsonArray nodes = GlbSanitizer.limited(source, "nodes", 256);
         Set<String> missing = new HashSet<>(wear);
         boolean optional = false;
-        for (JsonElement element : nodes) {
-            JsonObject node = element.getAsJsonObject();
+        boolean[] hidden = new boolean[nodes.size()];
+        for (int i = 0; i < nodes.size(); i++) {
+            JsonObject node = nodes.get(i).getAsJsonObject();
             if (!optional(node)) continue;
             optional = true;
             String name = node.has("name") ? node.get("name").getAsString() : "";
             if (wear.contains(name)) missing.remove(name);
-            else hide(nodes, node, 0);
+            else hide(nodes, i, hidden, 0);
         }
         Guard.require(missing.isEmpty(), "the model has no optional part named " + missing);
 
@@ -70,12 +71,18 @@ final class GlbVariant {
         return visible != null && visible.isJsonPrimitive() && !visible.getAsBoolean();
     }
 
-    /** A part takes everything below it along. The depth also ends a tree that runs in a circle. */
-    private static void hide(JsonArray nodes, JsonObject node, int depth) throws IOException {
+    /**
+     * A part takes everything below it along. The tree has not been checked yet, so every node is visited once:
+     * nodes listed as the child of many others would otherwise multiply the work beyond any end.
+     */
+    private static void hide(JsonArray nodes, int index, boolean[] hidden, int depth) throws IOException {
         Guard.require(depth <= 32, "node tree is too deep");
+        if (hidden[index]) return;
+        hidden[index] = true;
+        JsonObject node = nodes.get(index).getAsJsonObject();
         node.remove("mesh");
         for (JsonElement child : GlbSanitizer.array(node, "children")) {
-            hide(nodes, nodes.get(GlbSanitizer.index(child, nodes.size())).getAsJsonObject(), depth + 1);
+            hide(nodes, GlbSanitizer.index(child, nodes.size()), hidden, depth + 1);
         }
     }
 

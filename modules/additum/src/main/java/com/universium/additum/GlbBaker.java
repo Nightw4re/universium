@@ -239,7 +239,7 @@ final class GlbBaker {
             b.set(positions, i + 3).sub(a);
             c.set(positions, i + 6).sub(a);
             b.cross(c);
-            if (b.lengthSquared() > 1e-12f) b.normalize();
+            if (b.lengthSquared() > 0) b.normalize();
             for (int corner = 0; corner < 3; corner++) b.get(normals, i + corner * 3);
         }
         return normals;
