@@ -452,7 +452,7 @@ class CheckTest {
 
     @Test
     void aBowBendsDrawsItsStringAndKeepsTheTrimApart() throws Exception {
-        GlbBaker.Bow bow = GlbBaker.bow(bowModel(), 40, "Trim", 0, "");
+        GlbBaker.Bow bow = GlbBaker.bow(bowModel(), 40, "Trim", 0, java.util.List.of());
         assertEquals(GlbBaker.DRAW_STAGES + 1, bow.trim().length);
         assertEquals(18, bow.trim()[0].length);
         float[] rest = nock(bow.glb(), 0);
@@ -465,14 +465,14 @@ class CheckTest {
         float across = (float) (0.5 * Math.cos(Math.toRadians(40)) - 0.2 * Math.sin(Math.toRadians(40)));
         assertEquals(tip + (float) Math.sqrt(0.25 - across * across), drawn[1], 0.01f);
         // Mirrored, the trim is there twice: as it was and turned over, its face looking the other way.
-        float[] both = GlbBaker.bow(bowModel(), 40, "Trim", 0, "+z").trim()[0];
+        float[] both = GlbBaker.bow(bowModel(), 40, "Trim", 0, java.util.List.of("+z")).trim()[0];
         assertEquals(36, both.length);
         assertEquals(1, both[5], 1e-4f);
         assertEquals(-1, both[23], 1e-4f);
         // Body: the trim triangle grows away from its face, which looks towards +Z.
-        assertEquals(0.02f, GlbBaker.bow(bowModel(), 40, "Trim", 0.02f, "").trim()[0][2], 1e-4f);
-        assertNull(GlbBaker.bow(bowModel(), 40, "Gem", 0, "").trim());
-        assertThrows(IOException.class, () -> GlbBaker.bow(dressed(), 40, "Trim", 0, ""));
+        assertEquals(0.02f, GlbBaker.bow(bowModel(), 40, "Trim", 0.02f, java.util.List.of()).trim()[0][2], 1e-4f);
+        assertNull(GlbBaker.bow(bowModel(), 40, "Gem", 0, java.util.List.of()).trim());
+        assertThrows(IOException.class, () -> GlbBaker.bow(dressed(), 40, "Trim", 0, java.util.List.of()));
     }
 
     /** The item definitions are read by the client only, so nothing else would notice a mistake in them. */
@@ -547,5 +547,22 @@ class CheckTest {
         String pets = System.getProperty("additumPetConfig");
         Check.run(Path.of(config), work.resolve("real"), pets == null ? null : Path.of(pets));
         allPassed();
+    }
+
+    @Test
+    void halfAModelIsMirroredIntoAWhole() throws Exception {
+        byte[] glb = dressed();
+        var none = java.util.List.<String>of();
+        long whole = GlbSanitizer.measure(GlbSanitizer.clean(glb)).triangles();
+        for (var sides : java.util.List.of(java.util.List.of("+z"), java.util.List.of("+x", "+z"))) {
+            var cost = GlbSanitizer.measure(GlbSanitizer.clean(glb, java.util.List.of("Opt_Hat"), null, sides));
+            var baked = GlbSanitizer.measure(GlbBaker.bake(glb, none, java.util.List.of("Opt_Hat"), null, sides).glb());
+            assertTrue(cost.triangles() > 0 && baked.triangles() > 0);
+        }
+        // Every axis doubles what lies on the kept side.
+        assertEquals(2 * whole,
+                GlbSanitizer.measure(GlbSanitizer.clean(glb, none, null, java.util.List.of("+z"))).triangles());
+        assertThrows(IOException.class, () -> GlbMirror.check(java.util.List.of("+z", "-z"), "a"));
+        assertThrows(IOException.class, () -> GlbMirror.check(java.util.List.of("front"), "a"));
     }
 }

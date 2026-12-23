@@ -51,7 +51,7 @@ final class PackGenerator {
         Budget budget = new Budget();
 
         for (ArmorSet set : definitions.sets) {
-            byte[] glb = set.model == null ? null : model(config, set.model, List.of(), null);
+            byte[] glb = set.model == null ? null : model(config, set.model, List.of(), null, set.mirror);
             if (glb != null) model(assets, budget, "set_" + set.id, GlbSplitter.split(glb, set));
 
             for (var entry : set.pieces.entrySet()) {
@@ -75,7 +75,7 @@ final class PackGenerator {
             }
             byte[] glb;
             if (companion.animations == null) {
-                glb = model(config, companion.model, companion.wear, companion.variant);
+                glb = model(config, companion.model, companion.wear, companion.variant, companion.mirror);
                 float[] size = new float[3];
                 byte[] anchored = GlbSplitter.anchor(glb, companion.type.equals("follow"), size);
                 bounded(companion.id, size, companion.scale);
@@ -97,7 +97,7 @@ final class PackGenerator {
         }
         for (BlockDef block : blocks) {
             item(config, assets, data, budget, languages, block.id, "block", block);
-            placed(definitions, assets, budget, languages, block.id, block, model(config, block.model, List.of(), null));
+            placed(definitions, assets, budget, languages, block.id, block, model(config, block.model, List.of(), null, block.mirror));
         }
         for (Definitions.Def def : definitions.byName.values()) {
             if (def.source() instanceof WeaponDef weapon) {
@@ -110,11 +110,12 @@ final class PackGenerator {
     }
 
     /** The original file never reaches the model loader, only what the sanitizer rebuilt from it. */
-    private static byte[] model(Path config, String name, List<String> wear, String variant) throws IOException {
+    private static byte[] model(Path config, String name, List<String> wear, String variant, List<String> mirror)
+            throws IOException {
         Path file = config.resolve("models").resolve(name);
         Guard.require(Files.size(file) <= GlbSanitizer.MAX_FILE, "model is larger than 16 MB: " + name);
         try {
-            return GlbSanitizer.clean(Files.readAllBytes(file), wear, variant);
+            return GlbSanitizer.clean(Files.readAllBytes(file), wear, variant, mirror);
         } catch (IOException e) {
             throw new IOException(name + ": " + e.getMessage(), e);
         }
@@ -130,7 +131,8 @@ final class PackGenerator {
         Path file = config.resolve("models").resolve(name);
         Guard.require(Files.size(file) <= GlbSanitizer.MAX_FILE, "model is larger than 16 MB: " + name);
         try {
-            return GlbBaker.bake(Files.readAllBytes(file), clips, companion.wear, companion.variant);
+            return GlbBaker.bake(Files.readAllBytes(file), clips, companion.wear, companion.variant,
+                    companion.mirror);
         } catch (IOException e) {
             throw new IOException(name + ": " + e.getMessage(), e);
         }

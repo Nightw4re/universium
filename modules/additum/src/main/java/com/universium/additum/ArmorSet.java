@@ -63,6 +63,12 @@ public final class ArmorSet {
         public List<String> hide = new ArrayList<>();
     }
 
+    /**
+     * For a model made of one half, or with one good side: sides such as "+z" that are shown reflected on the other
+     * side of the model's origin too, at most one per axis.
+     */
+    public List<String> mirror = new ArrayList<>();
+
     void validate() throws IOException {
         Guard.require(Guard.id(id), "set \"id\" must use a-z, 0-9 and _");
         // Without a model the armor cannot be seen on the wearer; only its icons, stats and light remain.
@@ -70,6 +76,7 @@ public final class ArmorSet {
                 id + ": \"model\" is a .glb file name (letters, digits, - and _)");
         Guard.require(look == null || model == null && Definitions.identifier(look),
                 id + ": \"look\" is an armor look such as minecraft:leather and replaces \"model\"");
+        GlbMirror.check(mirror, id);
         Guard.require(!pieces.isEmpty(), id + ": \"pieces\" is empty");
         Guard.range(material.durability, 1, 100_000, id + ": durability");
         Guard.range(material.enchantability, 1, 1000, id + ": enchantability");

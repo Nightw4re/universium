@@ -28,7 +28,7 @@ final class GlbSanitizer {
     static final int MAX_FILE = 16 << 20;
     private static final int MAX_JSON = 1 << 20;
     private static final int MAX_BIN = 32 << 20;
-    private static final int MAX_VERTICES = 300_000;
+    static final int MAX_VERTICES = 300_000;
     static final int MAX_TRIANGLES = 100_000;
     private static final int MAX_NODES = 256;
     private static final int MAX_NODE_DEPTH = 32;
@@ -36,7 +36,7 @@ final class GlbSanitizer {
     private static final float MAX_VALUE = 10_000;
 
     final JsonObject source;
-    private final byte[] bin;
+    private byte[] bin;
     private final ByteArrayOutputStream out = new ByteArrayOutputStream();
     private final JsonArray views = new JsonArray();
     private final JsonArray accessors = new JsonArray();
@@ -53,9 +53,14 @@ final class GlbSanitizer {
     }
 
     static byte[] clean(byte[] glb, List<String> wear, String variant) throws IOException {
+        return clean(glb, wear, variant, List.of());
+    }
+
+    static byte[] clean(byte[] glb, List<String> wear, String variant, List<String> mirror) throws IOException {
         GlbSanitizer model = open(glb);
         try {
             GlbVariant.select(model.source, wear, variant);
+            GlbMirror.apply(model, mirror);
             return model.rebuild();
         } catch (RuntimeException e) {
             // A wrong type or a missing member.
@@ -77,6 +82,17 @@ final class GlbSanitizer {
                 && binHeader + 8 + binLength <= glb.length, "damaged model");
         JsonObject root = Guard.json(Arrays.copyOfRange(glb, 20, binHeader), MAX_JSON);
         return new GlbSanitizer(root, Arrays.copyOfRange(glb, binHeader + 8, binHeader + 8 + (int) binLength));
+    }
+
+    int binaryLength() {
+        return bin.length;
+    }
+
+    /** Puts more bytes behind the source buffer, for what {@link GlbMirror} adds to the source. */
+    void extend(byte[] more) {
+        int length = bin.length;
+        bin = Arrays.copyOf(bin, length + more.length);
+        System.arraycopy(more, 0, bin, length, more.length);
     }
 
     private byte[] rebuild() throws IOException {

@@ -17,6 +17,11 @@ public final class Companion extends Obtainable {
     public List<String> wear = new ArrayList<>();
     /** A material variant of the model (KHR_materials_variants), such as a second skin. */
     public String variant;
+    /**
+     * For a model made of one half, or with one good side: sides such as "+z" that are shown reflected on the other
+     * side of the model's origin too, at most one per axis.
+     */
+    public List<String> mirror = new ArrayList<>();
     /** Instead of a model: the look of an entity of the game or of another mod. */
     public String entity;
     /** Instead of a model: the look of a block (or item) of the game or of another mod. */
@@ -294,8 +299,9 @@ public final class Companion extends Obtainable {
                         && wear.stream().allMatch(part -> part != null && part.length() <= 128),
                 id + ": \"wear\" lists at most 32 part names of the model");
         Guard.require(variant == null || variant.length() <= 128, id + ": \"variant\" is too long");
-        Guard.require(model != null || wear.isEmpty() && variant == null,
-                id + ": \"wear\" and \"variant\" need a \"model\"");
+        GlbMirror.check(mirror, id);
+        Guard.require(model != null || wear.isEmpty() && variant == null && mirror.isEmpty(),
+                id + ": \"wear\", \"variant\" and \"mirror\" need a \"model\"");
         Guard.require(entity == null || resource(entity), id + ": \"entity\" is an id like minecraft:warden");
         Guard.require(block == null || resource(block), id + ": \"block\" is an id like minecraft:grass_block");
         Guard.require(model != null || animations == null || entity != null && animations.idle == null

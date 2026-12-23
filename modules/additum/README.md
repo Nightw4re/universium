@@ -293,7 +293,7 @@ never set down. Its files come from the server like any other: `weapons/<name>.j
   trims), `trim_default` is amethyst. `trim_icon` is a white picture of only the trim, tinted over `icon`.
   Any number of colours costs no more memory than one.
 - `thickness` (0 to 0.05, in model units) gives a slender model more body.
-- `mirror` (`"+z"` or `"-z"`) is for a model detailed on one side only: that side is shown on both.
+- `mirror` shows one side of the model on the other too, see *Half models and mirroring*.
 - `scale` (default 1.8) is how large others see it in the hand, `first_person_scale` (1.2) how large you do.
 - While drawn, the bow in the hotbar shows the model instead of `icon`.
 - Without MCglTF only the icon is shown.
@@ -332,3 +332,16 @@ Any definition (a pet, an orbiting object, a placed block, one armor piece) may 
 
 Armor particles go on the piece (`"pieces": {"boots": {"particles": [...]}}`). Each player's "Particles" video setting
 applies. Screen-covering and self-multiplying particles are refused.
+
+## Half models and mirroring
+
+Any definition with a `model` (armor, pet, block, bow) may mirror it: `"mirror": ["+z"]` keeps the side the list
+names, flattens what reaches past the model's origin and shows that side on the other one too. Sides are `+x`,
+`-x`, `+y`, `-y`, `+z`, `-z`, at most one per axis, so `["+x", "+z"]` builds a whole out of a quarter.
+
+- Use it for a model with one good side, or model only one half to make the file smaller. It saves geometry,
+  not textures, and the client still draws the whole model.
+- Model the half so that the plane of symmetry goes through the origin.
+- Both halves look the same: leave it off for a model with details on one side only, such as a bag or a text.
+- A reflected half follows the same joints as the original. On an animated or worn model mirror `z` (front and
+  back), not `x`, where left and right limbs move differently.

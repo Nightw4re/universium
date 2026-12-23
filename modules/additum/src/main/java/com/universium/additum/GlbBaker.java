@@ -56,9 +56,15 @@ final class GlbBaker {
     }
 
     static Result bake(byte[] glb, List<String> clips, List<String> wear, String variant) throws IOException {
+        return bake(glb, clips, wear, variant, List.of());
+    }
+
+    static Result bake(byte[] glb, List<String> clips, List<String> wear, String variant, List<String> mirror)
+            throws IOException {
         GlbSanitizer model = GlbSanitizer.open(glb);
         try {
             GlbVariant.select(model.source, wear, variant);
+            GlbMirror.apply(model, mirror);
             return new GlbBaker(model).run(clips);
         } catch (RuntimeException e) {
             throw new IOException("damaged model", e);
@@ -75,16 +81,18 @@ final class GlbBaker {
      */
     record Bow(byte[] glb, float[][] trim, float[][] nock) {}
 
-    static Bow bow(byte[] glb, float bend, String trim, float thickness, String mirror) throws IOException {
+    static Bow bow(byte[] glb, float bend, String trim, float thickness, List<String> mirror)
+            throws IOException {
         GlbSanitizer model = GlbSanitizer.open(glb);
         try {
-            return new GlbBaker(model).draw(bend, trim, thickness, mirror);
+            GlbMirror.apply(model, mirror);
+            return new GlbBaker(model).draw(bend, trim, thickness);
         } catch (RuntimeException e) {
             throw new IOException("damaged model", e);
         }
     }
 
-    private Bow draw(float bend, String trim, float thickness, String mirror) throws IOException {
+    private Bow draw(float bend, String trim, float thickness) throws IOException {
         JsonObject source = model.source;
         Guard.require(GlbSanitizer.array(source, "extensionsRequired").isEmpty(), "model requires glTF extensions");
         JsonArray images = model.images();
@@ -107,8 +115,6 @@ final class GlbBaker {
             if (name.startsWith("Limb_Right")) right.add(i);
         }
         Guard.require(anchors[0] >= 0 && anchors[1] >= 0, "a bow needs StringAnchor_Left and StringAnchor_Right");
-        // The string marks the middle of the bow.
-        if (!mirror.isEmpty()) mirror(mirror.equals("+z") ? 1 : -1, origin(world(List.of(), 0)[anchors[0]]).z);
         if (thickness > 0) inflate(thickness);
         Guard.require((long) vertices * (DRAW_STAGES + 1) <= MAX_VERTEX_FRAMES, "model is too large to bake");
         List<Primitive> coloured = primitives.stream().filter(part -> name(part.node).equals(trim)).toList();
@@ -157,73 +163,6 @@ final class GlbBaker {
         GlbSanitizer.put(root, "images", images);
         GlbSanitizer.put(root, "samplers", samplers);
         return new Bow(model.finish(root), trimmed, nocks);
-    }
-
-    /**
-     * Makes both sides of the plane z = {@code middle} look like the one {@code side} points to: what reaches beyond
-     * the plane is flattened onto it and everything is shown a second time, reflected. The faces that only made up
-     * the other side are left out.
-     */
-    private void mirror(int side, float middle) throws IOException {
-        Matrix4f[] rest = world(List.of(), 0);
-        List<Primitive> result = new ArrayList<>();
-        Vector3f point = new Vector3f();
-        for (Primitive part : primitives) {
-            // Skinned vertices are written where they rest; the others relative to their node.
-            Matrix4f out = part.skin >= 0 ? new Matrix4f() : new Matrix4f(rest[part.node]);
-            Matrix4f back = new Matrix4f(out).invert();
-            Matrix3f turn = out.normal(new Matrix3f());
-            Matrix3f turnBack = back.normal(new Matrix3f());
-            float[] kept = part.positions.clone();
-            float[] reflected = part.positions.clone();
-            float[] normals = part.normals.clone();
-            boolean[] beyond = new boolean[kept.length / 3];
-            boolean[] away = new boolean[kept.length / 3];
-            for (int v = 0; v < kept.length / 3; v++) {
-                out.transformPosition(point.set(part.positions, v * 3));
-                float from = (point.z - middle) * side;
-                beyond[v] = from < 0;
-                point.z = middle + side * Math.max(0, from);
-                back.transformPosition(point).get(kept, v * 3);
-                out.transformPosition(point.set(kept, v * 3));
-                point.z = 2 * middle - point.z;
-                back.transformPosition(point).get(reflected, v * 3);
-                turn.transform(point.set(part.normals, v * 3));
-                away[v] = point.z * side < 0;
-                point.z = -point.z;
-                turnBack.transform(point);
-                // A model may carry empty normals; they have no direction to keep.
-                if (point.lengthSquared() > 1e-12f) point.normalize();
-                point.get(normals, v * 3);
-            }
-            int[] facing = new int[part.indices.length];
-            int count = 0;
-            for (int i = 0; i < part.indices.length; i += 3) {
-                int a = part.indices[i];
-                int b = part.indices[i + 1];
-                int c = part.indices[i + 2];
-                if (beyond[a] && beyond[b] && beyond[c] && away[a] && away[b] && away[c]) continue;
-                facing[count++] = a;
-                facing[count++] = b;
-                facing[count++] = c;
-            }
-            int[] indices = Arrays.copyOf(facing, count);
-            // A reflection turns every triangle over.
-            int[] turned = indices.clone();
-            for (int i = 0; i < count; i += 3) {
-                turned[i + 1] = indices[i + 2];
-                turned[i + 2] = indices[i + 1];
-            }
-            if (count == 0) continue;
-            vertices += kept.length / 3;
-            Guard.require(vertices <= MAX_VERTEX_FRAMES, "model has too many vertices");
-            result.add(new Primitive(part.node, part.skin, kept, part.normals, part.weights, part.joints,
-                    part.uvAccessor, model.storeIndices(indices), indices, part.material));
-            result.add(new Primitive(part.node, part.skin, reflected, normals, part.weights, part.joints,
-                    part.uvAccessor, model.storeIndices(turned), turned, part.material));
-        }
-        primitives.clear();
-        primitives.addAll(result);
     }
 
     /**
