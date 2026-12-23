@@ -257,19 +257,35 @@ final class PackGenerator {
         }
         if (!in3d) return icon;
 
-        JsonArray flat = new JsonArray();
-        for (String context : List.of("gui", "ground", "fixed", "on_shelf")) flat.add(context);
-        JsonObject one = new JsonObject();
-        one.add("when", flat);
-        one.add("model", icon);
+        JsonObject select = new JsonObject();
+        select.addProperty("type", "minecraft:select");
+        select.addProperty("property", "minecraft:display_context");
         JsonArray cases = new JsonArray();
-        cases.add(one);
+        cases.add(shownIn(icon, "gui", "ground", "fixed", "on_shelf"));
+        int tint = trimmed ? colour : 0;
+        cases.add(shownIn(held(weapon.id, tint, weapon.first_person_scale),
+                "firstperson_righthand", "firstperson_lefthand"));
+        select.add("cases", cases);
+        select.add("fallback", held(weapon.id, tint, weapon.scale));
+        return select;
+    }
 
+    private static JsonObject shownIn(JsonObject model, String... contexts) {
+        JsonArray when = new JsonArray();
+        for (String context : contexts) when.add(context);
+        JsonObject one = new JsonObject();
+        one.add("when", when);
+        one.add("model", model);
+        return one;
+    }
+
+    /** The bow in a hand: at rest, or the stage that fits how long it has been drawn. */
+    private static JsonObject held(String id, int colour, float size) {
         JsonArray entries = new JsonArray();
         for (int stage = 1; stage <= GlbBaker.DRAW_STAGES; stage++) {
             JsonObject entry = new JsonObject();
             entry.addProperty("threshold", (float) stage / GlbBaker.DRAW_STAGES);
-            entry.add("model", stage(weapon.id, stage, trimmed ? colour : 0));
+            entry.add("model", stage(id, stage, colour, size));
             entries.add(entry);
         }
         JsonObject drawing = new JsonObject();
@@ -277,29 +293,24 @@ final class PackGenerator {
         drawing.addProperty("property", "minecraft:use_duration");
         // Ticks to the share of the game's full draw of one second.
         drawing.addProperty("scale", 0.05f);
-        drawing.add("fallback", stage(weapon.id, 0, trimmed ? colour : 0));
+        drawing.add("fallback", stage(id, 0, colour, size));
         drawing.add("entries", entries);
         JsonObject held = new JsonObject();
         held.addProperty("type", "minecraft:condition");
         held.addProperty("property", "minecraft:using_item");
-        held.add("on_false", stage(weapon.id, 0, trimmed ? colour : 0));
+        held.add("on_false", stage(id, 0, colour, size));
         held.add("on_true", drawing);
-
-        JsonObject select = new JsonObject();
-        select.addProperty("type", "minecraft:select");
-        select.addProperty("property", "minecraft:display_context");
-        select.add("cases", cases);
-        select.add("fallback", held);
-        return select;
+        return held;
     }
 
-    private static JsonObject stage(String id, int scene, int colour) {
+    private static JsonObject stage(String id, int scene, int colour, float size) {
         JsonObject renderer = new JsonObject();
         renderer.addProperty("type", MOD + ":glb");
         renderer.addProperty("name", "weapon_" + id);
         renderer.addProperty("scene", scene);
         // 0: no trim to draw.
         renderer.addProperty("color", colour);
+        renderer.addProperty("size", size);
         JsonObject model = new JsonObject();
         model.addProperty("type", "minecraft:special");
         // Its hand positions; its picture is not drawn.

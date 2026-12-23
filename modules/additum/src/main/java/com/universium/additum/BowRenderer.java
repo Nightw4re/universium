@@ -18,23 +18,23 @@ import org.joml.Vector3fc;
  * Draws one baked draw stage of a bow where the game's bow sprite would be, so that the game's own hand positions
  * apply. Which stage, the item definition decides from how long the bow has been drawn.
  */
-record BowRenderer(String name, int scene, int color) implements SpecialModelRenderer<Void> {
-    private static final Identifier WHITE = Identifier.withDefaultNamespace("textures/misc/white.png");
-    /** Where the grip sits on the game's bow sprite, and how long the model is against it. */
+record BowRenderer(String name, int scene, int color, float size) implements SpecialModelRenderer<Void> {
+    private static final Identifier WHITE = Identifier.fromNamespaceAndPath(AdditumMod.ID, "textures/misc/white.png");
+    /** Where the grip sits on the game's bow sprite. */
     private static final float GRIP_X = 0.33f;
     private static final float GRIP_Y = 0.67f;
-    private static final float SCALE = 1.1f;
 
-    record Unbaked(String name, int scene, int color) implements SpecialModelRenderer.Unbaked<Void> {
+    record Unbaked(String name, int scene, int color, float size) implements SpecialModelRenderer.Unbaked<Void> {
         static final MapCodec<Unbaked> MAP_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
                 Codec.STRING.fieldOf("name").forGetter(Unbaked::name),
                 Codec.intRange(0, GlbBaker.DRAW_STAGES).fieldOf("scene").forGetter(Unbaked::scene),
-                Codec.INT.fieldOf("color").forGetter(Unbaked::color))
+                Codec.INT.fieldOf("color").forGetter(Unbaked::color),
+                Codec.floatRange(0.05f, 4).fieldOf("size").forGetter(Unbaked::size))
                 .apply(instance, Unbaked::new));
 
         @Override
         public SpecialModelRenderer<Void> bake(SpecialModelRenderer.BakingContext context) {
-            return new BowRenderer(name, scene, color);
+            return new BowRenderer(name, scene, color, size);
         }
 
         @Override
@@ -56,7 +56,7 @@ record BowRenderer(String name, int scene, int color) implements SpecialModelRen
         pose.translate(GRIP_X, GRIP_Y, 0.5f);
         // The limbs run up the sprite's diagonal and the string lies below and to the right of the wood.
         pose.mulPose(new Matrix4f().rotationZ((float) Math.toRadians(-135)));
-        pose.scale(SCALE, SCALE, SCALE);
+        pose.scale(size, size, size);
         Gltf.submit(name, scene, pose, collector, light, overlay);
         float[][] trim = color == 0 ? null : Definitions.client().trims.get(name.substring("weapon_".length()));
         if (trim != null) {

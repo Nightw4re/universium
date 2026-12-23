@@ -508,6 +508,8 @@ class CheckTest {
         assertTrue(Mirror.files(config).containsKey("models/b.glb"));
         var shown = PackGenerator.bowItem((WeaponDef) loaded.byName.get("b").source(), true, true).toString();
         assertTrue(shown.contains("minecraft:use_duration") && shown.contains("additum:trim"));
+        // Every texture the renderer names has to come with the mod, or the part is drawn black.
+        assertTrue(Definitions.class.getResource("/assets/additum/textures/misc/white.png") != null);
         gameReads((WeaponDef) loaded.byName.get("b").source());
         Files.writeString(file, "{\"id\":\"b\",\"model\":\"b.glb\",\"place\":{}}");
         assertThrows(IOException.class, () -> Definitions.load(config, work.resolve("bow_no"), true));
