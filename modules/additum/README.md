@@ -40,7 +40,8 @@ the pet to stay. `"anyone": true` lets other players use a reward while the owne
 belongs to the clicking player and the kind of pet and ends when the server restarts.
 
 `ender_chest` and `crafting` in `uses` must also be listed in `abilities`, which opens them by key without any wait.
-`follow.hover` lets a pet float that many blocks above the ground.
+`follow.hover` lets a pet float that many blocks above the ground; `follow.bob` (up to 1 block) makes it drift
+up and down from there, once every `follow.bob_period` seconds.
 
 Armor, and later tools and weapons, take no `place` and no click actions: they behave as in the game and get
 into the world on an armor stand, an item frame or another mod's pedestal.

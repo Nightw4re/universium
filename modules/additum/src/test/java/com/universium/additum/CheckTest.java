@@ -354,6 +354,16 @@ class CheckTest {
     }
 
     @Test
+    void aFloatingPetDriftsAroundItsHeight() {
+        var follow = new Companion.Follow();
+        follow.hover = 1;
+        follow.bob = 0.25f;
+        assertEquals(1, follow.lift(0), 1e-6);
+        assertEquals(1.25, follow.lift(1), 1e-6);
+        assertEquals(0.75, follow.lift(3), 1e-6);
+    }
+
+    @Test
     void theWaitBelongsToTheClickingPlayer() {
         var cooldowns = new Cooldowns();
         var first = java.util.UUID.randomUUID();

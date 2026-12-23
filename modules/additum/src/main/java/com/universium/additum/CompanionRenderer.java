@@ -347,7 +347,7 @@ final class CompanionRenderer {
                         scene = follower.animator.scene();
                     }
                     position = follower.previous.lerp(follower.position, partial)
-                            .add(0, hop + companion.follow.hover, 0);
+                            .add(0, hop + companion.follow.lift(seconds), 0);
                     yaw = follower.previousYaw + (follower.yaw - follower.previousYaw) * partial;
                 }
                 PoseStack pose = event.getPoseStack();

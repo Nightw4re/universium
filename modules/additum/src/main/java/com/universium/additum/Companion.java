@@ -256,6 +256,14 @@ public final class Companion extends Obtainable {
         public float hop = 0.12f;
         /** How high above the ground it floats, in blocks. */
         public float hover;
+        /** How far it drifts up and down from there, in blocks, and how many seconds one rise and fall takes. */
+        public float bob;
+        public float bob_period = 4;
+
+        /** How high above its place on the ground it is drawn at this moment. */
+        double lift(double seconds) {
+            return hover + bob * Math.sin(seconds / bob_period * Math.PI * 2);
+        }
     }
 
     private static boolean resource(String id) {
@@ -321,6 +329,8 @@ public final class Companion extends Obtainable {
         Guard.range(follow.teleport, 1, 128, id + ": follow.teleport");
         Guard.range(follow.hop, 0, 4, id + ": follow.hop");
         Guard.range(follow.hover, 0, 4, id + ": follow.hover");
+        Guard.range(follow.bob, 0, 1, id + ": follow.bob");
+        Guard.range(follow.bob_period, 1, 60, id + ": follow.bob_period");
         Emitter.validate(particles, id);
         clicks = Keys.normal(clicks, id + ": clicks");
         for (var entry : clicks.entrySet()) validate(entry.getValue(), "clicks." + entry.getKey());

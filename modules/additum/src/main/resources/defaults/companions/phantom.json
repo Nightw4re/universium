@@ -14,7 +14,9 @@
     "distance": 2.2,
     "speed": 0.35,
     "hop": 0,
-    "hover": 1.4
+    "hover": 1.4,
+    "bob": 0.18,
+    "bob_period": 4.5
   },
   "sounds": {
     "ambient": {
