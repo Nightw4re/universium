@@ -363,6 +363,53 @@ class CheckTest {
         assertEquals(0.75, follow.lift(3), 1e-6);
     }
 
+    /** A body with a second skin and two optional parts, one triangle each, none with normals. */
+    private static byte[] dressed() {
+        String json = """
+                {"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],
+                "nodes":[{"name":"Body","mesh":0,"children":[1,2]},{"name":"Opt_Hat","mesh":1},
+                  {"name":"Scarf","mesh":1,"extras":{"defaultVisible":false}}],
+                "meshes":[{"primitives":[{"attributes":{"POSITION":0},"material":0,"extensions":
+                    {"KHR_materials_variants":{"mappings":[{"material":1,"variants":[0]}]}}}]},
+                  {"primitives":[{"attributes":{"POSITION":0},"material":2}]}],
+                "materials":[{"pbrMetallicRoughness":{"roughnessFactor":0.1}},
+                  {"pbrMetallicRoughness":{"roughnessFactor":0.2}},{"pbrMetallicRoughness":{"roughnessFactor":0.3}}],
+                "extensions":{"KHR_materials_variants":{"variants":[{"name":"Winter"}]}},
+                "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"}],
+                "bufferViews":[{"buffer":0,"byteLength":36}],"buffers":[{"byteLength":36}]}
+                """;
+        var bin = java.nio.ByteBuffer.allocate(36).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        for (float value : new float[] {0, 0, 0, 1, 0, 0, 0, 1, 0}) bin.putFloat(value);
+        return GlbSanitizer.write(Check.parse(json).getAsJsonObject(), bin.array());
+    }
+
+    /** The roughness of the material of every drawn part, in order. */
+    private static java.util.List<Float> drawn(byte[] glb) {
+        int length = java.nio.ByteBuffer.wrap(glb).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt(12);
+        var root = Check.parse(new String(glb, 20, length, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+        var result = new java.util.ArrayList<Float>();
+        for (var part : root.getAsJsonArray("meshes").get(0).getAsJsonObject().getAsJsonArray("primitives")) {
+            assertTrue(part.getAsJsonObject().getAsJsonObject("attributes").has("NORMAL"));
+            result.add(root.getAsJsonArray("materials").get(part.getAsJsonObject().get("material").getAsInt())
+                    .getAsJsonObject().getAsJsonObject("pbrMetallicRoughness").get("roughnessFactor").getAsFloat());
+        }
+        assertEquals(result.size(), root.getAsJsonArray("materials").size(), "unused materials stay out");
+        return result;
+    }
+
+    @Test
+    void onePartOrSkinAtATimeFromOneModel() throws IOException {
+        var none = java.util.List.<String>of();
+        assertEquals(java.util.List.of(0.1f), drawn(GlbBaker.bake(dressed(), none, none, null).glb()));
+        assertEquals(java.util.List.of(0.1f, 0.3f),
+                drawn(GlbBaker.bake(dressed(), none, java.util.List.of("Scarf"), null).glb()));
+        assertEquals(java.util.List.of(0.2f, 0.3f),
+                drawn(GlbBaker.bake(dressed(), none, java.util.List.of("Opt_Hat"), "Winter").glb()));
+        assertThrows(IOException.class, () -> GlbBaker.bake(dressed(), none, java.util.List.of("Body"), null));
+        assertThrows(IOException.class, () -> GlbBaker.bake(dressed(), none, none, "Summer"));
+        GlbSanitizer.measure(GlbSanitizer.clean(dressed(), java.util.List.of("Opt_Hat"), "Winter"));
+    }
+
     @Test
     void theWaitBelongsToTheClickingPlayer() {
         var cooldowns = new Cooldowns();

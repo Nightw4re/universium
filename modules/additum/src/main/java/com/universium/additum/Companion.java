@@ -13,6 +13,10 @@ import java.util.stream.Stream;
 public final class Companion extends Obtainable {
     public String id;
     public String model;
+    /** Optional parts of the model to show (nodes named Opt_...); all others stay off. */
+    public List<String> wear = new ArrayList<>();
+    /** A material variant of the model (KHR_materials_variants), such as a second skin. */
+    public String variant;
     /** Instead of a model: the look of an entity of the game or of another mod. */
     public String entity;
     /** Instead of a model: the look of a block (or item) of the game or of another mod. */
@@ -284,6 +288,12 @@ public final class Companion extends Obtainable {
                 id + ": exactly one of \"model\", \"entity\" and \"block\"");
         Guard.require(model == null || Guard.fileName(model, ".glb"),
                 id + ": \"model\" is a .glb file name (letters, digits, - and _)");
+        Guard.require(wear != null && wear.size() <= 32
+                        && wear.stream().allMatch(part -> part != null && part.length() <= 128),
+                id + ": \"wear\" lists at most 32 part names of the model");
+        Guard.require(variant == null || variant.length() <= 128, id + ": \"variant\" is too long");
+        Guard.require(model != null || wear.isEmpty() && variant == null,
+                id + ": \"wear\" and \"variant\" need a \"model\"");
         Guard.require(entity == null || resource(entity), id + ": \"entity\" is an id like minecraft:warden");
         Guard.require(block == null || resource(block), id + ": \"block\" is an id like minecraft:grass_block");
         Guard.require(model != null || animations == null || entity != null && animations.idle == null

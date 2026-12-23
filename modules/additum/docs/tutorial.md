@@ -146,6 +146,22 @@ different radii never collide.
 
 An orbiting thing can turn around all three axes: `"orbit": {"spin": 90, "spin_x": 55, "spin_z": 30}` (degrees per second).
 
+## Several looks from one model
+
+One `.glb` can hold extra parts and extra skins; every look is its own definition, and so its own item.
+
+```json
+{"id": "capy_christmas", "model": "capybara.glb", "wear": ["Opt_SantaHat"], "variant": "ChristmasSocks"}
+```
+
+- **Parts:** an object named `Opt_...` (or with the extra `defaultVisible: false`) is drawn only when `wear` names it,
+  together with everything under it. Parent it to a bone (the head, for a hat) so that it moves with it.
+- **Skins:** `variant` is a name from the glTF `KHR_materials_variants` extension (Blender exports it as material
+  variants). Without it the model has its ordinary materials.
+- The file is downloaded once. Each look is prepared on the client by itself, with only the textures it uses, and
+  counts towards the limit of 1,000,000 triangles over all models and animation frames.
+- Textures must be PNG.
+
 ## 6. An armor set
 
 ### Your own shape

@@ -49,8 +49,13 @@ final class GlbSanitizer {
     }
 
     static byte[] clean(byte[] glb) throws IOException {
+        return clean(glb, List.of(), null);
+    }
+
+    static byte[] clean(byte[] glb, List<String> wear, String variant) throws IOException {
         GlbSanitizer model = open(glb);
         try {
+            GlbVariant.select(model.source, wear, variant);
             return model.rebuild();
         } catch (RuntimeException e) {
             // A wrong type or a missing member.

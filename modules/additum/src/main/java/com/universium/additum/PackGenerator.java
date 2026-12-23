@@ -50,7 +50,7 @@ final class PackGenerator {
         Budget budget = new Budget();
 
         for (ArmorSet set : definitions.sets) {
-            byte[] glb = set.model == null ? null : model(config, set.model);
+            byte[] glb = set.model == null ? null : model(config, set.model, List.of(), null);
             if (glb != null) model(assets, budget, "set_" + set.id, GlbSplitter.split(glb, set));
 
             for (var entry : set.pieces.entrySet()) {
@@ -74,20 +74,20 @@ final class PackGenerator {
             }
             byte[] glb;
             if (companion.animations == null) {
-                glb = model(config, companion.model);
+                glb = model(config, companion.model, companion.wear, companion.variant);
                 float[] size = new float[3];
                 byte[] anchored = GlbSplitter.anchor(glb, companion.type.equals("follow"), size);
                 bounded(companion.id, size, companion.scale);
                 reach(definitions, companion, size);
                 model(assets, budget, "companion_" + companion.id, anchored);
             } else {
-                GlbBaker.Result baked = baked(config, companion.model, companion.animations.names());
+                GlbBaker.Result baked = baked(config, companion, companion.animations.names());
                 bounded(companion.id, baked.size(), companion.scale);
                 reach(definitions, companion, baked.size());
                 model(assets, budget, "companion_" + companion.id, baked.glb());
                 definitions.clips.put(companion.id, baked.clips());
                 // Set down, it stands still.
-                glb = baked(config, companion.model, List.of()).glb();
+                glb = baked(config, companion, List.of()).glb();
             }
             if (companion.hasItem()) {
                 item(config, assets, data, budget, languages, companion.id, "companion", companion);
@@ -96,7 +96,7 @@ final class PackGenerator {
         }
         for (BlockDef block : blocks) {
             item(config, assets, data, budget, languages, block.id, "block", block);
-            placed(definitions, assets, budget, languages, block.id, block, model(config, block.model));
+            placed(definitions, assets, budget, languages, block.id, block, model(config, block.model, List.of(), null));
         }
         for (var entry : languages.entrySet()) {
             write(assets, assets.resolve("lang/" + entry.getKey() + ".json"), entry.getValue().toString());
@@ -104,11 +104,11 @@ final class PackGenerator {
     }
 
     /** The original file never reaches the model loader, only what the sanitizer rebuilt from it. */
-    private static byte[] model(Path config, String name) throws IOException {
+    private static byte[] model(Path config, String name, List<String> wear, String variant) throws IOException {
         Path file = config.resolve("models").resolve(name);
         Guard.require(Files.size(file) <= GlbSanitizer.MAX_FILE, "model is larger than 16 MB: " + name);
         try {
-            return GlbSanitizer.clean(Files.readAllBytes(file));
+            return GlbSanitizer.clean(Files.readAllBytes(file), wear, variant);
         } catch (IOException e) {
             throw new IOException(name + ": " + e.getMessage(), e);
         }
@@ -119,11 +119,12 @@ final class PackGenerator {
         definitions.height.put(companion.id, size[1] * companion.scale);
     }
 
-    private static GlbBaker.Result baked(Path config, String name, List<String> clips) throws IOException {
+    private static GlbBaker.Result baked(Path config, Companion companion, List<String> clips) throws IOException {
+        String name = companion.model;
         Path file = config.resolve("models").resolve(name);
         Guard.require(Files.size(file) <= GlbSanitizer.MAX_FILE, "model is larger than 16 MB: " + name);
         try {
-            return GlbBaker.bake(Files.readAllBytes(file), clips);
+            return GlbBaker.bake(Files.readAllBytes(file), clips, companion.wear, companion.variant);
         } catch (IOException e) {
             throw new IOException(name + ": " + e.getMessage(), e);
         }

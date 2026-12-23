@@ -160,6 +160,22 @@ previous one already ends in that pose. The pet gets up by playing the stage bac
 Right click with a companion's item (without placing it) switches it off and on again, together with its bonus.
 The state is kept on the item.
 
+### Several looks from one model
+
+One `.glb` can hold extra parts and extra skins; every look is its own definition, and so its own item.
+
+```json
+{"id": "capy_christmas", "model": "capybara.glb", "wear": ["Opt_SantaHat"], "variant": "ChristmasSocks"}
+```
+
+- **Parts:** an object named `Opt_...` (or with the extra `defaultVisible: false`) is drawn only when `wear` names it,
+  together with everything under it. Parent it to a bone (the head, for a hat) so that it moves with it.
+- **Skins:** `variant` is a name from the glTF `KHR_materials_variants` extension (Blender exports it as material
+  variants). Without it the model has its ordinary materials.
+- The file is downloaded once. Each look is prepared on the client by itself, with only the textures it uses, and
+  counts towards the limit of 1,000,000 triangles over all models and animation frames.
+- Textures must be PNG.
+
 ### Looks from the game
 
 Instead of `"model"`, a companion (following or orbiting) may name something the game or another installed mod has:

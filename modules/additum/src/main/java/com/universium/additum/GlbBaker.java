@@ -25,7 +25,7 @@ final class GlbBaker {
     static final int FPS = 20;
     private static final int MAX_FRAMES = 500;
     private static final int MAX_VERTEX_FRAMES = 1_500_000;
-    private static final int MAX_JOINTS = 128;
+    private static final int MAX_JOINTS = 256;
     private static final float MAX_SECONDS = 20;
     private static final float MAX_VALUE = 10_000;
 
@@ -50,8 +50,13 @@ final class GlbBaker {
     }
 
     static Result bake(byte[] glb, List<String> clips) throws IOException {
+        return bake(glb, clips, List.of(), null);
+    }
+
+    static Result bake(byte[] glb, List<String> clips, List<String> wear, String variant) throws IOException {
         GlbSanitizer model = GlbSanitizer.open(glb);
         try {
+            GlbVariant.select(model.source, wear, variant);
             return new GlbBaker(model).run(clips);
         } catch (RuntimeException e) {
             throw new IOException("damaged model", e);
@@ -175,11 +180,10 @@ final class GlbBaker {
                         for (int k = 0; k < 4; k++) weights[i + k] /= sum;
                     }
                 }
-                int uv = -1;
+                float[] coordinates = null;
                 if (attributes.has("TEXCOORD_0")) {
-                    float[] coordinates = floats(attributes.get("TEXCOORD_0"), "VEC2");
+                    coordinates = floats(attributes.get("TEXCOORD_0"), "VEC2");
                     Guard.require(coordinates.length == count * 2, "attributes of different length");
-                    uv = model.store(coordinates, "VEC2", false);
                 }
                 int[] indices;
                 if (primitive.has("indices")) {
@@ -192,6 +196,22 @@ final class GlbBaker {
                 Guard.require(indices.length % 3 == 0, "incomplete triangle");
                 triangles += indices.length / 3;
                 Guard.require(triangles <= GlbSanitizer.MAX_TRIANGLES, "model has too many triangles");
+                if (normals == null) {
+                    // Flat faces, as glTF asks for without normals: every corner gets a vertex of its own.
+                    Guard.require(vertices - count + indices.length <= MAX_VERTEX_FRAMES, "model has too many vertices");
+                    vertices += indices.length - count;
+                    positions = corners(positions, indices, 3);
+                    normals = flat(positions);
+                    if (coordinates != null) coordinates = corners(coordinates, indices, 2);
+                    if (weights != null) {
+                        weights = corners(weights, indices, 4);
+                        int[] each = new int[indices.length * 4];
+                        for (int i = 0; i < each.length; i++) each[i] = joints[indices[i / 4] * 4 + i % 4];
+                        joints = each;
+                    }
+                    for (int i = 0; i < indices.length; i++) indices[i] = i;
+                }
+                int uv = coordinates == null ? -1 : model.store(coordinates, "VEC2", false);
                 Integer material = primitive.has("material")
                         ? GlbSanitizer.index(primitive.get("material"), materials) : null;
                 primitives.add(new Primitive(node, skin, positions, normals, weights, joints, uv,
@@ -199,6 +219,30 @@ final class GlbBaker {
             }
         }
         Guard.require(!primitives.isEmpty(), "model has nothing to draw");
+    }
+
+    private static float[] corners(float[] values, int[] indices, int width) {
+        float[] result = new float[indices.length * width];
+        for (int i = 0; i < indices.length; i++) {
+            System.arraycopy(values, indices[i] * width, result, i * width, width);
+        }
+        return result;
+    }
+
+    private static float[] flat(float[] positions) {
+        float[] normals = new float[positions.length];
+        Vector3f a = new Vector3f();
+        Vector3f b = new Vector3f();
+        Vector3f c = new Vector3f();
+        for (int i = 0; i + 9 <= positions.length; i += 9) {
+            a.set(positions, i);
+            b.set(positions, i + 3).sub(a);
+            c.set(positions, i + 6).sub(a);
+            b.cross(c);
+            if (b.lengthSquared() > 1e-12f) b.normalize();
+            for (int corner = 0; corner < 3; corner++) b.get(normals, i + corner * 3);
+        }
+        return normals;
     }
 
     private List<Channel> channels(String name) throws IOException {
