@@ -1,0 +1,15 @@
+id = "astra_porta"
+name = "Astra Porta"
+version = "0.1.0"
+description = "Astra Porta."
+authors = ["Nightware"]
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins.
+api = "0.2"
+side = "server"
+# registries: "May add blocks, items, mob effects and entity types to your worlds".
+capabilities = ["registries"]
+
+[native]
+game = "26.4.1"
+horizon = "fe2aeab55844548807f4d4569ef6d4eae54906b1"
+mixins = "4b21053b491513f3991272cca1898e39889de06c"

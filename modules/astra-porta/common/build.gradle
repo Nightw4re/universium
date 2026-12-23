@@ -1,0 +1,7 @@
+// Compiled against vanilla Minecraft alone, so that a loader import cannot slip in. The loaders compile these
+// sources again themselves; this jar is not shipped.
+apply plugin: "net.neoforged.moddev"
+
+neoForge {
+    neoFormVersion = rootProject.astraPortaTarget.neoForm
+}

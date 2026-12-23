@@ -1,0 +1,61 @@
+apply plugin: "net.neoforged.moddev"
+
+def target = rootProject.astraPortaTarget
+def common = project(":common").projectDir
+
+// The shared code is compiled into the mod, against the NeoForge version of Minecraft.
+sourceSets {
+    main {
+        java.srcDirs(rootProject.astraPortaSources(common, "main", "java"))
+        resources.srcDirs(rootProject.astraPortaSources(common, "main", "resources"))
+    }
+}
+
+base {
+    archivesName = "astra-porta"
+}
+
+neoForge {
+    version = target.neoForge
+    mods {
+        astra_porta {
+            sourceSet sourceSets.main
+        }
+    }
+    unitTest {
+        enable()
+        testedMod = mods.astra_porta
+    }
+    runs {
+        client {
+            client()
+        }
+        server {
+            server()
+        }
+    }
+}
+
+testing {
+    suites {
+        test {
+            useJUnitJupiter("5.10.2")
+        }
+    }
+}
+
+tasks.named("jar", Jar).configure {
+    archiveClassifier = "neoforge-${target.minecraft}"
+    from(rootProject.file("LICENSE")) {
+        into "META-INF"
+    }
+}
+
+tasks.named("processResources", ProcessResources).configure {
+    def metadata = [mod_version: project.version.toString(), minecraft_version: target.minecraft,
+                    neo_version: target.neoForge]
+    inputs.properties(metadata)
+    filesMatching("META-INF/neoforge.mods.toml") {
+        expand(metadata)
+    }
+}
