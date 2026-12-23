@@ -261,12 +261,16 @@ final class PackGenerator {
         select.addProperty("type", "minecraft:select");
         select.addProperty("property", "minecraft:display_context");
         JsonArray cases = new JsonArray();
-        cases.add(shownIn(icon, "gui", "ground", "fixed", "on_shelf"));
         int tint = trimmed ? colour : 0;
-        cases.add(shownIn(held(weapon.id, tint, weapon.first_person_scale),
+        // Like the game's bow, the one in the hotbar shows the draw: the model itself, which lies as the sprite
+        // does, at a size that stays inside the slot.
+        cases.add(shownIn(drawn(weapon.id, tint, 1.0f, icon), "gui"));
+        cases.add(shownIn(icon, "ground", "fixed", "on_shelf"));
+        cases.add(shownIn(drawn(weapon.id, tint, weapon.first_person_scale,
+                        stage(weapon.id, 0, tint, weapon.first_person_scale)),
                 "firstperson_righthand", "firstperson_lefthand"));
         select.add("cases", cases);
-        select.add("fallback", held(weapon.id, tint, weapon.scale));
+        select.add("fallback", drawn(weapon.id, tint, weapon.scale, stage(weapon.id, 0, tint, weapon.scale)));
         return select;
     }
 
@@ -279,8 +283,8 @@ final class PackGenerator {
         return one;
     }
 
-    /** The bow in a hand: at rest, or the stage that fits how long it has been drawn. */
-    private static JsonObject held(String id, int colour, float size) {
+    /** {@code rest}, or while the bow is drawn the stage that fits how long it has been. */
+    private static JsonObject drawn(String id, int colour, float size, JsonObject rest) {
         JsonArray entries = new JsonArray();
         for (int stage = 1; stage <= GlbBaker.DRAW_STAGES; stage++) {
             JsonObject entry = new JsonObject();
@@ -298,7 +302,7 @@ final class PackGenerator {
         JsonObject held = new JsonObject();
         held.addProperty("type", "minecraft:condition");
         held.addProperty("property", "minecraft:using_item");
-        held.add("on_false", stage(id, 0, colour, size));
+        held.add("on_false", rest);
         held.add("on_true", drawing);
         return held;
     }

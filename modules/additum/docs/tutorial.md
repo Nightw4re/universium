@@ -180,6 +180,7 @@ never set down. Its files come from the server like any other: `weapons/<name>.j
   trims), `trim_default` is amethyst. `trim_icon` is a white picture of only the trim, tinted over `icon`.
   Any number of colours costs no more memory than one.
 - `scale` (default 1.1) is how large others see it in the hand, `first_person_scale` (1.2) how large you do.
+- While drawn, the bow in the hotbar shows the model instead of `icon`.
 - Without MCglTF only the icon is shown.
 
 ## 6. An armor set
