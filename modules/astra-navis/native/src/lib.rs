@@ -1,4 +1,4 @@
-//! The C interface Java calls. Every call takes a ship made by `an_ship_new`; a ship is used by one
+//! The C interface Java calls. Every call takes a world made by `an_world_new`; a world is used by one
 //! thread at a time. A panic never crosses into Java: the call then answers with its failure value.
 
 #[allow(dead_code)]
@@ -7,23 +7,34 @@ mod ship;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use ship::{Environment, Event, Facing, Input, Kind, Module, Ship};
+use ship::{Environment, Event, Facing, Input, Kind, Module, Pose6, World};
 
 /// Changes whenever a function or the layout of an array changes.
-const VERSION: u32 = 1;
-/// The numbers of one event: type, module, position and direction.
-const EVENT: usize = 8;
+const VERSION: u32 = 2;
+/// The numbers of one event: type, module, position, direction and ship.
+const EVENT: usize = 9;
+/// The numbers of a pose: position, rotation (x, y, z, w), velocity and spin.
+const POSE: usize = 13;
 
 fn guard<T>(failed: T, call: impl FnOnce() -> T) -> T {
     catch_unwind(AssertUnwindSafe(call)).unwrap_or(failed)
 }
 
 /// # Safety
-/// `ship` is null or came from `an_ship_new` and was not freed.
-unsafe fn with<T: Copy>(ship: *mut Ship, failed: T, call: impl FnOnce(&mut Ship) -> T) -> T {
-    match unsafe { ship.as_mut() } {
-        Some(ship) => guard(failed, || call(ship)),
+/// `world` is null or came from `an_world_new` and was not freed.
+unsafe fn with<T: Copy>(world: *mut World, failed: T, call: impl FnOnce(&mut World) -> T) -> T {
+    match unsafe { world.as_mut() } {
+        Some(world) => guard(failed, || call(world)),
         None => failed,
+    }
+}
+
+fn pose(v: &[f64]) -> Pose6 {
+    Pose6 {
+        position: [v[0], v[1], v[2]],
+        rotation: [v[3], v[4], v[5], v[6]],
+        velocity: [v[7], v[8], v[9]],
+        spin: [v[10], v[11], v[12]],
     }
 }
 
@@ -33,31 +44,105 @@ pub extern "C" fn an_version() -> u32 {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn an_ship_new(gravity: f64, drag: f64, x: f64, y: f64, z: f64) -> *mut Ship {
-    guard(std::ptr::null_mut(), || Box::into_raw(Box::new(Ship::new(Environment { gravity, drag }, [x, y, z]))))
+pub extern "C" fn an_world_new(gravity: f64, drag: f64) -> *mut World {
+    guard(std::ptr::null_mut(), || Box::into_raw(Box::new(World::new(Environment { gravity, drag }))))
 }
 
 /// # Safety
-/// As `with`; the ship is gone afterwards.
+/// As `with`; the world is gone afterwards.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn an_ship_free(ship: *mut Ship) {
-    if !ship.is_null() {
-        guard((), || drop(unsafe { Box::from_raw(ship) }));
+pub unsafe extern "C" fn an_world_free(world: *mut World) {
+    if !world.is_null() {
+        guard((), || drop(unsafe { Box::from_raw(world) }));
     }
 }
 
 /// # Safety
 /// As `with`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn an_ship_set_block(ship: *mut Ship, x: i32, y: i32, z: i32, mass: f64) {
-    unsafe { with(ship, (), |s| s.set_block([x, y, z], mass)) }
+pub unsafe extern "C" fn an_world_set_environment(world: *mut World, gravity: f64, drag: f64) {
+    unsafe { with(world, (), |w| w.set_environment(Environment { gravity, drag })) }
+}
+
+/// Returns 0 when the id is taken.
+///
+/// # Safety
+/// As `with`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_ship_add(world: *mut World, id: u32, x: f64, y: f64, z: f64) -> u32 {
+    unsafe { with(world, 0, |w| u32::from(w.add_ship(id, [x, y, z]))) }
 }
 
 /// # Safety
 /// As `with`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn an_ship_remove_block(ship: *mut Ship, x: i32, y: i32, z: i32) {
-    unsafe { with(ship, (), |s| s.remove_block([x, y, z])) }
+pub unsafe extern "C" fn an_ship_remove(world: *mut World, id: u32) {
+    unsafe { with(world, (), |w| w.remove_ship(id)) }
+}
+
+/// # Safety
+/// As `with`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_ship_set_block(world: *mut World, id: u32, x: i32, y: i32, z: i32, mass: f64) {
+    unsafe { with(world, (), |w| w.set_block(id, [x, y, z], mass)) }
+}
+
+/// # Safety
+/// As `with`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_ship_remove_block(world: *mut World, id: u32, x: i32, y: i32, z: i32) {
+    unsafe { with(world, (), |w| w.remove_block(id, [x, y, z])) }
+}
+
+/// # Safety
+/// As `with`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_ship_set_enabled(world: *mut World, id: u32, module: u32, enabled: u32) {
+    unsafe { with(world, (), |w| w.set_enabled(id, module, enabled != 0)) }
+}
+
+/// # Safety
+/// As `with`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_ship_rebuild(world: *mut World, id: u32) {
+    unsafe { with(world, (), |w| w.rebuild(id)) }
+}
+
+/// # Safety
+/// As `with`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_ship_damage(world: *mut World, id: u32, amount: f64) -> f64 {
+    unsafe { with(world, amount, |w| w.damage(id, amount)) }
+}
+
+/// # Safety
+/// As `with`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_terrain_add(world: *mut World, key: u64, x0: f64, y0: f64, z0: f64, x1: f64, y1: f64, z1: f64) {
+    unsafe { with(world, (), |w| w.add_terrain(key, [x0, y0, z0], [x1, y1, z1])) }
+}
+
+/// # Safety
+/// As `with`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_terrain_remove(world: *mut World, key: u64) {
+    unsafe { with(world, (), |w| w.remove_terrain(key)) }
+}
+
+/// # Safety
+/// As `with`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_module_count(world: *mut World) -> usize {
+    unsafe { with(world, 0, |w| w.module_count()) }
+}
+
+/// `flags` has bit 1 for fire and bit 2 for travel. The order holds until the next one.
+///
+/// # Safety
+/// As `with`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_ship_set_input(world: *mut World, id: u32, forward: f64, strafe: f64, vertical: f64, turn: f64, flags: u32) {
+    unsafe { with(world, (), |w| w.set_input(id, Input { forward, strafe, vertical, turn, fire: flags & 1 != 0, travel: flags & 2 != 0 })) }
 }
 
 /// Returns 0 when the kind, the facing or the parameters are not ones it knows.
@@ -66,8 +151,9 @@ pub unsafe extern "C" fn an_ship_remove_block(ship: *mut Ship, x: i32, y: i32, z
 /// As `with`; `params` points to `count` numbers.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn an_ship_fit(
-    ship: *mut Ship,
+    world: *mut World,
     id: u32,
+    module: u32,
     kind: u32,
     x: i32,
     y: i32,
@@ -81,9 +167,9 @@ pub unsafe extern "C" fn an_ship_fit(
     }
     let params = unsafe { std::slice::from_raw_parts(params, count) };
     unsafe {
-        with(ship, 0, |s| match (Kind::from_parts(kind, params), Facing::from_index(facing)) {
+        with(world, 0, |w| match (Kind::from_parts(kind, params), Facing::from_index(facing)) {
             (Some(kind), Some(facing)) => {
-                s.fit(Module::new(id, kind, [x, y, z], facing));
+                w.fit(id, Module::new(module, kind, [x, y, z], facing));
                 1
             }
             _ => 0,
@@ -92,93 +178,80 @@ pub unsafe extern "C" fn an_ship_fit(
 }
 
 /// # Safety
-/// As `with`.
+/// As `with`; `values` points to `POSE` numbers.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn an_ship_set_enabled(ship: *mut Ship, id: u32, enabled: u32) {
-    unsafe { with(ship, (), |s| s.set_enabled(id, enabled != 0)) }
+pub unsafe extern "C" fn an_ship_set_pose(world: *mut World, id: u32, values: *const f64) {
+    if values.is_null() {
+        return;
+    }
+    let values = unsafe { std::slice::from_raw_parts(values, POSE) };
+    unsafe { with(world, (), |w| w.set_pose(id, pose(values))) }
 }
 
+/// Moves a ship to another world. Returns 0 and moves nothing when that cannot be done.
+///
 /// # Safety
-/// As `with`.
+/// As `with` for both worlds; `values` points to `POSE` numbers.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn an_ship_add_terrain(ship: *mut Ship, x0: f64, y0: f64, z0: f64, x1: f64, y1: f64, z1: f64) {
-    unsafe { with(ship, (), |s| s.add_terrain([x0, y0, z0], [x1, y1, z1])) }
+pub unsafe extern "C" fn an_ship_transfer(from: *mut World, id: u32, to: *mut World, values: *const f64) -> u32 {
+    if values.is_null() || from == to {
+        return 0;
+    }
+    let values = unsafe { std::slice::from_raw_parts(values, POSE) };
+    let Some(to) = (unsafe { to.as_mut() }) else { return 0 };
+    unsafe { with(from, 0, |w| u32::from(w.transfer(id, to, pose(values)))) }
 }
 
-/// # Safety
-/// As `with`.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn an_ship_rebuild(ship: *mut Ship) {
-    unsafe { with(ship, (), Ship::rebuild) }
-}
-
-/// Advances one tick and returns how many events were written, at most `capacity`. `flags` has bit 1
-/// for fire and bit 2 for travel.
+/// Advances one tick and returns how many events were written, at most `capacity`.
 ///
 /// # Safety
 /// As `with`; `events` has room for `capacity` events of `EVENT` numbers.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn an_ship_tick(
-    ship: *mut Ship,
-    forward: f64,
-    strafe: f64,
-    vertical: f64,
-    turn: f64,
-    flags: u32,
-    events: *mut f64,
-    capacity: usize,
-) -> usize {
+pub unsafe extern "C" fn an_world_tick(world: *mut World, events: *mut f64, capacity: usize) -> usize {
     if events.is_null() {
         return 0;
     }
     let out = unsafe { std::slice::from_raw_parts_mut(events, capacity * EVENT) };
-    let input = Input { forward, strafe, vertical, turn, fire: flags & 1 != 0, travel: flags & 2 != 0 };
     unsafe {
-        with(ship, 0, |s| {
-            let happened = s.tick(input);
-            for (slot, event) in out.chunks_exact_mut(EVENT).zip(&happened) {
+        with(world, 0, |w| {
+            let happened = w.tick();
+            for (slot, &(ship, event)) in out.chunks_exact_mut(EVENT).zip(&happened) {
                 slot.fill(0.0);
-                match *event {
+                match event {
                     Event::Fire { module, position, direction } => {
                         slot[..2].copy_from_slice(&[0.0, module.into()]);
                         slot[2..5].copy_from_slice(&position);
-                        slot[5..].copy_from_slice(&direction);
+                        slot[5..8].copy_from_slice(&direction);
                     }
                     Event::Travel { module } => slot[..2].copy_from_slice(&[1.0, module.into()]),
                     Event::TooHeavy { module } => slot[..2].copy_from_slice(&[2.0, module.into()]),
                 }
+                slot[8] = ship.into();
             }
             happened.len().min(capacity)
         })
     }
 }
 
-/// Writes 16 numbers: position, rotation (x, y, z, w), velocity, spin, mass, energy, shield.
+/// Writes 16 numbers: the pose, then mass, energy and shield. Returns 0 when there is no such ship.
 ///
 /// # Safety
 /// As `with`; `out` has room for 16 numbers.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn an_ship_state(ship: *mut Ship, out: *mut f64) -> u32 {
+pub unsafe extern "C" fn an_ship_state(world: *mut World, id: u32, out: *mut f64) -> u32 {
     if out.is_null() {
         return 0;
     }
     let out = unsafe { std::slice::from_raw_parts_mut(out, 16) };
     unsafe {
-        with(ship, 0, |s| {
-            let state = s.state();
-            out[..3].copy_from_slice(&state.position);
-            out[3..7].copy_from_slice(&state.rotation);
-            out[7..10].copy_from_slice(&state.velocity);
-            out[10..13].copy_from_slice(&state.spin);
+        with(world, 0, |w| {
+            let Some(state) = w.state(id) else { return 0 };
+            out[..3].copy_from_slice(&state.pose.position);
+            out[3..7].copy_from_slice(&state.pose.rotation);
+            out[7..10].copy_from_slice(&state.pose.velocity);
+            out[10..13].copy_from_slice(&state.pose.spin);
             out[13..].copy_from_slice(&[state.mass, state.energy, state.shield]);
             1
         })
     }
-}
-
-/// # Safety
-/// As `with`.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn an_ship_damage(ship: *mut Ship, amount: f64) -> f64 {
-    unsafe { with(ship, amount, |s| s.damage(amount)) }
 }

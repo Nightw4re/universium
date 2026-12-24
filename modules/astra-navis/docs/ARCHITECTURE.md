@@ -4,7 +4,7 @@ The layout follows Astra Porta.
 
 | Folder | Holds |
 | --- | --- |
-| `core/` | Plain Java without Minecraft: the calls into the native library (`ShipSimulation`). |
+| `core/` | Plain Java without Minecraft: the calls into the native library (`ShipWorld`). |
 | `common/` | The mod against vanilla Minecraft. Entry `AstraNavis.init()`. |
 | `neoforge/` | What NeoForge needs; compiles `core/` and `common/` into its jar. |
 | `fabric/` | The same for Fabric; a Gradle build of its own. |

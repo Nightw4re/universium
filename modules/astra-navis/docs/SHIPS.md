@@ -1,8 +1,10 @@
 # Ships
 
-`rust/src/ship/` moves a ship made of blocks, each with a mass, with [Rapier](https://rapier.rs) in double precision,
-four steps a game tick. The game gives it the blocks, solid ground, gravity, drag and the pilot's orders, and gets
-back the pose, the speeds and the events. It never touches a world.
+`rust/src/ship/` moves ships made of blocks, each with a mass, with [Rapier](https://rapier.rs) in double precision.
+A `World` is a planet or a stretch of space, with its own gravity and drag. Ships of one world collide with each other
+and with the solid boxes the game gives it, and can be moved to another world with everything their modules keep. A tick
+takes four steps or more, so that the fastest ship goes less than half a block in one. The game gets back poses, speeds
+and events. The code never touches a Minecraft world.
 
 ## Modules
 
@@ -25,4 +27,5 @@ Power goes first to the helm, then lift, shields, engines, the drive and weapons
 - Nothing calls it from Minecraft: no blocks, no assembly, no drawing, no standing on a ship.
 - Projectiles, the damage they do and where `Travel` leads are the game's part.
 - Module numbers are not read from data files yet.
+- A ship cannot be saved and restored.
 - Solid ground is boxes the game has to give it.

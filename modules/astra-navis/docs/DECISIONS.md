@@ -8,7 +8,7 @@
 | 2026-12-24 | Java 26.3 and 26.4.1, and Rust. | Owner. |
 | 2026-12-24 | NeoForge, Fabric and Forge; mod id `astranavis`; MIT license; Horizon for Rust. | Follows Astra Porta; the owner can change it. |
 | 2026-12-24 | An own ship layer on Rapier, with Eureka as the model for ship modules. | Owner chose option B of [Prior work](PRIOR-WORK.md). |
-| 2026-12-24 | The rules are written once in Rust and Java calls them as a native library. | Provisional; Java and Rust cannot drift apart. The jar will need a library per operating system. |
+| 2026-12-24 | The rules are written once in Rust and Java calls them as a native library. | Provisional; both build the same source, so the rules are not written twice. Each build has its own `Cargo.lock`, and the jar will need a library per operating system. |
 | 2026-12-24 | Power and lift modules beside helm, engine, shield, weapon and travel drive; the helm levels the ship. | Provisional; the named modules need power, and a ship needs something to hold its weight. |
 
 ## Open questions
