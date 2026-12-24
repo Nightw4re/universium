@@ -15,7 +15,7 @@ use mod_api::{
     AttachmentCodec, AttachmentError, AttachmentType, Compound, ModEnergyBuffer, Holder, LevelLoadEvent, Registrar, Tag, TicketController,
     Block, BlocksEvent, Command, HostBlockStates, CommandArgumentValue, CommandSource, Flow, Hooks, PlayerRef, RegisterCommandsEvent,
     RegistrationContext,
-    BlockDropsEvent, BlockKey, BlockPart, ItemDrop, LevelDimension, LevelHost, SetPlacedByEvent,
+    BlockPart, SetPlacedByEvent,
     RunModCommandEvent, Identifier, Hand, InteractionResult, Item, ItemKey, ItemStack, ItemsEvent, UseItemOnBlockEvent, UsePhase, ServerHost, ServerTickEvent, ServerTickPhase, Text,
     EntityRef, HostSide, LevelTickPostEvent, PermissionLevel, ConsoleLevel,
 };
@@ -73,18 +73,15 @@ fn item_key(host: &dyn ServerHost, upgrade: Upgrade) -> Option<ItemKey> {
     host.item_key(&Identifier::parse(&format!("astraporta:{}", upgrade.id())).ok()?)
 }
 
-/// Puts a removed upgrade into the first free slot of the player's pockets.
-fn give(host: &mut dyn ServerHost, id: u128, upgrade: Upgrade) {
-    let Some(player) = host.players().server_players().into_iter().find(|p| p.uuid() == id) else { return };
-    let Some(item) = item_key(host, upgrade) else { return };
-    let used: HashSet<u32> =
-        player.inventory_slots(&*host).unwrap_or_default().into_iter().map(|(slot, _)| slot).collect();
-    let Some(free) = (0..36).find(|slot| !used.contains(slot)) else {
-        warn(host, &format!("No room to give back {}", upgrade.id()));
-        return;
-    };
-    if let Err(refusal) = player.set_inventory_slot(host, free, Some(ItemStack::of(item))) {
-        warn(host, &format!("{} was not given back: {refusal:?}"  , upgrade.id()));
+/// Leaves an item in the level, as a broken block does.
+fn pop(host: &mut dyn ServerHost, dimension: &str, pos: Pos, stack: ItemStack) -> bool {
+    let Some(level) = host.level(dimension) else { return false };
+    match level.pop_resource(host, [pos.x, pos.y, pos.z], stack) {
+        Ok(_) => true,
+        Err(error) => {
+            warn(host, &format!("No item was left at {pos:?}: {error:?}"));
+            false
+        }
     }
 }
 
@@ -120,9 +117,6 @@ fn next_random(seed: &mut u64, ticks: u64, most: usize) -> usize {
 #[derive(Default)]
 struct AstraPorta {
     state: Arc<Mutex<State>>,
-    /// The Core block and its item, for the hooks that cannot look them up themselves.
-    core: OnceLock<BlockKey>,
-    core_item: OnceLock<ItemKey>,
     tickets: OnceLock<TicketController>,
 }
 
@@ -249,6 +243,17 @@ impl World for Game<'_> {
         }
     }
 
+    fn pop_core(&mut self, dimension: &str, core: Pos, address: &str) {
+        let Some(item) = Identifier::parse("astraporta:portal_core").ok().and_then(|id| self.host.item_key(&id)) else {
+            return;
+        };
+        let mut stack = ItemStack::of(item);
+        let gate: Compound = [("astraporta".into(), Tag::String(address.into()))].into();
+        // Refused only for a patch that contradicts the stack; this one cannot.
+        let _ = stack.set_components([("minecraft:custom_data".into(), Tag::Compound(gate))].into());
+        pop(self.host, dimension, core, stack);
+    }
+
     fn hold(&mut self, dimension: &str, chunk: [i32; 2], connection: u128, held: bool) {
         let Some(level) = self.host.level(dimension) else { return };
         // A ticket goes on a chunk in memory, so one that is not there is read first; dialing does that once.
@@ -296,8 +301,12 @@ impl BlockPart for CorePart {
                 _ => None,
             }
         });
+        let players = host.players().server_players();
+        let placer = event.placer.and_then(|entity| players.iter().find(|p| p.entity() == entity)).map(|p| p.uuid());
         let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        state.gates.place(&mut Game::new(host, None), &dimension, core, address.as_deref());
+        let State { gates, ticks, random, .. } = &mut *state;
+        let random = |most| next_random(random, *ticks, most);
+        gates.place(&mut Game::new(host, None), &dimension, core, address.as_deref(), placer, random);
     }
 }
 
@@ -313,34 +322,6 @@ impl Hooks for AstraPorta {
         for upgrade in Upgrade::ALL {
             event.items.push(Item::new(format!("astraporta:{}", upgrade.id()), "minecraft:paper"));
         }
-    }
-
-    /// A mined Core drops as an item that names its gate.
-    fn block_drops(&self, _: &dyn LevelHost, event: &mut BlockDropsEvent<'_>) -> Flow {
-        if self.core.get() != Some(&event.state.block()) {
-            return Flow::Continue;
-        }
-        let Some(&item) = self.core_item.get() else { return Flow::Continue };
-        let dimension = match event.dimension {
-            LevelDimension::Overworld => "minecraft:overworld".to_string(),
-            LevelDimension::Nether => "minecraft:the_nether".to_string(),
-            LevelDimension::End => "minecraft:the_end".to_string(),
-            LevelDimension::Custom(key) => key.to_string(),
-        };
-        let at = [event.pos.x, event.pos.y, event.pos.z];
-        let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let address = state.gates.pick_up(&dimension, Pos::new(at[0], at[1], at[2]));
-        drop(state);
-        let mut stack = ItemStack::of(item);
-        if let Some(address) = address {
-            let gate: Compound = [("astraporta".into(), Tag::String(address.as_str().into()))].into();
-            let patch: Compound = [("minecraft:custom_data".into(), Tag::Compound(gate))].into();
-            // Refused only for a patch that contradicts the stack; this one cannot.
-            let _ = stack.set_components(patch);
-        }
-        event.drops.clear();
-        event.drops.push(ItemDrop::new(stack, at.map(|v| f64::from(v) + 0.5), [0.0, 0.2, 0.0], 10));
-        Flow::Continue
     }
 
     /// An upgrade used on a Core goes into its gate.
@@ -404,7 +385,6 @@ impl Hooks for AstraPorta {
         let _ = self.tickets.set(registrar.register_ticket_controller("gates", false));
         registrar.block_entity_type("core").blocks(&["portal_core"]).build();
         let core = registrar.block_key("astraporta:portal_core");
-        let _ = self.core.set(core);
         let buffer = ModEnergyBuffer {
             // An inlet only: the gate takes it over every tick and holds far more than a block can.
             capacity: INLET,
@@ -418,13 +398,13 @@ impl Hooks for AstraPorta {
     }
 
     fn level_load(&self, host: &mut dyn ServerHost, event: &mut LevelLoadEvent<'_>) {
-        if let Some(item) = Identifier::parse("astraporta:portal_core").ok().and_then(|id| host.item_key(&id)) {
-            let _ = self.core_item.set(item);
-        }
         let dimension = event.dimension.to_string();
         if let Ok(text) = SAVED.get(host, Holder::Level) {
             let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            state.gates.load(&dimension, &text);
+            let unread = state.gates.load(&dimension, &text);
+            if unread > 0 {
+                warn(host, &format!("{unread} saved gates of {dimension} could not be read; they are kept as they are"));
+            }
         }
     }
 
@@ -542,8 +522,17 @@ impl Hooks for AstraPorta {
         let line = done.unwrap_or_else(|refusal| format!("Refused: {refusal:?}"));
         changed.insert(dimension.to_string());
         drop(state);
-        if let (Some(upgrade), Some(id)) = (removed, who) {
-            give(host, id, upgrade);
+        if let Some(upgrade) = removed {
+            let left = item_key(host, upgrade).is_some_and(|item| {
+                pop(host, dimension, Pos::new(core.x, core.y + 1, core.z), ItemStack::of(item))
+            });
+            // Back into the gate rather than gone.
+            if !left {
+                let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                if let Ok(gate) = state.gates.permitted(dimension, core, who, Permission::Configure) {
+                    gate.insert(upgrade);
+                }
+            }
         }
         // To the player's chat or the console, whichever asked.
         if let Err(error) = host.commands().feedback(Text::literal(line)) {
@@ -566,7 +555,7 @@ impl Hooks for AstraPorta {
         let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let ticks = state.ticks;
         state.gates.tick(&mut Game::new(host, self.tickets.get().copied()), &dimension, ticks);
-        let asked = state.changed.remove(&dimension);
+        let asked = state.changed.remove(&dimension) | state.gates.take_urgent(&dimension);
         // Once a second is often enough for energy that only counts up.
         if asked || ticks % 20 == 0 && state.gates.take_changed(&dimension) {
             let saved = state.gates.save(&dimension);

@@ -70,6 +70,10 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   transfer within and between the overworld and the Nether, an item and an armor stand through a gate, an item into
   the Nether, an unloaded destination loaded by dialing, a broken gate closing, and gates kept over a restart.
   No player has joined, so player travel, ownership, allowed players, keys and the shield have not run in a game.
+- On Horizon the level tick notices that a gate's Core is gone and leaves the item itself, so creative mode, the
+  wrong tool and commands keep the gate, as on the Java loaders. A block drop hook would have missed them.
+- The Horizon mod holds one lock over its gates, also while it moves travellers and leaves items. None of those calls
+  runs a hook of the mod; whether Horizon ticks levels in parallel has not been checked.
 - Horizon limits: the game cannot move some entities to another dimension (armor stands among them); riders travel
   only with their vehicle; after a restart the gates of a dimension are unknown until it has opened; shields start
   empty; energy on its way to another dimension is not saved.

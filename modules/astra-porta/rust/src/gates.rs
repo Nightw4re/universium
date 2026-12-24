@@ -69,6 +69,8 @@ pub trait World {
     fn hold(&mut self, dimension: &str, chunk: [i32; 2], connection: u128, held: bool);
     /// Takes up to `most` of what cables have put into the Core block there, and says how much it took.
     fn drain(&mut self, dimension: &str, core: Pos, most: i64) -> i64;
+    /// Leaves the item of a Core that is gone, naming its gate, where it stood.
+    fn pop_core(&mut self, dimension: &str, core: Pos, address: &str);
 }
 
 /// The share of what a connection took that reaches its destination; what does not fit is lost.
@@ -243,7 +245,8 @@ impl Gate {
         if second {
             parts.remove(0);
         }
-        if parts.len() != if second { 14 } else { 10 } {
+        // The second form got its last field, whether the Core is carried, after it was first written.
+        if !(if second { parts.len() == 13 || parts.len() == 14 } else { parts.len() == 10 }) {
             return None;
         }
         let [dimension, name, x, y, z, owner, open, shield, members, keys] = parts[..10] else {
@@ -261,7 +264,7 @@ impl Gate {
             gate.keys.restore(name, secret);
         }
         if second {
-            gate.carried = parts[13] == "1";
+            gate.carried = parts.get(13) == Some(&"1");
             gate.upgrades = parts[12].split(',').filter_map(Upgrade::by_id).collect();
             let energy: i64 = parts[10].parse().ok()?;
             let charge: i64 = parts[11].parse().ok()?;
@@ -316,6 +319,10 @@ pub struct Gates {
     unlocks: RateLimit,
     /// Dimensions whose gates hold something new to save.
     changed: HashSet<String>,
+    /// Dimensions that must be saved at once: an item now stands for a gate, or a gate for an item.
+    urgent: HashSet<String>,
+    /// Saved lines that could not be read, with their dimension; they are written back as they were.
+    unread: Vec<(String, String)>,
 }
 
 impl Default for Gates {
@@ -326,6 +333,8 @@ impl Default for Gates {
             connections: Vec::new(),
             unlocks: RateLimit::new(5, 200),
             changed: HashSet::new(),
+            urgent: HashSet::new(),
+            unread: Vec::new(),
         }
     }
 }
@@ -413,47 +422,77 @@ impl Gates {
 
     /// The gates of one dimension as text, a line each.
     pub fn save(&self, dimension: &str) -> String {
-        self.gates.iter().filter(|g| g.dimension == dimension).map(Gate::line).collect()
+        let known = self.gates.iter().filter(|g| g.dimension == dimension).map(Gate::line);
+        let unread = self.unread.iter().filter(|(d, _)| d == dimension).map(|(_, line)| format!("{line}\n"));
+        known.chain(unread).collect()
     }
 
-    /// Takes in what [`Gates::save`] wrote; a line that is not a gate of this dimension, or one already known, is
-    /// passed over.
-    pub fn load(&mut self, dimension: &str, text: &str) {
-        for gate in text.lines().filter_map(Gate::parse) {
+    /// Takes in what [`Gates::save`] wrote, passing over gates already known. Says how many lines it could not
+    /// read; those are kept.
+    pub fn load(&mut self, dimension: &str, text: &str) -> usize {
+        let mut unread = 0;
+        for line in text.lines().filter(|line| !line.is_empty()) {
+            let Some(gate) = Gate::parse(line) else {
+                let kept = (dimension.to_string(), line.to_string());
+                if !self.unread.contains(&kept) {
+                    self.unread.push(kept);
+                    unread += 1;
+                }
+                continue;
+            };
             let here = |g: &Gate| !g.carried && !gate.carried && g.dimension == dimension && g.core == gate.core;
             let known = |g: &Gate| g.address == gate.address || here(g);
             if gate.dimension == dimension && !self.gates.iter().any(known) {
                 self.gates.push(gate);
             }
         }
+        unread
     }
 
     fn at(&self, dimension: &str, core: Pos) -> Option<usize> {
         self.gates.iter().position(|g| !g.carried && g.dimension == dimension && g.core == core)
     }
 
-    /// The Core there was mined: its gate travels with it from now on, and its connection ends with the next tick.
-    pub fn pick_up(&mut self, dimension: &str, core: Pos) -> Option<String> {
-        let index = self.at(dimension, core)?;
-        self.gates[index].carried = true;
-        self.changed.insert(dimension.to_string());
-        Some(self.gates[index].address.clone())
+    /// The Core of that gate is gone, however it went: its gate travels with the item from now on, and its
+    /// connection ends with this tick or the next.
+    fn take_along(&mut self, world: &mut impl World, index: usize) {
+        let gate = &mut self.gates[index];
+        gate.carried = true;
+        self.urgent.insert(gate.dimension.clone());
+        world.pop_core(&gate.dimension, gate.core, &gate.address);
     }
 
-    /// A Core was set down there, carrying the address of a mined one or nothing. Whatever stood on record at the
-    /// place is gone by now.
-    pub fn place(&mut self, world: &mut impl World, dimension: &str, core: Pos, address: Option<&str>) {
-        self.pick_up(dimension, core);
+    /// A Core was set down there, carrying the address of a mined one or nothing. It gets that gate, or a new one of
+    /// whoever placed it.
+    pub fn place(
+        &mut self,
+        world: &mut impl World,
+        dimension: &str,
+        core: Pos,
+        address: Option<&str>,
+        placer: Actor,
+        random: impl FnMut(usize) -> usize,
+    ) {
+        // Whatever stood on record at the place was removed before the tick could see it.
+        if let Some(index) = self.at(dimension, core) {
+            self.take_along(world, index);
+        }
+        self.urgent.insert(dimension.to_string());
         // A copy of the item of a gate that stands somewhere gives a new gate.
         let carried = |g: &Gate| g.carried && Some(g.address.as_str()) == address;
-        let Some(index) = self.gates.iter().position(carried) else { return };
+        let Some(index) = self.gates.iter().position(carried) else {
+            let made = address::generate(random, |a| self.gates.iter().any(|g| g.address == a));
+            let mut gate = Gate::new(made, dimension, core);
+            gate.access.owner = placer;
+            self.gates.push(gate);
+            return;
+        };
         let ends = |c: &Connection| c.origin == index || c.destination == index;
         while let Some(connection) = self.connections.iter().position(ends) {
             self.drop_connection(connection, world);
         }
         let gate = &mut self.gates[index];
-        self.changed.insert(gate.dimension.clone());
-        self.changed.insert(dimension.to_string());
+        self.urgent.insert(gate.dimension.clone());
         gate.dimension = dimension.to_string();
         gate.core = core;
         gate.carried = false;
@@ -530,17 +569,34 @@ impl Gates {
         self.changed.remove(dimension)
     }
 
-    /// Moves what cables brought into the Core blocks of that dimension into its gates.
+    /// Whether that dimension has to be saved at once, since this was last asked.
+    pub fn take_urgent(&mut self, dimension: &str) -> bool {
+        self.urgent.remove(dimension)
+    }
+
+    /// Looks after the Core blocks of the loaded gates there: one that is gone leaves its item, and what cables
+    /// brought into one moves into its gate.
     fn intake(&mut self, world: &mut impl World, dimension: &str) {
-        for gate in self.gates.iter_mut().filter(|g| !g.carried && g.dimension == dimension) {
-            let room = gate.energy.capacity().saturating_sub(gate.energy.amount()).min(gate.input());
-            if room <= 0 || world.cell(&gate.dimension, gate.core) != Cell::Core {
+        for index in 0..self.gates.len() {
+            let gate = &self.gates[index];
+            if gate.carried || gate.dimension != dimension {
                 continue;
             }
-            let taken = world.drain(&gate.dimension, gate.core, room);
-            if taken > 0 {
-                gate.energy.add(taken);
-                self.changed.insert(dimension.to_string());
+            match world.cell(&gate.dimension, gate.core) {
+                Cell::Unloaded => {}
+                Cell::Core => {
+                    let gate = &mut self.gates[index];
+                    let room = gate.energy.capacity().saturating_sub(gate.energy.amount()).min(gate.input());
+                    if room <= 0 {
+                        continue;
+                    }
+                    let taken = world.drain(&gate.dimension, gate.core, room);
+                    if taken > 0 {
+                        gate.energy.add(taken);
+                        self.changed.insert(dimension.to_string());
+                    }
+                }
+                _ => self.take_along(world, index),
             }
         }
     }
@@ -673,6 +729,7 @@ mod tests {
         held: std::collections::HashSet<[i32; 2]>,
         far_unloaded: bool,
         energy: HashMap<Pos, i64>,
+        popped: Vec<String>,
     }
 
     impl Fake {
@@ -692,7 +749,7 @@ mod tests {
                 }
             }
             let player = Body { id: 7, feet: [2.5, 1.0, -1.0], width: 0.6, height: 1.8, velocity: [0.0; 3], player: true };
-            Fake { cells, player, moved: None, velocity: [0.0; 3], gone: false, held: Default::default(), far_unloaded: false, energy: HashMap::new() }
+            Fake { cells, player, moved: None, velocity: [0.0; 3], gone: false, held: Default::default(), far_unloaded: false, energy: HashMap::new(), popped: Vec::new() }
         }
     }
 
@@ -723,6 +780,10 @@ mod tests {
             let taken = most.min(*buffer);
             *buffer -= taken;
             taken
+        }
+
+        fn pop_core(&mut self, _: &str, _: Pos, address: &str) {
+            self.popped.push(address.to_string());
         }
 
         fn hold(&mut self, _: &str, chunk: [i32; 2], _: u128, held: bool) {
@@ -921,7 +982,7 @@ mod tests {
         let mut again = Gates::default();
         again.load("minecraft:the_nether", &gates.save("minecraft:overworld"));
         assert!(again.gates.is_empty());
-        again.load("minecraft:overworld", &(gates.save("minecraft:overworld") + "nonsense\n"));
+        again.load("minecraft:overworld", &gates.save("minecraft:overworld"));
         again.load("minecraft:overworld", &gates.save("minecraft:overworld"));
         assert_eq!(again.save(HERE), gates.save(HERE));
         assert_eq!(gates.save("minecraft:the_nether"), "");
@@ -983,28 +1044,58 @@ mod tests {
     }
 
     #[test]
-    fn a_mined_core_takes_its_gate_along() {
+    fn a_core_that_is_gone_leaves_an_item_and_its_gate_goes_with_it() {
         let mut world = Fake::new();
         let (mut gates, to) = two(&world);
         gates.gates[1].energy.set(5);
         gates.dial(&mut world, HERE, A, &to, Some(OWNER), 0).unwrap();
-        assert_eq!(gates.pick_up(HERE, B).as_ref(), Some(&to));
-        assert_eq!(gates.tick(&mut world, HERE, 1), [CloseReason::Damaged]);
-        assert!(world.held.is_empty());
-        assert_eq!(gates.dial(&mut world, HERE, A, &to, Some(OWNER), 2), Err(Refusal::UnknownAddress));
+        world.far_unloaded = true;
+        gates.tick(&mut world, HERE, 1);
+        assert!(world.popped.is_empty(), "not loaded is not gone");
+        world.far_unloaded = false;
+        world.cells.remove(&B);
+        assert_eq!(gates.tick(&mut world, HERE, 2), [CloseReason::Damaged]);
+        gates.tick(&mut world, HERE, 3);
+        assert_eq!(world.popped, [to.clone()], "once");
+        assert!(world.held.is_empty() && gates.take_urgent(HERE));
+        assert_eq!(gates.dial(&mut world, HERE, A, &to, Some(OWNER), 4), Err(Refusal::UnknownAddress));
         let mut again = Gates::default();
-        again.load(HERE, &gates.save(HERE));
+        assert_eq!(again.load(HERE, &gates.save(HERE)), 0);
         assert!(again.gates[1].carried);
         const FAR: &str = "minecraft:the_nether";
-        again.place(&mut world, FAR, A, Some(&to));
+        again.place(&mut world, FAR, A, Some(&to), Some(OTHER), |_| 1);
         let moved = &again.gates[1];
         assert_eq!((moved.dimension.as_str(), moved.core, moved.carried, moved.energy.amount()), (FAR, A, false, 5));
-        assert!(again.take_changed(HERE) && again.take_changed(FAR));
-        // Set down where a gate is still on record, a new Core takes nothing over from it.
-        again.place(&mut world, FAR, A, None);
-        assert!(again.gates[1].carried);
-        let new = again.register(&world, FAR, A, Some(OTHER), |_| 1).unwrap();
-        assert_ne!(new, to);
+        assert_eq!(moved.access.owner, Some(OWNER), "setting it down does not hand it over");
+        assert!(again.take_urgent(HERE) && again.take_urgent(FAR));
+    }
+
+    #[test]
+    fn a_new_core_is_a_new_gate_of_whoever_placed_it() {
+        let mut world = Fake::new();
+        let (mut gates, to) = two(&world);
+        // A bare Core, with no frame yet.
+        let lone = Pos::new(40, 0, 0);
+        world.cells.insert(lone, Cell::Core);
+        gates.place(&mut world, HERE, lone, None, Some(OTHER), |_| 3);
+        assert_eq!(gates.gates[2].access.owner, Some(OTHER));
+        assert_eq!(gates.register(&world, HERE, lone, Some(OWNER), |_| 1), Ok(gates.gates[2].address.clone()));
+        assert!(gates.permitted(HERE, lone, Some(OWNER), Permission::Configure).is_err());
+        // Set down where a gate is still on record, it takes nothing over and the old one is not lost.
+        gates.place(&mut world, HERE, B, None, Some(OTHER), |_| 2);
+        assert!(gates.gates[1].carried);
+        assert_eq!(world.popped, [to]);
+    }
+
+    #[test]
+    fn lines_that_cannot_be_read_or_are_older_are_not_lost() {
+        let mut gates = Gates::default();
+        // The second form as it was first written, without the carried field.
+        let old = format!("2 {HERE} 0MSS885 2 0 0 7 0 0 - - 41 0 capacitor_basic\n");
+        assert_eq!(gates.load(HERE, &(old + "9 something newer\n")), 1);
+        assert_eq!(gates.gates[0].energy.amount(), 41);
+        assert!(!gates.gates[0].carried);
+        assert!(gates.save(HERE).ends_with("9 something newer\n"));
     }
 
     #[test]
