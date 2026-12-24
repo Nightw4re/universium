@@ -83,7 +83,7 @@ Every change of behaviour comes with a test. A box is ticked when an automated t
 - [x] Invalid exit position
 - [x] Passengers
 - [x] Projectiles
-- [ ] Player disconnecting during teleportation
+- [x] Player disconnecting during teleportation
 - [x] No loss and no duplication
 
 ## Shields and authentication

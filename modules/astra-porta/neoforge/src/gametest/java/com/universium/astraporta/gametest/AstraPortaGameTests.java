@@ -143,6 +143,8 @@ public final class AstraPortaGameTests {
         test("a_thousand_idle_gates_cost_nothing", 100, AstraPortaGameTests::crowd);
         // Only with AE2 in the run: -PwithAe2.
         test("a_view_never_changes_what_passes", 900, AstraPortaGameTests::view);
+        test("round_gate_leads_into_a_square_one", 900, AstraPortaGameTests::shapes);
+        test("a_player_leaving_loses_and_doubles_nothing", 900, AstraPortaGameTests::leaving);
         if (ModList.get().isLoaded("ae2")) {
             test("tablet_linked_to_ae2", 400, AstraPortaGameTests::ae2);
         }
@@ -1589,6 +1591,62 @@ public final class AstraPortaGameTests {
         check(helper, micros < 500_000, "quick enough: " + micros + " us");
         made.forEach(registry::delete);
         helper.succeed();
+    }
+
+    private static void shapes(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        String[] round = {"..NFN..", ".F...F.", "N.....N", "F.....F", "N.....N", ".F...F.", "..NCN.."};
+        BlockPos corner = helper.absolutePos(new BlockPos(0, 2, 2));
+        for (int row = 0; row < round.length; row++) {
+            for (int column = 0; column < round[row].length(); column++) {
+                Block block = switch (round[row].charAt(column)) {
+                    case 'C' -> Content.core.get();
+                    case 'N' -> Content.node.get();
+                    case 'F' -> Content.frame.get();
+                    default -> Blocks.AIR;
+                };
+                level.setBlock(corner.offset(column, round.length - 1 - row, 0), block.defaultBlockState(), 3);
+            }
+        }
+        GateRecord from = gate(level, corner.offset(3, 0, 0));
+        GateRecord to = gate(helper, 14);
+        connect(helper, from, to, () -> {
+            throwItem(level, from.pos());
+            helper.startSequence()
+                    .thenWaitUntil(() -> check(helper, items(level, to.pos(), 10) == 1
+                            && items(level, from.pos(), 4) == 0, "from the round gate out of the square one"))
+                    .thenExecute(() -> connections(helper).close(from))
+                    .thenSucceed();
+        });
+    }
+
+    private static void leaving(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord from = gate(helper, 0);
+        GateRecord to = gate(helper, 14);
+        connect(helper, from, to, () -> {
+            ServerPlayer player = helper.makeMockServerPlayerInLevel();
+            BlockPos core = from.pos();
+            player.teleportTo(core.getX() + 0.5, core.getY() + 1, core.getZ() - 1);
+            helper.startSequence()
+                    .thenIdle(3)
+                    // Leaves with the crossing not yet seen by the server: stays on this side.
+                    .thenExecute(() -> {
+                        player.teleportTo(core.getX() + 0.5, core.getY() + 1, core.getZ() + 1.5);
+                        level.getServer().getPlayerList().remove(player);
+                    })
+                    .thenIdle(5)
+                    .thenExecute(() -> {
+                        check(helper, !level.players().contains(player), "gone, not carried over");
+                        check(helper, state(helper, from) == Link.State.OUTGOING, "the connection does not mind");
+                        check(helper, connections(helper).close(to) == Connections.Result.NOT_YET,
+                                "a player who left did not come through");
+                        throwItem(level, core);
+                    })
+                    .thenWaitUntil(() -> check(helper, items(level, to.pos(), 8) == 1, "others still pass"))
+                    .thenExecute(() -> connections(helper).close(from))
+                    .thenSucceed();
+        });
     }
 
     private static void view(GameTestHelper helper) {
