@@ -87,6 +87,8 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
       this library, looks not checked
 - [x] Portal Vision on NeoForge 26.4.1: drawn and removed in the client smoke test; looks not checked
 - [ ] Portal Vision on Forge
+- [x] Portal Vision Module (§14.2): the looking gate needs it; a gate that has one too can refuse to be seen
+- [ ] Portal Vision Module on Horizon: left out while Horizon cannot draw another dimension
 - [ ] Optimised remote rendering (§14.2): drawing is left to Immersive Portals Reforged; not measured
 - [ ] Shader compatibility (§14.2): deferred, needs a person looking at a game with shaders
 - [x] AE2 integration (§12.5): the tablet linked to a Wireless Access Point; no terminal tab

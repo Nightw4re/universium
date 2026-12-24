@@ -98,6 +98,9 @@ public final class Setup {
         Map<Upgrade, Supplier<Item>> upgrades = new EnumMap<>(Upgrade.class);
         for (Upgrade upgrade : Upgrade.values()) {
             upgrades.put(upgrade, item(upgrade.id, Item::new, p -> p)::get);
+            if (upgrade == Upgrade.VISION && !AstraPorta.platform().viewsAvailable()) {
+                listed.removeLast();
+            }
         }
         Content.upgrades = upgrades;
         item("portal_tablet", TabletItem::new, p -> p.stacksTo(1));

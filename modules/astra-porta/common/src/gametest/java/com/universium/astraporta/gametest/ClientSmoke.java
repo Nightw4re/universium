@@ -344,8 +344,8 @@ public final class ClientSmoke {
                 nether.getChunk(corner);
                 nether.getChunk(corner.offset(5, 0, 0));
                 GateRecord to = record(nether, build(nether, corner));
-                to.viewable = true;
                 GateRecord from = record(level, core);
+                from.insert(com.universium.astraporta.gate.Upgrade.VISION);
                 from.energy.add(40_000_000);
                 player.teleportTo(core.getX() + 0.5, core.getY() + 1, core.getZ() - 2.5);
                 check(GateRegistry.get(level.getServer()).connections(level.getServer())

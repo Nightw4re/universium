@@ -134,6 +134,11 @@ public final class AstraPortaFabric implements ModInitializer, Platform {
     }
 
     @Override
+    public boolean viewsAvailable() {
+        return FabricLoader.getInstance().isModLoaded(Views.LIBRARY);
+    }
+
+    @Override
     public boolean openView(MinecraftServer server, GateRecord from, GateShape fromShape, GateRecord to,
                             GateShape toShape) {
         return SETTINGS.vision() && FabricLoader.getInstance().isModLoaded(Views.LIBRARY)

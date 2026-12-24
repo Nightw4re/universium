@@ -93,6 +93,11 @@ public final class AstraPortaNeoForge implements Platform {
     }
 
     @Override
+    public boolean viewsAvailable() {
+        return ModList.get().isLoaded(PortalVision.LIBRARY);
+    }
+
+    @Override
     public String loaderName() {
         return "NeoForge";
     }

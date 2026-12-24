@@ -381,7 +381,7 @@ public final class Connections {
         session.link = new Link(now());
         session.state = Link.State.OUTGOING;
         // The view is only ever a picture: nothing goes through it, the gate's own rules move what passes.
-        boolean clear = destination.viewable && AstraPorta.platform().openView(server, origin, from, destination, to);
+        boolean clear = origin.seesInto(destination) && AstraPorta.platform().openView(server, origin, from, destination, to);
         light(origin, from, clear);
         light(destination, to, false);
         sound(origin, SoundEvents.PORTAL_TRIGGER, 1.6F);

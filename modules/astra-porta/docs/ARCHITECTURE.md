@@ -27,6 +27,10 @@ The sections below were written before the implementation as the plan for it; wh
 | `common/` | `core/`, vanilla | blocks, block entities, registry storage, teleportation, commands and screens |
 | `neoforge/` | `common/` | registration, energy capability, chunk tickets, networking, configuration, events |
 
+**Java and Rust behave the same** (§2). A change of behaviour is not finished until both have it, or until what one
+of them cannot do is recorded in [Decisions](DECISIONS.md). Java loaders and versions share `core/` and `common/`;
+Rust shares no code with them, only the specification and `scenarios/`, and keeps its own copies of assets and data.
+
 `core/` has no Minecraft imports. That is what lets its rules be tested quickly and be written a second time in Rust
 against the same test cases (§2).
 

@@ -21,7 +21,9 @@ public enum Upgrade {
     /** Records refused requests and incoming connections. */
     SECURITY("security_module", 0),
     /** Lets machines dial and close through the Portal Interface. */
-    AUTOMATION("automation_module", 0);
+    AUTOMATION("automation_module", 0),
+    /** Shows the destination in the opening, where a mod that can draw it is installed. */
+    VISION("vision_module", 0);
 
     public final String id;
     public final long value;

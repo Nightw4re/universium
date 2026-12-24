@@ -1,5 +1,6 @@
 package com.universium.astraporta.gametest;
 
+import java.util.stream.Stream;
 import net.minecraft.gametest.framework.GameTestInstance;
 import java.util.function.Function;
 import java.util.function.BiConsumer;
@@ -986,6 +987,10 @@ public final class AstraPortaGameTests {
         // Found, or made by the gate itself.
         List<String> notCrafted = List.of("access_card", "address_scroll", "expedition_journal", "data_crystal",
                 "address_fragment");
+        // Offered only beside a mod that draws the view; its own test checks that.
+        if (!loader.loaded("ipreforged") && !loader.loaded("immersive_portals")) {
+            notCrafted = Stream.concat(notCrafted.stream(), Stream.of("vision_module")).toList();
+        }
         for (var id : BuiltInRegistries.ITEM.keySet()) {
             if (id.getNamespace().equals(AstraPorta.MOD_ID) && !notCrafted.contains(id.getPath())) {
                 check(helper, level.getServer().getRecipeManager()
@@ -1737,8 +1742,21 @@ public final class AstraPortaGameTests {
         nether.getChunk(corner);
         nether.getChunk(corner.offset(5, 0, 0));
         GateRecord to = gate(nether, build(nether, corner));
-        to.viewable = true;
         boolean drawn = loader.loaded("ipreforged") || loader.loaded("immersive_portals");
+        check(helper, !from.seesInto(to), "without a module nothing is seen");
+        from.insert(Upgrade.VISION);
+        check(helper, from.seesInto(to), "a destination without a module is seen");
+        to.viewable = false;
+        check(helper, from.seesInto(to), "and cannot refuse");
+        to.insert(Upgrade.VISION);
+        check(helper, !from.seesInto(to), "one with a module can");
+        to.viewable = true;
+        from.lookThrough = false;
+        check(helper, !from.seesInto(to), "the looking gate can turn it off");
+        from.lookThrough = true;
+        boolean offered = level.getServer().getRecipeManager().getRecipes().stream()
+                .anyMatch(recipe -> recipe.id().identifier().getPath().equals("vision_module"));
+        check(helper, offered == drawn, "the module can be made only with a mod that draws the view: " + offered);
         connect(helper, from, to, () -> {
             check(helper, portals(level, from.pos()) == (drawn ? 2 : 0), "views: " + portals(level, from.pos()));
             var core = (CoreEntity) level.getBlockEntity(from.pos());

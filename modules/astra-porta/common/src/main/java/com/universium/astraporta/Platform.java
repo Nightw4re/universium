@@ -30,6 +30,11 @@ public interface Platform {
 
     void send(ServerPlayer player, CustomPacketPayload payload);
 
+    /** Whether a mod that draws views through gates is installed; without one the vision module is not offered. */
+    default boolean viewsAvailable() {
+        return false;
+    }
+
     /** Shows the destination in the origin's opening; false where that cannot be done. */
     default boolean openView(MinecraftServer server, GateRecord from, GateShape fromShape, GateRecord to,
                              GateShape toShape) {

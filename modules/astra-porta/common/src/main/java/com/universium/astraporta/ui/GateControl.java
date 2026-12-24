@@ -226,6 +226,12 @@ public final class GateControl {
                     gate.changed();
                 }
             }
+            case "look_through" -> {
+                if (allowed(player, gate, Permission.CONFIGURE)) {
+                    gate.lookThrough = !gate.lookThrough;
+                    gate.changed();
+                }
+            }
             case "exit_side" -> {
                 if (allowed(player, gate, Permission.CONFIGURE)) {
                     gate.exitSide = -gate.exitSide;
@@ -411,6 +417,8 @@ public final class GateControl {
         tag.putBoolean("open", gate.access.open());
         tag.putInt("exitSide", gate.exitSide);
         tag.putBoolean("viewable", gate.viewable);
+        tag.putBoolean("lookThrough", gate.lookThrough);
+        tag.putBoolean("vision", gate.count(Upgrade.VISION) > 0 && AstraPorta.platform().viewsAvailable());
         tag.putInt("entrySide", gate.entrySide);
         Session session = connections.session(gate.id);
         if (session != null) {

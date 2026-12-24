@@ -47,7 +47,9 @@ public final class GateRecord {
     public int entrySide;
     public int exitSide = 1;
     /** Whether this gate may be seen through from the gates that dial it, where that can be shown. */
-    public boolean viewable;
+    public boolean viewable = true;
+    /** Whether this gate, with a vision module, looks through; on unless somebody turned it off. */
+    public boolean lookThrough = true;
     public int color = 0x3F76E4;
     public Appearance appearance = Appearance.DEFAULT;
     /** The reserved gate definition this came from, or empty. */
@@ -145,11 +147,21 @@ public final class GateRecord {
         return (int) Math.min(512, base + sum(Upgrade.RANGE));
     }
 
+    /**
+     * Whether dialing {@code destination} shows it in this opening: this gate needs a vision module, and only a
+     * destination that has one too can refuse to be seen.
+     */
+    public boolean seesInto(GateRecord destination) {
+        return count(Upgrade.VISION) > 0 && lookThrough
+                && (destination.count(Upgrade.VISION) == 0 || destination.viewable);
+    }
+
     /** False when there is no free slot, or the module is there already. */
     public boolean insert(Upgrade upgrade) {
         Settings settings = AstraPorta.settings();
         boolean once = upgrade == Upgrade.SHIELD_MODULE || upgrade == Upgrade.SCANNER || upgrade == Upgrade.WIRELESS
-                || upgrade == Upgrade.SECURITY || upgrade == Upgrade.AUTOMATION;
+                || upgrade == Upgrade.SECURITY || upgrade == Upgrade.AUTOMATION
+                || upgrade == Upgrade.VISION;
         if (upgrades.size() >= settings.upgradeSlots() || once && upgrades.contains(upgrade)) {
             return false;
         }
@@ -208,6 +220,7 @@ public final class GateRecord {
         tag.putInt("entrySide", entrySide);
         tag.putInt("exitSide", exitSide);
         tag.putBoolean("viewable", viewable);
+        tag.putBoolean("lookThrough", lookThrough);
         tag.putInt("color", color);
         tag.put("appearance", appearance.save());
         tag.putString("definition", definition);
@@ -260,7 +273,8 @@ public final class GateRecord {
         record.shieldShare = Math.clamp(tag.getIntOr("shieldShare", 20), 0, 100);
         record.entrySide = tag.getIntOr("entrySide", 0);
         record.exitSide = tag.getIntOr("exitSide", 1) < 0 ? -1 : 1;
-        record.viewable = tag.getBooleanOr("viewable", false);
+        record.viewable = tag.getBooleanOr("viewable", true);
+        record.lookThrough = tag.getBooleanOr("lookThrough", true);
         record.color = tag.getIntOr("color", 0x3F76E4);
         record.appearance = Appearance.load(tag.getCompoundOrEmpty("appearance"));
         record.definition = tag.getStringOr("definition", "");

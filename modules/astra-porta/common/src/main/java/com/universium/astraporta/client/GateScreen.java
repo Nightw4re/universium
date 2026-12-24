@@ -104,9 +104,15 @@ public final class GateScreen extends LayeredScreen {
         button(x + 110, y, 108, Component.translatable("astraporta.screen.entry_side",
                 side(view.getIntOr("entrySide", 0))), () -> send("entry_side", ""));
         y += ROW;
-        button(x, y, 108, Component.translatable("astraporta.screen.viewable",
-                onOff(view.getBooleanOr("viewable", false))), () -> send("viewable", ""));
-        y += ROW + 4;
+        // Only with a vision module, and a mod that draws the view: what this gate shows and who may see into it.
+        if (view.getBooleanOr("vision", false)) {
+            button(x, y, 108, Component.translatable("astraporta.screen.look_through",
+                    onOff(view.getBooleanOr("lookThrough", true))), () -> send("look_through", ""));
+            button(x + 110, y, 108, Component.translatable("astraporta.screen.viewable",
+                    onOff(view.getBooleanOr("viewable", true))), () -> send("viewable", ""));
+            y += ROW;
+        }
+        y += 4;
 
         // Upgrades: a click takes one out.
         int column = 0;

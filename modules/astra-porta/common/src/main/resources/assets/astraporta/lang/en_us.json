@@ -80,6 +80,7 @@
   "astraporta.screen.both": "both sides",
   "item.astraporta.wireless_module": "Wireless Module",
   "item.astraporta.security_module": "Security Module",
+  "item.astraporta.vision_module": "Portal Vision Module",
   "item.astraporta.automation_module": "Automation Module",
   "astraporta.screen.look": "Look",
   "astraporta.screen.back": "Back",
@@ -130,5 +131,6 @@
   "astraporta.destination.nether_station.history": "Built by those who mined the burning sea",
   "astraporta.destination.nether_station.warning": "Warning: mind your step",
   "astraporta.destination.nether_station.riddle": "Read it the way an echo returns. Bring enough energy to get back",
-  "astraporta.screen.viewable": "Seen from afar: %s"
+  "astraporta.screen.look_through": "Look through: %s",
+  "astraporta.screen.viewable": "Seen from others: %s"
 }

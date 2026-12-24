@@ -61,6 +61,12 @@ apart:
 Game rules must not be needlessly tied to the NeoForge API. The Java and Rust implementations are later to share
 mainly behaviour specifications, data formats, algorithms and test scenarios.
 
+**All behaviour is to be implemented the same way in Java and in Rust** (the owner's requirement of 2026-12-24). The
+two are separate code bases, so a change of behaviour is made in both: it is written here first, then implemented and
+tested in Java (every loader and supported version) and in Rust, together with a shared scenario where a rule of the
+core changes. Where a platform cannot do something, the difference and its reason are recorded in
+[Decisions](DECISIONS.md) and stay open in the [Roadmap](ROADMAP.md).
+
 External integrations must not be mandatory dependencies of the base mod.
 
 The server is authoritative for every game operation. The client provides the user interface and visual effects and

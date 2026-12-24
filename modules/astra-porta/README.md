@@ -27,8 +27,8 @@ rendering run in an unattended client but have not been looked at by a person ye
 8. Ruins with round and pointed gates stand in the Nether and the End; some writings hide their address in a puzzle.
 9. A pack keeps entity types out of gates with the entity type tag `astraporta:no_travel`; operators read server
    figures with `/astraporta stats`.
-10. On 26.3 with Immersive Portals Reforged, NightLib and Architectury installed, a gate set to *Seen from afar* is shown in the
-    opening of the gate that dials it. Tried only by the automated tests; nobody has looked at it yet. On Fabric the same
+10. On 26.3 with Immersive Portals Reforged, NightLib and Architectury installed, a gate with a Portal Vision Module shows the destination in its
+    opening. Tried only by the automated tests; nobody has looked at it yet. On Fabric the same
     works with Immersive Portals (Continued) installed.
 
 ## To check in a game

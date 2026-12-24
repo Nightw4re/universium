@@ -132,6 +132,10 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   runs a hook of the mod; whether Horizon ticks levels in parallel has not been checked.
 - Horizon limits: the game cannot move some entities to another dimension (armor stands among them); riders travel
   only with their vehicle; after a restart the gates of a dimension are unknown until it has opened.
+- Portal Vision Module (§14.2, decided by the owner on 2026-12-24): the gate that dials needs the module to show the
+  destination and can turn its own view off. Any gate can be seen into, unless it has the module too and has turned
+  being seen off. Without a mod that draws views the module has no recipe, is not in the creative tab and its settings
+  are not shown. Horizon has no module, because it cannot draw another dimension.
 - Craft of other mods (§15): the size of what passes is taken from its bounding box, not from the size of its type,
   so that a hull larger than the type says has to fit. Two mods with ships as entities exist for 26.3:
   [Shippy Ships](https://modrinth.com/mod/shippy-ships) and
