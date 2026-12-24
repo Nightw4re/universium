@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "astranavis",
+  "version": "${mod_version}",
+  "name": "Astra Navis",
+  "description": "Astra Navis.",
+  "authors": ["Nightware"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.universium.astranavis.fabric.AstraNavisFabric"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "${minecraft_version}",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

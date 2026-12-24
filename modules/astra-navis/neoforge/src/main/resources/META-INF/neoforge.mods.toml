@@ -1,0 +1,20 @@
+modLoader = "javafml"
+loaderVersion = "*"
+license = "MIT"
+
+[[mods]]
+modId = "astranavis"
+version = "${mod_version}"
+displayName = "Astra Navis"
+authors = "Nightware"
+description = "Astra Navis."
+
+[[dependencies.astranavis]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${neo_version},)"
+
+[[dependencies.astranavis]]
+modId = "minecraft"
+type = "required"
+versionRange = "[${minecraft_version}]"

@@ -1,0 +1,14 @@
+# Roadmap
+
+The order is a proposal.
+
+- [x] Repository skeleton for NeoForge, Fabric, Forge and Horizon
+- [ ] Prototype: one rigid body of blocks moving with Rapier on one Java loader and on Horizon
+- [ ] Decide how a moving ship is represented
+- [ ] Assemble a ship from blocks and move it; a player can stand on it
+- [ ] Engines and steering
+- [ ] Cargo
+- [ ] Space and travel between planets
+- [ ] Shields
+- [ ] Weapons
+- [ ] Game tests and a client smoke test on every loader

@@ -1,0 +1,51 @@
+apply plugin: "net.neoforged.moddev"
+
+def target = rootProject.astraNavisTarget
+def common = project(":common").projectDir
+def core = project(":core").projectDir
+
+// The shared code is compiled into the mod, against the NeoForge version of Minecraft.
+sourceSets {
+    main {
+        java.srcDirs(rootProject.astraNavisSources(core, "main", "java"))
+        java.srcDirs(rootProject.astraNavisSources(common, "main", "java"))
+        resources.srcDirs(rootProject.astraNavisSources(common, "main", "resources"))
+    }
+}
+
+base {
+    archivesName = "astra-navis"
+}
+
+neoForge {
+    version = target.neoForge
+    mods {
+        astranavis {
+            sourceSet sourceSets.main
+        }
+    }
+    runs {
+        client {
+            client()
+        }
+        server {
+            server()
+        }
+    }
+}
+
+tasks.named("jar", Jar).configure {
+    archiveClassifier = "neoforge-${target.minecraft}"
+    from(rootProject.file("LICENSE")) {
+        into "META-INF"
+    }
+}
+
+tasks.named("processResources", ProcessResources).configure {
+    def metadata = [mod_version: project.version.toString(), minecraft_version: target.minecraft,
+                    neo_version: target.neoForge]
+    inputs.properties(metadata)
+    filesMatching("META-INF/neoforge.mods.toml") {
+        expand(metadata)
+    }
+}
