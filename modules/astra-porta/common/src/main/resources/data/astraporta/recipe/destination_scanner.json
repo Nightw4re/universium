@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IAI",
+    "AEA",
+    "IAI"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "A": "minecraft:amethyst_shard",
+    "E": "minecraft:ender_eye"
+  },
+  "result": {
+    "id": "astraporta:destination_scanner",
+    "count": 1
+  }
+}

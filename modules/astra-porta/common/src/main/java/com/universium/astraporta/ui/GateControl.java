@@ -1,0 +1,392 @@
+package com.universium.astraporta.ui;
+
+import com.universium.astraporta.AstraPorta;
+import com.universium.astraporta.Content;
+import com.universium.astraporta.block.ControllerEntity;
+import com.universium.astraporta.connection.Connections;
+import com.universium.astraporta.connection.Session;
+import com.universium.astraporta.core.security.Access.Permission;
+import com.universium.astraporta.core.security.RateLimit;
+import com.universium.astraporta.gate.GateRecord;
+import com.universium.astraporta.gate.GateRegistry;
+import com.universium.astraporta.gate.Gates;
+import com.universium.astraporta.gate.Upgrade;
+import com.universium.astraporta.item.AccessCardItem;
+import com.universium.astraporta.item.ItemData;
+import com.universium.astraporta.item.TabletItem;
+import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Prediction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Everything players ask of a gate goes through here, from whatever device. The device decides what is in reach; the
+ * gate decides what the player may do.
+ */
+public final class GateControl {
+    public enum Source {
+        CORE, CONTROLLER, TABLET
+    }
+
+    private static final double TOUCH = 8 * 8;
+    private static final RateLimit REQUESTS = new RateLimit(20, 20);
+    private static final RateLimit DIALS = new RateLimit(5, 100);
+    private static final RateLimit KEYS = new RateLimit(3, 200);
+
+    private GateControl() {
+    }
+
+    public static boolean permits(GateRecord gate, ServerPlayer player, Permission permission) {
+        return gate.access.may(player.getUUID(), permission);
+    }
+
+    public static void open(ServerPlayer player, GateRecord gate, Source source, BlockPos pos) {
+        if (!permits(gate, player, Permission.OPERATE)) {
+            say(player, "astraporta.fail.no_permission");
+            return;
+        }
+        send(player, view(player, gate, source, pos));
+    }
+
+    public static void openController(ServerPlayer player, ControllerEntity controller, boolean pairNext) {
+        ServerLevel level = player.level();
+        GateRegistry registry = GateRegistry.get(level.getServer());
+        BlockPos at = controller.getBlockPos();
+        List<GateRecord> near = near(registry, level, at, AstraPorta.settings().controllerRange()).stream()
+                .filter(g -> permits(g, player, Permission.OPERATE)).toList();
+        GateRecord gate = controller.gate() == null ? null : registry.byId(controller.gate());
+        if (near.isEmpty()) {
+            say(player, "astraporta.fail.no_gate_near");
+            return;
+        }
+        if (gate == null || !near.contains(gate) || pairNext) {
+            gate = near.get((near.indexOf(gate) + 1) % near.size());
+            controller.pair(gate.id);
+            player.sendOverlayMessage(Component.translatable("astraporta.controller.paired", gate.address));
+        }
+        open(player, gate, Source.CONTROLLER, at);
+    }
+
+    public static void openTablet(ServerPlayer player) {
+        ServerLevel level = player.level();
+        GateRegistry registry = GateRegistry.get(level.getServer());
+        List<GateRecord> near = reachable(registry, player);
+        if (near.isEmpty()) {
+            say(player, "astraporta.fail.no_gate_near");
+        } else {
+            send(player, view(player, near.getFirst(), Source.TABLET, player.blockPosition()));
+        }
+    }
+
+    private static List<GateRecord> near(GateRegistry registry, ServerLevel level, BlockPos pos, int range) {
+        String dimension = level.dimension().identifier().toString();
+        return registry.all().stream()
+                .filter(g -> g.state() == GateRecord.State.PLACED && g.dimension().equals(dimension)
+                        && g.pos().distSqr(pos) <= (double) range * range)
+                .sorted(Comparator.comparingDouble(g -> g.pos().distSqr(pos)))
+                .toList();
+    }
+
+    private static List<GateRecord> reachable(GateRegistry registry, ServerPlayer player) {
+        int base = AstraPorta.settings().tabletRange();
+        return near(registry, player.level(), player.blockPosition(), 512).stream()
+                .filter(g -> permits(g, player, Permission.OPERATE))
+                .filter(g -> g.pos().distSqr(player.blockPosition())
+                        <= Math.pow(g.wirelessRange(base), 2))
+                .toList();
+    }
+
+    /** Whether the device named in a request is really there and reaches the gate. */
+    private static boolean inReach(ServerPlayer player, GateRecord gate, Source source, BlockPos pos) {
+        ServerLevel level = player.level();
+        if (gate.state() != GateRecord.State.PLACED
+                || !gate.dimension().equals(level.dimension().identifier().toString())) {
+            return false;
+        }
+        return switch (source) {
+            case CORE -> gate.pos().equals(pos) && player.blockPosition().distSqr(pos) <= TOUCH;
+            case CONTROLLER -> player.blockPosition().distSqr(pos) <= TOUCH && level.isLoaded(pos)
+                    && level.getBlockEntity(pos) instanceof ControllerEntity controller
+                    && gate.id.equals(controller.gate())
+                    && gate.pos().distSqr(pos) <= Math.pow(AstraPorta.settings().controllerRange(), 2);
+            case TABLET -> !tablet(player).isEmpty() && gate.pos().distSqr(player.blockPosition())
+                    <= Math.pow(gate.wirelessRange(AstraPorta.settings().tabletRange()), 2);
+        };
+    }
+
+    private static ItemStack tablet(ServerPlayer player) {
+        for (InteractionHand hand : InteractionHand.values()) {
+            if (player.getItemInHand(hand).getItem() instanceof TabletItem) {
+                return player.getItemInHand(hand);
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /** A request of a client. Nothing in it is trusted. */
+    public static void act(ServerPlayer player, GateActionPayload request) {
+        long now = player.level().getServer().getTickCount();
+        if (!REQUESTS.allow(player.getUUID(), now) || request.source() < 0
+                || request.source() >= Source.values().length) {
+            return;
+        }
+        Source source = Source.values()[request.source()];
+        GateRegistry registry = GateRegistry.get(player.level().getServer());
+        GateRecord gate = registry.byAddress(request.gate());
+        if (gate == null || !inReach(player, gate, source, request.pos())
+                || !permits(gate, player, Permission.OPERATE)) {
+            return;
+        }
+        Connections connections = registry.connections(player.level().getServer());
+        String argument = request.argument();
+        switch (request.action()) {
+            case "dial" -> {
+                if (allowed(player, gate, Permission.DIAL) && limit(player, DIALS, now)) {
+                    report(player, connections.dial(gate, argument, player));
+                }
+            }
+            case "close" -> {
+                if (allowed(player, gate, Permission.CLOSE)) {
+                    report(player, connections.close(gate));
+                }
+            }
+            case "unlock" -> {
+                if (limit(player, KEYS, now)) {
+                    unlock(player, registry, connections, gate, argument);
+                }
+            }
+            case "shield" -> {
+                if (allowed(player, gate, Permission.SHIELD)) {
+                    gate.shieldOn = !gate.shieldOn;
+                    gate.changed();
+                }
+            }
+            case "shield_share" -> {
+                if (allowed(player, gate, Permission.SHIELD)) {
+                    gate.shieldShare = (gate.shieldShare + 20) % 120;
+                    gate.changed();
+                }
+            }
+            case "open" -> {
+                if (allowed(player, gate, Permission.CONFIGURE)) {
+                    gate.access.open(!gate.access.open());
+                    gate.changed();
+                }
+            }
+            case "exit_side" -> {
+                if (allowed(player, gate, Permission.CONFIGURE)) {
+                    gate.exitSide = -gate.exitSide;
+                    gate.changed();
+                }
+            }
+            case "entry_side" -> {
+                if (allowed(player, gate, Permission.CONFIGURE)) {
+                    gate.entrySide = gate.entrySide == 0 ? 1 : gate.entrySide == 1 ? -1 : 0;
+                    gate.changed();
+                }
+            }
+            case "color" -> {
+                if (allowed(player, gate, Permission.CONFIGURE) && argument.matches("[0-9a-fA-F]{6}")) {
+                    gate.color = Integer.parseInt(argument, 16);
+                    gate.changed();
+                }
+            }
+            case "create_key" -> createKey(player, registry, gate, argument);
+            case "revoke_key" -> {
+                if (allowed(player, gate, Permission.KEYS) && gate.keys.revoke(argument)) {
+                    gate.changed();
+                }
+            }
+            case "allow", "deny" -> member(player, gate, argument, request.action().equals("allow"));
+            case "eject" -> eject(player, gate, argument);
+            case "save", "forget" -> addressBook(player, source, argument, request.action().equals("save"));
+            default -> {
+            }
+        }
+        if (inReach(player, gate, source, request.pos()) && permits(gate, player, Permission.OPERATE)) {
+            send(player, view(player, gate, source, request.pos()));
+        }
+    }
+
+    private static boolean allowed(ServerPlayer player, GateRecord gate, Permission permission) {
+        if (permits(gate, player, permission)) {
+            return true;
+        }
+        say(player, "astraporta.fail.no_permission");
+        return false;
+    }
+
+    private static boolean limit(ServerPlayer player, RateLimit limit, long now) {
+        if (limit.allow(player.getUUID(), now)) {
+            return true;
+        }
+        say(player, "astraporta.fail.too_many_requests");
+        return false;
+    }
+
+    private static void report(ServerPlayer player, Connections.Result result) {
+        if (result != Connections.Result.OK) {
+            say(player, "astraporta.fail." + result.name().toLowerCase());
+        }
+    }
+
+    /** With the key typed in, or else one the tablet or the gate itself holds for the destination. */
+    private static void unlock(ServerPlayer player, GateRegistry registry, Connections connections, GateRecord gate,
+                               String typed) {
+        Session session = connections.session(gate.id);
+        GateRecord destination = session == null || !session.origin.equals(gate.id) || session.destination() == null
+                ? null : registry.byId(session.destination());
+        if (destination == null) {
+            say(player, "astraporta.fail.not_connected");
+            return;
+        }
+        String secret = typed;
+        if (secret.isEmpty()) {
+            secret = ItemData.read(tablet(player)).getCompoundOrEmpty("keys").getStringOr(destination.address, "");
+        }
+        if (secret.isEmpty()) {
+            secret = gate.cards.getOrDefault(destination.address, "");
+        }
+        say(player, connections.unlock(gate, secret) ? "astraporta.shield.unlocked" : "astraporta.fail.bad_key");
+    }
+
+    private static void createKey(ServerPlayer player, GateRegistry registry, GateRecord gate, String name) {
+        if (!allowed(player, gate, Permission.KEYS) || name.isBlank()) {
+            return;
+        }
+        String secret = gate.keys.create(name.strip(), registry.random());
+        if (secret == null) {
+            say(player, "astraporta.fail.limit");
+            return;
+        }
+        gate.changed();
+        ItemStack card = new ItemStack(Content.accessCard.get());
+        AccessCardItem.fill(card, gate.address, secret);
+        player.getInventory().placeItemBackInInventory(card, Prediction.SERVER_ONLY);
+    }
+
+    private static void member(ServerPlayer player, GateRecord gate, String name, boolean allow) {
+        if (!allowed(player, gate, Permission.CONFIGURE)) {
+            return;
+        }
+        ServerPlayer other = player.level().getServer().getPlayerList().getPlayerByName(name);
+        if (other == null) {
+            say(player, "astraporta.fail.no_player");
+            return;
+        }
+        gate.access.grant(other.getUUID(), allow
+                ? EnumSet.of(Permission.OPERATE, Permission.DIAL, Permission.CLOSE, Permission.SCOUT,
+                Permission.SHIELD)
+                : EnumSet.noneOf(Permission.class));
+        gate.changed();
+    }
+
+    private static void eject(ServerPlayer player, GateRecord gate, String id) {
+        Upgrade upgrade = Upgrade.byId(id);
+        if (upgrade == null || !allowed(player, gate, Permission.CONFIGURE)) {
+            return;
+        }
+        if (!gate.remove(upgrade)) {
+            say(player, "astraporta.fail.energy_would_be_lost");
+            return;
+        }
+        ItemStack stack = new ItemStack(Content.upgrades.get(upgrade).get());
+        player.getInventory().placeItemBackInInventory(stack, Prediction.SERVER_ONLY);
+    }
+
+    /** The personal address book of a tablet: "ADDRESS name". */
+    private static void addressBook(ServerPlayer player, Source source, String argument, boolean save) {
+        ItemStack tablet = tablet(player);
+        if (source != Source.TABLET || tablet.isEmpty() || argument.length() < 7) {
+            return;
+        }
+        CompoundTag data = ItemData.read(tablet);
+        CompoundTag book = data.getCompoundOrEmpty("book");
+        String address = argument.substring(0, 7).toUpperCase(java.util.Locale.ROOT);
+        if (save && book.size() < 64) {
+            book.putString(address, argument.substring(7).strip());
+        } else if (!save) {
+            book.remove(address);
+        }
+        data.put("book", book);
+        ItemData.write(tablet, data);
+    }
+
+    private static CompoundTag view(ServerPlayer player, GateRecord gate, Source source, BlockPos pos) {
+        GateRegistry registry = GateRegistry.get(player.level().getServer());
+        Connections connections = registry.connections(player.level().getServer());
+        CompoundTag tag = new CompoundTag();
+        tag.putInt("source", source.ordinal());
+        tag.putLong("pos", pos.asLong());
+        tag.putString("address", gate.address);
+        tag.putLong("energy", gate.energy.amount());
+        tag.putLong("capacity", gate.energy.capacity());
+        tag.putLong("shield", gate.shield.amount());
+        tag.putLong("shieldCapacity", gate.shield.capacity());
+        tag.putBoolean("shieldOn", gate.shieldOn);
+        tag.putInt("shieldShare", gate.shieldShare);
+        tag.putBoolean("open", gate.access.open());
+        tag.putInt("exitSide", gate.exitSide);
+        tag.putInt("entrySide", gate.entrySide);
+        Session session = connections.session(gate.id);
+        if (session != null) {
+            boolean outgoing = session.origin.equals(gate.id);
+            tag.putString("state", outgoing ? session.state().name() : "INCOMING");
+            if (outgoing) {
+                tag.putString("destination", session.address);
+                tag.putInt("typed", session.typed());
+                tag.putLong("upkeep", session.upkeepPerSecond());
+            }
+            if (session.link() != null) {
+                long now = player.level().getServer().getTickCount();
+                tag.putLong("ticksLeft", session.link().ticksLeft(now, AstraPorta.settings().idleTicks(),
+                        AstraPorta.settings().maxTicks()));
+                tag.putBoolean("transit", session.link().hasSuccessfulPlayerTransit());
+                tag.putBoolean("shielded", outgoing && connections.shieldRaised(session));
+            }
+        } else {
+            tag.putString("state", "IDLE");
+        }
+        var scan = Gates.scan(player.level(), gate.pos());
+        tag.putString("structure", scan.status().name());
+        ListTag upgrades = new ListTag();
+        gate.upgrades.forEach(u -> upgrades.add(StringTag.valueOf(u.id)));
+        tag.put("upgrades", upgrades);
+        if (permits(gate, player, Permission.KEYS)) {
+            ListTag keys = new ListTag();
+            gate.keys.keys().keySet().forEach(name -> keys.add(StringTag.valueOf(name)));
+            tag.put("keys", keys);
+        }
+        if (permits(gate, player, Permission.SCOUT) && gate.count(Upgrade.SCANNER) > 0 && session != null
+                && session.origin.equals(gate.id) && session.link() != null) {
+            ListTag dangers = new ListTag();
+            Scanner.dangers(registry, connections, session).forEach(d -> dangers.add(StringTag.valueOf(d)));
+            tag.put("dangers", dangers);
+        }
+        if (source == Source.TABLET) {
+            tag.put("book", ItemData.read(tablet(player)).getCompoundOrEmpty("book"));
+            ListTag near = new ListTag();
+            reachable(registry, player).forEach(g -> near.add(StringTag.valueOf(g.address)));
+            tag.put("near", near);
+        }
+        return tag;
+    }
+
+    private static void send(ServerPlayer player, CompoundTag view) {
+        AstraPorta.platform().send(player, new GateViewPayload(view));
+    }
+
+    private static void say(ServerPlayer player, @Nullable String key) {
+        player.sendOverlayMessage(Component.translatable(key));
+    }
+}

@@ -1,0 +1,170 @@
+package com.universium.astraporta.world;
+
+import com.universium.astraporta.AstraPorta;
+import com.universium.astraporta.Content;
+import com.universium.astraporta.block.CoreEntity;
+import com.universium.astraporta.core.address.Addresses;
+import com.universium.astraporta.gate.GateRecord;
+import com.universium.astraporta.gate.GateRegistry;
+import com.universium.astraporta.gate.Upgrade;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Destinations that data packs define. Each one is registered with its address at once and built when it is first
+ * needed: when dialed, or when its chunks are loaded anyway. It is built once; taking it apart ends it.
+ */
+public final class ReservedGates {
+    /**
+     * Rows are drawn from the top down: C Core, N Node, F frame, I interface, dot opening, space nothing. The plane is
+     * xy or yz (standing) or xz (lying); origin is the block of the lower left character.
+     */
+    public record Definition(String id, String dimension, BlockPos origin, String plane, List<String> rows,
+                             List<Upgrade> upgrades, long energy, String address, String description, String hint,
+                             int fragments) {
+        BlockPos at(int column, int row) {
+            int up = rows.size() - 1 - row;
+            return switch (plane) {
+                case "yz" -> origin.offset(0, up, column);
+                case "xz" -> origin.offset(column, 0, up);
+                default -> origin.offset(column, up, 0);
+            };
+        }
+
+        public @Nullable BlockPos core() {
+            for (int row = 0; row < rows.size(); row++) {
+                int column = rows.get(row).indexOf('C');
+                if (column >= 0) {
+                    return at(column, row);
+                }
+            }
+            return null;
+        }
+    }
+
+    public record Found(Definition definition, String address) {
+    }
+
+    private static volatile Map<String, Definition> definitions = Map.of();
+
+    private ReservedGates() {
+    }
+
+    public static void define(List<Definition> list) {
+        Map<String, Definition> map = new LinkedHashMap<>();
+        list.forEach(definition -> map.put(definition.id(), definition));
+        definitions = map;
+    }
+
+    public static @Nullable Definition definition(String id) {
+        return definitions.get(id);
+    }
+
+    /** Gives every definition that has none yet its record and address. */
+    public static void register(MinecraftServer server, GateRegistry registry) {
+        for (Definition definition : definitions.values()) {
+            if (definition.core() == null
+                    || registry.all().stream().anyMatch(g -> g.definition.equals(definition.id()))) {
+                continue;
+            }
+            String wanted = Addresses.parse(definition.address()).orElse(null);
+            GateRecord record = wanted != null && registry.byAddress(wanted) == null
+                    ? registry.create(wanted) : registry.create();
+            record.definition = definition.id();
+            record.access.open(true);
+            record.place(definition.dimension(), definition.core());
+            record.state(GateRecord.State.RESERVED);
+        }
+    }
+
+    public static @Nullable Found random(GateRegistry registry, RandomSource random, boolean fragment) {
+        List<Found> found = registry.all().stream()
+                .filter(g -> definitions.containsKey(g.definition))
+                .map(g -> new Found(definitions.get(g.definition), g.address))
+                .filter(f -> !fragment || f.definition().fragments() > 1)
+                .toList();
+        return found.isEmpty() ? null : found.get(random.nextInt(found.size()));
+    }
+
+    /** How many chunks around the Core the definition reaches. */
+    public static int reach(GateRecord record) {
+        Definition definition = definitions.get(record.definition);
+        if (definition == null) {
+            return 1;
+        }
+        int size = definition.rows().size();
+        for (String row : definition.rows()) {
+            size = Math.max(size, row.length());
+        }
+        return (size >> 4) + 1;
+    }
+
+    /** Builds a reserved gate whose chunks are loaded. False when it cannot be built. */
+    public static boolean place(ServerLevel level, GateRecord record) {
+        Definition definition = definitions.get(record.definition);
+        if (definition == null || record.state() != GateRecord.State.RESERVED) {
+            return false;
+        }
+        for (int row = 0; row < definition.rows().size(); row++) {
+            for (int column = 0; column < definition.rows().get(row).length(); column++) {
+                BlockPos pos = definition.at(column, row);
+                if (!level.isLoaded(pos) || level.isOutsideBuildHeight(pos)) {
+                    return false;
+                }
+            }
+        }
+        BlockPos core = definition.core();
+        for (int row = 0; row < definition.rows().size(); row++) {
+            for (int column = 0; column < definition.rows().get(row).length(); column++) {
+                Block block = switch (definition.rows().get(row).charAt(column)) {
+                    case 'C' -> Content.core.get();
+                    case 'N' -> Content.node.get();
+                    case 'F' -> Content.frame.get();
+                    case 'I' -> Content.gateInterface.get();
+                    case '.' -> Blocks.AIR;
+                    default -> null;
+                };
+                if (block != null) {
+                    level.setBlock(definition.at(column, row), block.defaultBlockState(), 3);
+                }
+            }
+        }
+        if (!(level.getBlockEntity(core) instanceof CoreEntity entity)) {
+            return false;
+        }
+        record.place(level.dimension().identifier().toString(), core);
+        definition.upgrades().forEach(record::insert);
+        record.energy.add(definition.energy());
+        record.changed();
+        entity.take(record);
+        return true;
+    }
+
+    /** Builds the reserved gates whose chunks happen to be loaded. */
+    public static void tick(MinecraftServer server, GateRegistry registry) {
+        register(server, registry);
+        for (GateRecord record : List.copyOf(registry.all())) {
+            if (record.state() != GateRecord.State.RESERVED) {
+                continue;
+            }
+            Identifier id = Identifier.tryParse(record.dimension());
+            ServerLevel level = id == null ? null
+                    : server.getLevel(ResourceKey.<Level>create(Registries.DIMENSION, id));
+            if (level != null && level.isLoaded(record.pos()) && place(level, record)) {
+                AstraPorta.LOGGER.info("Built reserved gate {}", record.definition);
+            }
+        }
+    }
+}

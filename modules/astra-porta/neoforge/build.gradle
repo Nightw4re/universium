@@ -13,15 +13,25 @@ sourceSets {
     }
 }
 
+// Game tests build and use gates in a running server; they are not part of the jar.
+def gametest = sourceSets.create("gametest") {
+    java.setSrcDirs(rootProject.astraPortaSources(projectDir, name, "java"))
+    compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+}
+
 base {
     archivesName = "astra-porta"
 }
 
 neoForge {
     version = target.neoForge
+    addModdingDependenciesTo(sourceSets.gametest)
     mods {
         astraporta {
             sourceSet sourceSets.main
+            // For the development runs only; the jar holds main alone.
+            sourceSet sourceSets.gametest
         }
     }
     unitTest {
@@ -34,6 +44,11 @@ neoForge {
         }
         server {
             server()
+        }
+        gameTestServer {
+            type = "gameTestServer"
+            sourceSet = sourceSets.gametest
+            systemProperty "neoforge.enabledGameTestNamespaces", "astraporta"
         }
     }
 }

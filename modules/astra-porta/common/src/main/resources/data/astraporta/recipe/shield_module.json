@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "DAD",
+    "ASA",
+    "DAD"
+  ],
+  "key": {
+    "D": "minecraft:diamond",
+    "A": "minecraft:amethyst_shard",
+    "S": "minecraft:shield"
+  },
+  "result": {
+    "id": "astraporta:shield_module",
+    "count": 1
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "MCM",
+    "CRC",
+    "MCM"
+  ],
+  "key": {
+    "M": "minecraft:netherite_ingot",
+    "C": "astraporta:capacitor_elite",
+    "R": "minecraft:redstone_block"
+  },
+  "result": {
+    "id": "astraporta:capacitor_ultimate",
+    "count": 1
+  }
+}

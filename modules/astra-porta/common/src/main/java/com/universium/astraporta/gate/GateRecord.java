@@ -1,0 +1,243 @@
+package com.universium.astraporta.gate;
+
+import com.universium.astraporta.AstraPorta;
+import com.universium.astraporta.Settings;
+import com.universium.astraporta.core.energy.EnergyBuffer;
+import com.universium.astraporta.core.security.Access;
+import com.universium.astraporta.core.security.KeyRing;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+
+/** Everything the server knows about one gate. The Core block and the Core item only point to it. */
+public final class GateRecord {
+    public enum State {
+        /** Its Core stands in the world. */
+        PLACED,
+        /** Its Core is an item. */
+        CARRIED,
+        /** A destination that waits to be generated. */
+        RESERVED
+    }
+
+    public final UUID id;
+    public final String address;
+    private State state = State.PLACED;
+    private String dimension = "minecraft:overworld";
+    private BlockPos pos = BlockPos.ZERO;
+    public int generation;
+    /** Keys of other gates imported from access cards, by their address. */
+    public final Map<String, String> cards = new LinkedHashMap<>();
+    public final Access access = new Access();
+    public final KeyRing keys = new KeyRing();
+    public final EnergyBuffer energy = new EnergyBuffer(0);
+    public final EnergyBuffer shield = new EnergyBuffer(0);
+    public final List<Upgrade> upgrades = new ArrayList<>();
+    public boolean shieldOn = true;
+    /** Percent of external energy that goes to the shield storage first. */
+    public int shieldShare = 20;
+    /** Zero lets travellers in from both sides, otherwise only those moving this way along the normal. */
+    public int entrySide;
+    public int exitSide = 1;
+    public int color = 0x3F76E4;
+    /** The reserved gate definition this came from, or empty. */
+    public String definition = "";
+    /** Blocks switched to their active look, so that a restart can switch them back. */
+    public final List<BlockPos> lit = new ArrayList<>();
+    private final Runnable changed;
+
+    GateRecord(UUID id, String address, Runnable changed) {
+        this.id = id;
+        this.address = address;
+        this.changed = changed;
+        resize();
+    }
+
+    public State state() {
+        return state;
+    }
+
+    public String dimension() {
+        return dimension;
+    }
+
+    public BlockPos pos() {
+        return pos;
+    }
+
+    public void place(String dimension, BlockPos pos) {
+        this.state = State.PLACED;
+        this.dimension = dimension;
+        this.pos = pos.immutable();
+        changed();
+    }
+
+    public void state(State value) {
+        state = value;
+        changed();
+    }
+
+    /** Call after anything was changed, so that it is saved. */
+    public void changed() {
+        changed.run();
+    }
+
+    public int count(Upgrade upgrade) {
+        return (int) upgrades.stream().filter(u -> u == upgrade).count();
+    }
+
+    private long sum(Upgrade upgrade) {
+        return count(upgrade) * upgrade.value;
+    }
+
+    private long capacityOf(List<Upgrade> list) {
+        return AstraPorta.settings().baseCapacity()
+                + list.stream().filter(Upgrade::capacitor).mapToLong(u -> u.value).sum();
+    }
+
+    private long shieldCapacityOf(List<Upgrade> list) {
+        if (!list.contains(Upgrade.SHIELD_MODULE)) {
+            return 0;
+        }
+        return AstraPorta.settings().shieldCapacity()
+                + list.stream().filter(u -> u == Upgrade.SHIELD_CAPACITOR).count() * Upgrade.SHIELD_CAPACITOR.value;
+    }
+
+    private void resize() {
+        // A capacity below the stored energy, after the configuration changed, keeps the energy.
+        energy.resize(Math.max(capacityOf(upgrades), energy.amount()));
+        shield.resize(Math.max(shieldCapacityOf(upgrades), shield.amount()));
+    }
+
+    public long input() {
+        return AstraPorta.settings().baseInput() + sum(Upgrade.INPUT);
+    }
+
+    public int efficiency() {
+        return (int) Math.min(50, sum(Upgrade.EFFICIENCY));
+    }
+
+    public int wirelessRange(int base) {
+        return (int) Math.min(512, base + sum(Upgrade.RANGE));
+    }
+
+    /** False when there is no free slot, or the module is there already. */
+    public boolean insert(Upgrade upgrade) {
+        Settings settings = AstraPorta.settings();
+        boolean once = upgrade == Upgrade.SHIELD_MODULE || upgrade == Upgrade.SCANNER;
+        if (upgrades.size() >= settings.upgradeSlots() || once && upgrades.contains(upgrade)) {
+            return false;
+        }
+        upgrades.add(upgrade);
+        resize();
+        changed();
+        return true;
+    }
+
+    /** Refused while the energy stored would not fit any more, so that none is lost. */
+    public boolean remove(Upgrade upgrade) {
+        List<Upgrade> without = new ArrayList<>(upgrades);
+        if (!without.remove(upgrade) || capacityOf(without) < energy.amount()
+                || shieldCapacityOf(without) < shield.amount()) {
+            return false;
+        }
+        upgrades.remove(upgrade);
+        resize();
+        changed();
+        return true;
+    }
+
+    CompoundTag save() {
+        CompoundTag tag = new CompoundTag();
+        tag.putString("id", id.toString());
+        tag.putString("address", address);
+        tag.putString("state", state.name());
+        tag.putString("dimension", dimension);
+        tag.putLong("pos", pos.asLong());
+        tag.putInt("generation", generation);
+        if (access.owner() != null) {
+            tag.putString("owner", access.owner().toString());
+        }
+        tag.putBoolean("open", access.open());
+        CompoundTag members = new CompoundTag();
+        access.members().forEach((player, permissions) -> members.putString(player.toString(),
+                String.join(",", permissions.stream().map(Enum::name).toList())));
+        tag.put("members", members);
+        CompoundTag secrets = new CompoundTag();
+        keys.keys().forEach(secrets::putString);
+        tag.put("keys", secrets);
+        CompoundTag imported = new CompoundTag();
+        cards.forEach(imported::putString);
+        tag.put("cards", imported);
+        tag.putLong("energy", energy.amount());
+        tag.putLong("shield", shield.amount());
+        ListTag list = new ListTag();
+        upgrades.forEach(u -> list.add(net.minecraft.nbt.StringTag.valueOf(u.id)));
+        tag.put("upgrades", list);
+        tag.putBoolean("shieldOn", shieldOn);
+        tag.putInt("shieldShare", shieldShare);
+        tag.putInt("entrySide", entrySide);
+        tag.putInt("exitSide", exitSide);
+        tag.putInt("color", color);
+        tag.putString("definition", definition);
+        tag.putLongArray("lit", lit.stream().mapToLong(BlockPos::asLong).toArray());
+        return tag;
+    }
+
+    static GateRecord load(CompoundTag tag, Runnable changed) {
+        GateRecord record = new GateRecord(UUID.fromString(tag.getStringOr("id", "")),
+                tag.getStringOr("address", ""), changed);
+        record.state = State.valueOf(tag.getStringOr("state", State.PLACED.name()));
+        record.dimension = tag.getStringOr("dimension", "minecraft:overworld");
+        record.pos = BlockPos.of(tag.getLongOr("pos", 0));
+        record.generation = tag.getIntOr("generation", 0);
+        tag.getString("owner").ifPresent(owner -> record.access.owner(UUID.fromString(owner)));
+        record.access.open(tag.getBooleanOr("open", false));
+        CompoundTag members = tag.getCompoundOrEmpty("members");
+        for (String player : members.keySet()) {
+            EnumSet<Access.Permission> permissions = EnumSet.noneOf(Access.Permission.class);
+            for (String name : members.getStringOr(player, "").split(",")) {
+                if (!name.isEmpty()) {
+                    permissions.add(Access.Permission.valueOf(name));
+                }
+            }
+            record.access.grant(UUID.fromString(player), permissions);
+        }
+        CompoundTag secrets = tag.getCompoundOrEmpty("keys");
+        for (String name : secrets.keySet()) {
+            record.keys.keys().put(name, secrets.getStringOr(name, ""));
+        }
+        CompoundTag imported = tag.getCompoundOrEmpty("cards");
+        for (String name : imported.keySet()) {
+            record.cards.put(name, imported.getStringOr(name, ""));
+        }
+        for (Tag entry : tag.getListOrEmpty("upgrades")) {
+            Upgrade upgrade = entry.asString().map(Upgrade::byId).orElse(null);
+            if (upgrade != null) {
+                record.upgrades.add(upgrade);
+            }
+        }
+        record.energy.resize(Long.MAX_VALUE);
+        record.shield.resize(Long.MAX_VALUE);
+        record.energy.set(tag.getLongOr("energy", 0));
+        record.shield.set(tag.getLongOr("shield", 0));
+        record.resize();
+        record.shieldOn = tag.getBooleanOr("shieldOn", true);
+        record.shieldShare = Math.clamp(tag.getIntOr("shieldShare", 20), 0, 100);
+        record.entrySide = tag.getIntOr("entrySide", 0);
+        record.exitSide = tag.getIntOr("exitSide", 1) < 0 ? -1 : 1;
+        record.color = tag.getIntOr("color", 0x3F76E4);
+        record.definition = tag.getStringOr("definition", "");
+        for (long pos : tag.getLongArray("lit").orElse(new long[0])) {
+            record.lit.add(BlockPos.of(pos));
+        }
+        return record;
+    }
+}
