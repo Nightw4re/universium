@@ -69,6 +69,18 @@ mod tests {
     }
 
     #[test]
+    fn the_slot_that_was_clicked_is_the_one_that_empties() {
+        use Upgrade::{CapacitorBasic as Capacitor, ShieldModule as Shield};
+        let mut shown = arrange(&[None; MODULES], &[Capacitor, Shield, Capacitor]);
+        // As the server does once the gate gave the module up.
+        shown[0] = None;
+        let next = arrange(&shown, &[Shield, Capacitor]);
+        assert_eq!(&next[..3], [None, Some(Shield), Some(Capacitor)]);
+        // Nothing left the gate: nothing moves.
+        assert_eq!(arrange(&next, &[Shield, Capacitor]), next);
+    }
+
+    #[test]
     fn only_plain_and_shift_clicks_act() {
         assert_eq!(press(0, 0), Press::Take(0));
         assert_eq!(press(17, 1), Press::Take(17));

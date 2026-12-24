@@ -118,7 +118,7 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
   - [x] Writings in vanilla chests, fishing and archaeology
   - [x] The Portal Interface (energy, a redstone pulse closing, a comparator) and access cards
   - [x] Gate windows from the Core, the console and the tablet; the address book and keys stay on the tablet
-  - [x] A settings page: keys, allowing players, entry and exit side, taking upgrades out
+  - [x] A settings page: keys, allowing players, entry and exit side
   - [x] A raised shield and a walled-up exit push travellers back
   - [x] Window: shield share, colour, the gate log, Destination Scanner, refusals in plain words
   - [x] Window and messages: translation keys, with English sent along for who has no language file

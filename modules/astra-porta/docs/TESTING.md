@@ -135,9 +135,10 @@ the shared mods on `horizon:mod_list` and the server's `horizon:block_registry` 
 - [x] Reading a scroll and three fragments
 - [x] Walking from an overworld gate into the nether station
 - [x] Energy through an Interface, its comparator and redstone pulse, a key given on a card and put into a Core
-- [x] The module window of a Core: a module in, a second one refused, out again, a double click and other kinds of
-      click doing nothing, settings and back, an old window's click ignored, closed when the Core is gone
-- [x] The window from a Core, a console and a tablet: dial, refresh, close, pairing, saving and forgetting an
+- [x] The module window of a Core: a module in, a second one refused, out again, two clicks at once on one of two
+      capacitors taking out one, other kinds of click doing nothing, settings and back, an old window's click ignored, closed when the Core is gone
+- [x] The window from a Core, a console and a tablet (run before the devices got their own parts; the console's and
+      the tablet's new rules are covered on Horizon by unit tests only): dial, refresh, close, pairing, saving and forgetting an
       address, refusal from out of reach
 - [x] A stranger is refused, gets the window once allowed, and after being denied again the old button does nothing
 - [x] Unlocking a shield: a wrong key refused and logged, the right one accepted

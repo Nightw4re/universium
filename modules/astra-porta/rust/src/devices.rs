@@ -605,7 +605,17 @@ impl AstraPorta {
             return close(&self.state, host, who);
         }
         let message = match inventory::press(slot, mode) {
-            Press::Take(at) => window.shown[at].map(|upgrade| self.module_out(host, player, &window, upgrade)),
+            Press::Take(at) => window.shown[at].map(|upgrade| {
+                let before = self.fitted(&window, who, upgrade);
+                let message = self.module_out(host, player, &window, upgrade);
+                // Its own slot empties, not another that holds the same; a module that stayed keeps it.
+                if self.fitted(&window, who, upgrade) < before
+                    && let Some(open) = locked(&self.state).windows.get_mut(&who)
+                {
+                    open.shown[at] = None;
+                }
+                message
+            }),
             Press::Put(at) => self.module_in(host, player, &window, at),
             Press::Settings => {
                 close(&self.state, host, who);
@@ -619,6 +629,13 @@ impl AstraPorta {
             say(host, player, message);
         }
         refill(&self.state, host, who, false);
+    }
+
+    /// How many of that module the window's gate holds.
+    fn fitted(&self, window: &Window, who: u128, upgrade: Upgrade) -> usize {
+        let mut state = locked(&self.state);
+        state.gates.permitted(&window.dimension, window.core, Some(who), Permission::Operate)
+            .map_or(0, |gate| gate.upgrades.iter().filter(|u| **u == upgrade).count())
     }
 
     /// Into the player's inventory, or onto the Core where that is full.
