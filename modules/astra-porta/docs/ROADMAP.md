@@ -94,7 +94,11 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 
 - [ ] Platform-independent specifications (§2): rules and scenarios are shared with Rust; the rest is the specification
 - [x] Shared test scenarios (§19)
-- [ ] Horizon implementation: a first slice; gates tried from the console of a headless server, not with a player
+- [ ] Horizon implementation: tried from the console of a headless server, never with a player
+  - [x] Blocks, dialing, passage, owners, keys, saving
+  - [x] Energy kept by the gate, capacitors and the input, efficiency and shield upgrades
+  - [ ] Interface and controller, card and tablet, writings, ruins, appearance, screen, configuration
+  - [ ] A Core that is mined keeps its identity (§4.1)
 - [ ] Sunrise implementation
 - [x] Fabric, 26.3 and 26.4.1
 - [x] Forge, 26.3 and 26.4.1

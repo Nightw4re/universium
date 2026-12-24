@@ -1,5 +1,14 @@
 {
   "block.astraporta.portal_frame": "Portal Frame",
   "block.astraporta.portal_node": "Portal Node",
-  "block.astraporta.portal_core": "Portal Core"
+  "block.astraporta.portal_core": "Portal Core",
+  "item.astraporta.capacitor_basic": "Basic Capacitor",
+  "item.astraporta.capacitor_advanced": "Advanced Capacitor",
+  "item.astraporta.capacitor_elite": "Elite Capacitor",
+  "item.astraporta.capacitor_ultimate": "Ultimate Capacitor",
+  "item.astraporta.capacitor_singular": "Singular Capacitor",
+  "item.astraporta.input_upgrade": "Input Upgrade",
+  "item.astraporta.efficiency_upgrade": "Efficiency Upgrade",
+  "item.astraporta.shield_module": "Shield Module",
+  "item.astraporta.shield_capacitor": "Shield Capacitor"
 }
