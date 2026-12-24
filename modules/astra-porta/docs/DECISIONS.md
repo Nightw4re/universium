@@ -73,6 +73,8 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
 - Horizon limits: the game cannot move some entities to another dimension (armor stands among them); riders travel
   only with their vehicle; after a restart the gates of a dimension are unknown until it has opened; shields start
   empty; energy on its way to another dimension is not saved.
+- What is shipped of others: only Team Reborn Energy (MIT), inside the Fabric jar. AE2, Immersive Portals
+  Reforged, NightLib, Architectury, Fabric API and the loaders are installed by the player, never shipped.
 - Fabric (26.3 and 26.4.1, loader 0.20.1): done, without the AE2 link and Portal Vision, which were written for
   NeoForge.
 - Forge (26.3 with 66.1.13, 26.4.1 with 68.0.2): done, with the same two things missing. Forge 26 has no event
