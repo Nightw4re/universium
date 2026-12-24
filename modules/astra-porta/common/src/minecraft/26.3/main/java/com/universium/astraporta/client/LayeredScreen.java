@@ -1,4 +1,4 @@
-package com.universium.astraporta.neoforge.client;
+package com.universium.astraporta.client;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -15,9 +15,9 @@ abstract class LayeredScreen extends Screen {
     abstract void foreground(GuiGraphicsExtractor graphics);
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics) {
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         backdrop(graphics);
-        super.extractRenderState(graphics);
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         foreground(graphics);
     }
 }

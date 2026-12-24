@@ -1,5 +1,7 @@
 package com.universium.astraporta.neoforge.client;
 
+import com.universium.astraporta.client.GateRenderer;
+import com.universium.astraporta.client.GateScreen;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.core.HolderSet;

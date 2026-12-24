@@ -1,0 +1,112 @@
+package com.universium.astraporta;
+
+import com.universium.astraporta.block.CamoEntity;
+import com.universium.astraporta.block.ControllerBlock;
+import com.universium.astraporta.block.ControllerEntity;
+import com.universium.astraporta.block.CoreBlock;
+import com.universium.astraporta.block.CoreEntity;
+import com.universium.astraporta.block.GateBlock;
+import com.universium.astraporta.block.InterfaceBlock;
+import com.universium.astraporta.gate.GateRef;
+import com.universium.astraporta.gate.Upgrade;
+import com.universium.astraporta.item.AccessCardItem;
+import com.universium.astraporta.item.TabletItem;
+import com.universium.astraporta.item.WritingItem;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.PushReaction;
+
+/** Everything the mod adds to the registries. */
+public final class Setup {
+    private final Registrar registrar;
+    private final List<Supplier<? extends Item>> listed = new ArrayList<>();
+
+    private Setup(Registrar registrar) {
+        this.registrar = registrar;
+    }
+
+    /** Called once by the entry point of the loader, which also fills {@link Content}. */
+    public static void register(Registrar registrar) {
+        new Setup(registrar).all();
+    }
+
+    private static BlockBehaviour.Properties gate(BlockBehaviour.Properties properties) {
+        // Not indestructible, only sturdy. Pistons must not move parts of a gate.
+        return properties.strength(5.0F, 12.0F).pushReaction(PushReaction.IMMOVEABLE).noOcclusion()
+                .lightLevel(state -> state.getValue(GateBlock.LIGHT));
+    }
+
+    private <B extends Block> Supplier<B> block(String name, Function<BlockBehaviour.Properties, B> factory,
+                                                UnaryOperator<BlockBehaviour.Properties> properties) {
+        Supplier<B> block = registrar.add(Registries.BLOCK, name,
+                key -> factory.apply(properties.apply(BlockBehaviour.Properties.of().setId(key))));
+        listed.add(registrar.add(Registries.ITEM, name,
+                key -> new BlockItem(block.get(), new Item.Properties().setId(key).useBlockDescriptionPrefix())));
+        return block;
+    }
+
+    private <I extends Item> Supplier<I> item(String name, Function<Item.Properties, I> factory,
+                                              UnaryOperator<Item.Properties> properties) {
+        Supplier<I> item = registrar.add(Registries.ITEM, name,
+                key -> factory.apply(properties.apply(new Item.Properties().setId(key))));
+        listed.add(item);
+        return item;
+    }
+
+    private void all() {
+        Supplier<GateBlock> frame = block("portal_frame", GateBlock::new, Setup::gate);
+        Supplier<GateBlock> node = block("portal_node", GateBlock::new, Setup::gate);
+        Supplier<CoreBlock> core = block("portal_core", CoreBlock::new, Setup::gate);
+        Supplier<InterfaceBlock> gateInterface = block("portal_interface", InterfaceBlock::new, Setup::gate);
+        Supplier<ControllerBlock> controller = block("portal_controller", ControllerBlock::new,
+                properties -> properties.strength(3.0F).noOcclusion());
+
+        Content.frame = frame::get;
+        Content.node = node::get;
+        Content.core = core::get;
+        Content.gateInterface = gateInterface::get;
+        Content.controller = controller::get;
+        Content.coreEntity = registrar.add(Registries.BLOCK_ENTITY_TYPE, "portal_core",
+                key -> registrar.blockEntityType(CoreEntity::new, Set.of(core.get())));
+        Content.camoEntity = registrar.add(Registries.BLOCK_ENTITY_TYPE, "camouflage",
+                key -> registrar.blockEntityType(CamoEntity::new,
+                        Set.of(frame.get(), node.get(), gateInterface.get())));
+        Content.controllerEntity = registrar.add(Registries.BLOCK_ENTITY_TYPE, "portal_controller",
+                key -> registrar.blockEntityType(ControllerEntity::new, Set.of(controller.get())));
+        Content.gateRef = registrar.add(Registries.DATA_COMPONENT_TYPE, "gate",
+                key -> DataComponentType.<GateRef>builder()
+                        .persistent(GateRef.CODEC).networkSynchronized(GateRef.STREAM_CODEC).build());
+        Content.ticket = registrar.add(Registries.TICKET_TYPE, "connection",
+                key -> new TicketType(TicketType.NO_TIMEOUT, TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION
+                        | TicketType.FLAG_KEEP_DIMENSION_ACTIVE));
+
+        Map<Upgrade, Supplier<Item>> upgrades = new EnumMap<>(Upgrade.class);
+        for (Upgrade upgrade : Upgrade.values()) {
+            upgrades.put(upgrade, item(upgrade.id, Item::new, p -> p)::get);
+        }
+        Content.upgrades = upgrades;
+        item("portal_tablet", TabletItem::new, p -> p.stacksTo(1));
+        Content.accessCard = item("access_card", AccessCardItem::new, p -> p.stacksTo(1))::get;
+        item("address_scroll", p -> new WritingItem(p, false), p -> p);
+        item("expedition_journal", p -> new WritingItem(p, false), p -> p);
+        item("data_crystal", p -> new WritingItem(p, false), p -> p);
+        item("address_fragment", p -> new WritingItem(p, true), p -> p);
+        registrar.add(Registries.CREATIVE_MODE_TAB, "items", key -> registrar.tab(
+                Component.translatable("itemGroup." + AstraPorta.MOD_ID), () -> new ItemStack(core.get()), listed));
+    }
+}

@@ -1,4 +1,4 @@
-package com.universium.astraporta.neoforge.client;
+package com.universium.astraporta.client;
 
 import net.minecraft.network.chat.MutableComponent;
 import com.universium.astraporta.ui.GateActionPayload;
@@ -12,13 +12,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 /**
  * The one screen of a gate, for the Core, a controller and the tablet. It shows what the server sent and asks the
  * server for everything; it decides nothing itself.
  */
-final class GateScreen extends LayeredScreen {
+public final class GateScreen extends LayeredScreen {
     private static final int[] COLOURS = {0x3F76E4, 0x1ABC9C, 0x2ECC71, 0xF1C40F, 0xE67E22, 0xE74C3C, 0x9B59B6,
             0xECF0F1};
     private static final int WIDTH = 400;
@@ -37,7 +36,7 @@ final class GateScreen extends LayeredScreen {
     private boolean lookPage;
     private int bookPage;
 
-    GateScreen(CompoundTag view) {
+    public GateScreen(CompoundTag view) {
         super(Component.translatable("astraporta.screen.title", view.getStringOr("address", "")));
         this.view = view;
         this.layout = layout(view);
@@ -219,7 +218,7 @@ final class GateScreen extends LayeredScreen {
     }
 
     private void send(String gate, String action, String argument) {
-        ClientPacketDistributor.sendToServer(new GateActionPayload(view.getIntOr("source", 0),
+        ClientGates.toServer.accept(new GateActionPayload(view.getIntOr("source", 0),
                 BlockPos.of(view.getLongOr("pos", 0)), gate, action, argument));
     }
 

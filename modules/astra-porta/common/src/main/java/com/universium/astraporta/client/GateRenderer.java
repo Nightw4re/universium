@@ -1,6 +1,5 @@
-package com.universium.astraporta.neoforge.client;
+package com.universium.astraporta.client;
 
-import com.universium.astraporta.neoforge.ClientSwitches;
 import com.universium.astraporta.gate.Appearance;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -27,12 +26,12 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /** Draws the borrowed look of a gate block and, for a connected Core, the water surface over the whole opening. */
-final class GateRenderer<T extends CamoEntity> implements BlockEntityRenderer<T, GateRenderer.State> {
+public final class GateRenderer<T extends CamoEntity> implements BlockEntityRenderer<T, GateRenderer.State> {
     private static final Identifier SURFACE =
             Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, "textures/misc/surface.png");
     private static final int FULL_BRIGHT = 0xF000F0;
 
-    static final class State extends BlockEntityRenderState {
+    public static final class State extends BlockEntityRenderState {
         @Nullable MovingBlockRenderState camo;
         CoreEntity.@Nullable Surface surface;
         BlockPos origin = BlockPos.ZERO;
@@ -42,11 +41,11 @@ final class GateRenderer<T extends CamoEntity> implements BlockEntityRenderer<T,
     }
 
     /** How often each was drawn; the client smoke run checks that both happen. */
-    static int camoDrawn;
-    static int waterDrawn;
+    public static int camoDrawn;
+    public static int waterDrawn;
     private final boolean core;
 
-    GateRenderer(boolean core) {
+    public GateRenderer(boolean core) {
         this.core = core;
     }
 
@@ -104,7 +103,7 @@ final class GateRenderer<T extends CamoEntity> implements BlockEntityRenderer<T,
                     : RenderTypes.entityTranslucent(SURFACE), (pose, consumer) -> skin(pose, consumer, colour, light));
         }
         CoreEntity.Surface surface = state.surface;
-        if (surface != null && !(surface.clear() && ClientSwitches.portalView)) {
+        if (surface != null && !(surface.clear() && ClientGates.portalView)) {
             BlockPos origin = state.origin;
             float time = state.time;
             float fade = state.fade;
@@ -213,7 +212,7 @@ final class GateRenderer<T extends CamoEntity> implements BlockEntityRenderer<T,
         return alpha << 24 | red << 16 | green << 8 | blue;
     }
 
-    @Override
+    /** NeoForge and Forge ask for this; on Fabric the Core is drawn regardless. */
     public AABB getRenderBoundingBox(T entity) {
         CoreEntity.Surface surface = entity instanceof CoreEntity core ? core.surface() : null;
         if (surface == null) {

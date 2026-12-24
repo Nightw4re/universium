@@ -1,27 +1,27 @@
-package com.universium.astraporta.neoforge;
+package com.universium.astraporta.world;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.universium.astraporta.AstraPorta;
 import com.universium.astraporta.core.energy.Costs;
 import com.universium.astraporta.gate.Upgrade;
-import com.universium.astraporta.world.ReservedGates;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
+import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
-import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
 
 /**
  * What data packs say about the world: where dimensions lie ({@code astraporta/dimensions}) and which gates wait to be
  * found ({@code astraporta/reserved_gates}).
  */
-final class ExplorationData {
+public final class ExplorationData {
     private record Dimension(String dimension, String galaxy, double x, double y, double z) {
         static final Codec<Dimension> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.STRING.fieldOf("dimension").forGetter(Dimension::dimension),
@@ -62,8 +62,9 @@ final class ExplorationData {
         }
     }
 
-    static void addListeners(AddServerReloadListenersEvent event) {
-        event.addListener(Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, "dimensions"),
+    /** Hands the loader what has to run when data packs are read. */
+    public static void listeners(BiConsumer<Identifier, PreparableReloadListener> add) {
+        add.accept(Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, "dimensions"),
                 new Listener<>(Dimension.CODEC, "dimensions") {
                     @Override
                     protected void apply(Map<Identifier, Dimension> files, ResourceManager manager,
@@ -74,7 +75,7 @@ final class ExplorationData {
                         points = loaded;
                     }
                 });
-        event.addListener(Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, "reserved_gates"),
+        add.accept(Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, "reserved_gates"),
                 new Listener<>(Gate.CODEC, "reserved_gates") {
                     @Override
                     protected void apply(Map<Identifier, Gate> files, ResourceManager manager,
@@ -95,7 +96,7 @@ final class ExplorationData {
     }
 
     /** A dimension that no data pack places gets a point of its own near home, the same every time. */
-    static Costs.Point point(String dimension) {
+    public static Costs.Point point(String dimension) {
         Costs.Point point = points.get(dimension);
         if (point != null) {
             return point;

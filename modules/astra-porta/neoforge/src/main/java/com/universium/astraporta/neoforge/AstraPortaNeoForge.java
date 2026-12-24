@@ -15,17 +15,17 @@ import com.universium.astraporta.Content;
 import com.universium.astraporta.Platform;
 import com.universium.astraporta.Settings;
 import com.universium.astraporta.block.InterfaceBlock;
-import com.universium.astraporta.core.energy.Costs;
-import com.universium.astraporta.gate.GateRegistry;
 import com.universium.astraporta.ui.GateActionPayload;
 import com.universium.astraporta.ui.GateControl;
 import com.universium.astraporta.ui.GateViewPayload;
-import com.universium.astraporta.world.ReservedGates;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.MinecraftServer;
+import com.universium.astraporta.world.ExplorationData;
+import com.universium.astraporta.world.Finds;
+import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
+import net.neoforged.neoforge.event.LootTableLoadEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.Entity;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -53,22 +53,20 @@ public final class AstraPortaNeoForge implements Platform {
                     Ae2Link.register(BuiltInRegistries.ITEM.getValue(
                             Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, "portal_tablet")))));
         }
-        NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> tick(event.getServer()));
-        NeoForge.EVENT_BUS.addListener(ServerStoppingEvent.class, event -> GateRegistry.get(event.getServer())
-                .connections(event.getServer()).stop());
-        NeoForge.EVENT_BUS.addListener(ExplorationData::addListeners);
-        NeoForge.EVENT_BUS.addListener(Loot::add);
+        NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> AstraPorta.serverTick(event.getServer()));
+        NeoForge.EVENT_BUS.addListener(ServerStoppingEvent.class,
+                event -> AstraPorta.serverStopping(event.getServer()));
+        NeoForge.EVENT_BUS.addListener(AddServerReloadListenersEvent.class,
+                event -> ExplorationData.listeners(event::addListener));
+        NeoForge.EVENT_BUS.addListener(LootTableLoadEvent.class, event -> {
+            var pool = Finds.pool(event.getName());
+            if (pool != null) {
+                event.getTable().addPool(pool.build());
+            }
+        });
         NeoForge.EVENT_BUS.addListener(EntityJoinLevelEvent.class, ViewFilter::join);
         NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class,
                 event -> GateCommand.register(event.getDispatcher()));
-    }
-
-    private static void tick(MinecraftServer server) {
-        GateRegistry registry = GateRegistry.get(server);
-        if (server.getTickCount() % 20 == 0) {
-            ReservedGates.tick(server, registry);
-        }
-        registry.connections(server).tick();
     }
 
     private static void capabilities(RegisterCapabilitiesEvent event) {
@@ -110,11 +108,6 @@ public final class AstraPortaNeoForge implements Platform {
     }
 
     @Override
-    public Costs.Point dimensionPoint(MinecraftServer server, String dimension) {
-        return ExplorationData.point(dimension);
-    }
-
-    @Override
     public boolean openView(MinecraftServer server, GateRecord from, GateShape fromShape, GateRecord to,
                             GateShape toShape) {
         return ServerConfig.vision() && ModList.get().isLoaded("ipreforged")
@@ -126,11 +119,6 @@ public final class AstraPortaNeoForge implements Platform {
         if (ModList.get().isLoaded("ipreforged")) {
             PortalVision.close(server, from, fromShape);
         }
-    }
-
-    @Override
-    public boolean mayTravel(Entity entity) {
-        return !entity.entityTags().contains("astraporta.no_travel");
     }
 
     @Override

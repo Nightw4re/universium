@@ -1,5 +1,6 @@
 package com.universium.astraporta.neoforge;
 
+import com.universium.astraporta.client.ClientGates;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 
@@ -21,7 +22,7 @@ final class ViewFilter {
         boolean ours = event.getEntity().getUUID().getMostSignificantBits() == MARK;
         // No connection survives being saved, so a view that comes from disk is left over.
         boolean leftover = !event.getLevel().isClientSide() && event.loadedFromDisk();
-        boolean unwanted = event.getLevel().isClientSide() && !ClientSwitches.portalView;
+        boolean unwanted = event.getLevel().isClientSide() && !ClientGates.portalView;
         if (ours && (leftover || unwanted)) {
             event.setCanceled(true);
         }

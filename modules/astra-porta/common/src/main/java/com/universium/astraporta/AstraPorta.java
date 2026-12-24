@@ -1,5 +1,8 @@
 package com.universium.astraporta;
 
+import com.universium.astraporta.gate.GateRegistry;
+import com.universium.astraporta.world.ReservedGates;
+import net.minecraft.server.MinecraftServer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -20,6 +23,19 @@ public final class AstraPorta {
 
     public static Platform platform() {
         return platform;
+    }
+
+    /** To be run at the end of every server tick. */
+    public static void serverTick(MinecraftServer server) {
+        GateRegistry registry = GateRegistry.get(server);
+        if (server.getTickCount() % 20 == 0) {
+            ReservedGates.tick(server, registry);
+        }
+        registry.connections(server).tick();
+    }
+
+    public static void serverStopping(MinecraftServer server) {
+        GateRegistry.get(server).connections(server).stop();
     }
 
     public static Settings settings() {

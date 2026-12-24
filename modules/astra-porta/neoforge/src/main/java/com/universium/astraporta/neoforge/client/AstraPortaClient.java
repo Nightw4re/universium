@@ -1,9 +1,8 @@
 package com.universium.astraporta.neoforge.client;
 
 import com.universium.astraporta.AstraPorta;
-import com.universium.astraporta.neoforge.ClientSwitches;
+import com.universium.astraporta.client.ClientGates;
 import com.universium.astraporta.ui.GateViewPayload;
-import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -11,6 +10,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 
 @Mod(value = AstraPorta.MOD_ID, dist = Dist.CLIENT)
@@ -26,26 +26,17 @@ public final class AstraPortaClient {
         modBus.addListener(ModConfigEvent.Loading.class, event -> apply());
         modBus.addListener(ModConfigEvent.Reloading.class, event -> apply());
         modBus.addListener(AstraPortaClient::payloads);
+        ClientGates.toServer = payload -> ClientPacketDistributor.sendToServer(payload);
         RendererRegistration.register(modBus);
     }
 
     private static void apply() {
         if (SPEC.isLoaded()) {
-            ClientSwitches.portalView = PORTAL_VIEW.get();
+            ClientGates.portalView = PORTAL_VIEW.get();
         }
     }
 
     private static void payloads(RegisterClientPayloadHandlersEvent event) {
-        event.register(GateViewPayload.TYPE, (payload, context) -> show(payload));
-    }
-
-    private static void show(GateViewPayload payload) {
-        var gui = Minecraft.getInstance().gui;
-        if (gui.screen() instanceof GateScreen screen) {
-            screen.update(payload.data());
-        } else if (payload.data().getBooleanOr("opening", false) && gui.screen() == null) {
-            // Only a request of the player opens it; a late answer to a closed screen does not.
-            gui.setScreen(new GateScreen(payload.data()));
-        }
+        event.register(GateViewPayload.TYPE, (payload, context) -> ClientGates.show(payload));
     }
 }

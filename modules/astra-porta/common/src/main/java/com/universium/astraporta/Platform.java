@@ -1,6 +1,7 @@
 package com.universium.astraporta;
 
 import com.universium.astraporta.gate.GateRecord;
+import com.universium.astraporta.world.ExplorationData;
 import com.universium.astraporta.core.geometry.GateShape;
 import com.universium.astraporta.core.energy.Costs;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -18,10 +19,14 @@ public interface Platform {
     boolean isRealPlayer(ServerPlayer player);
 
     /** Where a dimension lies in the virtual universe, as the data of the server says. */
-    Costs.Point dimensionPoint(MinecraftServer server, String dimension);
+    default Costs.Point dimensionPoint(MinecraftServer server, String dimension) {
+        return ExplorationData.point(dimension);
+    }
 
     /** False when something forbids this entity to use gates. */
-    boolean mayTravel(Entity entity);
+    default boolean mayTravel(Entity entity) {
+        return !entity.entityTags().contains("astraporta.no_travel");
+    }
 
     void send(ServerPlayer player, CustomPacketPayload payload);
 

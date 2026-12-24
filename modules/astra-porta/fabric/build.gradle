@@ -1,0 +1,79 @@
+plugins {
+    id "net.fabricmc.fabric-loom" version "1.20.2"
+}
+
+def minecraftVersion = providers.gradleProperty("minecraftVersion").orElse("26.3").get()
+def targets = [
+        "26.3"  : [fabricApi: "0.170.0+26.3"],
+        "26.4.1": [fabricApi: "0.170.1+26.4.1"]
+]
+if (!targets.containsKey(minecraftVersion)) {
+    throw new GradleException("Unsupported Minecraft target: ${minecraftVersion}. Select ${targets.keySet().join(' or ')}.")
+}
+def target = targets[minecraftVersion]
+def module = projectDir.parentFile
+// The shared folders of a part of the mod and the ones of the selected version.
+def sources = { File part, String scope, String kind ->
+    [new File(part, "src/${scope}/${kind}"), new File(part, "src/minecraft/${minecraftVersion}/${scope}/${kind}")]
+}
+
+def shared = new Properties()
+new File(module, "gradle.properties").withInputStream { shared.load(it) }
+group = "com.universium"
+version = shared.getProperty("modVersion")
+
+layout.buildDirectory.set(layout.projectDirectory.dir("build/mc${minecraftVersion}"))
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven {
+        url = "https://maven.fabricmc.net/"
+        content { includeGroup "teamreborn" }
+    }
+}
+
+sourceSets {
+    main {
+        java.setSrcDirs(sources(new File(module, "core"), "main", "java")
+                + sources(new File(module, "common"), "main", "java")
+                + sources(projectDir, "main", "java"))
+        resources.setSrcDirs(sources(new File(module, "common"), "main", "resources")
+                + sources(projectDir, "main", "resources"))
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraftVersion}"
+    implementation "net.fabricmc:fabric-loader:0.20.1"
+    implementation "net.fabricmc.fabric-api:fabric-api:${target.fabricApi}"
+    // Fabric has no energy interface of its own; this one is what its cables use. MIT, shipped inside the jar.
+    implementation("teamreborn:energy:5.0.0") {
+        transitive = false
+    }
+    include "teamreborn:energy:5.0.0"
+}
+
+base {
+    archivesName = "astra-porta"
+}
+
+tasks.named("jar", Jar).configure {
+    archiveClassifier = "fabric-${minecraftVersion}"
+    from(new File(module, "LICENSE")) {
+        into "META-INF"
+    }
+}
+
+tasks.named("processResources", ProcessResources).configure {
+    def metadata = [mod_version: project.version.toString(), minecraft_version: minecraftVersion]
+    inputs.properties(metadata)
+    filesMatching("fabric.mod.json") {
+        expand(metadata)
+    }
+}
