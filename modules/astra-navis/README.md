@@ -4,8 +4,8 @@ A Minecraft mod about player-built flying ships that can also travel through spa
 idea from Valkyrien Skies and similar mods, with its own code, assets and mechanics. It is part of the Universium
 monorepo, beside [Astra Porta](../astra-porta/README.md), and does not depend on it.
 
-**Status:** repository skeleton. Every platform has an empty entry point; there is no gameplay yet. Nothing has been
-started in a game.
+**Status:** repository skeleton; there is no gameplay yet. The Java entry points are empty. The Horizon mod holds a first
+physics prototype with Rapier, which builds and passes its tests but has not been run in a server or a game.
 
 ## Platforms
 
@@ -58,6 +58,7 @@ Then in `modules/astra-navis/rust/`:
 $tool = "$(git rev-parse --show-toplevel)/.local-artifacts/tools/horizon/bin/cargo-horizon-mod.exe"
 & $tool horizon-mod check   # fetches and verifies the SDK into .horizon/sdk/
 & $tool horizon-mod build
+cargo test
 ```
 
 ## Documents
