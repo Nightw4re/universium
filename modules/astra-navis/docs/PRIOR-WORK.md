@@ -13,6 +13,15 @@ build that contains it has to ship its Apache-2.0 licence text.
 | [Rapier](https://github.com/dimforge/rapier) | Apache-2.0 | Physics engine in Rust. |
 | [Jolt Physics](https://github.com/jrouwe/JoltPhysics) | MIT | Physics engine in C++. |
 
+## Breathing in space
+
+For ideas only; nothing is taken from them.
+
+| Mod | Licence | What matters here |
+| --- | --- | --- |
+| [Ad Astra](https://github.com/terrarium-earth/Ad-Astra) | Terrarium License v1: code MIT, everything else all rights reserved | An oxygen distributor fills a sealed room by flood fill up to a block limit; an `OxygenApi` answers whether a place has oxygen. Latest branch looked at: 1.21.1. |
+| [Stellaris](https://github.com/st0x0ef/stellaris) | CC BY-NC-SA 4.0 | An oxygen distributor, tanks and space suits. Latest release branches: 1.21. Its licence forbids commercial use and requires the same licence for adaptations, so no code of it goes into this MIT mod. |
+
 ## What follows
 
 - Krunch cannot be put into this repository, and these sources give no way to use it on Rust, or on NeoForge or

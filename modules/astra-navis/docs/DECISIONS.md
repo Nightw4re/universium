@@ -11,6 +11,10 @@
 | 2026-12-24 | The rules are written once in Rust and Java calls them as a native library. | Provisional; both build the same source, so the rules are not written twice. Each build has its own `Cargo.lock`, and the jar will need a library per operating system. |
 | 2026-12-24 | Power and lift modules beside helm, engine, shield, weapon and travel drive; the helm levels the ship. | Provisional; the named modules need power, and a ship needs something to hold its weight. |
 
+| 2026-12-24 | Oxygen is part of the mod, with no dependency on a space mod. | Owner. |
+| 2026-12-24 | Two ways to hold air: a generator fills a sealed room up to a limit, a containment shield holds a bubble without walls and takes more power. | Provisional. |
+| 2026-12-24 | Which dimensions have no breathable air is data, so that other mods' dimensions can be listed; an unlisted one is breathable. | Provisional. |
+
 ## Open questions
 
 1. **How is a moving ship represented?** For example blocks kept in a hidden region and drawn where the ship is, or an

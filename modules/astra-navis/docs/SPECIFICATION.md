@@ -10,6 +10,10 @@ A draft from the owner's description. Details and numbers are not decided yet.
 4. Ships carry things.
 5. Ships fly through space and between planets.
 6. The mod runs on Minecraft 26.3 and 26.4.1 (Java) and on Rust (Horizon).
+7. An oxygen generator lets players breathe where they could not: on planets without breathable air, in space
+   dimensions, also those of other mods, and under water. A kind of shield can hold the breathable air.
+8. This is part of the mod and depends on no space mod. Compatibility with Ad Astra or Stellaris may follow if they
+   reach these Minecraft versions.
 
 ## Inspiration
 
