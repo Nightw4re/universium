@@ -83,6 +83,10 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 ## Stage 6: advanced rendering and integrations
 
 - [x] Portal Vision (§14.2) on NeoForge 26.3: created, drawn and removed in automated tests; looks not checked
+- [x] Portal Vision on Fabric with Immersive Portals: created and removed in game tests; client drawing not run with
+      this library, looks not checked
+- [ ] Portal Vision on NeoForge 26.4.1: written, not verified with the library
+- [ ] Portal Vision on Forge
 - [ ] Optimised remote rendering (§14.2): drawing is left to Immersive Portals Reforged; not measured
 - [ ] Shader compatibility (§14.2): deferred, needs a person looking at a game with shaders
 - [x] AE2 integration (§12.5): the tablet linked to a Wireless Access Point; no terminal tab

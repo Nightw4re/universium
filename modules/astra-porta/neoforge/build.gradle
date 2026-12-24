@@ -37,7 +37,15 @@ dependencies {
 
 // Immersive Portals Reforged is optional and exists for 26.3 only: it draws the view through a gate.
 def vision = target.minecraft == "26.3"
+// Its successor for later versions is Immersive Portals Continued (Apache-2.0), on CurseForge.
+if (!vision) {
+    sourceSets.main.java.srcDir(new File(common, "src/portals/java"))
+}
 repositories {
+    maven {
+        url = "https://cursemaven.com"
+        content { includeGroup "curse.maven" }
+    }
     maven {
         url = "https://nightsult.github.io/Immersive-Portals-Reforged/maven"
         content { includeModule "net.night", "ipreforged-neoforge-26.3" }
@@ -52,6 +60,16 @@ repositories {
     }
 }
 dependencies {
+    if (!vision) {
+        compileOnly("curse.maven:ipc-1851377:10506455") {
+            transitive = false
+        }
+        if (providers.gradleProperty("withIpr").present) {
+            runtimeOnly("curse.maven:ipc-1851377:10506455") {
+                transitive = false
+            }
+        }
+    }
     if (vision) {
         compileOnly("net.night:ipreforged-neoforge-26.3:0.1.0-alpha.1") {
             transitive = false

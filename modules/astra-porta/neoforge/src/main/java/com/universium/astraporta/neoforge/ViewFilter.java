@@ -16,7 +16,7 @@ final class ViewFilter {
     }
 
     static void join(EntityJoinLevelEvent event) {
-        if (!BuiltInRegistries.ENTITY_TYPE.getKey(event.getEntity().getType()).getNamespace().equals("ipreforged")) {
+        if (!BuiltInRegistries.ENTITY_TYPE.getKey(event.getEntity().getType()).getNamespace().matches("ipreforged|immersive_portals")) {
             return;
         }
         boolean ours = event.getEntity().getUUID().getMostSignificantBits() == MARK;

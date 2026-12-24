@@ -33,6 +33,8 @@ import net.night.ipreforged.portal.PortalEntity;
  * stays.
  */
 final class PortalVision {
+    static final String LIBRARY = "ipreforged";
+
     private PortalVision() {
     }
 

@@ -1,6 +1,13 @@
 package com.universium.astraporta.fabric;
 
 import com.universium.astraporta.AstraPorta;
+import com.universium.astraporta.portals.ImmersivePortalsVision;
+import com.universium.astraporta.portals.Views;
+import com.universium.astraporta.core.geometry.GateShape;
+import com.universium.astraporta.gate.GateRecord;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.server.MinecraftServer;
 import com.universium.astraporta.Platform;
 import com.universium.astraporta.Registrar;
 import com.universium.astraporta.Settings;
@@ -92,6 +99,8 @@ public final class AstraPortaFabric implements ModInitializer, Platform {
 
         ServerLifecycleEvents.SERVER_STARTING.register(server -> SETTINGS.load());
         ServerTickEvents.END_SERVER_TICK.register(AstraPorta::serverTick);
+        ServerEntityEvents.ENTITY_LOAD.register(Views::loaded);
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> Views.stopped());
         ServerLifecycleEvents.SERVER_STOPPING.register(AstraPorta::serverStopping);
         CommandRegistrationCallback.EVENT.register(
                 (dispatcher, registries, selection) -> GateCommand.register(dispatcher));
@@ -122,6 +131,18 @@ public final class AstraPortaFabric implements ModInitializer, Platform {
     @Override
     public boolean isRealPlayer(ServerPlayer player) {
         return !(player instanceof FakePlayer);
+    }
+
+    @Override
+    public boolean openView(MinecraftServer server, GateRecord from, GateShape fromShape, GateRecord to,
+                            GateShape toShape) {
+        return SETTINGS.vision() && FabricLoader.getInstance().isModLoaded(Views.LIBRARY)
+                && ImmersivePortalsVision.open(server, from, fromShape, to, toShape);
+    }
+
+    @Override
+    public void closeView(MinecraftServer server, GateRecord from, GateShape fromShape) {
+        Views.close(server, from);
     }
 
     @Override

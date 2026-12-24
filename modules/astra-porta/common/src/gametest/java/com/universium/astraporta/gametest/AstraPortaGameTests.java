@@ -1738,7 +1738,7 @@ public final class AstraPortaGameTests {
         nether.getChunk(corner.offset(5, 0, 0));
         GateRecord to = gate(nether, build(nether, corner));
         to.viewable = true;
-        boolean drawn = loader.loaded("ipreforged");
+        boolean drawn = loader.loaded("ipreforged") || loader.loaded("immersive_portals");
         connect(helper, from, to, () -> {
             check(helper, portals(level, from.pos()) == (drawn ? 2 : 0), "views: " + portals(level, from.pos()));
             var core = (CoreEntity) level.getBlockEntity(from.pos());
@@ -1759,7 +1759,7 @@ public final class AstraPortaGameTests {
 
     private static int portals(ServerLevel level, BlockPos core) {
         return level.getEntities((Entity) null, new AABB(core).inflate(6), e -> BuiltInRegistries.ENTITY_TYPE
-                .getKey(e.getType()).getNamespace().equals("ipreforged")).size();
+                .getKey(e.getType()).getNamespace().matches(ClientSmoke.VIEWS)).size();
     }
 
     private static void ae2(GameTestHelper helper) {

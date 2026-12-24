@@ -28,7 +28,8 @@ rendering run in an unattended client but have not been looked at by a person ye
 9. A pack keeps entity types out of gates with the entity type tag `astraporta:no_travel`; operators read server
    figures with `/astraporta stats`.
 10. On 26.3 with Immersive Portals Reforged, NightLib and Architectury installed, a gate set to *Seen from afar* is shown in the
-    opening of the gate that dials it. Tried only by the automated tests; nobody has looked at it yet.
+    opening of the gate that dials it. Tried only by the automated tests; nobody has looked at it yet. On Fabric the same
+    works with Immersive Portals (Continued) installed.
 
 ## To check in a game
 
@@ -70,7 +71,7 @@ The client smoke test opens the game, muted, plays by itself in a new world and 
 | --- | --- | --- |
 | Minecraft 26.3, NeoForge (primary) | `neoforge/` | first version |
 | Minecraft 26.4.1, NeoForge (secondary) | `neoforge/` | first version; NeoForge for it is in beta |
-| Minecraft 26.3 and 26.4.1, Fabric | `fabric/` | same game tests and client smoke test; no AE2 link, no view through gates |
+| Minecraft 26.3 and 26.4.1, Fabric | `fabric/` | same game tests and client smoke test; no AE2 link; view through gates with Immersive Portals |
 | Minecraft 26.3 and 26.4.1, Forge | `forge/` | same game tests and client smoke test; no AE2 link, no view through gates |
 | Horizon (Rust, later) | `rust/` | partial; tried on a headless server with a scripted player; its looks never checked in a client |
 | Sunrise (Rust, a Horizon fork, later) | - | kept in mind, not implemented |

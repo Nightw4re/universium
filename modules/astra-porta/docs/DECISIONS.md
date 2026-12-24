@@ -57,7 +57,8 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   0.1.0-alpha.1 (Apache-2.0; it needs NightLib, which declares All Rights Reserved, so neither is shipped with the
   mod; NightLib also needs Architectury). Run with it on 26.3 (`-PwithIpr`): the server tests see the two faces of
   a view appear and go, and the client draws them without errors. How it looks has not been checked. Only upright
-  gates between two dimensions are shown. No release of the library exists for 26.4.1. Shader compatibility was not
+  gates between two dimensions are shown. NeoForge 26.3 uses this library; Fabric and NeoForge 26.4.1 use Immersive
+  Portals Continued, see below. Shader compatibility was not
   examined.
 - Ship systems (§15): not started; see below.
 - The Horizon mod (§2) has the Frame, Node and Core, addresses, players and entities passing through, saved gates
@@ -133,9 +134,15 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   only with their vehicle; after a restart the gates of a dimension are unknown until it has opened.
 - What is shipped of others: only Team Reborn Energy (MIT), inside the Fabric jar. AE2, Immersive Portals
   Reforged, NightLib, Architectury, Fabric API and the loaders are installed by the player, never shipped.
-- Fabric (26.3 and 26.4.1, loader 0.20.1): done, without the AE2 link and Portal Vision, which were written for
-  NeoForge.
-- Forge (26.3 with 66.1.13, 26.4.1 with 68.0.2): done, with the same two things missing. Forge 26 has no event
+- Fabric (26.3 and 26.4.1, loader 0.20.1): done, without the AE2 link (AE2 has no Fabric release).
+- Portal Vision with [Immersive Portals Continued](https://www.curseforge.com/minecraft/mc-mods/ipc) (Apache-2.0,
+  installed by the player, taken from cursemaven to compile and test; `-PwithIpr` installs it in the test runs). On
+  Fabric 26.3 and 26.4.1 the game tests pass with it, with two portals made and removed, and without it. Its client
+  drawing was last run on Fabric with Immersive Portals Updated, before the code moved to `common/src/portals`; it
+  has not been run with this library. On NeoForge 26.4.1 the code compiles and the tests pass without the library;
+  with it the game test server stops, because NeoForge refuses the library's payload to a test player that has no
+  connection, so the view there is unverified. Forge has no view yet.
+- Forge (26.3 with 66.1.13, 26.4.1 with 68.0.2): done, without the AE2 link and Portal Vision. Forge 26 has no event
   that adds tests from code, so the tests are written out as a data pack; no class for fake players, so a player
   who is not on the server's list counts as one; and on 26.4.1 no renderer event, so renderers go into the client
   registry.
@@ -148,8 +155,7 @@ From web search results and project pages; check the project page before relying
 
 - [Immersive Portals Continued](https://www.curseforge.com/minecraft/mc-mods/ipc) (Apache-2.0, mod id
   `immersive_portals`) has files for Fabric, NeoForge and Forge on both 26.3 (26.3.0-beta.4) and 26.4.1
-  (26.4.1-beta.1), dated 2026-12-21. Portal Vision on Fabric, Forge and NeoForge 26.4.1 is therefore possible and
-  not yet done.
+  (26.4.1-beta.1), dated 2026-12-21.
 
 - [AE2](https://modrinth.com/mod/ae2): alpha releases for 26.3 and 26.4.1 on NeoForge.
 - Immersive Portals Reforged: NeoForge 26.3 in its Maven repository (0.1.0-alpha.1), no 26.4.1. Its flags let a portal

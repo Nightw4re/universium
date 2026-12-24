@@ -17,5 +17,8 @@
     "java": ">=25",
     "fabric-api": "*",
     "team_reborn_energy": ">=5.0.0"
+  },
+  "suggests": {
+    "immersive_portals": "*"
   }
 }

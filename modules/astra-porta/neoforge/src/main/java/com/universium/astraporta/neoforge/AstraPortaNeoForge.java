@@ -110,13 +110,13 @@ public final class AstraPortaNeoForge implements Platform {
     @Override
     public boolean openView(MinecraftServer server, GateRecord from, GateShape fromShape, GateRecord to,
                             GateShape toShape) {
-        return ServerConfig.vision() && ModList.get().isLoaded("ipreforged")
+        return ServerConfig.vision() && ModList.get().isLoaded(PortalVision.LIBRARY)
                 && PortalVision.open(server, from, fromShape, to, toShape);
     }
 
     @Override
     public void closeView(MinecraftServer server, GateRecord from, GateShape fromShape) {
-        if (ModList.get().isLoaded("ipreforged")) {
+        if (ModList.get().isLoaded(PortalVision.LIBRARY)) {
             PortalVision.close(server, from, fromShape);
         }
     }

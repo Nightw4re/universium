@@ -16,6 +16,7 @@ import net.fabricmc.loader.api.FabricLoader;
 final class FabricSettings {
     private final Map<Option, Number> overrides = new EnumMap<>(Option.class);
     private volatile Settings settings = Settings.DEFAULT;
+    private volatile boolean vision = true;
 
     Settings get() {
         return settings;
@@ -35,6 +36,7 @@ final class FabricSettings {
         } catch (IOException e) {
             AstraPorta.LOGGER.warn("Using default settings, {} cannot be used", file, e);
         }
+        vision = !"false".equals(properties.getProperty("vision.portalView", "true").trim());
         overrides.clear();
         for (Option option : Option.values()) {
             String text = properties.getProperty(option.section + "." + option.key);
@@ -49,6 +51,11 @@ final class FabricSettings {
             }
         }
         apply();
+    }
+
+    /** Whether gates that allow it are seen through, when the library that draws the view is installed. */
+    boolean vision() {
+        return vision;
     }
 
     /** Changes one value until the next start; null takes the change back. For the game tests. */
@@ -94,6 +101,7 @@ final class FabricSettings {
             text.append("# ").append(option.comment).append("\n#").append(option.section).append('.')
                     .append(option.key).append('=').append(option.fallback).append('\n');
         }
+        text.append("\n# Views through gates, drawn by Immersive Portals if it is installed.\n#vision.portalView=true\n");
         return text.toString();
     }
 }

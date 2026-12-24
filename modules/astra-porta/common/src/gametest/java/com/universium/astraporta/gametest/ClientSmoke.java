@@ -295,7 +295,7 @@ public final class ClientSmoke {
                     minecraft.gui.setScreen(null);
                 }
                 // The view through a gate needs a second dimension and the library that draws it.
-                if (loaded.test("ipreforged") && !viewed(minecraft)) {
+                if ((loaded.test("ipreforged") || loaded.test("immersive_portals")) && !viewed(minecraft)) {
                     return;
                 }
                 minecraft.disconnectFromWorld(Component.literal("smoke"));
@@ -328,6 +328,9 @@ public final class ClientSmoke {
             }
         }
     }
+
+    /** The namespaces of the entities that either view library makes. */
+    static final String VIEWS = "ipreforged|immersive_portals";
 
     /** Opens a gate into the Nether, lets the client draw its view for a while and closes it again. */
     private boolean viewed(Minecraft minecraft) {
@@ -377,7 +380,7 @@ public final class ClientSmoke {
     private static int views(Minecraft minecraft) {
         int count = 0;
         for (var entity : minecraft.level.entitiesForRendering()) {
-            if (BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).getNamespace().equals("ipreforged")) {
+            if (BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).getNamespace().matches(VIEWS)) {
                 count++;
             }
         }

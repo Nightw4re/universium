@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.registry.DynamicRegistrySetupCallback;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.fabricmc.loader.api.FabricLoader;
@@ -19,6 +20,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.gametest.framework.GameTestServer;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import org.jspecify.annotations.Nullable;
 import team.reborn.energy.api.EnergyStorage;
@@ -27,6 +29,13 @@ import team.reborn.energy.api.EnergyStorage;
 public final class FabricGameTests implements ModInitializer, TestLoader {
     @Override
     public void onInitialize() {
+        // The game test server looks no chunks far, which no server a person runs can do and the view library of
+        // 26.4.1 does not survive.
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            if (server instanceof GameTestServer) {
+                server.getPlayerList().setViewDistance(3);
+            }
+        });
         AstraPortaGameTests.prepare(this).forEach((name, body) -> Registry.register(BuiltInRegistries.TEST_FUNCTION,
                 Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, name), body));
         // Tests are data of a world, so they go in whenever a server reads its data.

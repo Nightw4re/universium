@@ -11,6 +11,9 @@ if (!targets.containsKey(minecraftVersion)) {
     throw new GradleException("Unsupported Minecraft target: ${minecraftVersion}. Select ${targets.keySet().join(' or ')}.")
 }
 def target = targets[minecraftVersion]
+// Immersive Portals Continued (Apache-2.0) draws the view through a gate. Compiled against, installed by the player,
+// never shipped. It is published on CurseForge; cursemaven serves those files to Gradle.
+def portals = "curse.maven:ipc-1851377:" + ["26.3": "10506409", "26.4.1": "10506449"][minecraftVersion]
 def module = projectDir.parentFile
 // The shared folders of a part of the mod and the ones of the selected version.
 def sources = { File part, String scope, String kind ->
@@ -36,13 +39,18 @@ repositories {
         url = "https://maven.fabricmc.net/"
         content { includeGroup "teamreborn" }
     }
+    maven {
+        url = "https://cursemaven.com"
+        content { includeGroup "curse.maven" }
+    }
 }
 
 sourceSets {
     main {
         java.setSrcDirs(sources(new File(module, "core"), "main", "java")
                 + sources(new File(module, "common"), "main", "java")
-                + sources(projectDir, "main", "java"))
+                + sources(projectDir, "main", "java")
+                + [new File(module, "common/src/portals/java")])
         resources.setSrcDirs(sources(new File(module, "common"), "main", "resources")
                 + sources(projectDir, "main", "resources"))
     }
@@ -93,6 +101,11 @@ dependencies {
         transitive = false
     }
     include "teamreborn:energy:5.0.0"
+    compileOnly portals
+    // -PwithIpr also installs it in the test runs.
+    if (providers.gradleProperty("withIpr").present) {
+        runtimeOnly portals
+    }
 }
 
 base {
