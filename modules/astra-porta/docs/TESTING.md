@@ -125,7 +125,7 @@ Every change of behaviour comes with a test. A box is ticked when an automated t
 
 ## Horizon with a player
 
-No game client is needed: a short script joins an offline-mode server on 127.0.0.1 over the game protocol (779)
+No game client is needed: `rust/tools/scripted_player.py` (its usage is at its head) joins an offline-mode server on 127.0.0.1 over the game protocol (779)
 and the console gives it items and reads what it holds. What a Horizon server asks of it in the configuration phase,
 as seen at `fe2aeab`: the brand `horizon` and `horizon:build`, its own payload offer echoed on `horizon:payloads`,
 the shared mods on `horizon:mod_list` and the server's `horizon:block_registry` sent back. Compression starts after
@@ -137,13 +137,15 @@ the shared mods on `horizon:mod_list` and the server's `horizon:block_registry` 
 - [x] Energy through an Interface, its comparator and redstone pulse, a key given on a card and put into a Core
 - [x] The window from a Core, a controller and a tablet: dial, refresh, close, pairing, saving and forgetting an
       address, refusal from out of reach
-- [ ] Allowed players, unlocking a shield, taking an upgrade out
+- [x] A stranger is refused, gets the window once allowed, and after being denied again the old button does nothing
+- [ ] Unlocking a shield
 - [x] Blocks light on connecting and go dark on closing and after a restart
 - [x] The settings page: a new key on a card, revoking it, entry side, allowing a player, taking an upgrade out
 - [x] A raised shield puts a player back in front of the gate (their thrown motion is not observed by the script)
-- [ ] Passage with a changed entry or exit side, and a second player who was allowed
+- [x] Passage with a changed exit side; a walled exit keeps the traveller at the gate they entered
+- [ ] Passage with a changed entry side, and by a second player
 - [x] A surface appears in both openings, goes on closing and is gone after a restart, while another display stays
 - [x] Camouflage at rest and while connected, kept over a restart, taken off again, the block itself unchanged
 - [x] Destination Scanner and Security Module put in by the owner; the scanner line and the shield share in the window
-- [ ] The gate log and a scanner reporting an actual danger on a server (unit tests only)
+- [x] The gate log (a refusal and an incoming connection) and a scanner reporting lava
 - [ ] The window, the lit blocks, the camouflage and the portal surface as a game client draws them
