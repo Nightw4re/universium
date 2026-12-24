@@ -1,7 +1,7 @@
 //! Going through a gate: detecting the crossing, carrying position and direction to the other gate, and finding
 //! room there. Positions of entities are their feet, as in the game.
 
-use crate::geometry::{GateShape, Plane};
+use super::geometry::{GateShape, Plane};
 
 const EPSILON: f64 = 1.0e-4;
 const MOST_CHECKS: usize = 4096;

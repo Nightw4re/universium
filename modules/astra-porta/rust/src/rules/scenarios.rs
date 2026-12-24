@@ -2,12 +2,12 @@
 
 use std::collections::{HashMap, HashSet};
 
-use astraporta_core::address;
-use astraporta_core::connection::{CloseReason, Link, Reservations};
-use astraporta_core::energy::{Costs, EnergyBuffer, Meter, Point};
-use astraporta_core::geometry::{Cell, Limits, Pos, ScanResult, Status, scan};
-use astraporta_core::passage::{self, Relative, Vec3};
-use astraporta_core::security::{Access, KeyRing, Permission, RateLimit};
+use super::address;
+use super::connection::{CloseReason, Link, Reservations};
+use super::energy::{Costs, EnergyBuffer, Meter, Point};
+use super::geometry::{Cell, Limits, Pos, ScanResult, Status, scan};
+use super::passage::{self, Relative, Vec3};
+use super::security::{Access, KeyRing, Permission, RateLimit};
 
 fn drawn(text: &str) -> ScanResult {
     let rows: Vec<&str> = text.split('/').collect();
@@ -76,28 +76,28 @@ fn run(line: &str, p: &[&str]) {
             let result = drawn(p[1]);
             assert_eq!(name(result.status), p[2], "{line}");
             if p[3] != "-" {
-                assert_eq!(result.shape.as_ref().expect("a shape").area(), number(p[3]), "{line}");
+                assert_eq!(result.shape.as_ref().expect("a shape").area(), number::<usize>(p[3]), "{line}");
             }
             if p[4] != "-" {
-                assert_eq!(result.shape.as_ref().expect("a shape").blocks.len(), number(p[4]), "{line}");
+                assert_eq!(result.shape.as_ref().expect("a shape").blocks.len(), number::<usize>(p[4]), "{line}");
             }
         }
         "cost_same" => assert_eq!(
             Costs::default().same_dimension(number(p[1]), number(p[2]), number(p[3])),
-            number(p[4]),
+            number::<i64>(p[4]),
             "{line}"
         ),
         "cost_between" => assert_eq!(
             Costs::default().between_dimensions(&point(p[1]), &point(p[2]), number(p[3]), number(p[4])),
-            number(p[5]),
+            number::<i64>(p[5]),
             "{line}"
         ),
-        "upkeep" => assert_eq!(Costs::default().upkeep_per_second(number(p[1])), number(p[2]), "{line}"),
+        "upkeep" => assert_eq!(Costs::default().upkeep_per_second(number(p[1])), number::<i64>(p[2]), "{line}"),
         "meter" => {
             let mut meter = Meter::default();
             let total: i64 =
                 (0..number(p[4])).map(|_: u32| meter.step(number(p[1]), number(p[2]), number(p[3]))).sum();
-            assert_eq!(total, number(p[5]), "{line}");
+            assert_eq!(total, number::<i64>(p[5]), "{line}");
         }
         "energy" => {
             let mut buffer = EnergyBuffer::new(number(p[1]));
@@ -115,7 +115,7 @@ fn run(line: &str, p: &[&str]) {
                     }
                 }
             }
-            assert_eq!(buffer.amount(), number(p[3]), "{line}");
+            assert_eq!(buffer.amount(), number::<i64>(p[3]), "{line}");
         }
         "reserve" => {
             let mut reservations = Reservations::default();
@@ -131,7 +131,7 @@ fn run(line: &str, p: &[&str]) {
                     _ => reservations.release(number(op[1])),
                 }
             }
-            assert_eq!(reservations.len(), number(p[2]), "{line}");
+            assert_eq!(reservations.len(), number::<usize>(p[2]), "{line}");
         }
         "link" => {
             let reason = match Link::new(0).expired(number(p[1]), number(p[2]), number(p[3])) {
