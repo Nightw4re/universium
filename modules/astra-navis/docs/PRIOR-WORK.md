@@ -1,6 +1,7 @@
 # Prior work
 
-Looked at on 2026-12-24 from the repositories' sources and licence files. Nothing from them is in this module.
+Looked at on 2026-12-24 from the repositories' sources and licence files. No code or assets of the ship mods are in this module. Rapier is used as a dependency of the Horizon mod; a released
+build that contains it has to ship its Apache-2.0 licence text.
 
 | Project | Licence | What matters here |
 | --- | --- | --- |
@@ -25,6 +26,6 @@ Looked at on 2026-12-24 from the repositories' sources and licence files. Nothin
 | | What it gives | What it costs |
 | --- | --- | --- |
 | A: an add-on that needs the port installed beside it | Physics and modules soonest. | Fabric 26.3 only; no 26.4.1, NeoForge, Forge or Rust; depends on a closed physics core. |
-| B (chosen): an own ship layer on Rapier, with Eureka as the model for modules | Can reach every required platform. | Much more work. Neither a Java native binding nor Rapier inside a Horizon mod has been tried. |
+| B (chosen): an own ship layer on Rapier, with Eureka as the model for modules | Can reach every required platform. | Much more work. A Horizon mod with Rapier builds. A Java native binding has not been tried. |
 
 The first step for B is a small prototype: one rigid body of blocks moving on one Java loader and on Horizon.
