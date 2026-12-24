@@ -26,6 +26,7 @@ Every change of behaviour comes with a test. A box is ticked when an automated t
 - [ ] Obstacles
 - [ ] Limits exceeded
 - [ ] Damage to an active construction
+- [ ] Corner blocks are ignored
 
 ## Identity
 
@@ -54,6 +55,8 @@ Every change of behaviour comes with a test. A box is ticked when an automated t
 ## Connections
 
 - [ ] Concurrent dialing
+- [ ] Time taken per dialed character
+- [ ] Both gates free right after closing
 - [ ] Busy destination
 - [ ] Loading failure
 - [ ] Automatic closing

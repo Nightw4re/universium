@@ -36,6 +36,9 @@ modpacks.
 
 Support for Minecraft 26.3 has priority over 26.4.
 
+The Universum modpack gets a new version built on Minecraft 26.3 and newer. The owner's own mods that it needs
+are upgraded to that version.
+
 ## 2. Architectural requirements
 
 The mod must be modular, fast and ready for later implementations on other platforms. In particular these are kept
@@ -78,6 +81,9 @@ Every valid gate consists of:
 
 Portal Core, Portal Nodes and Portal Interfaces are part of the gate's perimeter. They must not occupy its passable
 opening. The Portal Core does not have to sit at a particular place on the perimeter.
+
+Corner blocks, which touch the opening only diagonally and are not needed to close it, are not required. A player
+may place them, but they do not count: not as a Node, a Core or an Interface, and not towards any limit.
 
 Portal Nodes and Portal Frames have no ticking logic of their own. All central logic belongs to the Portal Core and
 the server's connection system.
@@ -281,6 +287,11 @@ These must be handled safely:
 - chunk loading failing,
 - the construction being damaged.
 
+Dialing is deliberately slow: the gate takes time for each character of the address, for example 2 seconds, so
+a 7 character address takes about 14 seconds. **[Proposed]** the time per character is configurable, applies to
+every way of entering the address, and the destination gate is reserved only when the whole address has been
+dialed, so it can still dial out meanwhile.
+
 ### 7.3 Life cycle
 
 **[Proposed]** states: `IDLE`, `DIALING`, `LOADING`, `VALIDATING`, `ESTABLISHING`, `OUTGOING`, `INCOMING`, `CLOSING`,
@@ -301,6 +312,8 @@ Default server configuration, both values configurable:
 A successful teleportation of any supported entity resets the idle time. The maximum length counts from opening the
 connection and passing entities never reset it. A bounce off the shield, a failed teleportation attempt and passing
 through the inactive exit surface must not reset the idle time.
+
+When a connection ends, both gates are disconnected and free at once. There is no cooldown before dialing again.
 
 ### 7.5 Closing by hand
 
