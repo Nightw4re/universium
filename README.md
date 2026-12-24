@@ -4,7 +4,7 @@ Universium is a Minecraft mod monorepo. The same Gradle project builds WebCraft 
 
 [Additum](modules/additum/README.md) is a separate MIT mod for Minecraft 26.3 with its own Gradle build in the module folder.
 
-[Astra Navis](modules/astra-navis/README.md) is a separate MIT mod about flying ships for Minecraft 26.3 and 26.4.1 and for Rust. So far it is a repository skeleton with its own Gradle builds.
+[Astra Navis](modules/astra-navis/README.md) is a separate MIT mod about flying ships for Minecraft 26.3 and 26.4.1 and for Rust. Ship physics and modules work outside the game; nothing is playable yet.
 
 ## Minecraft build targets
 

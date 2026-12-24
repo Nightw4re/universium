@@ -1,6 +1,6 @@
-//! A ship as blocks with mass and modules fitted into them, moved by Rapier. No game types: the game
-//! side gives it blocks, solid ground and orders, and takes back where the ship is and what happened.
-//! One unit is one block. Compiled into the Horizon mod and into the library Java loads.
+//! Ships as blocks with mass and modules fitted into them, moved by Rapier. No game types: the game
+//! side gives a world its ships, solid ground and orders, and takes back where the ships are and what
+//! happened. One unit is one block. Compiled into the Horizon mod and into the library Java loads.
 
 pub mod modules;
 #[cfg(test)]
@@ -14,10 +14,16 @@ pub use modules::{Facing, Kind, Module};
 
 /// The game runs twenty ticks a second.
 pub const TICK: f64 = 1.0 / 20.0;
-/// Physics steps in a tick, so that fast ships do not pass through walls.
+/// The fewest physics steps in a tick.
 const SUBSTEPS: u32 = 4;
+/// The furthest the fastest ship goes in one step, so that nothing passes through a wall.
+const STRIDE: f64 = 0.4;
+/// The most steps in a tick, whatever the speed.
+const MOST_SUBSTEPS: u32 = 64;
+/// How soon the helm reaches the turning it wants, in seconds.
+const RESPONSE: f64 = 0.25;
 
-/// What surrounds a ship. Space is this with no gravity and no drag.
+/// What surrounds the ships of a world. Space is this with no gravity and no drag.
 #[derive(Debug, Clone, Copy)]
 pub struct Environment {
     pub gravity: f64,
@@ -25,7 +31,7 @@ pub struct Environment {
     pub drag: f64,
 }
 
-/// What the pilot asks for, each from -1 to 1.
+/// What a pilot asks for, each from -1 to 1. It holds until it is changed.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Input {
     pub forward: f64,
@@ -47,14 +53,27 @@ pub enum Event {
     TooHeavy { module: u32 },
 }
 
+/// Where a ship is and how it moves.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct State {
+pub struct Pose6 {
     /// Where the origin of the ship's block grid is.
     pub position: [f64; 3],
     /// A quaternion: x, y, z, w.
     pub rotation: [f64; 4],
     pub velocity: [f64; 3],
     pub spin: [f64; 3],
+}
+
+impl Pose6 {
+    /// Standing still and level at `position`.
+    pub fn at(position: [f64; 3]) -> Self {
+        Pose6 { position, rotation: [0.0, 0.0, 0.0, 1.0], velocity: [0.0; 3], spin: [0.0; 3] }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct State {
+    pub pose: Pose6,
     pub mass: f64,
     pub energy: f64,
     pub shield: f64,
@@ -69,70 +88,159 @@ struct Memory {
     charge: f64,
 }
 
-pub struct Ship {
-    environment: Environment,
-    world: PhysicsWorld,
-    body: RigidBodyHandle,
-    hull: Option<ColliderHandle>,
+/// What a ship is apart from where it is, so that it can move to another world as it is.
+#[derive(Default)]
+struct Cargo {
     // Ordered maps, so that the order parts were added in changes nothing.
     blocks: BTreeMap<[i32; 3], f64>,
     modules: BTreeMap<u32, (Module, Memory)>,
     energy: f64,
+    input: Input,
 }
 
-impl Ship {
-    /// A ship with its grid's origin at `position`. It has no shape until [`Ship::rebuild`].
-    pub fn new(environment: Environment, position: [f64; 3]) -> Self {
-        let mut world = PhysicsWorld::default();
-        world.gravity = Vector::new(0.0, -environment.gravity, 0.0);
-        world.integration_parameters.dt = TICK / f64::from(SUBSTEPS);
-        let body = world.insert_body(
+struct Ship {
+    cargo: Cargo,
+    body: RigidBodyHandle,
+    hull: Option<ColliderHandle>,
+    /// Mass, centre and inertia of the blocks, in the ship's frame.
+    mass: MassProperties,
+}
+
+pub struct World {
+    environment: Environment,
+    physics: PhysicsWorld,
+    ships: BTreeMap<u32, Ship>,
+    terrain: BTreeMap<u64, ColliderHandle>,
+}
+
+impl World {
+    pub fn new(environment: Environment) -> Self {
+        let mut world = World { environment, physics: PhysicsWorld::default(), ships: BTreeMap::new(), terrain: BTreeMap::new() };
+        world.set_environment(environment);
+        world
+    }
+
+    pub fn set_environment(&mut self, environment: Environment) {
+        self.environment = environment;
+        self.physics.gravity = Vector::new(0.0, -environment.gravity, 0.0);
+        for ship in self.ships.values() {
+            let body = &mut self.physics.bodies[ship.body];
+            body.set_linear_damping(environment.drag);
+            body.set_angular_damping(environment.drag);
+        }
+    }
+
+    /// An empty ship with its grid's origin at `position`. It has no shape until [`World::rebuild`].
+    /// Returns false when the id is taken.
+    pub fn add_ship(&mut self, id: u32, position: [f64; 3]) -> bool {
+        self.insert(id, Cargo::default(), Pose6::at(position))
+    }
+
+    fn insert(&mut self, id: u32, cargo: Cargo, pose: Pose6) -> bool {
+        if self.ships.contains_key(&id) {
+            return false;
+        }
+        let body = self.physics.insert_body(
             RigidBodyBuilder::dynamic()
-                .translation(position.into())
-                .linear_damping(environment.drag)
-                .angular_damping(environment.drag)
+                .linear_damping(self.environment.drag)
+                .angular_damping(self.environment.drag)
                 .ccd_enabled(true)
                 .can_sleep(false),
         );
-        Ship { environment, world, body, hull: None, blocks: BTreeMap::new(), modules: BTreeMap::new(), energy: 0.0 }
+        self.ships.insert(id, Ship { cargo, body, hull: None, mass: MassProperties::default() });
+        self.set_pose(id, pose);
+        self.rebuild(id);
+        true
     }
 
-    pub fn set_block(&mut self, at: [i32; 3], mass: f64) {
-        self.blocks.insert(at, mass.max(0.001));
+    fn take(&mut self, id: u32) -> Option<Cargo> {
+        let ship = self.ships.remove(&id)?;
+        self.physics.remove_body(ship.body);
+        Some(ship.cargo)
     }
 
-    /// Takes a block away with the modules in it. Call [`Ship::rebuild`] after the last change.
-    pub fn remove_block(&mut self, at: [i32; 3]) {
-        self.blocks.remove(&at);
-        self.modules.retain(|_, (module, _)| module.at != at);
+    pub fn remove_ship(&mut self, id: u32) {
+        self.take(id);
     }
 
-    /// Fits a module, replacing one with the same id.
-    pub fn fit(&mut self, module: Module) {
-        self.modules.insert(module.id, (module, Memory::default()));
+    /// Moves a ship to `other` with everything its modules keep. Returns false, and moves nothing, when there
+    /// is no such ship or `other` already has one with that id.
+    pub fn transfer(&mut self, id: u32, other: &mut World, pose: Pose6) -> bool {
+        if other.ships.contains_key(&id) {
+            return false;
+        }
+        let Some(cargo) = self.take(id) else { return false };
+        other.insert(id, cargo, pose)
     }
 
-    pub fn set_enabled(&mut self, id: u32, enabled: bool) {
-        if let Some((module, _)) = self.modules.get_mut(&id) {
+    /// Puts a ship somewhere else in this world.
+    pub fn set_pose(&mut self, id: u32, pose: Pose6) {
+        let Some(ship) = self.ships.get(&id) else { return };
+        let [x, y, z, w] = pose.rotation;
+        let body = &mut self.physics.bodies[ship.body];
+        let rotation = Rotation::from_xyzw(x, y, z, w).normalize();
+        body.set_position(Pose::from_parts(pose.position.into(), rotation), true);
+        body.set_linvel(pose.velocity.into(), true);
+        body.set_angvel(pose.spin.into(), true);
+    }
+
+    pub fn set_block(&mut self, id: u32, at: [i32; 3], mass: f64) {
+        if let Some(ship) = self.ships.get_mut(&id) {
+            ship.cargo.blocks.insert(at, mass.max(0.001));
+        }
+    }
+
+    /// Takes a block away with the modules in it. Call [`World::rebuild`] after the last change.
+    pub fn remove_block(&mut self, id: u32, at: [i32; 3]) {
+        if let Some(ship) = self.ships.get_mut(&id) {
+            ship.cargo.blocks.remove(&at);
+            ship.cargo.modules.retain(|_, (module, _)| module.at != at);
+        }
+    }
+
+    /// Fits a module, replacing one with the same id in that ship.
+    pub fn fit(&mut self, id: u32, module: Module) {
+        if let Some(ship) = self.ships.get_mut(&id) {
+            ship.cargo.modules.insert(module.id, (module, Memory::default()));
+        }
+    }
+
+    pub fn set_enabled(&mut self, id: u32, module: u32, enabled: bool) {
+        if let Some((module, _)) = self.ships.get_mut(&id).and_then(|s| s.cargo.modules.get_mut(&module)) {
             module.enabled = enabled;
         }
     }
 
-    /// Ground or a building the ship can hit.
-    pub fn add_terrain(&mut self, min: [f64; 3], max: [f64; 3]) {
-        let half = [0, 1, 2].map(|i| (max[i] - min[i]) / 2.0);
-        let middle = [0, 1, 2].map(|i| (max[i] + min[i]) / 2.0);
-        self.world.insert_collider(ColliderBuilder::cuboid(half[0], half[1], half[2]).translation(middle.into()), None);
+    pub fn set_input(&mut self, id: u32, input: Input) {
+        if let Some(ship) = self.ships.get_mut(&id) {
+            ship.cargo.input = input;
+        }
     }
 
-    /// Takes over the blocks: shape, mass, centre of mass and inertia.
-    pub fn rebuild(&mut self) {
-        if let Some(hull) = self.hull.take() {
-            self.world.remove_collider(hull);
+    /// Ground or a building ships can hit, under a key of the caller's; one box for each key.
+    pub fn add_terrain(&mut self, key: u64, min: [f64; 3], max: [f64; 3]) {
+        self.remove_terrain(key);
+        let half = [0, 1, 2].map(|i| (max[i] - min[i]) / 2.0);
+        let middle = [0, 1, 2].map(|i| (max[i] + min[i]) / 2.0);
+        let collider = ColliderBuilder::cuboid(half[0], half[1], half[2]).translation(middle.into());
+        self.terrain.insert(key, self.physics.insert_collider(collider, None));
+    }
+
+    pub fn remove_terrain(&mut self, key: u64) {
+        if let Some(handle) = self.terrain.remove(&key) {
+            self.physics.remove_collider(handle);
         }
-        let cells: Vec<IVector> = self.blocks.keys().map(|&[x, y, z]| IVector::new(x.into(), y.into(), z.into())).collect();
-        let mass: MassProperties = self
-            .blocks
+    }
+
+    /// Takes over the blocks of a ship: shape, mass, centre of mass and inertia.
+    pub fn rebuild(&mut self, id: u32) {
+        let Some(ship) = self.ships.get_mut(&id) else { return };
+        if let Some(hull) = ship.hull.take() {
+            self.physics.remove_collider(hull);
+        }
+        let blocks = &ship.cargo.blocks;
+        let cells: Vec<IVector> = blocks.keys().map(|&[x, y, z]| IVector::new(x.into(), y.into(), z.into())).collect();
+        ship.mass = blocks
             .iter()
             .map(|(&[x, y, z], &mass)| {
                 let middle = Vector::new(f64::from(x) + 0.5, f64::from(y) + 0.5, f64::from(z) + 0.5);
@@ -142,182 +250,223 @@ impl Ship {
             .sum();
         if !cells.is_empty() {
             let hull = ColliderBuilder::voxels(Vector::splat(1.0), &cells).density(0.0);
-            self.hull = Some(self.world.insert_collider(hull, Some(self.body)));
+            ship.hull = Some(self.physics.insert_collider(hull, Some(ship.body)));
         }
-        let body = &mut self.world.bodies[self.body];
-        body.set_additional_mass_properties(mass, true);
-        body.recompute_mass_properties_from_colliders(&self.world.colliders);
+        let body = &mut self.physics.bodies[ship.body];
+        body.set_additional_mass_properties(ship.mass, true);
+        body.recompute_mass_properties_from_colliders(&self.physics.colliders);
     }
 
-    pub fn state(&self) -> State {
-        let body = &self.world.bodies[self.body];
+    pub fn state(&self, id: u32) -> Option<State> {
+        let ship = self.ships.get(&id)?;
+        let body = &self.physics.bodies[ship.body];
         let r = body.rotation();
-        State {
-            position: body.translation().into(),
-            rotation: [r.x, r.y, r.z, r.w],
-            velocity: body.linvel().into(),
-            spin: body.angvel().into(),
-            mass: self.blocks.values().sum(),
-            energy: self.energy,
-            shield: self.modules.values().map(|(_, memory)| memory.shield).sum(),
-        }
+        Some(State {
+            pose: Pose6 {
+                position: body.translation().into(),
+                rotation: [r.x, r.y, r.z, r.w],
+                velocity: body.linvel().into(),
+                spin: body.angvel().into(),
+            },
+            mass: ship.cargo.blocks.values().sum(),
+            energy: ship.cargo.energy,
+            shield: ship.cargo.modules.values().map(|(_, memory)| memory.shield).sum(),
+        })
     }
 
-    /// Lets the shields take damage and returns what reaches the hull.
-    pub fn damage(&mut self, amount: f64) -> f64 {
+    /// The number of modules of all ships: a tick raises at most that many events.
+    pub fn module_count(&self) -> usize {
+        self.ships.values().map(|s| s.cargo.modules.len()).sum()
+    }
+
+    /// Lets a ship's shields take damage and returns what reaches its hull.
+    pub fn damage(&mut self, id: u32, amount: f64) -> f64 {
         let mut left = amount.max(0.0);
-        for (module, memory) in self.modules.values_mut() {
-            if module.enabled {
-                let taken = left.min(memory.shield);
-                memory.shield -= taken;
-                left -= taken;
+        if let Some(ship) = self.ships.get_mut(&id) {
+            for (module, memory) in ship.cargo.modules.values_mut() {
+                if module.enabled {
+                    let taken = left.min(memory.shield);
+                    memory.shield -= taken;
+                    left -= taken;
+                }
             }
         }
         left
     }
 
-    /// Takes up to `wanted` from the stored energy and returns the share it got.
-    fn draw(energy: &mut f64, wanted: f64) -> f64 {
-        if wanted <= 0.0 {
-            return 1.0;
-        }
-        let got = wanted.min(*energy);
-        *energy -= got;
-        got / wanted
-    }
-
-    /// Advances one game tick.
-    pub fn tick(&mut self, input: Input) -> Vec<Event> {
+    /// Advances one game tick and returns what happened, with the ship it happened to.
+    pub fn tick(&mut self) -> Vec<(u32, Event)> {
         let mut events = Vec::new();
-        if self.blocks.is_empty() {
-            return events;
-        }
-        let axis = |v: f64| if v.is_finite() { v.clamp(-1.0, 1.0) } else { 0.0 };
-
-        // Power first: this tick's production joins the store, which holds no more than it can.
-        let (mut made, mut room) = (0.0, 0.0);
-        for (module, _) in self.modules.values().filter(|(m, _)| m.enabled) {
-            if let Kind::Power { output, storage } = module.kind {
-                made += output * TICK;
-                room += storage;
+        let mut fastest: f64 = 0.0;
+        for (&id, ship) in &mut self.ships {
+            if ship.cargo.blocks.is_empty() {
+                continue;
             }
+            let body = &mut self.physics.bodies[ship.body];
+            steer(&mut ship.cargo, &ship.mass, body, self.environment, |event| events.push((id, event)));
+            fastest = fastest.max(body.linvel().length());
         }
-        let mut energy = self.energy.min(room) + made;
-
-        let helm = self.modules.values().find_map(|(m, _)| match m.kind {
-            Kind::Helm { turn, level, power } if m.enabled => Some((turn, level, power)),
-            _ => None,
-        });
-        // The helm is fed before anything else.
-        let helm = helm.map(|(turn, level, power)| {
-            let share = Self::draw(&mut energy, power * TICK);
-            (turn * share, level * share, share)
-        });
-        let piloted = helm.is_some_and(|(_, _, share)| share > 0.0);
-
-        let body = &mut self.world.bodies[self.body];
-        body.reset_forces(true);
-        body.reset_torques(true);
-        let pose = *body.position();
-        let mass = body.mass();
-        let speed_up = body.linvel().y;
-        let spin = body.angvel();
-
-        // Who is fed first: lift, shields, engines, the drive, weapons; by id within a kind.
-        let order = |kind: &Kind| match kind {
-            Kind::Lift { .. } => 0,
-            Kind::Shield { .. } => 1,
-            Kind::Engine { .. } => 2,
-            Kind::Drive { .. } => 3,
-            _ => 4,
-        };
-        let mut ids: Vec<(u8, u32)> = self.modules.values().map(|(m, _)| (order(&m.kind), m.id)).collect();
-        ids.sort_unstable();
-
-        // What holding the weight and climbing as asked takes; each lift adds what it can.
-        let climb = if piloted { axis(input.vertical) * 5.0 } else { 0.0 };
-        let mut lift_wanted = if self.environment.gravity > 0.0 {
-            (mass * (self.environment.gravity + (climb - speed_up) * 2.0)).max(0.0)
-        } else {
-            0.0
-        };
-
-        for (_, id) in ids {
-            let Some((module, memory)) = self.modules.get_mut(&id) else { continue };
-            let [x, y, z] = module.at.map(f64::from);
-            let at = pose * Vector::new(x + 0.5, y + 0.5, z + 0.5);
-            let normal = Vector::from(module.facing.normal());
-            let toward = pose.rotation * normal;
-            let on = module.enabled;
-            memory.cooldown = (memory.cooldown - TICK).max(0.0);
-            match module.kind {
-                Kind::Lift { force, power } if on => {
-                    let asked = lift_wanted.min(force);
-                    let share = Self::draw(&mut energy, if force > 0.0 { power * TICK * asked / force } else { 0.0 });
-                    lift_wanted -= asked * share;
-                    // At the centre of mass, so that lift alone never tips a ship.
-                    body.add_force(Vector::new(0.0, asked * share, 0.0), true);
-                }
-                Kind::Shield { capacity, recharge, power } => {
-                    if !on {
-                        memory.shield = 0.0;
-                    } else if memory.shield < capacity {
-                        let share = Self::draw(&mut energy, power * TICK);
-                        memory.shield = (memory.shield + recharge * TICK * share).min(capacity);
-                    }
-                }
-                Kind::Engine { thrust, ramp, power } => {
-                    // Thrusters along an axis answer the order along that axis; space engines also up and down.
-                    let order = Vector::new(axis(input.strafe), axis(input.vertical), axis(input.forward));
-                    let wanted = if on && piloted { normal.dot(order).clamp(0.0, 1.0) } else { 0.0 };
-                    memory.throttle += (wanted - memory.throttle).clamp(-ramp * TICK, ramp * TICK);
-                    let share = Self::draw(&mut energy, power * TICK * memory.throttle);
-                    body.add_force_at_point(toward * (thrust * memory.throttle * share), at, true);
-                }
-                Kind::Drive { charge, cooldown, power, max_mass } => {
-                    if !(on && piloted && input.travel) || memory.cooldown > 0.0 {
-                        memory.charge = 0.0;
-                    } else if mass > max_mass {
-                        memory.charge = 0.0;
-                        events.push(Event::TooHeavy { module: id });
-                    } else {
-                        memory.charge += TICK * Self::draw(&mut energy, power * TICK);
-                        if memory.charge >= charge - 1e-9 {
-                            memory.charge = 0.0;
-                            memory.cooldown = cooldown;
-                            events.push(Event::Travel { module: id });
-                        }
-                    }
-                }
-                Kind::Weapon { cooldown, energy: cost, recoil } => {
-                    // A shot is all or nothing.
-                    if on && piloted && input.fire && memory.cooldown <= 1e-9 && energy >= cost {
-                        energy -= cost;
-                        memory.cooldown = cooldown;
-                        body.apply_impulse_at_point(toward * -recoil, at, true);
-                        events.push(Event::Fire { module: id, position: (at + toward).into(), direction: toward.into() });
-                    }
-                }
-                _ => {}
+        let steps = ((fastest * TICK / STRIDE).ceil() as u32).clamp(SUBSTEPS, MOST_SUBSTEPS);
+        self.physics.integration_parameters.dt = TICK / f64::from(steps);
+        for _ in 0..steps {
+            self.physics.step();
+        }
+        // A ship without blocks has no shape to move: it stays where it is.
+        for ship in self.ships.values() {
+            if ship.cargo.blocks.is_empty() {
+                let body = &mut self.physics.bodies[ship.body];
+                body.set_linvel(Vector::ZERO, false);
+                body.set_angvel(Vector::ZERO, false);
             }
-        }
-        self.energy = energy.min(room);
-
-        if let Some((turn, level, share)) = helm {
-            if share > 0.0 {
-                let up = pose.rotation * Vector::Y;
-                // Turning towards +x from +z is a positive rotation about +y. The torque stops at the
-                // wanted rate of one radian a second.
-                let yaw = (axis(input.turn) - spin.y).clamp(-1.0, 1.0) * turn;
-                let flat = Vector::new(spin.x, 0.0, spin.z);
-                let righting = (up.cross(Vector::Y) - flat).clamp_length_max(1.0) * level;
-                body.add_torque(Vector::new(0.0, yaw, 0.0) + righting, true);
-            }
-        }
-
-        for _ in 0..SUBSTEPS {
-            self.world.step();
         }
         events
+    }
+}
+
+/// Takes up to `wanted` from the stored energy and returns the share it got.
+fn draw(energy: &mut f64, wanted: f64) -> f64 {
+    if wanted <= 0.0 {
+        return 1.0;
+    }
+    let got = wanted.min(*energy);
+    *energy -= got;
+    got / wanted
+}
+
+/// Runs the modules of one ship for a tick: power, forces and events.
+fn steer(
+    cargo: &mut Cargo,
+    blocks: &MassProperties,
+    body: &mut RigidBody,
+    environment: Environment,
+    mut happened: impl FnMut(Event),
+) {
+    let axis = |v: f64| if v.is_finite() { v.clamp(-1.0, 1.0) } else { 0.0 };
+    let input = cargo.input;
+
+    // Power first: this tick's production joins the store, which holds no more than it can.
+    let (mut made, mut room) = (0.0, 0.0);
+    for (module, _) in cargo.modules.values().filter(|(m, _)| m.enabled) {
+        if let Kind::Power { output, storage } = module.kind {
+            made += output * TICK;
+            room += storage;
+        }
+    }
+    let mut energy = cargo.energy.min(room) + made;
+
+    // The helm is fed before anything else.
+    let helm = cargo.modules.values().find_map(|(m, _)| match m.kind {
+        Kind::Helm { turn, level, power } if m.enabled => Some((turn, level, power)),
+        _ => None,
+    });
+    let helm = helm.map(|(turn, level, power)| {
+        let share = draw(&mut energy, power * TICK);
+        (turn * share, level * share, share)
+    });
+    let piloted = helm.is_some_and(|(_, _, share)| share > 0.0);
+
+    body.reset_forces(true);
+    body.reset_torques(true);
+    let pose = *body.position();
+    let mass = body.mass();
+    let speed_up = body.linvel().y;
+    let spin = body.angvel();
+
+    // Who is fed first: lift, shields, engines, the drive, weapons; by id within a kind.
+    let order = |kind: &Kind| match kind {
+        Kind::Lift { .. } => 0,
+        Kind::Shield { .. } => 1,
+        Kind::Engine { .. } => 2,
+        Kind::Drive { .. } => 3,
+        _ => 4,
+    };
+    let mut ids: Vec<(u8, u32)> = cargo.modules.values().map(|(m, _)| (order(&m.kind), m.id)).collect();
+    ids.sort_unstable();
+
+    // What holding the weight and climbing as asked takes; each lift adds what it can.
+    let climb = if piloted { axis(input.vertical) * 5.0 } else { 0.0 };
+    let mut lift_wanted = if environment.gravity > 0.0 {
+        (mass * (environment.gravity + (climb - speed_up) * 2.0)).max(0.0)
+    } else {
+        0.0
+    };
+
+    for (_, id) in ids {
+        let Some((module, memory)) = cargo.modules.get_mut(&id) else { continue };
+        let [x, y, z] = module.at.map(f64::from);
+        let at = pose * Vector::new(x + 0.5, y + 0.5, z + 0.5);
+        let normal = Vector::from(module.facing.normal());
+        let toward = pose.rotation * normal;
+        let on = module.enabled;
+        memory.cooldown = (memory.cooldown - TICK).max(0.0);
+        match module.kind {
+            Kind::Lift { force, power } if on => {
+                let asked = lift_wanted.min(force);
+                let share = draw(&mut energy, if force > 0.0 { power * TICK * asked / force } else { 0.0 });
+                lift_wanted -= asked * share;
+                // At the centre of mass, so that lift alone never tips a ship.
+                body.add_force(Vector::new(0.0, asked * share, 0.0), true);
+            }
+            Kind::Shield { capacity, recharge, power } => {
+                if !on {
+                    memory.shield = 0.0;
+                } else if memory.shield < capacity {
+                    let share = draw(&mut energy, power * TICK);
+                    memory.shield = (memory.shield + recharge * TICK * share).min(capacity);
+                }
+            }
+            Kind::Engine { thrust, ramp, power } => {
+                // An engine answers the order along the side it faces.
+                let order = Vector::new(axis(input.strafe), axis(input.vertical), axis(input.forward));
+                let wanted = if on && piloted { normal.dot(order).clamp(0.0, 1.0) } else { 0.0 };
+                memory.throttle += (wanted - memory.throttle).clamp(-ramp * TICK, ramp * TICK);
+                let share = draw(&mut energy, power * TICK * memory.throttle);
+                body.add_force_at_point(toward * (thrust * memory.throttle * share), at, true);
+            }
+            Kind::Drive { charge, cooldown, power, max_mass } => {
+                if !(on && piloted && input.travel) || memory.cooldown > 0.0 {
+                    memory.charge = 0.0;
+                } else if mass > max_mass {
+                    memory.charge = 0.0;
+                    happened(Event::TooHeavy { module: id });
+                } else {
+                    memory.charge += TICK * draw(&mut energy, power * TICK);
+                    if memory.charge >= charge - 1e-9 {
+                        memory.charge = 0.0;
+                        memory.cooldown = cooldown;
+                        happened(Event::Travel { module: id });
+                    }
+                }
+            }
+            Kind::Weapon { cooldown, energy: cost, recoil } => {
+                // A shot is all or nothing.
+                if on && piloted && input.fire && memory.cooldown <= 1e-9 && energy >= cost {
+                    energy -= cost;
+                    memory.cooldown = cooldown;
+                    body.apply_impulse_at_point(toward * -recoil, at, true);
+                    happened(Event::Fire { module: id, position: (at + toward).into(), direction: toward.into() });
+                }
+            }
+            _ => {}
+        }
+    }
+    cargo.energy = energy.min(room);
+
+    if let Some((turn, level, share)) = helm {
+        if share > 0.0 {
+            let up = pose.rotation * Vector::Y;
+            // Turning towards +x from +z is a positive rotation about +y, at most one radian a second.
+            // Levelling turns back the way the ship leans, no faster than that either.
+            let lean = up.cross(Vector::Y).clamp_length_max(1.0);
+            let wanted = Vector::new(lean.x, axis(input.turn), lean.z);
+            // The torque that reaches the wanted turning in the response time, for this ship's inertia,
+            // as far as the helm is strong enough.
+            let inertia = blocks.reconstruct_inertia_matrix();
+            let change = pose.rotation.inverse() * ((wanted - spin) / RESPONSE);
+            let torque = pose.rotation * (inertia * change);
+            let yaw = torque.y.clamp(-turn, turn);
+            let flat = Vector::new(torque.x, 0.0, torque.z).clamp_length_max(level);
+            body.add_torque(flat + Vector::new(0.0, yaw, 0.0), true);
+        }
     }
 }

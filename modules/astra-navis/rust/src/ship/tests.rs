@@ -7,9 +7,61 @@ const HELM: Kind = Kind::Helm { turn: 500.0, level: 500.0, power: 1.0 };
 const ENGINE: Kind = Kind::Engine { thrust: 90.0, ramp: 100.0, power: 10.0 };
 const FORWARD: Input = Input { forward: 1.0, strafe: 0.0, vertical: 0.0, turn: 0.0, fire: false, travel: false };
 
+/// A world with one ship, number 1.
+struct Solo(World);
+
+impl Solo {
+    fn new(environment: Environment, position: [f64; 3]) -> Self {
+        let mut world = World::new(environment);
+        world.add_ship(1, position);
+        Solo(world)
+    }
+    fn set_block(&mut self, at: [i32; 3], mass: f64) {
+        self.0.set_block(1, at, mass);
+    }
+    fn remove_block(&mut self, at: [i32; 3]) {
+        self.0.remove_block(1, at);
+    }
+    fn fit(&mut self, module: Module) {
+        self.0.fit(1, module);
+    }
+    fn set_enabled(&mut self, module: u32, enabled: bool) {
+        self.0.set_enabled(1, module, enabled);
+    }
+    fn add_terrain(&mut self, min: [f64; 3], max: [f64; 3]) {
+        self.0.add_terrain(0, min, max);
+    }
+    fn rebuild(&mut self) {
+        self.0.rebuild(1);
+    }
+    fn tick(&mut self, input: Input) -> Vec<Event> {
+        self.0.set_input(1, input);
+        self.0.tick().into_iter().map(|(_, event)| event).collect()
+    }
+    fn state(&self) -> Flat {
+        let s = self.0.state(1).unwrap();
+        Flat { position: s.pose.position, rotation: s.pose.rotation, velocity: s.pose.velocity, spin: s.pose.spin, mass: s.mass, energy: s.energy, shield: s.shield }
+    }
+    fn damage(&mut self, amount: f64) -> f64 {
+        self.0.damage(1, amount)
+    }
+}
+
+#[allow(dead_code)]
+#[derive(Debug, PartialEq)]
+struct Flat {
+    position: [f64; 3],
+    rotation: [f64; 4],
+    velocity: [f64; 3],
+    spin: [f64; 3],
+    mass: f64,
+    energy: f64,
+    shield: f64,
+}
+
 /// A flat deck of 3 by 3 blocks of mass 1, with a reactor and a helm in the middle row.
-fn deck(environment: Environment, position: [f64; 3]) -> Ship {
-    let mut ship = Ship::new(environment, position);
+fn deck(environment: Environment, position: [f64; 3]) -> Solo {
+    let mut ship = Solo::new(environment, position);
     for x in -1..=1 {
         for z in -1..=1 {
             ship.set_block([x, 0, z], 1.0);
@@ -21,7 +73,7 @@ fn deck(environment: Environment, position: [f64; 3]) -> Ship {
     ship
 }
 
-fn run(ship: &mut Ship, input: Input, ticks: u32) -> Vec<Event> {
+fn run(ship: &mut Solo, input: Input, ticks: u32) -> Vec<Event> {
     (0..ticks).flat_map(|_| ship.tick(input)).collect()
 }
 
@@ -150,7 +202,7 @@ fn a_ship_behaves_the_same_far_from_the_origin() {
 
 #[test]
 fn step_time_of_a_large_ship() {
-    let mut ship = Ship::new(EARTH, [0.0, 0.5, 0.0]);
+    let mut ship = Solo::new(EARTH, [0.0, 0.5, 0.0]);
     for x in 0..25 {
         for y in 0..8 {
             for z in 0..25 {
@@ -163,4 +215,106 @@ fn step_time_of_a_large_ship() {
     let started = std::time::Instant::now();
     run(&mut ship, Input::default(), 40);
     println!("5000 blocks resting on the ground: {:?} a tick", started.elapsed() / 40);
+}
+
+#[test]
+fn the_helm_levels_a_small_ship_without_shaking_it() {
+    let mut ship = deck(SPACE, [0.0; 3]);
+    ship.fit(Module::new(3, Kind::Weapon { cooldown: 60.0, energy: 10.0, recoil: 5.0 }, [1, 0, -1], Facing::Up));
+    ship.tick(Input { fire: true, ..Input::default() });
+    run(&mut ship, Input::default(), 100);
+    let state = ship.state();
+    assert!(state.spin.iter().all(|v| v.abs() < 0.05), "{state:?}");
+    assert!(state.rotation[0].abs() < 0.05 && state.rotation[2].abs() < 0.05, "{state:?}");
+}
+
+#[test]
+fn turning_goes_towards_x_and_a_large_ship_levels_too() {
+    let mut ship = deck(SPACE, [0.0; 3]);
+    run(&mut ship, Input { turn: 1.0, ..Input::default() }, 20);
+    assert!((ship.state().spin[1] - 1.0).abs() < 0.05, "{:?}", ship.state());
+
+    let mut large = Solo::new(SPACE, [0.0; 3]);
+    for x in -5..=5 {
+        for z in -10..=10 {
+            large.set_block([x, 0, z], 1.0);
+        }
+    }
+    large.fit(Module::new(1, POWER, [0, 0, 0], Facing::Up));
+    large.fit(Module::new(2, Kind::Helm { turn: 20000.0, level: 20000.0, power: 1.0 }, [0, 0, 1], Facing::South));
+    large.rebuild();
+    let mut tilted = Pose6::at([0.0; 3]);
+    tilted.rotation = [0.17364817766693033, 0.0, 0.0, 0.984807753012208];
+    large.0.set_pose(1, tilted);
+    run(&mut large, Input::default(), 200);
+    let state = large.state();
+    assert!(state.rotation[0].abs() < 0.02 && state.spin.iter().all(|v| v.abs() < 0.02), "{state:?}");
+}
+
+fn add_deck(world: &mut World, id: u32, position: [f64; 3]) {
+    world.add_ship(id, position);
+    for x in -1..=1 {
+        for z in -1..=1 {
+            world.set_block(id, [x, 0, z], 1.0);
+        }
+    }
+    world.fit(id, Module::new(1, POWER, [0, 0, 0], Facing::Up));
+    world.rebuild(id);
+}
+
+#[test]
+fn one_ship_rams_another_and_both_react() {
+    let mut world = World::new(SPACE);
+    add_deck(&mut world, 1, [0.0; 3]);
+    add_deck(&mut world, 2, [0.0, 0.0, 8.0]);
+    let mut moving = Pose6::at([0.0; 3]);
+    moving.velocity = [0.0, 0.0, 10.0];
+    world.set_pose(1, moving);
+    for _ in 0..40 {
+        world.tick();
+    }
+    let (first, second) = (world.state(1).unwrap().pose, world.state(2).unwrap().pose);
+    assert!(first.velocity[2] < 8.0 && second.velocity[2] > 2.0, "{first:?} {second:?}");
+}
+
+#[test]
+fn a_fast_ship_does_not_pass_through_a_wall() {
+    let mut world = World::new(SPACE);
+    add_deck(&mut world, 1, [0.0; 3]);
+    world.add_terrain(7, [-20.0, -20.0, 30.0], [20.0, 20.0, 31.0]);
+    let mut fast = Pose6::at([0.0; 3]);
+    fast.velocity = [0.0, 0.0, 200.0];
+    world.set_pose(1, fast);
+    for _ in 0..40 {
+        world.tick();
+    }
+    assert!(world.state(1).unwrap().pose.position[2] < 30.0, "{:?}", world.state(1));
+
+    // Without the wall it goes on.
+    world.remove_terrain(7);
+    world.set_pose(1, fast);
+    for _ in 0..40 {
+        world.tick();
+    }
+    assert!(world.state(1).unwrap().pose.position[2] > 100.0, "{:?}", world.state(1));
+}
+
+#[test]
+fn a_ship_moves_to_another_world_as_it_is() {
+    let mut space = World::new(SPACE);
+    let mut planet = World::new(EARTH);
+    add_deck(&mut space, 1, [0.0; 3]);
+    space.fit(1, Module::new(2, HELM, [0, 0, 1], Facing::South));
+    space.fit(1, Module::new(3, Kind::Weapon { cooldown: 60.0, energy: 10.0, recoil: 0.0 }, [1, 0, 0], Facing::Up));
+    space.set_input(1, Input { fire: true, ..Input::default() });
+    assert_eq!(space.tick().len(), 1);
+    let before = space.state(1).unwrap();
+
+    assert!(space.transfer(1, &mut planet, Pose6::at([0.0, 100.0, 0.0])));
+    assert!(space.state(1).is_none());
+    let after = planet.state(1).unwrap();
+    assert_eq!((after.energy, after.mass, after.pose.position), (before.energy, before.mass, [0.0, 100.0, 0.0]));
+    // The weapon is still cooling down, and the ship now falls.
+    assert!(planet.tick().is_empty());
+    assert!(planet.state(1).unwrap().pose.velocity[1] < -0.4);
 }
