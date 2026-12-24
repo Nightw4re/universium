@@ -982,9 +982,10 @@ impl Gates {
     /// Both sides, then only the front, then only the back.
     pub fn turn_entry(&mut self, dimension: &str, core: Pos, actor: Actor) -> Result<String, Refusal> {
         let gate = self.permitted(dimension, core, actor, Permission::Configure)?;
+        // The value is the direction of travel, so entering from the front is -1.
         gate.entry_side = match gate.entry_side {
-            0 => 1,
-            1 => -1,
+            0 => -1,
+            -1 => 1,
             _ => 0,
         };
         Ok("Entry side changed".into())
@@ -1908,7 +1909,7 @@ mod tests {
         let mut again = Gates::default();
         again.load(HERE, &gates.save(HERE));
         let gate = &again.gates[0];
-        assert_eq!((gate.entry_side, gate.exit_side), (1, -1));
+        assert_eq!((gate.entry_side, gate.exit_side), (-1, -1));
         assert_eq!(gate.access.members().collect::<Vec<_>>(), [OWNER + 1]);
     }
 

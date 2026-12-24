@@ -6,7 +6,8 @@ With a command the server is started and its output relayed, and lines on stdin 
 `online_mode = false` and no whitelist, so use a throwaway one. Lines starting with "!" are what a player does;
 "name: !..." is another player than PortaBot.
 
-    !join            join
+    !join            join; a server not seen before, or one whose blocks or items changed, drops the first join, so
+                     send it twice then
     !on x y z face   use the held item on that face of a block (0 down, 1 up, 2 north, 3 south, 4 west, 5 east)
     !use             use the held item in the air
     !slot n          hold hotbar slot n

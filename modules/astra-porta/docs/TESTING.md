@@ -138,12 +138,14 @@ the shared mods on `horizon:mod_list` and the server's `horizon:block_registry` 
 - [x] The window from a Core, a controller and a tablet: dial, refresh, close, pairing, saving and forgetting an
       address, refusal from out of reach
 - [x] A stranger is refused, gets the window once allowed, and after being denied again the old button does nothing
-- [ ] Unlocking a shield
+- [x] Unlocking a shield: a wrong key refused and logged, the right one accepted
 - [x] Blocks light on connecting and go dark on closing and after a restart
 - [x] The settings page: a new key on a card, revoking it, entry side, allowing a player, taking an upgrade out
 - [x] A raised shield puts a player back in front of the gate (their thrown motion is not observed by the script)
 - [x] Passage with a changed exit side; a walled exit keeps the traveller at the gate they entered
-- [ ] Passage with a changed entry side, and by a second player
+- [x] Passage with a changed entry side, and by a second player
+- [x] Camouflage at the same place in two dimensions: taking one off leaves the other
+- [ ] A scanner reporting a waterlogged block or the void (not tried)
 - [x] A surface appears in both openings, goes on closing and is gone after a restart, while another display stays
 - [x] Camouflage at rest and while connected, kept over a restart, taken off again, the block itself unchanged
 - [x] Destination Scanner and Security Module put in by the owner; the scanner line and the shield share in the window

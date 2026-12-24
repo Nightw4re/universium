@@ -369,7 +369,11 @@ impl World for Game<'_> {
 
     fn wear(&mut self, dimension: &str, pos: Pos, block: Option<&str>) -> bool {
         let tag = format!("astraporta_camo_{}_{}_{}", pos.x, pos.y, pos.z);
-        let kill = format!("execute in {dimension} run kill @e[type=minecraft:block_display,tag={tag}]");
+        // `@e` looks through every dimension unless it is told a place.
+        let kill = format!(
+            "execute in {dimension} positioned {}.0 {}.0 {}.0 run kill @e[type=minecraft:block_display,tag={tag},distance=..0.5]",
+            pos.x, pos.y, pos.z
+        );
         // Nothing to kill counts as a failed command, so only the summoning is asked about.
         self.host.commands().run_command(&kill);
         let Some(block) = block else { return true };
@@ -393,14 +397,19 @@ impl World for Game<'_> {
             return vec!["unknown"];
         }
         let states = self.host.block_states();
+        let liquid = |names: [&str; 2]| names.map(|name| self.host.fluid_key(name));
+        let waters = liquid(["minecraft:water", "minecraft:flowing_water"]);
+        let lavas = liquid(["minecraft:lava", "minecraft:flowing_lava"]);
         let (mut lava, mut water, mut fire, mut ground) = (false, false, false, false);
         for x in core.x - AROUND..=core.x + AROUND {
             for y in core.y - DEPTH..=core.y + AROUND {
                 for z in core.z - AROUND..=core.z + AROUND {
                     let Some(state) = level.block_state(&*self.host, [x, y, z]) else { continue };
+                    // Asked of the fluid, so that a waterlogged block counts.
+                    let fluid = level.fluid_state(&*self.host, [x, y, z]).map(|f| Some(f.fluid));
+                    lava |= fluid.is_some_and(|f| lavas.contains(&f));
+                    water |= fluid.is_some_and(|f| waters.contains(&f));
                     match BlockMetadata::name(&states, state.block()) {
-                        Ok("minecraft:lava") => lava = true,
-                        Ok("minecraft:water") => water = true,
                         Ok("minecraft:fire" | "minecraft:soul_fire") => fire = true,
                         _ => ground |= y <= core.y && states.is_solid_render(state) == Some(true),
                     }
@@ -414,7 +423,8 @@ impl World for Game<'_> {
             .unwrap_or_default()
             .into_iter()
             .any(|e| e.classification(&*self.host) == Some(MobCategory::Monster));
-        [(lava, "lava"), (water, "water"), (fire, "fire"), (!ground, "fall"), (hostiles, "hostiles")]
+        let void = level.height(&*self.host).is_some_and(|(min, _)| core.y - DEPTH < min);
+        [(lava, "lava"), (water, "water"), (fire, "fire"), (!ground, "fall"), (void, "void"), (hostiles, "hostiles")]
             .into_iter()
             .filter_map(|(seen, name)| seen.then_some(name))
             .collect()

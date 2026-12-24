@@ -159,7 +159,8 @@ pub fn dialog(view: &View, source: Source) -> Compound {
     if view.settings {
         let entry = match view.entry_side {
             0 => "both",
-            1 => "front",
+            // Stored as the direction of travel: who goes towards the front came from the back.
+            -1 => "front",
             _ => "back",
         };
         lines.push(format!("Entry: {entry}, exit: {}", if view.exit_side > 0 { "front" } else { "back" }));
@@ -338,6 +339,18 @@ mod tests {
         let long = "a".repeat(TYPED + 1);
         assert_eq!(click(&pressed(&view, Source::Core, "Dial", &[("address", &long)])), None);
         assert_eq!(click(&string("dial")), None);
+    }
+
+    #[test]
+    fn the_entry_side_is_named_by_where_one_comes_from() {
+        // -1 is travel towards the back, so whoever goes that way came from the front.
+        for (stored, shown) in [(0, "both"), (-1, "front"), (1, "back")] {
+            let view = View { settings: true, entry_side: stored, exit_side: 1, ..View::default() };
+            let dialog = dialog(&view, Source::Core);
+            let Some(Tag::List(body)) = dialog.get(&"body".into()) else { panic!("no body") };
+            let wanted = string(&format!("Entry: {shown}, exit: front"));
+            assert!(body.iter().any(|line| matches!(line, Tag::Compound(c) if c.get(&"contents".into()) == Some(&wanted))));
+        }
     }
 
     #[test]
