@@ -165,6 +165,7 @@ pub(crate) fn show(
                 })
                 .collect(),
             book: carried.map(|(_, stack)| remembered(&stack, BOOK)).unwrap_or_default(),
+            recent: gate.recent.clone(),
         })
     };
     match view {
@@ -198,6 +199,22 @@ pub(crate) fn open_console(state: &Mutex<State>, host: &mut dyn ServerHost, play
         let state = locked(state);
         state.gates.near(&dimension, centre, state.gates.settings.console_range, player.uuid())
     };
+    // A console is public: whoever may not use its gate cannot pair it away, and re-pairing takes a configurer.
+    if let Some(address) = &held {
+        let state = locked(state);
+        let gates = &state.gates;
+        if gates.stands_near(&dimension, centre, gates.settings.console_range, address) {
+            let mine = near.iter().find(|(known, _)| known == address);
+            let refused = mine.is_none_or(|(_, core)| {
+                sneaking && !gates.allows(&dimension, *core, player.uuid(), Permission::Configure)
+            });
+            if refused {
+                drop(state);
+                say(host, player, Refusal::Denied.words());
+                return;
+            }
+        }
+    }
     if near.is_empty() {
         say(host, player, words::NO_GATE.msg());
         return;
@@ -323,6 +340,9 @@ impl AstraPorta {
         };
         if !reaches {
             say(host, player, words::OUT_OF_REACH.msg());
+            return;
+        }
+        if !screen::may(source, &action) {
             return;
         }
         let tickets = self.tickets.get().copied();

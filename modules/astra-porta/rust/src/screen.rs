@@ -65,6 +65,8 @@ pub struct View {
     pub others: Vec<Entry>,
     /// Name and address the tablet remembers.
     pub book: Vec<(String, String)>,
+    /// What the console offers to dial again, where the Core has a memory module.
+    pub recent: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -91,6 +93,20 @@ pub enum Action {
     Save { name: String, address: String },
     Forget(String),
     Refresh,
+}
+
+/// The Core configures, the console only dials, and the tablet operates.
+pub fn may(source: Source, action: &Action) -> bool {
+    use Action::*;
+    match source {
+        Source::Core => matches!(
+            action,
+            Share | Public | EntrySide | ExitSide | Color | Light | Look(_) | NewKey(_) | Revoke(_) | Allow(_)
+                | Deny(_) | DenyId(_) | Remove(_) | Refresh
+        ),
+        Source::Console(_) => matches!(action, Dial(_) | Close | Refresh),
+        Source::Tablet => matches!(action, Dial(_) | Close | Unlock(_) | Shield | Save { .. } | Forget(_) | Refresh),
+    }
 }
 
 /// A pressed button: the gate it was for, what it was opened with and what is asked.
@@ -176,32 +192,35 @@ pub fn dialog(view: &View, source: Source) -> Compound {
         lines.push(view.message.clone());
     }
     lines.push(words::STATE.with([view.state.clone()]));
-    lines.push(words::ENERGY.with([raw(view.energy), raw(view.capacity)]));
-    if let Some((on, stored)) = view.shield {
-        lines.push(words::SHIELD_LINE.with([if on { words::ON } else { words::OFF }.msg(), raw(stored)]));
-    }
-    let upgrades = if view.upgrades.is_empty() {
-        words::NONE.msg()
-    } else {
-        Msg::List(view.upgrades.iter().map(|id| words::upgrade(id)).collect())
-    };
-    lines.push(words::UPGRADES.with([upgrades]));
-
-    if let Some(dangers) = &view.dangers {
-        let seen = if dangers.is_empty() {
-            words::NOTHING.msg()
+    // A console is public and tells nothing more.
+    if !matches!(source, Source::Console(_)) {
+        lines.push(words::ENERGY.with([raw(view.energy), raw(view.capacity)]));
+        if let Some((on, stored)) = view.shield {
+            lines.push(words::SHIELD_LINE.with([if on { words::ON } else { words::OFF }.msg(), raw(stored)]));
+        }
+        let upgrades = if view.upgrades.is_empty() {
+            words::NONE.msg()
         } else {
-            Msg::List(dangers.iter().map(|name| danger(name)).collect())
+            Msg::List(view.upgrades.iter().map(|id| words::upgrade(id)).collect())
         };
-        lines.push(words::SCANNER_LINE.with([seen]));
+        lines.push(words::UPGRADES.with([upgrades]));
+
+        if let Some(dangers) = &view.dangers {
+            let seen = if dangers.is_empty() {
+                words::NOTHING.msg()
+            } else {
+                Msg::List(dangers.iter().map(|name| danger(name)).collect())
+            };
+            lines.push(words::SCANNER_LINE.with([seen]));
+        }
     }
 
     let core = view.core;
-    let page = view.settings;
+    let page = source == Source::Core;
     let at = |label: Msg, verb: &str, argument: &str| button(label, &view.dimension, core, source, page, verb, argument);
     let mut inputs = Vec::new();
     let mut actions = Vec::new();
-    if view.settings {
+    if source == Source::Core {
         let entry = match view.entry_side {
             0 => words::BOTH,
             // Stored as the direction of travel: who goes towards the front came from the back.
@@ -213,7 +232,6 @@ pub fn dialog(view: &View, source: Source) -> Compound {
         lines.push(words::MEMBERS.with([raw(view.members.len())]));
         inputs.extend([field("key", words::KEY_FIELD), field("player", words::PLAYER_FIELD)]);
         actions.extend([
-            at(words::BACK.msg(), "page", ""),
             at(words::CHANGE_ENTRY.msg(), "entry", ""),
             at(words::CHANGE_EXIT.msg(), "exit", ""),
         ]);
@@ -243,20 +261,23 @@ pub fn dialog(view: &View, source: Source) -> Compound {
         actions.extend(view.members.iter().map(|(name, id)| at(words::DENY_NAMED.with([raw(name)]), "deny_id", id)));
         actions.extend(view.keys.iter().map(|name| at(words::REVOKE_NAMED.with([raw(name)]), "revoke", name)));
         actions.extend(view.upgrades.iter().map(|id| at(words::REMOVE_NAMED.with([words::upgrade(id)]), "remove", id)));
+        actions.push(at(words::REFRESH.msg(), "refresh", ""));
     } else {
-        inputs.extend([field("address", words::ADDRESS_FIELD), field("secret", words::SECRET_FIELD)]);
-        actions.extend([
-            at(words::DIAL.msg(), "dial", ""),
-            at(words::CLOSE.msg(), "close", ""),
-            at(words::UNLOCK.msg(), "unlock", ""),
-        ]);
-        if let Some((on, _)) = view.shield {
-            let toggle = if on { words::SHIELD_OFF } else { words::SHIELD_ON };
-            actions.push(at(toggle.msg(), "shield", ""));
+        inputs.push(field("address", words::ADDRESS_FIELD));
+        actions.extend([at(words::DIAL.msg(), "dial", ""), at(words::CLOSE.msg(), "close", "")]);
+        if source == Source::Tablet {
+            inputs.push(field("secret", words::SECRET_FIELD));
+            actions.push(at(words::UNLOCK.msg(), "unlock", ""));
+            if let Some((on, _)) = view.shield {
+                let toggle = if on { words::SHIELD_OFF } else { words::SHIELD_ON };
+                actions.push(at(toggle.msg(), "shield", ""));
+            }
+        } else {
+            actions.extend(view.recent.iter().map(|to| at(words::DIAL_NAMED.with([raw(to), raw(to)]), "dial", to)));
         }
-        actions.extend([at(words::SETTINGS.msg(), "page", "settings"), at(words::REFRESH.msg(), "refresh", "")]);
+        actions.push(at(words::REFRESH.msg(), "refresh", ""));
     }
-    if source == Source::Tablet && !view.settings {
+    if source == Source::Tablet {
         inputs.push(field("name", words::BOOK_FIELD));
         actions.push(at(words::SAVE_ADDRESS.msg(), "save", ""));
         for (name, address) in &view.book {
@@ -423,20 +444,19 @@ mod tests {
         assert_eq!(read("Shield on", &[]).action, Action::Shield);
         assert_eq!(read("Forget Home", &[]).action, Action::Forget("Home".into()));
         assert_eq!(read("Gate XYZ", &[]).core, [30, 100, 0]);
-        assert_eq!(read("Settings", &[]).action, Action::Page(true));
-        let second = View { settings: true, keys: vec!["friend".into()], upgrades: vec!["capacitor_basic".into()], ..view.clone() };
+        let second = View { keys: vec!["friend".into()], upgrades: vec!["capacitor_basic".into()], ..view.clone() };
         let on_it = |label, typed: &[(&str, &str)]| click(&pressed(&second, Source::Core, label, typed)).unwrap();
         assert_eq!(on_it("New key", &[("key", "guest")]).action, Action::NewKey("guest".into()));
         assert_eq!(on_it("Revoke friend", &[]).action, Action::Revoke("friend".into()));
-        let third = View { settings: true, members: vec![("Alex".into(), "7".into())], ..view.clone() };
+        let third = View { members: vec![("Alex".into(), "7".into())], ..view.clone() };
         assert_eq!(click(&pressed(&third, Source::Core, "Deny Alex", &[])).unwrap().action, Action::DenyId(7));
         assert_eq!(on_it("Allow player", &[("player", "Alex")]).action, Action::Allow("Alex".into()));
         assert_eq!(on_it("Remove capacitor_basic", &[]).action, Action::Remove("capacitor_basic".into()));
-        assert!(on_it("Change exit side", &[]).settings);
+        assert_eq!(on_it("Change exit side", &[]).action, Action::ExitSide);
         let console = Source::Console([4, 5, 6]);
         assert_eq!(click(&pressed(&view, console, "Close", &[])).unwrap().source, console);
         let long = "a".repeat(TYPED + 1);
-        assert_eq!(click(&pressed(&view, Source::Core, "Dial", &[("address", &long)])), None);
+        assert_eq!(click(&pressed(&view, Source::Tablet, "Dial", &[("address", &long)])), None);
         assert_eq!(click(&string("dial")), None);
     }
 
@@ -444,12 +464,45 @@ mod tests {
     fn the_entry_side_is_named_by_where_one_comes_from() {
         // -1 is travel towards the back, so whoever goes that way came from the front.
         for (stored, shown) in [(0, "both"), (-1, "front"), (1, "back")] {
-            let view = View { settings: true, entry_side: stored, exit_side: 1, ..View::default() };
+            let view = View { entry_side: stored, exit_side: 1, ..View::default() };
             let dialog = dialog(&view, Source::Core);
             let Some(Tag::List(body)) = dialog.get(&"body".into()) else { panic!("no body") };
             let wanted = format!("Entry: {shown}, exit: front");
             assert!(body.iter().any(|line| matches!(line, Tag::Compound(c) if c.get(&"contents".into()).map(plain).as_ref() == Some(&wanted))));
         }
+    }
+
+    fn labels(view: &View, source: Source) -> Vec<String> {
+        let dialog = dialog(view, source);
+        let Some(Tag::List(actions)) = dialog.get(&"actions".into()) else { panic!("no actions") };
+        actions.iter().map(|a| match a {
+            Tag::Compound(button) => button.get(&"label".into()).map(plain).unwrap_or_default(),
+            _ => panic!("not a button"),
+        }).collect()
+    }
+
+    #[test]
+    fn each_device_offers_only_its_own_buttons() {
+        let view = View {
+            shield: Some((false, 5)),
+            keys: vec!["friend".into()],
+            recent: vec!["HOME123".into()],
+            book: vec![("Work".into(), "WORK123".into())],
+            upgrades: vec!["memory_module".into()],
+            ..View::default()
+        };
+        let console = Source::Console([1, 2, 3]);
+        assert_eq!(labels(&view, console), ["Dial", "Close", "Dial HOME123 (HOME123)", "Refresh"]);
+        for source in [Source::Core, console, Source::Tablet] {
+            for label in labels(&view, source) {
+                let pressed = click(&pressed(&view, source, &label, &[("address", "ABC1234"), ("name", "n")])).unwrap();
+                assert!(may(source, &pressed.action), "{source:?} offers {label}");
+            }
+        }
+        assert!(!may(console, &Action::Shield));
+        assert!(!may(console, &Action::Save { name: "a".into(), address: "ABC1234".into() }));
+        assert!(!may(Source::Core, &Action::Dial("ABC1234".into())));
+        assert!(!may(Source::Tablet, &Action::Public));
     }
 
     #[test]

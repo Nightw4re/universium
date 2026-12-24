@@ -35,6 +35,7 @@
   "block.astraporta.dialing_console": "Dialing Console",
   "item.astraporta.portal_tablet": "Portal Tablet",
   "item.astraporta.destination_scanner": "Destination Scanner",
+  "item.astraporta.memory_module": "Memory Module",
   "item.astraporta.security_module": "Security Module",
   "astraporta.refusal.obstructed": "Something blocks the opening",
   "astraporta.refusal.incomplete": "This is not a complete gate",

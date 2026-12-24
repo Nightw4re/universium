@@ -21,8 +21,9 @@ public record Settings(
         long shieldImpact,
         double repelStrength,
         int consoleRange,
-        int tabletRange) {
+        int tabletRange,
+        int recentDestinations) {
 
     public static final Settings DEFAULT = new Settings(new GateScanner.Limits(64, 2048, 512), 16, 2048, 1200, 6000,
-            40, 50, Costs.DEFAULT, 50_000_000L, 1_000_000L, 8, 10_000_000L, 100_000L, 50_000L, 0.8, 16, 32);
+            40, 50, Costs.DEFAULT, 50_000_000L, 1_000_000L, 8, 10_000_000L, 100_000L, 50_000L, 0.8, 16, 32, 3);
 }

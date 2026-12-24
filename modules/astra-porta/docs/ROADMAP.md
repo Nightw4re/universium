@@ -87,8 +87,9 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
       this library, looks not checked
 - [x] Portal Vision on NeoForge 26.4.1: drawn and removed in the client smoke test; looks not checked
 - [ ] Portal Vision on Forge
-- [ ] Control as changed on 2026-12-24 (§12): Core only configures, Dialing Console (renamed from Portal Controller),
-      Memory Module, tablet keeps the advanced functions; new screens; in Java and Rust
+- [x] Control as changed on 2026-12-24 (§12), rules in Java and Rust: the Core only configures, the Dialing Console
+      only dials and closes, the tablet operates; Memory Module
+- [ ] New screens for the Core, the console and the tablet
 - [x] Portal Vision Module (§14.2): the looking gate needs it; a gate that has one too can refuse to be seen
 - [ ] Portal Vision Module on Horizon: left out while Horizon cannot draw another dimension
 - [ ] Optimised remote rendering (§14.2): drawing is left to Immersive Portals Reforged; not measured

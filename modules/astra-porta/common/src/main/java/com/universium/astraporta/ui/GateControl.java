@@ -21,6 +21,7 @@ import com.universium.astraporta.item.TabletItem;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
@@ -43,6 +44,19 @@ public final class GateControl {
     public enum Source {
         CORE, CONSOLE, TABLET
     }
+
+    /** The Core configures, the console only dials, and the tablet operates. */
+    public static boolean allows(Source source, String action) {
+        return switch (source) {
+            case CORE -> CONFIGURING.contains(action);
+            case CONSOLE -> action.equals("dial") || action.equals("close");
+            case TABLET -> OPERATING.contains(action);
+        };
+    }
+
+    private static final Set<String> CONFIGURING = Set.of("shield_share", "open", "viewable", "look_through",
+            "exit_side", "entry_side", "color", "look", "create_key", "revoke_key", "allow", "deny", "eject");
+    private static final Set<String> OPERATING = Set.of("dial", "close", "unlock", "shield", "save", "forget");
 
     private static final double TOUCH = 8 * 8;
     private static final RateLimit REQUESTS = new RateLimit(20, 20);
@@ -102,6 +116,13 @@ public final class GateControl {
         List<GateRecord> near = near(registry, level, at, AstraPorta.settings().consoleRange()).stream()
                 .filter(g -> permits(g, player, Permission.OPERATE)).toList();
         GateRecord gate = console.gate() == null ? null : registry.byId(console.gate());
+        // A console is public: whoever may not use its gate cannot pair it away, and re-pairing takes a configurer.
+        boolean stands = gate != null && near(registry, level, at, AstraPorta.settings().consoleRange()).contains(gate);
+        if (stands && !permits(gate, player, Permission.OPERATE)
+                || stands && pairNext && !permits(gate, player, Permission.CONFIGURE)) {
+            say(player, "astraporta.fail.no_permission");
+            return;
+        }
         if (near.isEmpty()) {
             say(player, "astraporta.fail.no_gate_near");
             return;
@@ -180,7 +201,7 @@ public final class GateControl {
         Source source = Source.values()[request.source()];
         GateRegistry registry = GateRegistry.get(player.level().getServer());
         GateRecord gate = registry.byAddress(request.gate());
-        if (gate == null || !inReach(player, gate, source, request.pos())
+        if (gate == null || !allows(source, request.action()) || !inReach(player, gate, source, request.pos())
                 || !permits(gate, player, Permission.OPERATE)) {
             return;
         }
@@ -399,6 +420,16 @@ public final class GateControl {
         tag.putInt("source", source.ordinal());
         tag.putLong("pos", pos.asLong());
         tag.putString("address", gate.address);
+        // Everyone reaches a console, so it is told nothing of the gate but what dialing needs.
+        if (source == Source.CONSOLE) {
+            ListTag recent = new ListTag();
+            if (gate.count(Upgrade.MEMORY) > 0) {
+                gate.recent.forEach(address -> recent.add(StringTag.valueOf(address)));
+            }
+            tag.put("recent", recent);
+            connection(player, gate, connections, tag);
+            return tag;
+        }
         tag.putLong("energy", gate.energy.amount());
         tag.putLong("capacity", gate.energy.capacity());
         tag.putLong("shield", gate.shield.amount());
@@ -407,38 +438,13 @@ public final class GateControl {
         tag.putInt("shieldShare", gate.shieldShare);
         tag.putInt("color", gate.color);
         tag.put("appearance", gate.appearance.save());
-        Notice notice = NOTICES.get(player.getUUID());
-        if (notice != null) {
-            long age = player.level().getServer().getTickCount() - notice.tick();
-            if (age >= 0 && age < NOTICE_TICKS) {
-                tag.putString("message", notice.key());
-            }
-        }
         tag.putBoolean("open", gate.access.open());
         tag.putInt("exitSide", gate.exitSide);
         tag.putBoolean("viewable", gate.viewable);
         tag.putBoolean("lookThrough", gate.lookThrough);
         tag.putBoolean("vision", gate.count(Upgrade.VISION) > 0 && AstraPorta.platform().viewsAvailable());
         tag.putInt("entrySide", gate.entrySide);
-        Session session = connections.session(gate.id);
-        if (session != null) {
-            boolean outgoing = session.origin.equals(gate.id);
-            tag.putString("state", outgoing ? session.state().name() : "INCOMING");
-            if (outgoing) {
-                tag.putString("destination", session.address);
-                tag.putInt("typed", session.typed());
-                tag.putLong("upkeep", session.upkeepPerSecond());
-            }
-            if (session.link() != null) {
-                long now = player.level().getServer().getTickCount();
-                tag.putLong("ticksLeft", session.link().ticksLeft(now, AstraPorta.settings().idleTicks(),
-                        AstraPorta.settings().maxTicks()));
-                tag.putBoolean("transit", session.link().hasSuccessfulPlayerTransit());
-                tag.putBoolean("shielded", outgoing && connections.shieldRaised(session));
-            }
-        } else {
-            tag.putString("state", "IDLE");
-        }
+        Session session = connection(player, gate, connections, tag);
         var scan = Gates.scan(player.level(), gate.pos());
         tag.putString("structure", scan.status().name());
         ListTag upgrades = new ListTag();
@@ -465,6 +471,38 @@ public final class GateControl {
             tag.put("near", near);
         }
         return tag;
+    }
+
+    /** What a device says of the connection, and the answer to the last request. Gives the session, if any. */
+    private static @Nullable Session connection(ServerPlayer player, GateRecord gate, Connections connections,
+                                                CompoundTag tag) {
+        Notice notice = NOTICES.get(player.getUUID());
+        if (notice != null) {
+            long age = player.level().getServer().getTickCount() - notice.tick();
+            if (age >= 0 && age < NOTICE_TICKS) {
+                tag.putString("message", notice.key());
+            }
+        }
+        Session session = connections.session(gate.id);
+        if (session != null) {
+            boolean outgoing = session.origin.equals(gate.id);
+            tag.putString("state", outgoing ? session.state().name() : "INCOMING");
+            if (outgoing) {
+                tag.putString("destination", session.address);
+                tag.putInt("typed", session.typed());
+                tag.putLong("upkeep", session.upkeepPerSecond());
+            }
+            if (session.link() != null) {
+                long now = player.level().getServer().getTickCount();
+                tag.putLong("ticksLeft", session.link().ticksLeft(now, AstraPorta.settings().idleTicks(),
+                        AstraPorta.settings().maxTicks()));
+                tag.putBoolean("transit", session.link().hasSuccessfulPlayerTransit());
+                tag.putBoolean("shielded", outgoing && connections.shieldRaised(session));
+            }
+        } else {
+            tag.putString("state", "IDLE");
+        }
+        return session;
     }
 
     /** Views sent since the game started and their size, the only traffic of the mod's own that grows with use. */

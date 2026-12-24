@@ -25,6 +25,8 @@ pub struct Settings {
     /// From a console to its Core, and from a player with a tablet to one.
     pub console_range: i32,
     pub tablet_range: i32,
+    /// Destinations a Core with a memory module offers again.
+    pub recent_destinations: usize,
 }
 
 impl Default for Settings {
@@ -45,6 +47,7 @@ impl Default for Settings {
             repel_strength: 0.8,
             console_range: 16,
             tablet_range: 32,
+            recent_destinations: 3,
         }
     }
 }
@@ -86,6 +89,8 @@ repelStrength = 0.8
 # From a console to its Core, and from a player with a tablet
 consoleRange = 16
 tabletRange = 32
+# Destinations a Core with a memory module offers again
+recentDestinations = 3
 ";
 
 impl Settings {
@@ -126,6 +131,7 @@ impl Settings {
         match key {
             "consoleRange" => self.console_range = within(1, 512)? as _,
             "tabletRange" => self.tablet_range = within(1, 512)? as _,
+            "recentDestinations" => self.recent_destinations = within(1, 8)? as _,
             "maxSpan" => self.limits.span = within(3, 512)? as _,
             "maxArea" => self.limits.area = within(1, 262_144)? as _,
             "maxBlocks" => self.limits.blocks = within(9, 16_384)? as _,

@@ -19,10 +19,11 @@ pub enum Upgrade {
     Range,
     Wireless,
     Automation,
+    Memory,
 }
 
 impl Upgrade {
-    pub const ALL: [Upgrade; 14] = [
+    pub const ALL: [Upgrade; 15] = [
         Upgrade::CapacitorBasic,
         Upgrade::CapacitorAdvanced,
         Upgrade::CapacitorElite,
@@ -37,6 +38,7 @@ impl Upgrade {
         Upgrade::Range,
         Upgrade::Wireless,
         Upgrade::Automation,
+        Upgrade::Memory,
     ];
 
     /// The name of its item in the `astraporta` namespace.
@@ -56,6 +58,7 @@ impl Upgrade {
             Upgrade::Range => "range_upgrade",
             Upgrade::Wireless => "wireless_module",
             Upgrade::Automation => "automation_module",
+            Upgrade::Memory => "memory_module",
         }
     }
 

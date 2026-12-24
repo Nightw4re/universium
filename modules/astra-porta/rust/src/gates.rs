@@ -198,6 +198,8 @@ pub struct Gate {
     pub light: u8,
     /// What happened lately, kept where there is a security module.
     pub log: Vec<String>,
+    /// Addresses last dialed, the newest first; kept only while there is a memory module.
+    pub recent: Vec<String>,
 }
 
 impl Gate {
@@ -227,6 +229,7 @@ impl Gate {
             shield_share: 100,
             light: 10,
             log: Vec::new(),
+            recent: Vec::new(),
         }
     }
 
@@ -269,9 +272,19 @@ impl Gate {
         self.upgrades.contains(&Upgrade::ShieldModule)
     }
 
+    /// Keeps a destination for quick dialing, where there is a memory module to keep it.
+    fn remember(&mut self, address: String) {
+        if !self.upgrades.contains(&Upgrade::Memory) {
+            return;
+        }
+        self.recent.retain(|known| *known != address);
+        self.recent.insert(0, address);
+        self.recent.truncate(self.settings.recent_destinations);
+    }
+
     /// False when the Core has no room for it.
     pub fn insert(&mut self, upgrade: Upgrade) -> bool {
-        let once = matches!(upgrade, Upgrade::ShieldModule | Upgrade::Scanner | Upgrade::Security | Upgrade::Wireless | Upgrade::Automation);
+        let once = matches!(upgrade, Upgrade::ShieldModule | Upgrade::Scanner | Upgrade::Security | Upgrade::Wireless | Upgrade::Automation | Upgrade::Memory);
         if self.upgrades.len() >= self.settings.slots || once && self.upgrades.contains(&upgrade) {
             return false;
         }
@@ -292,6 +305,9 @@ impl Gate {
             return false;
         }
         self.upgrades = without;
+        if upgrade == Upgrade::Memory {
+            self.recent.clear();
+        }
         self.resize();
         true
     }
@@ -782,7 +798,9 @@ impl Gates {
         let logs = self.gates.iter().filter(|g| g.dimension == dimension).flat_map(|g| {
             g.log.iter().map(|event| format!("log {} {event}\n", g.address))
         });
-        known.chain(unread).chain(logs).chain([self.wardrobe.save(dimension)]).collect()
+        let recents = self.gates.iter().filter(|g| g.dimension == dimension && !g.recent.is_empty())
+            .map(|g| format!("recent {} {}\n", g.address, g.recent.join(",")));
+        known.chain(unread).chain(logs).chain(recents).chain([self.wardrobe.save(dimension)]).collect()
     }
 
     /// Takes in what [`Gates::save`] wrote, passing over gates already known. Says how many lines it could not
@@ -800,6 +818,12 @@ impl Gates {
                 if let Some(gate) = self.gates[first..].iter_mut().find(|g| g.address == address) {
                     gate.log.push(event.to_string());
                     gate.log.truncate(16);
+                }
+                continue;
+            }
+            if let Some((address, list)) = line.strip_prefix("recent ").and_then(|l| l.split_once(' ')) {
+                if let Some(gate) = self.gates[first..].iter_mut().find(|g| g.address == address) {
+                    gate.recent = list.split(',').map(str::to_string).take(8).collect();
                 }
                 continue;
             }
@@ -1217,6 +1241,20 @@ impl Gates {
         Some(self.gates[connection.destination].address.clone())
     }
 
+    pub fn allows(&self, dimension: &str, core: Pos, player: u128, permission: Permission) -> bool {
+        self.at(dimension, core).is_some_and(|index| may(&self.gates[index], Some(player), permission))
+    }
+
+    /// Whether the gate of that address stands within that range, whoever may use it.
+    pub fn stands_near(&self, dimension: &str, from: Vec3, range: i32, address: &str) -> bool {
+        self.gates.iter().any(|g| {
+            let core = [g.core.x, g.core.y, g.core.z];
+            let distance: f64 = core.into_iter().zip(from).map(|(c, f)| (f - (f64::from(c) + 0.5)).powi(2)).sum();
+            !g.carried && !g.unbuilt && g.dimension == dimension && g.address == address
+                && distance <= f64::from(range).powi(2)
+        })
+    }
+
     /// The gates within that range that the player may operate, the nearest first.
     pub fn near(&self, dimension: &str, from: Vec3, range: i32, player: u128) -> Vec<(String, Pos)> {
         let distance = |core: Pos| {
@@ -1500,6 +1538,9 @@ impl Gates {
                     }
                     arrive(&mut self.gates, &mut self.changed, connection, connection.cost / 100 * self.settings.transfer);
                     connection.open = true;
+                    let to = self.gates[connection.destination].address.clone();
+                    self.gates[connection.origin].remember(to);
+                    self.changed.insert(self.gates[connection.origin].dimension.clone());
                     connection.link = Link::new(now);
                     connection.next_upkeep = now + 20;
                     for end in ends {

@@ -58,6 +58,8 @@ public final class GateRecord {
     public final List<BlockPos> lit = new ArrayList<>();
     /** What a security module saw, newest last. */
     public final List<String> log = new ArrayList<>();
+    /** Addresses last dialed, the newest first; kept only while there is a memory module. */
+    public final List<String> recent = new ArrayList<>();
     private final Runnable changed;
 
     GateRecord(UUID id, String address, Runnable changed) {
@@ -94,6 +96,19 @@ public final class GateRecord {
     /** Call after anything was changed, so that it is saved. */
     public void changed() {
         changed.run();
+    }
+
+    /** Keeps a destination for quick dialing, where there is a memory module to keep it. */
+    public void remember(String address, int most) {
+        if (count(Upgrade.MEMORY) == 0) {
+            return;
+        }
+        recent.remove(address);
+        recent.addFirst(address);
+        while (recent.size() > most) {
+            recent.removeLast();
+        }
+        changed();
     }
 
     /** Notes an event when a security module is there to see it. */
@@ -161,7 +176,7 @@ public final class GateRecord {
         Settings settings = AstraPorta.settings();
         boolean once = upgrade == Upgrade.SHIELD_MODULE || upgrade == Upgrade.SCANNER || upgrade == Upgrade.WIRELESS
                 || upgrade == Upgrade.SECURITY || upgrade == Upgrade.AUTOMATION
-                || upgrade == Upgrade.VISION;
+                || upgrade == Upgrade.VISION || upgrade == Upgrade.MEMORY;
         if (upgrades.size() >= settings.upgradeSlots() || once && upgrades.contains(upgrade)) {
             return false;
         }
@@ -174,6 +189,9 @@ public final class GateRecord {
     /** Refused while the energy stored would not fit any more, so that none is lost. */
     public boolean remove(Upgrade upgrade) {
         List<Upgrade> without = new ArrayList<>(upgrades);
+        if (upgrade == Upgrade.MEMORY) {
+            recent.clear();
+        }
         // A charged shield module may leave; the shield keeps its energy for when one returns.
         if (!without.remove(upgrade) || capacityOf(without) < energy.amount()
                 || upgrade != Upgrade.SHIELD_MODULE && shieldCapacityOf(without) < shield.amount()) {
@@ -215,6 +233,9 @@ public final class GateRecord {
         ListTag events = new ListTag();
         log.forEach(event -> events.add(net.minecraft.nbt.StringTag.valueOf(event)));
         tag.put("log", events);
+        ListTag dialed = new ListTag();
+        recent.forEach(address -> dialed.add(net.minecraft.nbt.StringTag.valueOf(address)));
+        tag.put("recent", dialed);
         tag.putBoolean("shieldOn", shieldOn);
         tag.putInt("shieldShare", shieldShare);
         tag.putInt("entrySide", entrySide);
@@ -260,6 +281,9 @@ public final class GateRecord {
             if (upgrade != null) {
                 record.upgrades.add(upgrade);
             }
+        }
+        for (Tag entry : tag.getListOrEmpty("recent")) {
+            entry.asString().ifPresent(record.recent::add);
         }
         for (Tag entry : tag.getListOrEmpty("log")) {
             entry.asString().ifPresent(record.log::add);

@@ -23,7 +23,9 @@ public enum Upgrade {
     /** Lets machines dial and close through the Portal Interface. */
     AUTOMATION("automation_module", 0),
     /** Shows the destination in the opening, where a mod that can draw it is installed. */
-    VISION("vision_module", 0);
+    VISION("vision_module", 0),
+    /** The Dialing Console offers the last destinations dialed again. */
+    MEMORY("memory_module", 0);
 
     public final String id;
     public final long value;

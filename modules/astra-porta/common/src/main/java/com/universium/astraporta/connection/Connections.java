@@ -380,6 +380,7 @@ public final class Connections {
         session.destinationShape = to;
         session.link = new Link(now());
         session.state = Link.State.OUTGOING;
+        origin.remember(destination.address, settings.recentDestinations());
         // The view is only ever a picture: nothing goes through it, the gate's own rules move what passes.
         boolean clear = origin.seesInto(destination) && AstraPorta.platform().openView(server, origin, from, destination, to);
         light(origin, from, clear);

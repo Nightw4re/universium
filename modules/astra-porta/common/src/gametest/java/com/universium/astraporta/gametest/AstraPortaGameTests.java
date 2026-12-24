@@ -1132,6 +1132,28 @@ public final class AstraPortaGameTests {
         own.energy.add(50_000_000);
         String before = state(helper, own, true);
 
+        // Whatever the player may do, a device does only its own part.
+        for (String action : List.of("dial", "close", "unlock", "shield", "save", "forget")) {
+            check(helper, !GateControl.allows(GateControl.Source.CORE, action), "a Core does not " + action);
+        }
+        for (String[] action : ACTIONS) {
+            check(helper, GateControl.allows(GateControl.Source.CONSOLE, action[0]) == action[0].equals("close"),
+                    "a console and " + action[0]);
+        }
+        check(helper, !GateControl.allows(GateControl.Source.TABLET, "open")
+                && !GateControl.allows(GateControl.Source.TABLET, "eject"), "a tablet does not configure");
+
+        // The memory module keeps the last destinations, newest first and each once.
+        own.remember("AAAAAAA", 3);
+        check(helper, own.recent.isEmpty(), "nothing is kept without the module");
+        own.insert(Upgrade.MEMORY);
+        for (String address : List.of("AAAAAAA", "BBBBBBB", "CCCCCCC", "AAAAAAA", "DDDDDDD")) {
+            own.remember(address, 3);
+        }
+        check(helper, own.recent.equals(List.of("DDDDDDD", "AAAAAAA", "CCCCCCC")), "recent: " + own.recent);
+        own.remove(Upgrade.MEMORY);
+        check(helper, own.recent.isEmpty(), "they go with the module");
+
         for (String[] action : ACTIONS) {
             request(stranger, GateControl.Source.CORE, core, own, action[0], action[1]);
         }
@@ -1213,6 +1235,9 @@ public final class AstraPortaGameTests {
         GateControl.openConsole(player, console, true);
         check(helper, first.equals(console.gate()) && first.equals(from.id), "an owned gate is not offered");
         to.access.open(true);
+        GateControl.openConsole(player, console, true);
+        check(helper, first.equals(console.gate()), "who does not configure the gate cannot pair it away");
+        from.access.owner(player.getUUID());
         GateControl.openConsole(player, console, true);
         check(helper, !first.equals(console.gate()), "sneaking pairs the next one");
 
@@ -1403,17 +1428,19 @@ public final class AstraPortaGameTests {
                     Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, "portal_tablet"))));
             player.teleportTo(core.getX() + 1000, core.getY(), core.getZ());
         }
-        boolean open = gate.access.open();
-        request(owner, GateControl.Source.TABLET, core, gate, "open", "");
-        check(helper, gate.access.open() == open, "out of range without the module");
+        boolean raised = gate.shieldOn;
+        request(owner, GateControl.Source.TABLET, core, gate, "shield", "");
+        check(helper, gate.shieldOn == raised, "out of range without the module");
         gate.insert(Upgrade.WIRELESS);
         gate.insert(Upgrade.SECURITY);
-        request(owner, GateControl.Source.TABLET, core, gate, "open", "");
-        check(helper, gate.access.open() != open, "the module carries the owner's request");
-        request(stranger, GateControl.Source.TABLET, core, gate, "open", "");
-        check(helper, gate.access.open() != open, "but not a stranger's, even of an open gate");
+        request(owner, GateControl.Source.TABLET, core, gate, "shield", "");
+        check(helper, gate.shieldOn != raised, "the module carries the owner's request");
+        request(stranger, GateControl.Source.TABLET, core, gate, "shield", "");
+        check(helper, gate.shieldOn != raised, "but not a stranger's, even of the same gate");
 
         stranger.teleportTo(core.getX() + 0.5, core.getY() + 1, core.getZ() - 2.5);
+        // Open to everyone, the gate is theirs to use but not to configure.
+        gate.access.open(true);
         request(stranger, GateControl.Source.CORE, core, gate, "color", "000000");
         check(helper, gate.log.size() == 1 && gate.log.getFirst().startsWith("refused configure"), "noted: " + gate.log);
 

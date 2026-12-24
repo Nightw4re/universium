@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ILI",
+    "RBR",
+    "ILI"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "L": "minecraft:lapis_lazuli",
+    "R": "minecraft:redstone",
+    "B": "minecraft:book"
+  },
+  "result": {
+    "id": "astraporta:memory_module",
+    "count": 1
+  }
+}

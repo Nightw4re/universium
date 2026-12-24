@@ -79,6 +79,7 @@
   "astraporta.screen.off": "off",
   "astraporta.screen.both": "both sides",
   "item.astraporta.wireless_module": "Wireless Module",
+  "item.astraporta.memory_module": "Memory Module",
   "item.astraporta.security_module": "Security Module",
   "item.astraporta.vision_module": "Portal Vision Module",
   "item.astraporta.automation_module": "Automation Module",
