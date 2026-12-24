@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 use crate::rules::address;
 use crate::rules::connection::{CloseReason, Link, Reservations};
 use crate::rules::energy::{EnergyBuffer, Point};
-use crate::rules::geometry::{Cell, GateShape, Pos, Status, scan};
+use crate::rules::geometry::{Cell, GateShape, Plane, Pos, Status, scan};
 use crate::rules::passage::{self, Basis, Vec3};
 use crate::rules::security::{Access, KeyRing, Permission, RateLimit};
 use crate::reserved::{Built, Definition};
@@ -64,6 +64,8 @@ pub trait World {
     fn free(&self, dimension: &str, feet: Vec3, width: f64, height: f64) -> bool;
     /// Sends a traveller of `from` on; false where the game would not move them.
     fn teleport(&mut self, id: u128, from: &str, dimension: &str, feet: Vec3, velocity: Vec3) -> bool;
+    /// Fills an opening with the portal surface, or takes it away when there are no rectangles.
+    fn surface(&mut self, dimension: &str, gate: &str, plane: Plane, rectangles: &[(Pos, i32, i32)]) -> bool;
     /// Puts a traveller back where they were and throws them that way.
     fn repel(&mut self, id: u128, dimension: &str, feet: Vec3, velocity: Vec3);
     fn tell(&mut self, id: u128, line: &str);
@@ -347,6 +349,9 @@ pub enum Refusal {
     NoShieldModule,
 }
 
+/// Nodes, blocks, and the plane and rectangles of the opening.
+type Shown = (Vec<Pos>, Vec<Pos>, (Plane, Vec<(Pos, i32, i32)>));
+
 struct Connection {
     origin: usize,
     destination: usize,
@@ -362,7 +367,7 @@ struct Connection {
     /// Whether a key of the destination lets travellers through its shield.
     unlocked: bool,
     /// Nodes and blocks of the origin and the destination, read once they are first shown.
-    shape: [Option<(Vec<Pos>, Vec<Pos>)>; 2],
+    shape: [Option<Shown>; 2],
 }
 
 pub struct Gates {
@@ -377,6 +382,8 @@ pub struct Gates {
     lit: HashSet<(String, Pos)>,
     /// The blocks that have their active look.
     shining: HashSet<(String, Pos)>,
+    /// Dimension and address of the gates that show a surface.
+    surfaced: HashSet<(String, String)>,
     /// Dimensions whose gates hold something new to save.
     changed: HashSet<String>,
     /// Dimensions that must be saved at once: an item now stands for a gate, or a gate for an item.
@@ -396,6 +403,7 @@ impl Default for Gates {
             powered: HashSet::new(),
             lit: HashSet::new(),
             shining: HashSet::new(),
+            surfaced: HashSet::new(),
             changed: HashSet::new(),
             urgent: HashSet::new(),
             unread: Vec::new(),
@@ -756,6 +764,7 @@ impl Gates {
     fn shine(&mut self, world: &mut impl World, dimension: &str, now: u64) {
         let here = |pos: Pos| (dimension.to_string(), pos);
         let mut wanted = HashSet::new();
+        let mut covered = HashMap::new();
         for index in 0..self.connections.len() {
             let connection = &self.connections[index];
             let (open, open_at) = (connection.open, connection.open_at);
@@ -769,10 +778,12 @@ impl Gates {
                     let Ok(shape) = shape(world, gate) else { continue };
                     let mut blocks = shape.blocks.clone();
                     blocks.push(shape.core);
-                    self.connections[index].shape[end] = Some((shape.nodes.clone(), blocks));
+                    let rectangles = (shape.plane, shape.rectangles());
+                    self.connections[index].shape[end] = Some((shape.nodes.clone(), blocks, rectangles));
                 }
-                let Some((nodes, blocks)) = &self.connections[index].shape[end] else { continue };
+                let Some((nodes, blocks, rectangles)) = &self.connections[index].shape[end] else { continue };
                 if open {
+                    covered.insert((dimension.to_string(), gate.address.clone()), rectangles.clone());
                     wanted.extend(blocks.iter().map(|&pos| here(pos)));
                 } else {
                     let left = open_at.saturating_sub(now);
@@ -807,6 +818,17 @@ impl Gates {
         for at in wanted {
             if !self.shining.contains(&at) && world.activate(dimension, at.1, true) {
                 self.shining.insert(at);
+            }
+        }
+        let gone: Vec<_> =
+            self.surfaced.iter().filter(|at| at.0 == dimension && !covered.contains_key(*at)).cloned().collect();
+        for at in gone {
+            world.surface(dimension, &at.1, Plane::Xy, &[]);
+            self.surfaced.remove(&at);
+        }
+        for (at, (plane, rectangles)) in covered {
+            if !self.surfaced.contains(&at) && world.surface(dimension, &at.1, plane, &rectangles) {
+                self.surfaced.insert(at);
             }
         }
     }
@@ -1091,6 +1113,7 @@ mod tests {
         held: std::collections::HashSet<[i32; 2]>,
         far_unloaded: bool,
         refreshed: u32,
+        surfaces: HashMap<String, Vec<(Pos, i32, i32)>>,
         walled: bool,
         repelled: Option<(Vec3, Vec3)>,
         told: Vec<String>,
@@ -1116,7 +1139,7 @@ mod tests {
                 }
             }
             let player = Body { id: 7, feet: [2.5, 1.0, -1.0], width: 0.6, height: 1.8, velocity: [0.0; 3], player: true };
-            Fake { cells, player, moved: None, velocity: [0.0; 3], gone: false, held: Default::default(), far_unloaded: false, refreshed: 0, walled: false, repelled: None, told: Vec::new(), active: Default::default(), energy: HashMap::new(), popped: Vec::new() }
+            Fake { cells, player, moved: None, velocity: [0.0; 3], gone: false, held: Default::default(), far_unloaded: false, refreshed: 0, surfaces: HashMap::new(), walled: false, repelled: None, told: Vec::new(), active: Default::default(), energy: HashMap::new(), popped: Vec::new() }
         }
     }
 
@@ -1134,6 +1157,14 @@ mod tests {
 
         fn free(&self, _: &str, _: Vec3, _: f64, _: f64) -> bool {
             !self.walled
+        }
+
+        fn surface(&mut self, _: &str, gate: &str, _: Plane, rectangles: &[(Pos, i32, i32)]) -> bool {
+            match rectangles {
+                [] => self.surfaces.remove(gate),
+                _ => self.surfaces.insert(gate.to_string(), rectangles.to_vec()),
+            };
+            true
         }
 
         fn repel(&mut self, _: u128, _: &str, feet: Vec3, velocity: Vec3) {
@@ -1657,10 +1688,12 @@ mod tests {
         assert_eq!(world.active.len(), 2, "two characters, two nodes");
         gates.tick(&mut world, HERE, DIAL_TICKS);
         let whole = world.active.len();
+        assert_eq!(world.surfaces.len(), 2, "both openings");
+        assert!(world.surfaces.values().all(|r| r.len() == 1 && (r[0].1, r[0].2) == (3, 3)));
         assert!(whole > 7 && world.active.contains(&A));
         gates.close(&mut world, HERE, A, Some(OWNER)).unwrap();
         gates.tick(&mut world, HERE, DIAL_TICKS + 1);
-        assert!(world.active.is_empty());
+        assert!(world.active.is_empty() && world.surfaces.is_empty());
 
         // A restart leaves blocks lit; loading the gate puts them out.
         world.active.insert(A);

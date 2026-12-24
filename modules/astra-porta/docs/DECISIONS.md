@@ -65,7 +65,10 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   Core that keeps its gate, an owner, a list of allowed players, access keys and a shield. It is operated by
   `/astraporta` commands: `address`, `dial`, `close`, `public`, `allow`, `key`, `revoke`, `unlock`, `shield`,
   `status`, `remove`, and by using an upgrade on the Core.
-- Still missing on Horizon: appearance settings and camouflage, the portal surface, scouting, the gate log, ships.
+- Still missing on Horizon: appearance settings and camouflage, scouting, the gate log, ships.
+- On Horizon the portal surface is made of the game's `block_display` entities showing the animated Nether portal
+  texture, stretched over the opening, so it needs no client code. Ones loaded from a save are refused, so a restart
+  leaves none. The gate's colour does not apply to it yet.
 - On Horizon a level's blocks can be written only during its own tick, so a reserved destination is built by the
   tick of its dimension while it is being dialed.
 - On Horizon the two reserved destinations are constants of the code; `/astraporta reserve <destination>`, for the

@@ -15,13 +15,13 @@ mod writings;
 
 use std::sync::{Mutex, OnceLock};
 
-use crate::rules::geometry::{Cell, Pos};
+use crate::rules::geometry::{Cell, Pos, Plane};
 use crate::rules::passage::Vec3;
 use mod_api::{
     AttachmentCodec, AttachmentError, AttachmentType, Compound, ModEnergyBuffer, Holder, LevelLoadEvent, Registrar, Tag, TicketController,
     Block, BlocksEvent, Command, HostBlockStates, CommandArgumentValue, CommandSource, Flow, Hooks, PlayerRef, RegisterCommandsEvent,
     RegistrationContext,
-    BlockPart, SetPlacedByEvent, BlockUpdateFlags, RightClickItemEvent, CustomClickActionEvent, BlockStateProperty, UseWithoutItemEvent, LevelTicksHost, LevelHost, NeighborChangedEvent, HasAnalogOutputEvent, AnalogOutputEvent, NeighbourUpdate, DataLoadContext, LootTableLoadEvent, Config, ConfigFile, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, RegisterConfigsEvent,
+    BlockPart, SetPlacedByEvent, BlockUpdateFlags, RightClickItemEvent, CustomClickActionEvent, EntityJoinLevelEvent, BlockStateProperty, UseWithoutItemEvent, LevelTicksHost, LevelHost, NeighborChangedEvent, HasAnalogOutputEvent, AnalogOutputEvent, NeighbourUpdate, DataLoadContext, LootTableLoadEvent, Config, ConfigFile, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, RegisterConfigsEvent,
     RunModCommandEvent, Identifier, Hand, InteractionResult, Item, ItemKey, ItemStack, ItemsEvent, UseItemOnBlockEvent, UsePhase, ServerHost, ServerTickEvent, ServerTickPhase, Text,
     EntityRef, HostSide, LevelTickPostEvent, PermissionLevel, ConsoleLevel,
 };
@@ -63,6 +63,9 @@ const COMMANDS: [&str; 13] = [
 ];
 
 /// What never travels: what hangs on a wall or only marks a place, and the dragon, which must not leave its fight.
+/// The tag of the display entities that fill an opening.
+const SURFACE: &str = "astraporta_surface";
+
 const STAYS: [&str; 10] = [
     "minecraft:marker",
     "minecraft:interaction",
@@ -331,6 +334,34 @@ impl World for Game<'_> {
         {
             warn(self.host, &format!("The comparators at {pos:?} were not told: {error:?}"));
         }
+    }
+
+    fn surface(&mut self, dimension: &str, gate: &str, plane: Plane, rectangles: &[(Pos, i32, i32)]) -> bool {
+        let tag = format!("{SURFACE}_{gate}");
+        if rectangles.is_empty() {
+            let kill = format!("execute in {dimension} run kill @e[type=minecraft:block_display,tag={tag}]");
+            return self.host.commands().run_command(&kill);
+        }
+        rectangles.iter().all(|&(at, width, height)| {
+            // The portal block's slab stands in its x-y or z-y plane; lying down it is turned about x.
+            let (axis, turn, lift) = match plane {
+                Plane::Xy => ("x", "0f,0f,0f,1f", 0.0),
+                Plane::Yz => ("z", "0f,0f,0f,1f", 0.0),
+                Plane::Xz => ("x", "0.7071068f,0f,0f,0.7071068f", 1.0),
+            };
+            let scale = match plane {
+                Plane::Yz => format!("1f,{height}f,{width}f"),
+                _ => format!("{width}f,{height}f,1f"),
+            };
+            let summon = format!(
+                "execute in {dimension} run summon minecraft:block_display {}.0 {}.0 {}.0 {{Tags:[\"{SURFACE}\",\"{tag}\"],\
+                 block_state:{{Name:\"minecraft:nether_portal\",Properties:{{axis:\"{axis}\"}}}},\
+                 brightness:{{sky:15,block:15}},transformation:{{translation:[0f,{lift}f,0f],scale:[{scale}],\
+                 left_rotation:[{turn}],right_rotation:[0f,0f,0f,1f]}}}}",
+                at.x, at.y, at.z
+            );
+            self.host.commands().run_command(&summon)
+        })
     }
 
     fn repel(&mut self, id: u128, dimension: &str, feet: Vec3, velocity: Vec3) {
@@ -814,6 +845,18 @@ impl Hooks for AstraPorta {
             self.press(host, event.player, payload);
         }
         Flow::Cancel
+    }
+
+    /// A surface is shown anew by its connection, and a connection never outlives the server.
+    fn entity_join_level(&self, host: &mut dyn ServerHost, event: &mut EntityJoinLevelEvent<'_>) -> Flow {
+        if event.loaded_from_disk
+            && event.kind == "minecraft:block_display"
+            && host.entity(event.entity).and_then(|e| e.tags(&*host)).is_some_and(|t| t.iter().any(|t| t == SURFACE))
+        {
+            event.cancelled = true;
+            return Flow::Cancel;
+        }
+        Flow::Continue
     }
 
     fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {

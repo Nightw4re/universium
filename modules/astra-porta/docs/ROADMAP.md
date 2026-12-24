@@ -109,7 +109,8 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
   - [x] A raised shield and a walled-up exit push travellers back
   - [ ] Window: shield share, colour and appearance, the gate log, scouting
   - [x] Blocks take their active look: nodes one by one while dialing, both gates once open
-  - [ ] Appearance settings, camouflage, the portal surface
+  - [x] A portal surface in open gates
+  - [ ] Appearance settings, camouflage, the surface's own look and colour
   - [ ] Destinations and ruins of a modpack on Horizon: the two destinations are in the code, not in data files
   - [x] A Core that is gone, however it was removed, leaves an item naming its gate, and the gate moves with it
     (§4.1)

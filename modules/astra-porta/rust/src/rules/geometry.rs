@@ -131,6 +131,29 @@ impl GateShape {
         })
     }
 
+    /// The opening as few rectangles: the lowest corner of each and how far it goes along u and v.
+    pub fn rectangles(&self) -> Vec<(Pos, i32, i32)> {
+        let mut done: Vec<(i32, i32, i32, i32)> = Vec::new();
+        for v in self.v_min..self.v_min + self.height {
+            let mut u = self.u_min;
+            while u < self.u_min + self.width {
+                let start = u;
+                while self.is_open(u, v) {
+                    u += 1;
+                }
+                if u > start {
+                    // A run as wide as the one right below it makes that one taller.
+                    match done.iter_mut().find(|r| r.0 == start && r.2 == u - start && r.1 + r.3 == v) {
+                        Some(below) => below.3 += 1,
+                        None => done.push((start, v, u - start, 1)),
+                    }
+                }
+                u += 1;
+            }
+        }
+        done.into_iter().map(|(u, v, w, h)| (self.plane.at(u, v, self.w), w, h)).collect()
+    }
+
     pub fn opens(&self, p: Pos) -> bool {
         self.plane.w(p) == self.w && self.is_open(self.plane.u(p), self.plane.v(p))
     }

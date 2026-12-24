@@ -142,4 +142,5 @@ the shared mods on `horizon:mod_list` and the server's `horizon:block_registry` 
 - [x] The settings page: a new key on a card, revoking it, entry side, allowing a player, taking an upgrade out
 - [x] A raised shield puts a player back in front of the gate (their thrown motion is not observed by the script)
 - [ ] Passage with a changed entry or exit side, and a second player who was allowed
-- [ ] The window and the lit blocks as a game client draws them
+- [x] A surface appears in both openings, goes on closing and is gone after a restart, while another display stays
+- [ ] The window, the lit blocks and the portal surface as a game client draws them
