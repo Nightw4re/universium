@@ -1,5 +1,6 @@
 package com.universium.astraporta.item;
 
+import com.universium.astraporta.core.address.Puzzle;
 import com.universium.astraporta.core.address.Addresses;
 import com.universium.astraporta.gate.GateRegistry;
 import com.universium.astraporta.world.ReservedGates;
@@ -63,8 +64,10 @@ public class WritingItem extends Item {
         data.putString("definition", found.definition().id());
         data.putString("address", found.address());
         List<Component> lines = new ArrayList<>();
-        if (!found.definition().description().isEmpty()) {
-            lines.add(Component.translatable(found.definition().description()));
+        for (String key : List.of(found.definition().description(), found.definition().history())) {
+            if (!key.isEmpty()) {
+                lines.add(Component.translatable(key));
+            }
         }
         if (fragment) {
             int count = Math.clamp(found.definition().fragments(), 2, Addresses.LENGTH);
@@ -76,10 +79,17 @@ public class WritingItem extends Item {
             lines.add(Component.translatable("astraporta.writing.fragment", part.index() + 1, part.count(),
                     part.text()));
         } else {
-            lines.add(Component.translatable("astraporta.item.address", found.address()));
+            String shown = Puzzle.conceal(found.address(), found.definition().puzzle());
+            if (!shown.equals(found.address())) {
+                // The item is sent to the client, so it must not hold the answer.
+                data.remove("address");
+            }
+            lines.add(Component.translatable("astraporta.item.address", shown));
         }
-        if (!found.definition().hint().isEmpty()) {
-            lines.add(Component.translatable(found.definition().hint()));
+        for (String key : List.of(found.definition().hint(), found.definition().warning())) {
+            if (!key.isEmpty()) {
+                lines.add(Component.translatable(key));
+            }
         }
         ItemData.write(stack, data);
         ItemData.lore(stack, lines.toArray(Component[]::new));

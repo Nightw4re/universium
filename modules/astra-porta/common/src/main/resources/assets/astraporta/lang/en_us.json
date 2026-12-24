@@ -124,5 +124,10 @@
   "astraporta.destination.buried_vault": "Notes on a vault below the old hills",
   "astraporta.destination.buried_vault.hint": "Its makers wrote the address on three separate pieces",
   "astraporta.destination.nether_station": "A station above the burning sea",
-  "astraporta.destination.nether_station.hint": "Bring enough energy to get back"
+  "astraporta.destination.nether_station.hint": "Bring enough energy to get back",
+  "astraporta.destination.buried_vault.history": "Sealed when the hills were young",
+  "astraporta.destination.buried_vault.warning": "Warning: nothing powers the way back",
+  "astraporta.destination.nether_station.history": "Built by those who mined the burning sea",
+  "astraporta.destination.nether_station.warning": "Warning: mind your step",
+  "astraporta.destination.nether_station.riddle": "Read it the way an echo returns. Bring enough energy to get back"
 }

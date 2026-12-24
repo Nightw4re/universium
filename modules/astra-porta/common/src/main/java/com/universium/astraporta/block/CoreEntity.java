@@ -1,5 +1,7 @@
 package com.universium.astraporta.block;
 
+import com.universium.astraporta.gate.Upgrade;
+import com.mojang.serialization.Codec;
 import com.universium.astraporta.gate.Appearance;
 import net.minecraft.nbt.CompoundTag;
 import com.universium.astraporta.Content;
@@ -41,6 +43,8 @@ public class CoreEntity extends CamoEntity {
     private int generation;
     private @Nullable Surface surface;
     private boolean checked;
+    /** Upgrades a structure puts into a new gate, by id. */
+    private String preinstalled = "";
     /** Client only: the game time the surface was first drawn at, for its fade in. */
     public float shownSince = -1;
 
@@ -55,7 +59,14 @@ public class CoreEntity extends CamoEntity {
         GateRecord record = ref == null ? null : registry.byId(ref.id());
         if (record == null || record.state() != GateRecord.State.CARRIED || record.generation != ref.generation()) {
             record = registry.create();
+            for (String id : preinstalled.split(",")) {
+                Upgrade upgrade = Upgrade.byId(id);
+                if (upgrade != null) {
+                    record.insert(upgrade);
+                }
+            }
         }
+        preinstalled = "";
         if (record.access.owner() == null) {
             record.access.owner(placer);
         }
@@ -166,6 +177,9 @@ public class CoreEntity extends CamoEntity {
         output.storeNullable("gate", UUIDUtil.CODEC, gate);
         output.putString("address", address);
         output.putInt("generation", generation);
+        if (!preinstalled.isEmpty()) {
+            output.putString("preinstalled", preinstalled);
+        }
         if (surface != null) {
             output.putIntArray("surface", new int[]{surface.plane(), surface.w(), surface.uMin(), surface.vMin(),
                     surface.width(), surface.height(), surface.color()});
@@ -185,6 +199,10 @@ public class CoreEntity extends CamoEntity {
         gate = input.read("gate", UUIDUtil.CODEC).orElse(null);
         address = input.getStringOr("address", "");
         generation = input.getIntOr("generation", 0);
+        preinstalled = String.join(",", input.listOrEmpty("preinstalled", Codec.STRING).stream().toList());
+        if (preinstalled.isEmpty()) {
+            preinstalled = input.getStringOr("preinstalled", "");
+        }
         int[] head = input.getIntArray("surface").orElse(null);
         int[] bits = input.getIntArray("open").orElse(new int[0]);
         if (head == null || head.length != 7) {

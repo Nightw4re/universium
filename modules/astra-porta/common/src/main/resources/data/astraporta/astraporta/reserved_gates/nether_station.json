@@ -17,6 +17,9 @@
   ],
   "energy": 30000000,
   "description": "astraporta.destination.nether_station",
-  "hint": "astraporta.destination.nether_station.hint",
-  "room": 4
+  "hint": "astraporta.destination.nether_station.riddle",
+  "room": 4,
+  "history": "astraporta.destination.nether_station.history",
+  "warning": "astraporta.destination.nether_station.warning",
+  "puzzle": "reverse"
 }

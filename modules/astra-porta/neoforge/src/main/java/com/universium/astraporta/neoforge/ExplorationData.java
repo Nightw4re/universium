@@ -32,7 +32,8 @@ final class ExplorationData {
     }
 
     private record Gate(String dimension, BlockPos origin, String plane, List<String> rows, List<String> upgrades,
-                        long energy, String address, String description, String hint, int fragments, int room) {
+                        long energy, String address, String description, String hint, int fragments, int room,
+                        String history, String warning, String puzzle) {
         static final Codec<Gate> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.STRING.fieldOf("dimension").forGetter(Gate::dimension),
                 BlockPos.CODEC.fieldOf("origin").forGetter(Gate::origin),
@@ -44,7 +45,10 @@ final class ExplorationData {
                 Codec.STRING.optionalFieldOf("description", "").forGetter(Gate::description),
                 Codec.STRING.optionalFieldOf("hint", "").forGetter(Gate::hint),
                 Codec.INT.optionalFieldOf("fragments", 1).forGetter(Gate::fragments),
-                Codec.intRange(0, 16).optionalFieldOf("room", 0).forGetter(Gate::room)).apply(i, Gate::new));
+                Codec.intRange(0, 16).optionalFieldOf("room", 0).forGetter(Gate::room),
+                Codec.STRING.optionalFieldOf("history", "").forGetter(Gate::history),
+                Codec.STRING.optionalFieldOf("warning", "").forGetter(Gate::warning),
+                Codec.STRING.optionalFieldOf("puzzle", "").forGetter(Gate::puzzle)).apply(i, Gate::new));
     }
 
     private static volatile Map<String, Costs.Point> points = Map.of();
@@ -86,7 +90,8 @@ final class ExplorationData {
     private static ReservedGates.Definition definition(Identifier id, Gate gate) {
         List<Upgrade> upgrades = gate.upgrades().stream().map(Upgrade::byId).filter(u -> u != null).toList();
         return new ReservedGates.Definition(id.toString(), gate.dimension(), gate.origin(), gate.plane(), gate.rows(),
-                upgrades, gate.energy(), gate.address(), gate.description(), gate.hint(), gate.fragments(), gate.room());
+                upgrades, gate.energy(), gate.address(), gate.description(), gate.hint(), gate.fragments(), gate.room(),
+                gate.history(), gate.warning(), gate.puzzle());
     }
 
     /** A dimension that no data pack places gets a point of its own near home, the same every time. */

@@ -34,7 +34,7 @@ public final class ReservedGates {
      */
     public record Definition(String id, String dimension, BlockPos origin, String plane, List<String> rows,
                              List<Upgrade> upgrades, long energy, String address, String description, String hint,
-                             int fragments, int room) {
+                             int fragments, int room, String history, String warning, String puzzle) {
         BlockPos at(int column, int row) {
             int up = rows.size() - 1 - row;
             return switch (plane) {

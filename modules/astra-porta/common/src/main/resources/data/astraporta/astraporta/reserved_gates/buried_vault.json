@@ -19,5 +19,7 @@
   "description": "astraporta.destination.buried_vault",
   "hint": "astraporta.destination.buried_vault.hint",
   "fragments": 3,
-  "room": 4
+  "room": 4,
+  "history": "astraporta.destination.buried_vault.history",
+  "warning": "astraporta.destination.buried_vault.warning"
 }

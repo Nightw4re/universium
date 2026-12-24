@@ -129,6 +129,7 @@ public final class AstraPortaGameTests {
         test("leftover_light_tags_and_figures", 200, AstraPortaGameTests::leftovers);
         test("appearance_lights_and_dresses_a_connected_gate", 600, AstraPortaGameTests::appearance);
         test("modules_add_reach_records_and_automation", 600, AstraPortaGameTests::modules);
+        test("nether_and_end_ruins_hold_working_gates", 200, AstraPortaGameTests::otherRuins);
         test("a_supergate_of_100_by_100", 900, AstraPortaGameTests::supergate);
         // Only with AE2 in the run: -PwithAe2.
         if (ModList.get().isLoaded("ae2")) {
@@ -948,8 +949,11 @@ public final class AstraPortaGameTests {
         player.setItemInHand(InteractionHand.MAIN_HAND, scroll);
         scroll.getItem().use(overworld, player, InteractionHand.MAIN_HAND);
         String address = ItemData.read(player.getItemInHand(InteractionHand.MAIN_HAND)).getStringOr("address", "");
-        check(helper, registry.byAddress(address) != null
-                && !registry.byAddress(address).definition.isEmpty(), "a real address: " + address);
+        // A writing with a puzzle keeps the answer to itself.
+        check(helper, address.isEmpty()
+                ? !ItemData.read(player.getItemInHand(InteractionHand.MAIN_HAND)).getStringOr("definition", "").isEmpty()
+                : registry.byAddress(address) != null && !registry.byAddress(address).definition.isEmpty(),
+                "a real address: " + address);
         overworld.getServer().getPlayerList().remove(player);
         helper.succeed();
     }
@@ -1265,6 +1269,29 @@ public final class AstraPortaGameTests {
                 .thenSucceed();
     }
 
+    private static void otherRuins(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var expected = java.util.Map.of("nether_gate", List.of(Upgrade.CAPACITOR_BASIC, Upgrade.EFFICIENCY),
+                "end_gate", List.of(Upgrade.CAPACITOR_ADVANCED, Upgrade.SHIELD_MODULE));
+        int x = 0;
+        for (var ruin : expected.entrySet()) {
+            Identifier id = Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, ruin.getKey());
+            check(helper, level.registryAccess().lookupOrThrow(Registries.STRUCTURE)
+                    .containsKey(ResourceKey.create(Registries.STRUCTURE, id)), "the structure " + ruin.getKey());
+            var template = level.getStructureTemplateManager().get(id).orElseThrow();
+            BlockPos at = helper.absolutePos(new BlockPos(x, 2, 0));
+            template.placeInWorld(level, at, at, new StructurePlaceSettings(), level.getRandom(), 2);
+            var size = template.getSize();
+            BlockPos core = BlockPos.betweenClosedStream(at, at.offset(size.getX() - 1, size.getY() - 1, 6))
+                    .filter(p -> level.getBlockState(p).is(Content.core.get())).findFirst().orElseThrow()
+                    .immutable();
+            check(helper, Gates.scan(level, core).ok(), ruin.getKey() + " is a gate: " + Gates.scan(level, core).status());
+            check(helper, gate(level, core).upgrades.equals(ruin.getValue()), "upgrades " + gate(level, core).upgrades);
+            x += 14;
+        }
+        helper.succeed();
+    }
+
     private static void modules(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         GateRecord gate = gate(helper, 0);
@@ -1361,7 +1388,7 @@ public final class AstraPortaGameTests {
         List<ReservedGates.Definition> shipped = ReservedGates.definitions();
         ReservedGates.define(List.of(new ReservedGates.Definition("astraporta:test", "minecraft:overworld", origin,
                 "xy", List.of(RECTANGLE).stream().map(r -> r.replaceFirst("^\\.", " ")).toList(), List.of(), 7,
-                "OUTPOST", "", "", 1, 2)));
+                "OUTPOST", "", "", 1, 2, "", "", "")));
         GateRegistry registry = GateRegistry.get(level.getServer());
         ReservedGates.register(level.getServer(), registry);
         GateRecord to = registry.byAddress("OUTPOST");
