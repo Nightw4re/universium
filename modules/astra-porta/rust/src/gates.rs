@@ -13,6 +13,7 @@ use crate::rules::geometry::{Limits, Cell, GateShape, Plane, Pos, Status, scan};
 use crate::rules::passage::{self, Basis, Vec3};
 use crate::rules::security::{Access, KeyRing, Permission, RateLimit};
 use crate::reserved::{Built, Definition};
+use crate::surface::Sheet;
 use crate::settings::Settings;
 use crate::upgrades::Upgrade;
 
@@ -304,7 +305,7 @@ impl Gate {
         let upgrades = list(self.upgrades.iter().map(|u| u.id().to_string()).collect());
         // The leading 2 is the form of the line; lines of the first form have no number.
         format!(
-            "2 {} {} {} {} {} {owner} {} {} {} {keys} {} {} {upgrades} {} {}{} {} {}:{}:{}:{}:{}:{}:{}:{}:{}\n",
+            "2 {} {} {} {} {} {owner} {} {} {} {keys} {} {} {upgrades} {} {}{} {} {}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}\n",
             self.dimension,
             self.address,
             self.core.x,
@@ -328,6 +329,9 @@ impl Gate {
             self.look.tint,
             u8::from(self.look.glow),
             u8::from(self.look.particles),
+            self.look.opacity,
+            self.look.speed,
+            self.look.ripples,
         )
     }
 
@@ -404,6 +408,9 @@ impl Gate {
                     tint: look.next().and_then(|tint| tint.parse().ok()).filter(|&tint| tint < COLORS.len()).unwrap_or(0),
                     glow: look.next() == Some("1"),
                     particles: look.next() == Some("1"),
+                    opacity: look.next().and_then(|v| v.parse().ok()).unwrap_or(OPACITY).clamp(10, 100),
+                    speed: look.next().and_then(|v| v.parse().ok()).unwrap_or(1).min(3),
+                    ripples: look.next().and_then(|v| v.parse().ok()).unwrap_or(1).min(3),
                 };
                 gate.light = light.parse().ok().filter(|light| LIGHTS.contains(light)).unwrap_or(10);
                 gate.shield_share = share.parse().unwrap_or(100).clamp(0, 100);
@@ -498,11 +505,26 @@ pub struct Look {
     pub tint: usize,
     pub glow: bool,
     pub particles: bool,
+    /// Percent of the surface that shows.
+    pub opacity: u8,
+    /// How fast its waves run, 0 to 3.
+    pub speed: u8,
+    /// How high they are, 0 to 3.
+    pub ripples: u8,
 }
 
 impl Default for Look {
     fn default() -> Self {
-        Look { emissive: true, tint: 0, glow: false, particles: false }
+        Look { emissive: true, tint: 0, glow: false, particles: false, opacity: OPACITY, speed: 1, ripples: 1 }
+    }
+}
+
+const OPACITY: u8 = 70;
+
+impl Look {
+    /// Whether the client has to draw the surface: the server's display entities cannot show these.
+    pub fn drawn(&self) -> bool {
+        (self.opacity, self.speed, self.ripples) != (OPACITY, 1, 1)
     }
 }
 
@@ -547,6 +569,8 @@ pub struct Gates {
     /// Dimension and address of the gates that show a surface, and in which colour.
     /// The colour and look each open gate is shown with.
     surfaced: HashMap<(String, String), (usize, Look)>,
+    /// The surfaces among them that the clients draw.
+    drawn: HashMap<(String, String), Vec<Sheet>>,
     /// Dimensions whose gates hold something new to save.
     pub(crate) changed: HashSet<String>,
     /// Dimensions that must be saved at once: an item now stands for a gate, or a gate for an item.
@@ -579,6 +603,7 @@ impl Default for Gates {
             places: Places::new(),
             awake: HashMap::new(),
             surfaced: HashMap::new(),
+            drawn: HashMap::new(),
             changed: HashSet::new(),
             urgent: HashSet::new(),
             unread: Vec::new(),
@@ -603,6 +628,11 @@ impl Gates {
         let touches = |p: &Pos| (p.x - machine.x).abs() + (p.y - machine.y).abs() + (p.z - machine.z).abs() == 1;
         gate.upgrades.contains(&Upgrade::Automation)
             && shape(world, gate).is_ok_and(|shape| shape.interfaces.iter().any(touches))
+    }
+
+    /// What the players of that dimension have to draw themselves.
+    pub fn sheets(&self, dimension: &str) -> Vec<Sheet> {
+        self.drawn.iter().filter(|(at, _)| at.0 == dimension).flat_map(|(_, sheets)| sheets.iter().copied()).collect()
     }
 
     pub fn limits(&self) -> Limits {
@@ -1081,9 +1111,19 @@ impl Gates {
         for at in gone {
             world.surface(dimension, &at.1, 0, true, Plane::Xy, &[]);
             self.surfaced.remove(&at);
+            self.drawn.remove(&at);
         }
         for (at, ((color, look), (plane, rectangles), blocks)) in covered {
-            if self.surfaced.contains_key(&at) || !world.surface(dimension, &at.1, color, look.emissive, plane, &rectangles) {
+            if self.surfaced.contains_key(&at) {
+                continue;
+            }
+            if look.drawn() {
+                let sheets = rectangles.iter().map(|&(corner, width, height)| Sheet {
+                    plane, color, opacity: look.opacity, speed: look.speed, ripples: look.ripples,
+                    emissive: look.emissive, at: corner, width, height,
+                });
+                self.drawn.insert(at.clone(), sheets.collect());
+            } else if !world.surface(dimension, &at.1, color, look.emissive, plane, &rectangles) {
                 continue;
             }
             if look.tint > 0 || look.glow {
@@ -1261,6 +1301,18 @@ impl Gates {
             "particles" => {
                 look.particles = !look.particles;
                 words::PARTICLES.with([yes(look.particles)])
+            }
+            "opacity" => {
+                look.opacity = if look.opacity >= 100 { 10 } else { look.opacity + 15 };
+                words::OPACITY.with([raw(look.opacity)])
+            }
+            "speed" => {
+                look.speed = (look.speed + 1) % 4;
+                words::SPEED.with([raw(look.speed)])
+            }
+            "ripples" => {
+                look.ripples = (look.ripples + 1) % 4;
+                words::RIPPLES.with([raw(look.ripples)])
             }
             _ => {
                 look.tint = (look.tint + 1) % COLORS.len();
@@ -2193,11 +2245,32 @@ mod tests {
         assert!(world.sparks > 0, "particles");
         let mut again = Gates::default();
         again.load(HERE, &gates.save(HERE));
-        assert_eq!(again.gates[0].look, Look { emissive: false, tint: 1, glow: true, particles: true });
+        assert_eq!(again.gates[0].look, Look { emissive: false, tint: 1, glow: true, particles: true, ..Look::default() });
         assert_eq!(again.gates[1].look, Look::default());
         gates.close(&mut world, HERE, A, Some(OWNER)).unwrap();
         gates.tick(&mut world, HERE, DIAL_TICKS + 21);
         assert!(world.coats.is_empty() && world.surfaces.is_empty());
+    }
+
+    #[test]
+    fn a_surface_that_is_not_the_default_is_left_to_the_clients() {
+        let mut world = Fake::new();
+        let (mut gates, to) = two(&world);
+        gates.gates[0].energy.set(CAPACITY);
+        gates.turn_look(HERE, A, Some(OWNER), "opacity").unwrap();
+        gates.dial(&mut world, HERE, A, &to, Some(OWNER), 0).unwrap();
+        for now in 1..=DIAL_TICKS + 1 {
+            gates.tick(&mut world, HERE, now);
+        }
+        assert_eq!(world.surfaces.len(), 1, "the other end keeps the display");
+        let sheets = gates.sheets(HERE);
+        assert_eq!((sheets.len(), sheets[0].opacity, sheets[0].width), (1, 85, 3));
+        let mut again = Gates::default();
+        again.load(HERE, &gates.save(HERE));
+        assert_eq!(again.gates[0].look.opacity, 85);
+        gates.close(&mut world, HERE, A, Some(OWNER)).unwrap();
+        gates.tick(&mut world, HERE, DIAL_TICKS + 2);
+        assert!(gates.sheets(HERE).is_empty());
     }
 
     #[test]

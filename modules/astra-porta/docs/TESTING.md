@@ -157,5 +157,11 @@ the shared mods on `horizon:mod_list` and the server's `horizon:block_registry` 
 - [x] Wireless module: a tablet in the Nether turns to the owner's gate in the Overworld and changes its setting
 - [x] A destination of a data pack with a fixed address: no writing needed, built when a player came, dialed
 - [x] Wireless module with the home gate unloaded: the tablet dialed from it and its chunks were released afterwards
+- [x] Command block beside an Interface: refused without the automation module, dialing with it
+- [x] A data pack tagging pigs `astraporta:no_travel`: the pig stayed, a cow travelled
+- [x] Tint and glow: displays of dyed glass while open, none after closing
+- [x] The commands behind the sounds and particles are accepted by the server (from the console)
+- [x] A real game client receives a surface it has to draw, finds its model, draws it (emissive and lit by the
+      world) without an error and is told when the gate closes; nobody has looked at the picture
 - [ ] Range module on a server (unit test only)
 - [ ] The window, the lit blocks, the camouflage and the portal surface as a game client draws them

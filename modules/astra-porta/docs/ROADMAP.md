@@ -117,11 +117,11 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
   - [x] Light level of a connected gate (0, 5, 10, 15)
   - [x] Range and wireless modules: the tablet reaches further, or gates in any dimension
   - [x] Places of dimensions from data packs, as on the Java loaders
-  - [ ] Automation module and control of a gate by other mods (§11.1)
-  - [ ] Entity types that stay behind from the `astraporta:no_travel` tag; Horizon has a fixed list
-  - [ ] Appearance settings other than colour, light and camouflage, and allowing to be viewed
-  - [ ] Portal Vision
-  - [ ] Tint of the lit blocks; the openings already take one of 17 colours
+  - [x] Automation module: a command block touching a Portal Interface dials, closes and asks
+  - [x] Entity types that stay behind from the `astraporta:no_travel` tag
+  - [x] Appearance settings: emissive surface, tint and glow of the lit blocks, particles, opacity, wave speed and
+    ripples; the last three are drawn by the client and have not been looked at
+  - [ ] Allowing a gate to be viewed, and Portal Vision (not required by §14.2; see the decisions)
   - [x] Destinations of a modpack on Horizon: the same data pack files as on the Java loaders, for drawings up to
         16 by 16
   - [x] A Core that is gone, however it was removed, leaves an item naming its gate, and the gate moves with it

@@ -72,7 +72,7 @@ The client smoke test opens the game, muted, plays by itself in a new world and 
 | Minecraft 26.4.1, NeoForge (secondary) | `neoforge/` | first version; NeoForge for it is in beta |
 | Minecraft 26.3 and 26.4.1, Fabric | `fabric/` | same game tests and client smoke test; no AE2 link, no view through gates |
 | Minecraft 26.3 and 26.4.1, Forge | `forge/` | same game tests and client smoke test; no AE2 link, no view through gates |
-| Horizon (Rust, later) | `rust/` | partial; tried on a headless server with a scripted player, never with a game client |
+| Horizon (Rust, later) | `rust/` | partial; tried on a headless server with a scripted player; its looks never checked in a client |
 | Sunrise (Rust, a Horizon fork, later) | - | kept in mind, not implemented |
 
 `core/` holds the rules in plain Java, `common/` the Minecraft code every mod loader shares. The mod id is `astraporta` everywhere; worlds save it, so it
@@ -145,5 +145,7 @@ efficiency, shield and range upgrades, the wireless module, the Destination Scan
 comes or dials. The server's costs, limits and capacities are in `config/astraporta-server.toml`. A mined Core keeps its address, energy and upgrades. An upgrade goes in by using its item on the Core and comes out in
 the window's settings or with `/astraporta remove <core> <upgrade>`. Its gate window is the game's own dialog, opened from the Core, the controller or the tablet. Connected gates light up;
 their openings fill with water in the gate's colour; gate blocks
-can be camouflaged as other blocks. It was tried
-on a headless server with a scripted player, never with a game client.
+can be camouflaged as other blocks. The surface can glow or not, change its opacity, wave speed and ripples,
+and tint the lit blocks. With the automation module a command block beside an Interface dials and closes. There is no
+view through a gate. It was tried on a headless server with a scripted player; a game client was only run to see that
+it draws the surface without errors, and nobody has looked at the picture.

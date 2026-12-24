@@ -12,12 +12,17 @@ mod reserved;
 mod rules;
 mod screen;
 mod settings;
+mod surface;
 mod upgrades;
 mod words;
 mod writings;
 
 use mod_api::serde_json::Value;
 use mod_api::StateLight;
+use mod_api::{
+    ClientHost, IPayloadContext, IPayloadHandler, LightCoords, LightLayer, ModelInstance, Overlay, PayloadBytes, PayloadHandleError,
+    PayloadId, StandaloneModelsEvent, SubmitCustomGeometryEvent,
+};
 use mod_api::{DatapackField, DatapackFieldKind, DatapackRegistrySync, DatapackValue};
 use words::{Msg, raw, yes};
 use std::sync::{Mutex, OnceLock};
@@ -43,6 +48,24 @@ use crate::reserved::Built;
 use crate::rules::geometry::Status;
 use crate::writings::{Part, WRITINGS};
 use crate::settings::{DEFAULT_TEXT, Settings};
+
+/// What this client was last told to draw.
+#[derive(Default)]
+struct Received {
+    sheets: Vec<surface::Sheet>,
+    /// The game time it was first drawn at.
+    seen: Option<i64>,
+}
+
+struct Receiver(Arc<Mutex<Received>>);
+
+impl IPayloadHandler for Receiver {
+    fn handle(&self, payload: PayloadBytes, _: &mut dyn IPayloadContext) -> Result<(), PayloadHandleError> {
+        let mut received = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        *received = Received { sheets: surface::read(&payload.0), seen: None };
+        Ok(())
+    }
+}
 
 /// What a Core block takes from cables before its gate takes it over, enough for any input upgrades.
 const INLET: i32 = 100_000_000;
@@ -144,6 +167,10 @@ struct AstraPorta {
     state: Arc<Mutex<State>>,
     wires: Arc<Mutex<Wires>>,
     tickets: OnceLock<TicketController>,
+    /// The client's side of the surfaces.
+    sheets: Arc<Mutex<Received>>,
+    /// What the players of each dimension were last told to draw.
+    told: Mutex<HashMap<String, Vec<u8>>>,
 }
 
 /// The gates of a dimension, saved with its level.
@@ -949,6 +976,55 @@ fn named(host: &dyn ServerHost, name: &str) -> Option<ItemKey> {
 
 #[mod_api::horizon_mod]
 impl Hooks for AstraPorta {
+    fn standalone_models(&self, _: &RegistrationContext, event: &mut StandaloneModelsEvent<'_>) {
+        event.models.extend(["x", "y", "z"].map(|axis| format!("astraporta:block/portal_surface_{axis}")));
+    }
+
+    /// Draws the surfaces the server left to us.
+    fn submit_custom_geometry(&self, host: &dyn ClientHost, event: &mut SubmitCustomGeometryEvent<'_>) {
+        let mut received = self.sheets.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let now = event.view.game_time;
+        // The server repeats itself once a second; what it stopped saying, or said in another world, fades.
+        let since = *received.seen.get_or_insert(now);
+        if now - since > 60 || now < since {
+            received.sheets.clear();
+        }
+        let time = now as f64 + f64::from(event.view.partial_tick);
+        for sheet in &received.sheets {
+            // The model faces along the axis it is named for.
+            let axis = match sheet.plane {
+                Plane::Xy => "x",
+                Plane::Yz => "z",
+                Plane::Xz => "y",
+            };
+            let Ok(id) = Identifier::parse(&format!("astraporta:block/portal_surface_{axis}")) else { continue };
+            let Ok(model) = host.render_assets().model(&id) else { continue };
+            let color = colors::COLORS[sheet.color].1 & 0x00FF_FFFF;
+            // The light of the sheet's corner stands for the whole of it.
+            let lit = |layer| {
+                let at = [sheet.at.x, sheet.at.y, sheet.at.z];
+                host.client_session().client_level().and_then(|level| level.brightness(host, layer, at)).unwrap_or(15).clamp(0, 15) as u8
+            };
+            let light = if sheet.emissive {
+                Some(LightCoords::FULL_BRIGHT)
+            } else {
+                LightCoords::new(lit(LightLayer::Block), lit(LightLayer::Sky))
+            };
+            let (Some(light), Some(overlay)) = (light, Overlay::new(0, false)) else { continue };
+            let identity = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+            let instances: Vec<ModelInstance> = sheet
+                .cells(time)
+                .map(|cell| {
+                    let mut instance = ModelInstance::new(cell.origin, identity, 0xFFFF_FFFF, light, overlay);
+                    instance.color = u32::from(cell.alpha) << 24 | color;
+                    instance
+                })
+                .collect();
+            // A view that is already full draws the rest of the world without us.
+            let _ = event.draw.draw_model_instances(model, &instances);
+        }
+    }
+
     fn blocks(&self, _: &RegistrationContext, event: &mut BlocksEvent<'_>) {
         for (id, _) in BLOCKS {
             let mut block = Block::new(id, "minecraft:stone");
@@ -1129,6 +1205,9 @@ impl Hooks for AstraPorta {
     }
 
     fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
+        let channel = PayloadId(surface::CHANNEL.into());
+        let receiver = Arc::new(Receiver(self.sheets.clone()));
+        registrar.payload_handlers().registrar("1").optional().play_to_client(channel, Some(receiver));
         let _ = self.tickets.set(registrar.register_ticket_controller("gates", false));
         // A refusal would be a mistake in the fields below; the two built-in destinations are there either way.
         let _ = registrar.declare_datapack_registry(reserved::REGISTRY, DatapackRegistrySync::ServerOnly, fields());
@@ -1379,6 +1458,28 @@ impl Hooks for AstraPorta {
         let State { gates, random, .. } = &mut *state;
         gates.reserve_all(&dimension, |most| next_random(random, ticks, most));
         state.gates.tick(&mut game, &dimension, ticks);
+        // Told at once of a change, and once a second for those who joined or arrived since.
+        let sheets = state.gates.sheets(&dimension);
+        let mut told = self.told.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let bytes = surface::write(&sheets);
+        let changed = told.get(&dimension).map_or(!bytes.is_empty(), |last| *last != bytes);
+        if changed || (ticks % 20 == 0 && !bytes.is_empty()) {
+            if bytes.is_empty() {
+                told.remove(&dimension);
+            } else {
+                told.insert(dimension.clone(), bytes.clone());
+            }
+            let players: Vec<PlayerRef> = game
+                .host
+                .players()
+                .server_players()
+                .into_iter()
+                .filter(|p| p.entity().level(&*game.host).is_some_and(|l| l.dimension_id() == dimension))
+                .collect();
+            let channel = PayloadId(surface::CHANNEL.into());
+            // One that left in this very tick is refused, which changes nothing.
+            game.host.send_payload_to_players(&players, &channel, PayloadBytes(bytes));
+        }
         let asked = state.changed.remove(&dimension) | state.gates.take_urgent(&dimension);
         // Once a second is often enough for energy that only counts up.
         if asked || ticks % 20 == 0 && state.gates.take_changed(&dimension) {

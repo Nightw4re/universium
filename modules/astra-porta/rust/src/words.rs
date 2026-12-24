@@ -115,6 +115,9 @@ words! {
     GLOW = "astraporta.message.glow", "Glowing blocks: %s";
     PARTICLES = "astraporta.message.particles", "Particles: %s";
     TINT = "astraporta.message.tint", "Tint: %s";
+    OPACITY = "astraporta.message.opacity", "Opacity: %s%%";
+    SPEED = "astraporta.message.speed", "Wave speed: %s";
+    RIPPLES = "astraporta.message.ripples", "Ripples: %s";
     SHARE_BUTTON = "astraporta.window.button.share", "Shield charge: %s%%";
     CLOSE_OTHERS = "astraporta.window.button.close_others", "Close to others";
     OPEN_ALL = "astraporta.window.button.open_all", "Open to everyone";

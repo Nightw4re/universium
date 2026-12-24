@@ -225,6 +225,9 @@ pub fn dialog(view: &View, source: Source) -> Compound {
             at(words::TINT.with([words::tint(look.tint)]), "look", "tint"),
             at(words::GLOW.with([yes(look.glow)]), "look", "glow"),
             at(words::PARTICLES.with([yes(look.particles)]), "look", "particles"),
+            at(words::OPACITY.with([raw(look.opacity)]), "look", "opacity"),
+            at(words::SPEED.with([raw(look.speed)]), "look", "speed"),
+            at(words::RIPPLES.with([raw(look.ripples)]), "look", "ripples"),
         ]);
         if view.shield.is_some() {
             actions.push(at(words::SHARE_BUTTON.with([raw(view.shield_share)]), "share", ""));

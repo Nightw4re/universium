@@ -155,5 +155,8 @@
   "astraporta.message.emissive": "Glowing surface: %s",
   "astraporta.message.glow": "Glowing blocks: %s",
   "astraporta.message.particles": "Particles: %s",
-  "astraporta.message.tint": "Tint: %s"
+  "astraporta.message.tint": "Tint: %s",
+  "astraporta.message.opacity": "Opacity: %s%%",
+  "astraporta.message.speed": "Wave speed: %s",
+  "astraporta.message.ripples": "Ripples: %s"
 }

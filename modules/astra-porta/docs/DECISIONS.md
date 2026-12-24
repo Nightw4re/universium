@@ -65,9 +65,20 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   Core that keeps its gate, an owner, a list of allowed players, access keys and a shield. It is operated by
   `/astraporta` commands: `address`, `dial`, `close`, `public`, `allow`, `key`, `revoke`, `unlock`, `shield`,
   `status`, `remove`, and by using an upgrade on the Core.
-- Still missing on Horizon: the automation module and control of a gate by other mods, the appearance settings
-  opacity, speed, ripples, emissive, tint of the lit blocks, glow and particles, allowing a gate to be viewed, Portal
-  Vision, ships. Which entities never travel is a fixed list; the `astraporta:no_travel` entity tag is not read.
+- Still missing on Horizon: allowing a gate to be viewed, Portal Vision, ships.
+- Portal Vision on Horizon (not required by §14.2): the pinned SDK can draw the world a second time from another
+  camera (`world_views`), but only the level the player is in (other levels are refused as not drawn yet) and only
+  the chunks the client holds. Between two dimensions, which is what the Java loaders show, it cannot be done, so
+  neither the view nor the setting that allows it was added.
+- Automation on Horizon (§11.1): with the automation module in the Core, a command block touching a Portal Interface
+  may dial, close and ask for status. A capability of the mod's own would have no other mod to call it, so none was
+  made.
+- `astraporta:no_travel` is read from the entity tag on Horizon, besides a fixed list of what cannot move.
+- Horizon appearance (§14): emissive, tint, glow and particles are done by the server with the game's own displays
+  and particles. Opacity, wave speed and ripples cannot be done that way: while one of them differs from its default
+  (70 %, 1, 1) the server places no display for that gate and tells the players of the dimension over an optional
+  payload channel, and their client lays the surface model over the opening each frame. A client without the mod
+  sees no surface there; travel does not depend on it. Such a surface takes its light from the corner of the opening.
 - A modpack's own ruins on Horizon: yes in principle, since structures and loot tables are the game's data and a
   scroll, fragment or crystal is written when first used; no modpack ruin has been tried.
 - On Horizon every reserved destination has its gate and address from the first tick of its dimension, as on the Java
@@ -84,15 +95,15 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
 - On Horizon a level's blocks can be written only during its own tick, so a reserved destination is built by the
   tick of its dimension while it is being dialed.
 - On Horizon reserved destinations are a datapack registry of the mod that reads the same files as the Java loaders.
-  A file without a single Core or with a drawing over 16 by 16 is left out with a warning; a drawing that would not
-  make a gate that can connect is warned about. An unknown upgrade in a file is ignored, the automation module among
-  them.
+  A file without a single Core or with a drawing over 64 by 64 is left out with a warning; a drawing that would not
+  make a gate that can connect is warned about. An unknown upgrade in a file is ignored.
   `/astraporta reserve <destination>`, for the server console only, gives an address without a writing; a destination
   of another namespace is named with it (`pack:name`).
 - A gate's light level is a state of its blocks on Horizon, 0, 5, 10 (default) or 15, as on the Java loaders.
 - On Horizon the server console may operate any gate (`key` and `unlock` stay with players, so that no secret reaches
   the log). A gate nobody set down, from a ruin or a command, has no owner: anyone may use it, and whoever mines its Core and
-  sets it down owns it, as on the Java loaders. Command blocks and entities cannot.
+  sets it down owns it, as on the Java loaders. Entities cannot, and command blocks only through an Interface with
+  the automation module.
 - Checked on a headless Horizon server (26.4.1, `fe2aeab`), from the console: addresses, dialing, opening cost,
   transfer within and between the overworld and the Nether, an item and an armor stand through a gate, an item into
   the Nether, an unloaded destination loaded by dialing, a broken gate closing, and gates kept over a restart, energy taken over from a Core block, and a removed Core leaving its item.
