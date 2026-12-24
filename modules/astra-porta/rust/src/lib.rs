@@ -40,6 +40,7 @@ use crate::gates::{Body, Gates, Refusal, World, visitor};
 use crate::rules::security::Permission;
 use crate::upgrades::Upgrade;
 use crate::reserved::Built;
+use crate::rules::geometry::Status;
 use crate::writings::{Part, WRITINGS};
 use crate::settings::{DEFAULT_TEXT, Settings};
 
@@ -294,6 +295,7 @@ impl World for Game<'_> {
             let name = match built {
                 Built::Core => "astraporta:portal_core",
                 Built::Node => "astraporta:portal_node",
+                Built::Interface => "astraporta:portal_interface",
                 Built::Frame => "astraporta:portal_frame",
                 Built::Air => "minecraft:air",
                 Built::Bricks => "minecraft:stone_bricks",
@@ -560,7 +562,9 @@ fn fields() -> Vec<DatapackField> {
         DatapackField::required("dimension", Identifier),
         DatapackField::required("origin", lines(Int { min: -30_000_000, max: 30_000_000 })),
         DatapackField::required("rows", lines(word())),
-        optional("room", Int { min: 0, max: reserved::SIDE as i64 }, DatapackValue::Int(4)),
+        optional("plane", word(), DatapackValue::Text("xy".into())),
+        optional("address", word(), none()),
+        optional("room", Int { min: 0, max: reserved::SIDE as i64 }, DatapackValue::Int(0)),
         optional("upgrades", lines(word()), DatapackValue::List(Vec::new())),
         optional("energy", Int { min: 0, max: i64::MAX }, DatapackValue::Int(0)),
         optional("fragments", Int { min: 1, max: 7 }, DatapackValue::Int(1)),
@@ -577,6 +581,7 @@ fn record(entry: &[(String, DatapackValue)]) -> Value {
     fn value(of: &DatapackValue) -> Value {
         match of {
             DatapackValue::Int(number) => Value::from(*number),
+            DatapackValue::Float(number) => Value::from(*number),
             DatapackValue::Text(text) => Value::from(text.as_str()),
             DatapackValue::List(items) => Value::Array(items.iter().map(value).collect()),
             _ => Value::Null,
@@ -614,7 +619,7 @@ impl BlockPart for CorePart {
         }
         let player = host.players().server_players().into_iter().find(|p| p.uuid() == click.player)?;
         let core = Pos::new(click.pos[0], click.pos[1], click.pos[2]);
-        devices::show(&self.state, host, player, core, screen::Source::Core, words::Msg::default(), false);
+        devices::show(&self.state, host, player, core, screen::Source::Core, words::Msg::default(), false, "", None);
         Some(InteractionResult::Success)
     }
 
@@ -728,11 +733,35 @@ impl AstraPorta {
                 }
             };
             match definition {
-                Some(definition) => found.push(definition),
+                Some(definition) => {
+                    let limits = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner).gates.limits();
+                    let shape = definition.shape(limits);
+                    if shape != Status::Ok {
+                        warn(host, &format!("The destination {entry} is not a gate that can connect: {shape:?}"));
+                    }
+                    found.push(definition);
+                }
                 None => warn(host, &format!("The destination {entry} cannot be built and is left out")),
             }
         }
         self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner).gates.catalogue = found;
+
+        let registry = "astraporta:dimensions";
+        let Some(level) = host.level(dimension) else { return };
+        let Some(entries) = level.datapack_entries(&*host, registry) else { return };
+        let mut places = gates::Places::new();
+        for entry in entries {
+            let read = level.datapack_handle(&*host, registry, &entry).and_then(|handle| level.datapack_read(&*host, &handle));
+            let Ok(read) = read else {
+                warn(host, &format!("The place of dimension {entry} was not read"));
+                continue;
+            };
+            let value = record(&read);
+            let number = |key: &str| value.get(key).and_then(Value::as_f64).unwrap_or_default();
+            let text = |key: &str| value.get(key).and_then(Value::as_str).unwrap_or_default().to_string();
+            places.insert(text("dimension"), (text("galaxy"), [number("x"), number("y"), number("z")]));
+        }
+        self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner).gates.places = places;
     }
 
     fn write(&self, host: &mut dyn ServerHost, player: PlayerRef, hand: Hand, stack: &ItemStack, fragment: bool) {
@@ -1017,7 +1046,7 @@ impl Hooks for AstraPorta {
                 return Flow::Continue;
             };
             if is_tablet {
-                devices::open_tablet(&self.state, host, player);
+                devices::open_tablet(&self.state, host, player, self.tickets.get().copied());
             } else if !devices::import(host, player, click.stack) {
                 return Flow::Continue;
             }
@@ -1064,6 +1093,17 @@ impl Hooks for AstraPorta {
         let _ = self.tickets.set(registrar.register_ticket_controller("gates", false));
         // A refusal would be a mistake in the fields below; the two built-in destinations are there either way.
         let _ = registrar.declare_datapack_registry(reserved::REGISTRY, DatapackRegistrySync::ServerOnly, fields());
+        let coordinate = |name| {
+            DatapackField::with_default(name, DatapackFieldKind::Float { min: -1e12, max: 1e12 }, DatapackValue::Float(0.0))
+        };
+        let place = vec![
+            DatapackField::required("dimension", DatapackFieldKind::Identifier),
+            DatapackField::with_default("galaxy", DatapackFieldKind::Text { max_len: 64 }, DatapackValue::Text("home".into())),
+            coordinate("x"),
+            coordinate("y"),
+            coordinate("z"),
+        ];
+        let _ = registrar.declare_datapack_registry("dimensions", DatapackRegistrySync::ServerOnly, place);
         registrar.block_entity_type("core").blocks(&["portal_core", "portal_interface"]).build();
         let core = registrar.block_key("astraporta:portal_core");
         let buffer = ModEnergyBuffer {

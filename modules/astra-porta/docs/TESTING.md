@@ -153,4 +153,7 @@ the shared mods on `horizon:mod_list` and the server's `horizon:block_registry` 
 - [x] A destination from a data pack of the world: given an address, built on dialing and connected; a broken file is
       left out with a warning
 - [x] Blocks light at the chosen level, follow a change while connected and go dark on closing
+- [x] Light given off by a connected gate, measured with a light predicate in a sealed chamber without sky
+- [x] Wireless module: a tablet in the Nether turns to the owner's gate in the Overworld and changes its setting
+- [ ] Range module on a server (unit test only)
 - [ ] The window, the lit blocks, the camouflage and the portal surface as a game client draws them

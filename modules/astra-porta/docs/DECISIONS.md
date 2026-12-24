@@ -65,7 +65,9 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   Core that keeps its gate, an owner, a list of allowed players, access keys and a shield. It is operated by
   `/astraporta` commands: `address`, `dial`, `close`, `public`, `allow`, `key`, `revoke`, `unlock`, `shield`,
   `status`, `remove`, and by using an upgrade on the Core.
-- Still missing on Horizon: a tint of the lit blocks, ships.
+- Still missing on Horizon: the automation module and control of a gate by other mods, the appearance settings
+  opacity, speed, ripples, emissive, tint of the lit blocks, glow and particles, allowing a gate to be viewed, Portal
+  Vision, ships.
 - On Horizon camouflage is a `block_display` of the borrowed block, a hair larger than the construction block,
   saved with the gates. As on the Java loaders any full block in the main hand lends its look, glowstone dust in the
   other hand makes it the connected look, and sneaking with empty hands takes it off. A display inside its own block
@@ -78,7 +80,9 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
 - On Horizon a level's blocks can be written only during its own tick, so a reserved destination is built by the
   tick of its dimension while it is being dialed.
 - On Horizon reserved destinations are a datapack registry of the mod that reads the same files as the Java loaders.
-  A file that cannot be built (no single Core, a drawing over 16 by 16) is left out with a warning.
+  A file without a single Core or with a drawing over 16 by 16 is left out with a warning; a drawing that would not
+  make a gate that can connect is warned about. An unknown upgrade in a file is ignored, the automation module among
+  them.
   `/astraporta reserve <destination>`, for the server console only, gives an address without a writing; a destination
   of another namespace is named with it (`pack:name`).
 - A gate's light level is a state of its blocks on Horizon, 0, 5, 10 (default) or 15, as on the Java loaders.

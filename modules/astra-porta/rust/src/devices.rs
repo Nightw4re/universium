@@ -85,9 +85,15 @@ pub(crate) fn show(
     source: Source,
     message: Msg,
     settings: bool,
+    // Where the gate is; empty for where the player is.
+    at: &str,
+    tickets: Option<TicketController>,
 ) {
     let who = player.uuid();
-    let Some(dimension) = level_of(host, player) else { return };
+    let Some(standing) = level_of(host, player) else { return };
+    let dimension = if at.is_empty() { standing.clone() } else { at.to_string() };
+    // Only what differs from where the player stands goes into the window.
+    let elsewhere = |dimension: &str| if dimension == standing { String::new() } else { dimension.to_string() };
     let carried = tablet(host, player);
     let names: std::collections::HashMap<u128, String> = host
         .players()
@@ -99,7 +105,10 @@ pub(crate) fn show(
     let view = {
         let mut state = locked(state);
         let State { gates, ticks, random, changed, .. } = &mut *state;
-        let game = Game::new(host, None);
+        let mut game = Game::new(host, tickets);
+        if source == Source::Tablet && game.cell(&dimension, core) == Cell::Unloaded {
+            gates.wake(&mut game, &dimension, core, *ticks);
+        }
         // A Core that was never asked about gets its address now.
         if game.cell(&dimension, core) == Cell::Core
             && gates.register(&game, &dimension, core, |most| next_random(random, *ticks, most)).is_ok()
@@ -107,7 +116,7 @@ pub(crate) fn show(
             changed.insert(dimension.clone());
         }
         let others = match source {
-            Source::Tablet => gates.near(&dimension, feet, gates.settings.tablet_range, who),
+            Source::Tablet => gates.tablet_near(&standing, feet, who),
             _ => Vec::new(),
         };
         let status = gates.status(&dimension, core, *ticks);
@@ -115,6 +124,7 @@ pub(crate) fn show(
         let keeper = gates.permitted(&dimension, core, Some(who), Permission::Keys).is_ok();
         let configures = gates.permitted(&dimension, core, Some(who), Permission::Configure).is_ok();
         gates.permitted(&dimension, core, Some(who), Permission::Operate).map(|gate| View {
+            dimension: elsewhere(&dimension),
             shield_share: gate.shield_share,
             light: gate.light,
             dangers,
@@ -144,9 +154,14 @@ pub(crate) fn show(
             open_to_all: gate.access.open,
             others: others
                 .into_iter()
-                .filter(|(_, at)| *at != core)
+                .filter(|(_, d, at)| *at != core || *d != dimension)
                 .take(PAGES)
-                .map(|(address, at)| Entry { label: words::GATE_NAMED.with([raw(&address)]), address, core: [at.x, at.y, at.z] })
+                .map(|(address, d, at)| Entry {
+                    label: words::GATE_NAMED.with([raw(&address)]),
+                    address,
+                    dimension: elsewhere(&d),
+                    core: [at.x, at.y, at.z],
+                })
                 .collect(),
             book: carried.map(|(_, stack)| remembered(&stack, BOOK)).unwrap_or_default(),
         })
@@ -202,19 +217,24 @@ pub(crate) fn open_controller(state: &Mutex<State>, host: &mut dyn ServerHost, p
         }
         message = words::PAIRED.with([raw(&chosen.0)]);
     }
-    show(state, host, player, chosen.1, Source::Controller(at), message, false);
+    show(state, host, player, chosen.1, Source::Controller(at), message, false, "", None);
 }
 
 /// Opens the nearest gate the tablet reaches.
-pub(crate) fn open_tablet(state: &Mutex<State>, host: &mut dyn ServerHost, player: PlayerRef) {
+pub(crate) fn open_tablet(
+    state: &Mutex<State>,
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    tickets: Option<TicketController>,
+) {
     let Some(dimension) = level_of(host, player) else { return };
     let feet = player.entity().position(&*host).unwrap_or_default();
     let near = {
         let state = locked(state);
-        state.gates.near(&dimension, feet, state.gates.settings.tablet_range, player.uuid())
+        state.gates.tablet_near(&dimension, feet, player.uuid())
     };
     match near.first() {
-        Some((_, core)) => show(state, host, player, *core, Source::Tablet, Msg::default(), false),
+        Some((_, at, core)) => show(state, host, player, *core, Source::Tablet, Msg::default(), false, at, tickets),
         None => say(host, player, words::NO_GATE.msg()),
     }
 }
@@ -280,9 +300,11 @@ impl AstraPorta {
 
     /// A button of the window. The client writes what it sends, so reach and permission are asked again.
     pub(crate) fn press(&self, host: &mut dyn ServerHost, who: u128, payload: &Tag) {
-        let Some(Click { core, source, mut settings, action }) = screen::click(payload) else { return };
+        let Some(Click { core, dimension: named, source, mut settings, action }) = screen::click(payload) else { return };
         let Some(player) = player_of(host, who) else { return };
-        let Some(dimension) = level_of(host, player) else { return };
+        let Some(standing) = level_of(host, player) else { return };
+        // Only a tablet reaches into another dimension.
+        let dimension = if source == Source::Tablet && !named.is_empty() { named } else { standing.clone() };
         let core = Pos::new(core[0], core[1], core[2]);
         let Some(feet) = player.entity().position(&*host) else { return };
         let holds = tablet(host, player);
@@ -296,6 +318,7 @@ impl AstraPorta {
             let address = state.gates.permitted(&dimension, core, Some(who), Permission::Operate).map(|g| g.address.clone());
             let paired = address.is_ok_and(|address| held == Some(address));
             screen::reaches(&settings, source, [core.x, core.y, core.z], feet, paired, holds.is_some())
+                && (source != Source::Tablet || state.gates.tablet_reaches(&dimension, core, &standing, feet, who))
         };
         if !reaches {
             say(host, player, words::OUT_OF_REACH.msg());
@@ -394,7 +417,7 @@ impl AstraPorta {
                 })
             }
         };
-        show(&self.state, host, player, core, source, message, settings);
+        show(&self.state, host, player, core, source, message, settings, &dimension, tickets);
     }
 
     /// A new key of the gate, told once and put on a card.

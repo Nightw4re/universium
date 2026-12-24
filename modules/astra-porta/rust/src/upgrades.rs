@@ -16,10 +16,12 @@ pub enum Upgrade {
     ShieldCapacitor,
     Scanner,
     Security,
+    Range,
+    Wireless,
 }
 
 impl Upgrade {
-    pub const ALL: [Upgrade; 11] = [
+    pub const ALL: [Upgrade; 13] = [
         Upgrade::CapacitorBasic,
         Upgrade::CapacitorAdvanced,
         Upgrade::CapacitorElite,
@@ -31,6 +33,8 @@ impl Upgrade {
         Upgrade::ShieldCapacitor,
         Upgrade::Scanner,
         Upgrade::Security,
+        Upgrade::Range,
+        Upgrade::Wireless,
     ];
 
     /// The name of its item in the `astraporta` namespace.
@@ -47,6 +51,8 @@ impl Upgrade {
             Upgrade::ShieldCapacitor => "shield_capacitor",
             Upgrade::Scanner => "destination_scanner",
             Upgrade::Security => "security_module",
+            Upgrade::Range => "range_upgrade",
+            Upgrade::Wireless => "wireless_module",
         }
     }
 

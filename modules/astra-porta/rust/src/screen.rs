@@ -26,12 +26,16 @@ pub enum Source {
 pub struct Entry {
     pub label: Msg,
     pub address: String,
+    /// Empty where it is in the dimension of whoever asks.
+    pub dimension: String,
     pub core: [i32; 3],
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct View {
     pub address: String,
+    /// The gate's dimension where it is not the player's.
+    pub dimension: String,
     pub core: [i32; 3],
     /// What happened to the last press.
     pub message: Msg,
@@ -91,6 +95,7 @@ pub enum Action {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Click {
     pub core: [i32; 3],
+    pub dimension: String,
     pub source: Source,
     pub settings: bool,
     pub action: Action,
@@ -104,13 +109,14 @@ fn string(value: impl AsRef<str>) -> Tag {
     Tag::String(value.as_ref().into())
 }
 
-fn button(label: Msg, core: [i32; 3], source: Source, settings: bool, verb: &str, argument: &str) -> Tag {
+fn button(label: Msg, dimension: &str, core: [i32; 3], source: Source, settings: bool, verb: &str, argument: &str) -> Tag {
     let (kind, at) = match source {
         Source::Core => ("core", [0; 3]),
         Source::Controller(at) => ("controller", at),
         Source::Tablet => ("tablet", [0; 3]),
     };
     let additions = compound([
+        ("dim", string(dimension)),
         ("x", Tag::Int(core[0])),
         ("y", Tag::Int(core[1])),
         ("z", Tag::Int(core[2])),
@@ -190,7 +196,7 @@ pub fn dialog(view: &View, source: Source) -> Compound {
 
     let core = view.core;
     let page = view.settings;
-    let at = |label: Msg, verb: &str, argument: &str| button(label, core, source, page, verb, argument);
+    let at = |label: Msg, verb: &str, argument: &str| button(label, &view.dimension, core, source, page, verb, argument);
     let mut inputs = Vec::new();
     let mut actions = Vec::new();
     if view.settings {
@@ -246,7 +252,7 @@ pub fn dialog(view: &View, source: Source) -> Compound {
             actions.push(at(words::FORGET_NAMED.with([raw(name)]), "forget", name));
         }
         for other in &view.others {
-            actions.push(button(other.label.clone(), other.core, source, false, "refresh", ""));
+            actions.push(button(other.label.clone(), &other.dimension, other.core, source, false, "refresh", ""));
         }
     }
 
@@ -313,7 +319,12 @@ pub fn click(payload: &Tag) -> Option<Click> {
         _ => return None,
     };
     let settings = word("page")? == "settings";
-    Some(Click { core, source, settings, action })
+    let dimension = match data.get(&"dim".into()) {
+        Some(Tag::String(name)) => name.to_string().ok()?,
+        _ => String::new(),
+    };
+    Some(Click {
+        dimension, core, source, settings, action })
 }
 
 fn within(feet: [f64; 3], block: [i32; 3], range: f64) -> bool {
@@ -328,7 +339,8 @@ pub fn reaches(settings: &Settings, source: Source, core: [i32; 3], feet: [f64; 
         Source::Controller(at) => {
             paired && within(feet, at, TOUCH) && within(centre(at), core, f64::from(settings.controller_range))
         }
-        Source::Tablet => tablet && within(feet, core, f64::from(settings.tablet_range)),
+        // How far it reaches is the gate's to say: see `Gates::tablet_reaches`.
+        Source::Tablet => tablet,
     }
 }
 
@@ -388,7 +400,7 @@ mod tests {
             core: [2, 100, 0],
             shield: Some((false, 5)),
             book: vec![("Home".into(), "HOME123".into())],
-            others: vec![Entry { label: words::GATE_NAMED.with([raw("XYZ")]), address: "XYZ".into(), core: [30, 100, 0] }],
+            others: vec![Entry { label: words::GATE_NAMED.with([raw("XYZ")]), dimension: String::new(), address: "XYZ".into(), core: [30, 100, 0] }],
             ..View::default()
         };
         let read = |label, typed: &[(&str, &str)]| click(&pressed(&view, Source::Tablet, label, typed)).unwrap();
@@ -439,6 +451,5 @@ mod tests {
         assert!(!reaches(&settings, Source::Controller([40, 0, 0]), core, [40.0, 0.0, 0.0], true, false));
         assert!(reaches(&settings, Source::Tablet, core, [30.0, 0.0, 0.0], false, true));
         assert!(!reaches(&settings, Source::Tablet, core, [30.0, 0.0, 0.0], false, false), "no tablet in hand");
-        assert!(!reaches(&settings, Source::Tablet, core, [50.0, 0.0, 0.0], false, true));
     }
 }

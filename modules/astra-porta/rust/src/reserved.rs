@@ -6,7 +6,9 @@
 use mod_api::serde_json;
 use mod_api::serde_json::Value;
 
-use crate::rules::geometry::Pos;
+use std::collections::HashMap;
+
+use crate::rules::geometry::{Cell, Limits, Pos, Status, scan};
 use crate::upgrades::Upgrade;
 
 /// What a definition puts into the world.
@@ -14,6 +16,7 @@ use crate::upgrades::Upgrade;
 pub enum Built {
     Core,
     Node,
+    Interface,
     Frame,
     Air,
     Bricks,
@@ -24,6 +27,10 @@ pub struct Definition {
     /// The name of its file; with the namespace where that is not `astraporta`.
     pub id: String,
     pub dimension: String,
+    /// xy or yz for a standing gate, xz for a lying one.
+    plane: String,
+    /// The address it asks for; empty for any.
+    pub address: String,
     /// The lower left corner of the drawing, which stands in the x-y plane.
     origin: [i32; 3],
     /// The gate seen from the front, top row first: C Core, N Node, F Frame, a dot for air.
@@ -85,7 +92,9 @@ impl Definition {
             dimension: Some(text("dimension")).filter(|d| !d.is_empty())?,
             origin: origin.try_into().ok()?,
             rows,
-            room: number("room", 4).clamp(0, SIDE as i64) as i32,
+            plane: Some(text("plane")).filter(|p| !p.is_empty()).unwrap_or_else(|| "xy".into()),
+            address: text("address"),
+            room: number("room", 0).clamp(0, SIDE as i64) as i32,
             upgrades: list("upgrades").iter().filter_map(|u| Upgrade::by_id(u.as_str()?)).collect(),
             energy: number("energy", 0).max(0),
             fragments: number("fragments", 1).max(1) as usize,
@@ -97,8 +106,14 @@ impl Definition {
         })
     }
 
+    /// `up` and `column` within the drawing, `off` away from it.
     fn at(&self, column: i32, up: i32, off: i32) -> Pos {
-        Pos::new(self.origin[0] + column, self.origin[1] + up, self.origin[2] + off)
+        let [x, y, z] = self.origin;
+        match self.plane.as_str() {
+            "yz" => Pos::new(x + off, y + up, z + column),
+            "xz" => Pos::new(x + column, y + off, z + up),
+            _ => Pos::new(x + column, y + up, z + off),
+        }
     }
 
     pub fn core(&self) -> Pos {
@@ -109,11 +124,27 @@ impl Definition {
         self.at(column as i32, up as i32, 0)
     }
 
+    /// What the shape check says of the drawing once it is built.
+    pub fn shape(&self, limits: Limits) -> Status {
+        let cells: HashMap<Pos, Built> = self.blocks().into_iter().collect();
+        let cell = |pos| match cells.get(&pos) {
+            Some(Built::Core) => Cell::Core,
+            Some(Built::Node) => Cell::Node,
+            Some(Built::Frame) => Cell::Frame,
+            Some(Built::Interface) => Cell::Interface,
+            Some(Built::Bricks) => Cell::Foreign,
+            Some(Built::Air) | None => Cell::Empty,
+        };
+        scan(cell, self.core(), limits).status
+    }
+
     /// The room around the gate, and the gate in it.
     pub fn blocks(&self) -> Vec<(Pos, Built)> {
         let (width, height, depth) = (self.rows.iter().map(|row| row.chars().count()).max().unwrap_or(0) as i32, self.rows.len() as i32, self.room + 1);
         let mut blocks = Vec::new();
-        for column in -1..=width {
+        // A lying gate and one without a room stand in what is there.
+        let chamber = self.room > 0 && self.plane != "xz";
+        for column in (-1..=width).filter(|_| chamber) {
             for up in 0..=height {
                 for off in -depth..=depth {
                     let wall = column == -1 || column == width || up == 0 || up == height || off.abs() == depth;
@@ -130,6 +161,7 @@ impl Definition {
                 let built = match mark {
                     'C' => Built::Core,
                     'N' => Built::Node,
+                    'I' => Built::Interface,
                     'F' => Built::Frame,
                     '.' => Built::Air,
                     _ => continue,
@@ -170,5 +202,16 @@ mod tests {
         assert!(Definition::read("pack:here", &value(r#""FFF""#)).is_none(), "no Core");
         assert!(Definition::read("pack:here", &value(r#""CC""#)).is_none(), "two Cores");
         assert!(Definition::read("has space", &value(r#""C""#)).is_none());
+        let limits = crate::settings::Settings::default().limits;
+        assert!(all.iter().all(|d| d.shape(limits) == Status::Ok));
+        let small = Definition::read("pack:hut", &value(r#""FNF","N.N","FCF""#)).unwrap();
+        assert_eq!(small.shape(limits), Status::WrongNodeCount);
+        let turned = |plane: &str| {
+            let text = format!(r#"{{"dimension":"a:b","origin":[0,9,0],"plane":"{plane}","rows":["FNF",".I.","NCF"]}}"#);
+            Definition::read("pack:turned", &serde_json::from_str(&text).unwrap()).unwrap()
+        };
+        assert_eq!((turned("yz").core(), turned("xz").core()), (Pos::new(0, 9, 1), Pos::new(1, 9, 0)));
+        assert!(turned("xz").blocks().contains(&(Pos::new(1, 9, 1), Built::Interface)));
+        assert_eq!(turned("yz").blocks().len(), 9, "no room unless asked for");
     }
 }

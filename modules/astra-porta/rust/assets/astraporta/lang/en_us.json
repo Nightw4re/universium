@@ -148,5 +148,7 @@
   "astraporta.window.button.forget": "Forget %s",
   "astraporta.window.button.done": "Done",
   "astraporta.message.light_set": "Light: %s",
-  "astraporta.window.button.light": "Light: %s"
+  "astraporta.window.button.light": "Light: %s",
+  "item.astraporta.range_upgrade": "Range Upgrade",
+  "item.astraporta.wireless_module": "Wireless Module"
 }

@@ -9,7 +9,7 @@ use crate::rules::energy::{EnergyBuffer, Point};
 use crate::colors::{self, COLORS};
 use crate::camo::Wardrobe;
 use crate::words::{self, Msg, raw, yes};
-use crate::rules::geometry::{Cell, GateShape, Plane, Pos, Status, scan};
+use crate::rules::geometry::{Limits, Cell, GateShape, Plane, Pos, Status, scan};
 use crate::rules::passage::{self, Basis, Vec3};
 use crate::rules::security::{Access, KeyRing, Permission, RateLimit};
 use crate::reserved::{Built, Definition};
@@ -107,22 +107,25 @@ fn pay(gate: &mut Gate, changed: &mut HashSet<String>, amount: i64) -> bool {
     paid
 }
 
-/// Where a dimension lies in the virtual universe; unknown ones share a place.
-fn point(dimension: &str) -> Point<'static> {
-    let at = match dimension {
-        "minecraft:overworld" => [0.0, 0.0, 0.0],
-        "minecraft:the_nether" => [1.0, 0.0, 0.0],
-        "minecraft:the_end" => [0.0, 3.0, 0.0],
-        _ => [4.0, 4.0, 4.0],
-    };
-    Point { galaxy: "home", at }
+/// Where dimensions lie in the virtual universe: galaxy and place, as the data packs say.
+pub type Places = HashMap<String, (String, [f64; 3])>;
+
+/// A dimension that no data pack places gets a point of its own near home, the same every time and the same as on
+/// the Java loaders.
+fn point<'a>(places: &'a Places, dimension: &str) -> Point<'a> {
+    if let Some((galaxy, at)) = places.get(dimension) {
+        return Point { galaxy, at: *at };
+    }
+    let hash = dimension.encode_utf16().fold(0_i32, |hash, c| hash.wrapping_mul(31).wrapping_add(i32::from(c)));
+    let at = [10 + hash.rem_euclid(90), 0, (hash / 90).rem_euclid(90)];
+    Point { galaxy: "home", at: at.map(f64::from) }
 }
 
-fn cost(from: &Gate, to: &Gate, area: usize) -> i64 {
+fn cost(places: &Places, from: &Gate, to: &Gate, area: usize) -> i64 {
     let costs = from.settings.costs;
     let efficiency = from.efficiency();
     if from.dimension != to.dimension {
-        return costs.between_dimensions(&point(&from.dimension), &point(&to.dimension), area, efficiency);
+        return costs.between_dimensions(&point(places, &from.dimension), &point(places, &to.dimension), area, efficiency);
     }
     let d = [to.core.x - from.core.x, to.core.y - from.core.y, to.core.z - from.core.z];
     let blocks = d.iter().map(|&v| f64::from(v) * f64::from(v)).sum::<f64>().sqrt();
@@ -246,7 +249,7 @@ impl Gate {
 
     /// False when the Core has no room for it.
     pub fn insert(&mut self, upgrade: Upgrade) -> bool {
-        let once = matches!(upgrade, Upgrade::ShieldModule | Upgrade::Scanner | Upgrade::Security);
+        let once = matches!(upgrade, Upgrade::ShieldModule | Upgrade::Scanner | Upgrade::Security | Upgrade::Wireless);
         if self.upgrades.len() >= self.settings.slots || once && self.upgrades.contains(&upgrade) {
             return false;
         }
@@ -301,6 +304,23 @@ impl Gate {
             self.shield_share,
             self.light,
         )
+    }
+
+    /// How far a tablet reaches this gate: range upgrades add to the configured distance.
+    fn tablet_reach(&self) -> f64 {
+        let more = 32 * self.upgrades.iter().filter(|u| **u == Upgrade::Range).count() as i32;
+        f64::from((self.settings.tablet_range + more).min(512))
+    }
+
+    /// A wireless module brings the owner's and members' tablets here from anywhere.
+    fn carries(&self, player: u128) -> bool {
+        self.upgrades.contains(&Upgrade::Wireless)
+            && (self.access.owner == Some(player) || self.access.members().any(|member| member == player))
+    }
+
+    fn distance(&self, from: Vec3) -> f64 {
+        let core = [self.core.x, self.core.y, self.core.z];
+        core.into_iter().zip(from).map(|(c, f)| (f - (f64::from(c) + 0.5)).powi(2)).sum::<f64>().sqrt()
     }
 
     pub fn note(&mut self, event: String) {
@@ -389,6 +409,11 @@ pub enum Refusal {
     NoShieldModule,
 }
 
+/// How long a tablet keeps a far gate loaded.
+const AWAKE_TICKS: u64 = 20 * 60;
+/// Sets these chunk tickets apart from those of connections.
+const WOKEN: u128 = 1 << 64;
+
 /// The light levels a gate's blocks can have, as on the Java loaders.
 pub const LIGHTS: [u8; 4] = [0, 5, 10, 15];
 
@@ -448,6 +473,9 @@ pub struct Gates {
     pub wardrobe: Wardrobe,
     /// The reserved destinations there can be.
     pub catalogue: Vec<Definition>,
+    pub places: Places,
+    /// Gates a tablet woke, and until when.
+    awake: HashMap<usize, u64>,
     /// Dimension and address of the gates that show a surface, and in which colour.
     surfaced: HashMap<(String, String), usize>,
     /// Dimensions whose gates hold something new to save.
@@ -474,6 +502,13 @@ impl Default for Gates {
             catalogue: crate::reserved::builtin(),
             #[cfg(not(test))]
             catalogue: Vec::new(),
+            #[cfg(test)]
+            places: [("minecraft:overworld", [0.0, 0.0, 0.0]), ("minecraft:the_nether", [8.0, 0.0, 0.0])]
+                .map(|(dimension, at)| (dimension.to_string(), ("home".to_string(), at)))
+                .into(),
+            #[cfg(not(test))]
+            places: Places::new(),
+            awake: HashMap::new(),
             surfaced: HashMap::new(),
             changed: HashSet::new(),
             urgent: HashSet::new(),
@@ -491,6 +526,10 @@ fn shape(world: &impl World, gate: &Gate) -> Result<GateShape, Status> {
 }
 
 impl Gates {
+    pub fn limits(&self) -> Limits {
+        self.settings.limits
+    }
+
     /// Takes the server's configuration; what is stored stays even where it no longer fits.
     pub fn configure(&mut self, settings: Settings) {
         self.settings = settings;
@@ -551,7 +590,7 @@ impl Gates {
         if !may(&self.gates[origin], actor, Permission::Dial) {
             return Err(Refusal::Denied);
         }
-        let cost = cost(&self.gates[origin], &self.gates[destination], opening.area());
+        let cost = cost(&self.places, &self.gates[origin], &self.gates[destination], opening.area());
         if self.gates[origin].energy.amount() < cost {
             return Err(Refusal::NoEnergy);
         }
@@ -765,7 +804,9 @@ impl Gates {
         if let Some(gate) = self.gates.iter().find(|g| g.definition.as_deref() == Some(id)) {
             return Some(gate.address.clone());
         }
-        let made = address::generate(random, |a| self.gates.iter().any(|g| g.address == a));
+        let taken = |a: &str| self.gates.iter().any(|g| g.address == a);
+        let wanted = address::parse(&definition.address).filter(|a| !taken(a));
+        let made = wanted.unwrap_or_else(|| address::generate(random, taken));
         let mut gate = self.made(made.clone(), &definition.dimension, definition.core());
         gate.definition = Some(definition.id.clone());
         gate.unbuilt = true;
@@ -985,6 +1026,46 @@ impl Gates {
         near.into_iter().map(|g| (g.address.clone(), g.core)).collect()
     }
 
+    /// Whether a tablet of a player standing there reaches that gate.
+    pub fn tablet_reaches(&self, dimension: &str, core: Pos, standing: &str, feet: Vec3, player: u128) -> bool {
+        self.at(dimension, core).is_some_and(|index| {
+            let gate = &self.gates[index];
+            gate.carries(player) || dimension == standing && gate.distance(feet) <= gate.tablet_reach()
+        })
+    }
+
+    /// The gates a tablet can turn to: those around, nearest first, then those a wireless module carries to it.
+    pub fn tablet_near(&self, standing: &str, feet: Vec3, player: u128) -> Vec<(String, String, Pos)> {
+        let near = |g: &Gate| g.dimension == standing && g.distance(feet) <= g.tablet_reach();
+        let mut found: Vec<&Gate> = self
+            .gates
+            .iter()
+            .filter(|g| !g.carried && !g.unbuilt && may(g, Some(player), Permission::Operate))
+            .filter(|g| near(g) || g.carries(player))
+            .collect();
+        found.sort_by(|a, b| near(b).cmp(&near(a)).then(a.distance(feet).total_cmp(&b.distance(feet))));
+        found.into_iter().map(|g| (g.address.clone(), g.dimension.clone(), g.core)).collect()
+    }
+
+    /// Keeps the chunks of a gate far away loaded for a while, so that it can be seen and dialed from a tablet.
+    pub fn wake(&mut self, world: &mut impl World, dimension: &str, core: Pos, now: u64) {
+        let Some(index) = self.at(dimension, core) else { return };
+        if self.awake.insert(index, now + AWAKE_TICKS).is_none() {
+            hold(world, &self.gates[index], WOKEN + index as u128, true);
+        }
+    }
+
+    fn rest(&mut self, world: &mut impl World, dimension: &str, now: u64) {
+        let gates = &self.gates;
+        self.awake.retain(|&index, &mut until| {
+            let done = until <= now && gates[index].dimension == dimension;
+            if done {
+                hold(world, &gates[index], WOKEN + index as u128, false);
+            }
+            !done
+        });
+    }
+
     pub fn toggle_shield(&mut self, dimension: &str, core: Pos, actor: Actor) -> Result<Msg, Refusal> {
         let gate = self.permitted(dimension, core, actor, Permission::Shield)?;
         if !gate.shield_on && !gate.has_shield() {
@@ -1138,6 +1219,7 @@ impl Gates {
             }
         }
         self.light(world, dimension);
+        self.rest(world, dimension, now);
         self.shine(world, dimension, now);
         self.wear(world, dimension, now);
         closed
@@ -1366,6 +1448,7 @@ mod tests {
                 let cell = match built {
                     Built::Core => Cell::Core,
                     Built::Node => Cell::Node,
+                    Built::Interface => Cell::Interface,
                     Built::Frame => Cell::Frame,
                     Built::Air => Cell::Empty,
                     Built::Bricks => Cell::Foreign,
@@ -1665,6 +1748,23 @@ mod tests {
         let mut again = Gates::default();
         again.load(HERE, &gates.save(HERE));
         assert_eq!(again.gates[0].light, 15);
+    }
+
+    #[test]
+    fn range_and_wireless_modules_carry_a_tablet_further() {
+        let world = Fake::new();
+        let (mut gates, _) = two(&world);
+        let feet = [f64::from(A.x) + 40.0, f64::from(A.y), f64::from(A.z)];
+        assert!(!gates.tablet_reaches(HERE, A, HERE, feet, OWNER));
+        assert!(gates.gates[0].insert(Upgrade::Range));
+        assert!(gates.tablet_reaches(HERE, A, HERE, feet, OWNER));
+        let elsewhere = "minecraft:the_nether";
+        assert!(!gates.tablet_reaches(HERE, A, elsewhere, feet, OWNER));
+        assert!(gates.gates[0].insert(Upgrade::Wireless) && !gates.gates[0].insert(Upgrade::Wireless));
+        assert!(gates.tablet_reaches(HERE, A, elsewhere, feet, OWNER));
+        assert!(!gates.tablet_reaches(HERE, A, elsewhere, feet, OWNER + 1), "not a stranger's");
+        let found = gates.tablet_near(elsewhere, feet, OWNER);
+        assert_eq!(found, [(gates.gates[0].address.clone(), HERE.to_string(), A)]);
     }
 
     #[test]

@@ -114,6 +114,11 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
   - [x] The surface is water of the active resource pack, in a colour the gate chooses
   - [x] Camouflage: a full block lends its look, with another for the connected gate
   - [x] Light level of a connected gate (0, 5, 10, 15)
+  - [x] Range and wireless modules: the tablet reaches further, or gates in any dimension
+  - [x] Places of dimensions from data packs, as on the Java loaders
+  - [ ] Automation module and control of a gate by other mods (§11.1)
+  - [ ] Appearance settings other than colour, light and camouflage, and allowing to be viewed
+  - [ ] Portal Vision
   - [ ] Tint of the lit blocks; the openings already take one of 17 colours
   - [x] Destinations of a modpack on Horizon: the same data pack files as on the Java loaders
   - [x] A Core that is gone, however it was removed, leaves an item naming its gate, and the gate moves with it
