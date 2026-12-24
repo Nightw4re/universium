@@ -23,7 +23,13 @@ A kind is code; a variant of it is only numbers, so a second engine needs no new
 | Oxygen | volume, power | Fills a sealed room with air (see below). |
 | Containment | radius, power | Holds air in a ball with no walls. |
 
-Power goes first to the helm, then the air holders, lift, shields, engines, the drive and weapons.
+| Gyroscope | torque, power | Adds to the strength the helm turns and levels with. |
+| Stabiliser | force, power | Brakes movement along the sides nobody is ordering, up to its force. |
+
+A ship's size tells by itself: helm, engines and lift have a fixed strength, so a heavier ship speeds up and turns more
+slowly and takes more energy to hold up, until more of them are fitted.
+
+Power goes first to the helm and the gyroscopes, then the air holders, lift, shields, engines, the drive and weapons.
 
 ## Blocks and air
 

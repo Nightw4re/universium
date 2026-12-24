@@ -1,6 +1,6 @@
 {
   "kind": "helm",
-  "turn": 800,
-  "level": 800,
+  "turn": 200,
+  "level": 400,
   "power": 1
 }

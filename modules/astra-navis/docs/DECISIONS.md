@@ -18,6 +18,10 @@
 | 2026-12-25 | Larger ships answer slower and take more energy; gyroscopes and sensors counter the first; generators are blocks of the ship. | Owner. |
 | 2026-12-25 | A gyroscope adds turning and levelling strength; a stabiliser brakes drift and spin that nobody ordered. Both draw power. | Provisional. |
 
+| 2026-12-25 | Ships are improved with blocks; crafting them is left for later. | Owner. |
+| 2026-12-25 | Flying city and space ship schematics of the owner are the measure of the size a ship has to reach. | Owner. |
+| 2026-12-25 | Logs and leaves belong to a ship when they touch it, so that wooden ships and gardens fly. Soil, sand, stone and water still stay behind. | Provisional. |
+
 ## Open questions
 
 1. **How is a moving ship represented?** For example blocks kept in a hidden region and drawn where the ship is, or an

@@ -18,6 +18,9 @@ A draft from the owner's description. Details and numbers are not decided yet.
 10. The larger a ship, the slower it answers, unless more or better control modules make up for it.
 11. The larger a ship, the more energy it takes to move it or hold it up. A ship is a structure, so it can carry its own
     generators.
+12. It has to be possible to fly builds as large as whole flying cities, gardens and water included (see
+    [large ships](LARGE-SHIPS.md)).
+13. Ships are made better with blocks. How those blocks are crafted is decided later.
 
 ## Inspiration
 

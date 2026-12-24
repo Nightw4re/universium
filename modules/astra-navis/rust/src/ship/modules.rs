@@ -51,6 +51,10 @@ pub enum Kind {
     Oxygen { volume: f64, power: f64 },
     /// Holds air in a ball of `radius` blocks, with no walls, under water too.
     Containment { radius: f64, power: f64 },
+    /// Lends the helm `torque` to turn and level a ship with.
+    Gyroscope { torque: f64, power: f64 },
+    /// Senses drift nobody ordered and brakes it with up to `force`.
+    Stabiliser { force: f64, power: f64 },
 }
 
 impl Kind {
@@ -69,6 +73,8 @@ impl Kind {
             (6, &[charge, cooldown, power, max_mass]) => Kind::Drive { charge, cooldown, power, max_mass },
             (7, &[volume, power]) => Kind::Oxygen { volume, power },
             (8, &[radius, power]) => Kind::Containment { radius, power },
+            (9, &[torque, power]) => Kind::Gyroscope { torque, power },
+            (10, &[force, power]) => Kind::Stabiliser { force, power },
             _ => return None,
         })
     }
@@ -85,6 +91,8 @@ impl Kind {
             Kind::Drive { charge, cooldown, power, max_mass } => (6, vec![charge, cooldown, power, max_mass]),
             Kind::Oxygen { volume, power } => (7, vec![volume, power]),
             Kind::Containment { radius, power } => (8, vec![radius, power]),
+            Kind::Gyroscope { torque, power } => (9, vec![torque, power]),
+            Kind::Stabiliser { force, power } => (10, vec![force, power]),
         }
     }
 }

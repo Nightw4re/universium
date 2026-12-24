@@ -25,7 +25,7 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  * The side of a block is numbered down, up, north, south, west, east, as Minecraft numbers its directions.
  */
 public final class ShipWorld implements AutoCloseable {
-    private static final int VERSION = 3;
+    private static final int VERSION = 4;
     private static final int EVENT = 9;
 
     /** What the pilot asks for, each from -1 to 1. It holds until it is changed. */

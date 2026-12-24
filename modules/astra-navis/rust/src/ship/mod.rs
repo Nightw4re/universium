@@ -443,6 +443,16 @@ fn steer(
         (turn * share, level * share, share)
     });
     let piloted = helm.is_some_and(|(_, _, share)| share > 0.0);
+    // Gyroscopes make the helm stronger, as far as they are powered.
+    let mut gyroscopes = 0.0;
+    if piloted {
+        for (module, _) in cargo.modules.values().filter(|(m, _)| m.enabled) {
+            if let Kind::Gyroscope { torque, power } = module.kind {
+                gyroscopes += torque * draw(&mut energy, power * TICK);
+            }
+        }
+    }
+    let helm = helm.map(|(turn, level, share)| (turn + gyroscopes, level + gyroscopes, share));
 
     body.reset_forces(true);
     body.reset_torques(true);
@@ -502,6 +512,16 @@ fn steer(
                 memory.throttle += (wanted - memory.throttle).clamp(-ramp * TICK, ramp * TICK);
                 let share = draw(&mut energy, power * TICK * memory.throttle);
                 body.add_force_at_point(toward * (thrust * memory.throttle * share), at, true);
+            }
+            Kind::Stabiliser { force, power } if on && piloted && force > 0.0 => {
+                // Along each side of the ship nobody is ordering to move. Under gravity the lift sees to height.
+                let speed = pose.rotation.inverse() * body.linvel();
+                let free = |order: f64| if axis(order) == 0.0 { 1.0 } else { 0.0 };
+                let height = if environment.gravity > 0.0 { 0.0 } else { free(input.vertical) };
+                let drift = speed * Vector::new(free(input.strafe), height, free(input.forward));
+                let brake = (drift * (-mass * 2.0)).clamp_length_max(force);
+                let share = draw(&mut energy, power * TICK * brake.length() / force);
+                body.add_force(pose.rotation * (brake * share), true);
             }
             Kind::Drive { charge, cooldown, power, max_mass } => {
                 if !(on && piloted && input.travel) || memory.cooldown > 0.0 {

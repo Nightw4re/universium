@@ -412,3 +412,76 @@ fn a_room_holds_air_until_it_has_a_hole() {
     let holed = fill::sealed_room(generator, 100, |p| (!shell(p) || p == [2, 0, 0]) && p != generator);
     assert!(holed.is_empty());
 }
+
+/// A ship of `length` blocks a row, three rows wide, with one of each of the modules that move it.
+fn barge(length: i32, engine: Kind, extra: Option<Kind>) -> World {
+    let mut world = World::new(SPACE);
+    world.add_ship(1, [0.0; 3]);
+    for x in -1..=1 {
+        for z in 0..length {
+            world.set_block(1, [x, 0, z - length / 2], 1.0);
+        }
+    }
+    world.fit(1, Module::new(1, POWER, [0, 0, 0], Facing::Up));
+    world.fit(1, Module::new(2, Kind::Helm { turn: 100.0, level: 100.0, power: 1.0 }, [0, 0, 0], Facing::Up));
+    world.fit(1, Module::new(3, engine, [0, 0, 0], Facing::South));
+    if let Some(kind) = extra {
+        world.fit(1, Module::new(4, kind, [0, 0, 0], Facing::Up));
+    }
+    world.rebuild(1);
+    world
+}
+
+fn turned_and_sped(mut world: World) -> (f64, f64) {
+    world.set_input(1, Input { forward: 1.0, turn: 1.0, ..Input::default() });
+    for _ in 0..20 {
+        world.tick();
+    }
+    let pose = world.state(1).unwrap().pose;
+    (pose.spin[1], pose.velocity.iter().map(|v| v * v).sum::<f64>().sqrt())
+}
+
+#[test]
+fn a_larger_ship_answers_slower_until_it_is_fitted_better() {
+    let (small_spin, small_speed) = turned_and_sped(barge(5, ENGINE, None));
+    let (large_spin, large_speed) = turned_and_sped(barge(15, ENGINE, None));
+    assert!(large_spin < small_spin * 0.6, "{small_spin} {large_spin}");
+    assert!(large_speed < small_speed * 0.6, "{small_speed} {large_speed}");
+    let gyroscope = Kind::Gyroscope { torque: 600.0, power: 5.0 };
+    let (helped, _) = turned_and_sped(barge(15, ENGINE, Some(gyroscope)));
+    assert!(helped > large_spin * 2.0, "{large_spin} {helped}");
+}
+
+#[test]
+fn holding_up_a_larger_ship_takes_more_energy() {
+    // A store that one tick does not fill up again, so that what is left tells what the lift took.
+    let left = |length: i32| {
+        let mut world = barge(length, ENGINE, Some(Kind::Lift { force: 2000.0, power: 1000.0 }));
+        world.set_environment(EARTH);
+        world.tick();
+        world.state(1).unwrap().energy
+    };
+    let (small, large) = (left(5), left(15));
+    // The reactor makes 50 a tick; the small ship weighs 15 and the large one 45.
+    let (small_used, large_used) = (50.0 - small, 50.0 - large);
+    assert!(large_used > small_used * 2.5, "{small_used} {large_used}");
+}
+
+#[test]
+fn a_stabiliser_brakes_drift_nobody_ordered() {
+    let coasting = |stabiliser: Option<Kind>| {
+        let mut world = barge(5, ENGINE, stabiliser);
+        world.set_input(1, Input { forward: 1.0, ..Input::default() });
+        for _ in 0..20 {
+            world.tick();
+        }
+        world.set_input(1, Input::default());
+        for _ in 0..80 {
+            world.tick();
+        }
+        world.state(1).unwrap().pose.velocity[2]
+    };
+    let free = coasting(None);
+    let held = coasting(Some(Kind::Stabiliser { force: 500.0, power: 5.0 }));
+    assert!(free > 3.0 && held.abs() < 0.3, "{free} {held}");
+}

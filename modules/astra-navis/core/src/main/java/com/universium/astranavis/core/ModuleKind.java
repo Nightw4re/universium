@@ -39,12 +39,34 @@ public sealed interface ModuleKind {
                     get.applyAsDouble("power"), get.applyAsDouble("max_mass"));
             case "oxygen" -> new Oxygen(get.applyAsDouble("volume"), get.applyAsDouble("power"));
             case "containment" -> new Containment(get.applyAsDouble("radius"), get.applyAsDouble("power"));
+            case "gyroscope" -> new Gyroscope(get.applyAsDouble("torque"), get.applyAsDouble("power"));
+            case "stabiliser" -> new Stabiliser(get.applyAsDouble("force"), get.applyAsDouble("power"));
             default -> throw new IllegalArgumentException("Unknown kind of module: " + kind);
         };
         if (!left.isEmpty()) {
             throw new IllegalArgumentException(kind + " has no " + left);
         }
         return made;
+    }
+
+    record Gyroscope(double torque, double power) implements ModuleKind {
+        public int code() {
+            return 9;
+        }
+
+        public double[] parameters() {
+            return new double[]{torque, power};
+        }
+    }
+
+    record Stabiliser(double force, double power) implements ModuleKind {
+        public int code() {
+            return 10;
+        }
+
+        public double[] parameters() {
+            return new double[]{force, power};
+        }
     }
 
     record Oxygen(double volume, double power) implements ModuleKind {
