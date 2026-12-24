@@ -16,6 +16,8 @@ mod upgrades;
 mod words;
 mod writings;
 
+use mod_api::serde_json::Value;
+use mod_api::{DatapackField, DatapackFieldKind, DatapackRegistrySync, DatapackValue};
 use words::{Msg, raw, yes};
 use std::sync::{Mutex, OnceLock};
 
@@ -63,7 +65,7 @@ const COMMANDS: [&str; 13] = [
     "astraporta shield <core:block_pos> <on:word>",
     "astraporta status <core:block_pos>",
     "astraporta remove <core:block_pos> <upgrade:word>",
-    "astraporta reserve <destination:word>",
+    "astraporta reserve <destination:text>",
 ];
 
 /// What never travels: what hangs on a wall or only marks a place, and the dragon, which must not leave its fight.
@@ -543,6 +545,42 @@ impl BlockPart for FramePart {
     }
 }
 
+/// The fields of a reserved destination's file.
+fn fields() -> Vec<DatapackField> {
+    use DatapackFieldKind::{Identifier, Int, List, Text};
+    let word = || Text { max_len: 128 };
+    let lines = |element| List { element: Box::new(element), max_len: reserved::SIDE as u32 };
+    let optional = |name, kind, default| DatapackField::with_default(name, kind, default);
+    let none = || DatapackValue::Text(String::new());
+    vec![
+        DatapackField::required("dimension", Identifier),
+        DatapackField::required("origin", lines(Int { min: -30_000_000, max: 30_000_000 })),
+        DatapackField::required("rows", lines(word())),
+        optional("room", Int { min: 0, max: reserved::SIDE as i64 }, DatapackValue::Int(4)),
+        optional("upgrades", lines(word()), DatapackValue::List(Vec::new())),
+        optional("energy", Int { min: 0, max: i64::MAX }, DatapackValue::Int(0)),
+        optional("fragments", Int { min: 1, max: 7 }, DatapackValue::Int(1)),
+        optional("puzzle", word(), none()),
+        optional("description", word(), none()),
+        optional("hint", word(), none()),
+        optional("history", word(), none()),
+        optional("warning", word(), none()),
+    ]
+}
+
+/// A decoded entry as the JSON it was.
+fn record(entry: &[(String, DatapackValue)]) -> Value {
+    fn value(of: &DatapackValue) -> Value {
+        match of {
+            DatapackValue::Int(number) => Value::from(*number),
+            DatapackValue::Text(text) => Value::from(text.as_str()),
+            DatapackValue::List(items) => Value::Array(items.iter().map(value).collect()),
+            _ => Value::Null,
+        }
+    }
+    Value::Object(entry.iter().map(|(name, v)| (name.clone(), value(v))).collect())
+}
+
 /// The controller outside a gate.
 struct ControllerPart {
     state: Arc<Mutex<State>>,
@@ -668,19 +706,52 @@ impl AstraPorta {
 }
 
 impl AstraPorta {
+    /// Takes in the destinations the data packs hold now. Where they cannot be asked, what is known stays.
+    fn learn(&self, host: &mut dyn ServerHost, dimension: &str) {
+        let registry = format!("astraporta:{}", reserved::REGISTRY);
+        let Some(level) = host.level(dimension) else { return };
+        let Some(entries) = level.datapack_entries(&*host, &registry) else { return };
+        let mut found = Vec::new();
+        for entry in entries {
+            let read = level
+                .datapack_handle(&*host, &registry, &entry)
+                .and_then(|handle| level.datapack_read(&*host, &handle));
+            let definition = match read {
+                Ok(read) => reserved::Definition::read(&entry, &record(&read)),
+                Err(error) => {
+                    warn(host, &format!("The destination {entry} was not read: {error:?}"));
+                    None
+                }
+            };
+            match definition {
+                Some(definition) => found.push(definition),
+                None => warn(host, &format!("The destination {entry} cannot be built and is left out")),
+            }
+        }
+        self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner).gates.catalogue = found;
+    }
+
     fn write(&self, host: &mut dyn ServerHost, player: PlayerRef, hand: Hand, stack: &ItemStack, fragment: bool) {
+        if let Some(level) = player.entity().level(&*host) {
+            let dimension = level.dimension_id().to_string();
+            self.learn(host, &dimension);
+        }
         let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let State { gates, ticks, random, .. } = &mut *state;
         *random = random.wrapping_add(player.uuid() as u64);
         let mut roll = |most| next_random(random, *ticks, most);
-        let definition = writings::choose(fragment, &mut roll);
-        let Some(address) = gates.reserve(definition.id, &mut roll) else { return };
-        let part = fragment.then(|| writings::part(definition, &address, &mut roll));
+        let Some(definition) = writings::choose(&gates.catalogue, fragment, &mut roll).cloned() else { return };
+        let Some(address) = gates.reserve(&definition.id, &mut roll) else { return };
+        let part = fragment.then(|| writings::part(&definition, &address, &mut roll));
         drop(state);
 
-        let key = |end: &str| Text::translate(format!("astraporta.destination.{}{end}", definition.id), Vec::new());
-        let mut lines = vec![key(""), key(".history")];
-        let mut data: Vec<(&str, Tag)> = vec![("astraporta_definition", Tag::String(definition.id.into()))];
+        let key = |key: &str| Text::translate(key, Vec::new());
+        let mut lines: Vec<Text> = [&definition.description, &definition.history]
+            .into_iter()
+            .filter(|k| !k.is_empty())
+            .map(|k| key(k))
+            .collect();
+        let mut data: Vec<(&str, Tag)> = vec![("astraporta_definition", Tag::String(definition.id.as_str().into()))];
         match part {
             Some((part, count)) => {
                 let shown = [(part.index + 1).to_string(), count.to_string(), part.text.clone()];
@@ -690,12 +761,11 @@ impl AstraPorta {
                 data.push(("astraporta_text", Tag::String(part.text.as_str().into())));
             }
             None => {
-                let shown = crate::rules::address::conceal(&address, definition.puzzle);
+                let shown = crate::rules::address::conceal(&address, &definition.puzzle);
                 lines.push(Text::translate("astraporta.item.address", vec![Text::literal(shown)]));
             }
         }
-        lines.push(Text::translate(definition.hint, Vec::new()));
-        lines.push(key(".warning"));
+        lines.extend([&definition.hint, &definition.warning].into_iter().filter(|k| !k.is_empty()).map(|k| key(k)));
 
         let data: Compound = data.into_iter().map(|(name, value)| (name.into(), value)).collect();
         // Each one of a pile says something of its own: one is written, the rest stay as they were.
@@ -980,6 +1050,8 @@ impl Hooks for AstraPorta {
 
     fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
         let _ = self.tickets.set(registrar.register_ticket_controller("gates", false));
+        // A refusal would be a mistake in the fields below; the two built-in destinations are there either way.
+        let _ = registrar.declare_datapack_registry(reserved::REGISTRY, DatapackRegistrySync::ServerOnly, fields());
         registrar.block_entity_type("core").blocks(&["portal_core", "portal_interface"]).build();
         let core = registrar.block_key("astraporta:portal_core");
         let buffer = ModEnergyBuffer {
@@ -1010,6 +1082,7 @@ impl Hooks for AstraPorta {
             warn(host, &format!("A configuration line was not used: {line}"));
         }
         let dimension = event.dimension.to_string();
+        self.learn(host, &dimension);
         if let Ok(text) = SAVED.get(host, Holder::Level) {
             let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             let unread = state.gates.load(&dimension, &text);
@@ -1045,6 +1118,9 @@ impl Hooks for AstraPorta {
             };
             if player.is_some() {
                 return Flow::Continue;
+            }
+            if let Some(dimension) = invocation.dimension.id(&*host) {
+                self.learn(host, &dimension);
             }
             let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             let State { gates, ticks, random, .. } = &mut *state;

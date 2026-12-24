@@ -147,7 +147,7 @@ pub struct Gate {
     /// Whether its Core was mined and travels as an item; then it stands nowhere.
     pub carried: bool,
     /// The reserved destination it is or was.
-    pub definition: Option<&'static str>,
+    pub definition: Option<String>,
     /// Whether its blocks are still to be built.
     pub unbuilt: bool,
     /// The Interfaces in its frame, looked at once a second.
@@ -290,7 +290,7 @@ impl Gate {
             self.shield.amount(),
             u8::from(self.carried),
             if self.unbuilt { "?" } else { "" },
-            self.definition.unwrap_or("-"),
+            self.definition.as_deref().unwrap_or("-"),
             list(self.cards.iter().map(|(address, secret)| format!("{address}={secret}")).collect()),
             self.entry_side,
             self.exit_side,
@@ -338,7 +338,8 @@ impl Gate {
         if second {
             gate.carried = parts.get(13) == Some(&"1");
             let reserved = parts.get(14).copied().unwrap_or("-");
-            gate.definition = Definition::by_id(reserved.trim_start_matches('?')).map(|d| d.id);
+            // Kept by name even where no data pack has it any more.
+                gate.definition = Some(reserved.trim_start_matches('?').to_string()).filter(|id| !id.is_empty() && id != "-");
             gate.unbuilt = gate.definition.is_some() && reserved.starts_with('?');
             for (address, secret) in parts.get(15).copied().unwrap_or("-").split(',').filter_map(|c| c.split_once('=')) {
                 gate.cards.insert(address.to_string(), secret.to_string());
@@ -436,6 +437,8 @@ pub struct Gates {
     /// The blocks that have their active look.
     shining: HashSet<(String, Pos)>,
     pub wardrobe: Wardrobe,
+    /// The reserved destinations there can be.
+    pub catalogue: Vec<Definition>,
     /// Dimension and address of the gates that show a surface, and in which colour.
     surfaced: HashMap<(String, String), usize>,
     /// Dimensions whose gates hold something new to save.
@@ -458,6 +461,10 @@ impl Default for Gates {
             lit: HashSet::new(),
             shining: HashSet::new(),
             wardrobe: Wardrobe::default(),
+            #[cfg(test)]
+            catalogue: crate::reserved::builtin(),
+            #[cfg(not(test))]
+            catalogue: Vec::new(),
             surfaced: HashMap::new(),
             changed: HashSet::new(),
             urgent: HashSet::new(),
@@ -744,16 +751,17 @@ impl Gates {
 
     /// The address of a reserved destination, given on first asking.
     pub fn reserve(&mut self, id: &str, random: impl FnMut(usize) -> usize) -> Option<String> {
-        let definition = Definition::by_id(id)?;
-        if let Some(gate) = self.gates.iter().find(|g| g.definition == Some(definition.id)) {
+        let id = id.strip_prefix("astraporta:").unwrap_or(id);
+        let definition = self.catalogue.iter().find(|d| d.id == id)?.clone();
+        if let Some(gate) = self.gates.iter().find(|g| g.definition.as_deref() == Some(id)) {
             return Some(gate.address.clone());
         }
         let made = address::generate(random, |a| self.gates.iter().any(|g| g.address == a));
-        let mut gate = self.made(made.clone(), definition.dimension, definition.core());
-        gate.definition = Some(definition.id);
+        let mut gate = self.made(made.clone(), &definition.dimension, definition.core());
+        gate.definition = Some(definition.id.clone());
         gate.unbuilt = true;
         gate.access.open = true;
-        for &upgrade in definition.upgrades {
+        for &upgrade in &definition.upgrades {
             gate.insert(upgrade);
         }
         gate.energy.add(definition.energy);
@@ -770,7 +778,8 @@ impl Gates {
             if !gate.unbuilt || gate.dimension != dimension {
                 continue;
             }
-            let Some(definition) = gate.definition.and_then(Definition::by_id) else { continue };
+            let id = gate.definition.as_deref();
+            let Some(definition) = self.catalogue.iter().find(|d| Some(d.id.as_str()) == id) else { continue };
             if world.build(dimension, &definition.blocks()) {
                 gate.unbuilt = false;
                 self.urgent.insert(dimension.to_string());
@@ -1777,12 +1786,12 @@ mod tests {
         let vault = gates.reserve("buried_vault", |_| 1).unwrap();
         assert_eq!(gates.reserve("buried_vault", |_| 2), Some(vault.clone()), "one address");
         assert_eq!(gates.reserve("nowhere", |_| 1), None);
-        let core = Definition::by_id("buried_vault").unwrap().core();
+        let core = crate::reserved::builtin()[0].core();
         gates.tick(&mut world, HERE, 1);
         assert!(world.popped.is_empty(), "not built yet is not gone");
         let mut again = Gates::default();
         again.load(HERE, &gates.save(HERE));
-        assert!(again.gates[2].unbuilt && again.gates[2].definition == Some("buried_vault"));
+        assert!(again.gates[2].unbuilt && again.gates[2].definition.as_deref() == Some("buried_vault"));
         gates.gates[0].energy.set(CAPACITY);
         gates.dial(&mut world, HERE, A, &vault, Some(OWNER), 1).unwrap();
         gates.tick(&mut world, HERE, 2);

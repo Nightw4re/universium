@@ -1,7 +1,7 @@
 //! What the writings of ruins say. The first reading writes one of the reserved destinations into the item; parts of
 //! one address are read together.
 
-use crate::reserved::{DEFINITIONS, Definition};
+use crate::reserved::Definition;
 use crate::rules::address;
 
 /// The writing items, and whether each holds only a part of an address.
@@ -15,10 +15,11 @@ pub struct Part {
     pub text: String,
 }
 
-/// A destination for a new writing; a fragment needs one whose address is cut.
-pub fn choose(fragment: bool, mut random: impl FnMut(usize) -> usize) -> &'static Definition {
-    let fits: Vec<&Definition> = DEFINITIONS.iter().filter(|d| !fragment || d.fragments > 1).collect();
-    fits[random(fits.len())]
+/// A destination for a new writing; a fragment needs one whose address is cut. None where the data packs have no
+/// such destination.
+pub fn choose(all: &[Definition], fragment: bool, mut random: impl FnMut(usize) -> usize) -> Option<&Definition> {
+    let fits: Vec<&Definition> = all.iter().filter(|d| !fragment || d.fragments > 1).collect();
+    (!fits.is_empty()).then(|| fits[random(fits.len())])
 }
 
 /// One of the parts of the address.
@@ -43,7 +44,8 @@ mod tests {
 
     #[test]
     fn all_parts_together_give_the_address_and_fewer_do_not() {
-        let vault = choose(true, |_| 0);
+        let all = crate::reserved::builtin();
+        let vault = choose(&all, true, |_| 0).unwrap();
         assert!(vault.fragments > 1);
         let mut parts: Vec<Part> = (0..3).map(|i| part(vault, "ABC1234", |_| i).0).collect();
         parts.reverse();

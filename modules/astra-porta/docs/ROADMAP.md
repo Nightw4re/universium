@@ -114,7 +114,7 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
   - [x] The surface is water of the active resource pack, in a colour the gate chooses
   - [x] Camouflage: a full block lends its look, with another for the connected gate
   - [ ] Appearance settings (light level, tint)
-  - [ ] Destinations and ruins of a modpack on Horizon: the two destinations are in the code, not in data files
+  - [x] Destinations of a modpack on Horizon: the same data pack files as on the Java loaders
   - [x] A Core that is gone, however it was removed, leaves an item naming its gate, and the gate moves with it
     (§4.1)
 - [ ] Sunrise implementation

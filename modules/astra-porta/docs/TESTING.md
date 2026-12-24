@@ -150,4 +150,6 @@ the shared mods on `horizon:mod_list` and the server's `horizon:block_registry` 
 - [x] Camouflage at rest and while connected, kept over a restart, taken off again, the block itself unchanged
 - [x] Destination Scanner and Security Module put in by the owner; the scanner line and the shield share in the window
 - [x] The gate log (a refusal and an incoming connection) and a scanner reporting lava
+- [x] A destination from a data pack of the world: given an address, built on dialing and connected; a broken file is
+      left out with a warning
 - [ ] The window, the lit blocks, the camouflage and the portal surface as a game client draws them
