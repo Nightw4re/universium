@@ -1325,6 +1325,8 @@ impl Hooks for AstraPorta {
         for (dimension, pos, powered) in here {
             state.gates.signal(&mut game, &dimension, pos, powered);
         }
+        let State { gates, random, .. } = &mut *state;
+        gates.reserve_all(&dimension, |most| next_random(random, ticks, most));
         state.gates.tick(&mut game, &dimension, ticks);
         let asked = state.changed.remove(&dimension) | state.gates.take_urgent(&dimension);
         // Once a second is often enough for energy that only counts up.

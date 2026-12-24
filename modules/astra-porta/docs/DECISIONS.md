@@ -67,7 +67,11 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   `status`, `remove`, and by using an upgrade on the Core.
 - Still missing on Horizon: the automation module and control of a gate by other mods, the appearance settings
   opacity, speed, ripples, emissive, tint of the lit blocks, glow and particles, allowing a gate to be viewed, Portal
-  Vision, ships.
+  Vision, ships. Which entities never travel is a fixed list; the `astraporta:no_travel` entity tag is not read.
+- A modpack's own ruins on Horizon: yes in principle, since structures and loot tables are the game's data and a
+  scroll, fragment or crystal is written when first used; no modpack ruin has been tried.
+- On Horizon every reserved destination has its gate and address from the first tick of its dimension, as on the Java
+  loaders, and is built once its chunks are loaded.
 - On Horizon camouflage is a `block_display` of the borrowed block, a hair larger than the construction block,
   saved with the gates. As on the Java loaders any full block in the main hand lends its look, glowstone dust in the
   other hand makes it the connected look, and sneaking with empty hands takes it off. A display inside its own block

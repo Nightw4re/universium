@@ -155,5 +155,7 @@ the shared mods on `horizon:mod_list` and the server's `horizon:block_registry` 
 - [x] Blocks light at the chosen level, follow a change while connected and go dark on closing
 - [x] Light given off by a connected gate, measured with a light predicate in a sealed chamber without sky
 - [x] Wireless module: a tablet in the Nether turns to the owner's gate in the Overworld and changes its setting
+- [x] A destination of a data pack with a fixed address: no writing needed, built when a player came, dialed
+- [x] Wireless module with the home gate unloaded: the tablet dialed from it and its chunks were released afterwards
 - [ ] Range module on a server (unit test only)
 - [ ] The window, the lit blocks, the camouflage and the portal surface as a game client draws them

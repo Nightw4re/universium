@@ -99,7 +99,8 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
   - [x] Energy kept by the gate, capacitors and the input, efficiency and shield upgrades
   - [x] Server configuration, `config/astraporta-server.toml`, with the names of the Java loaders
   - [x] Ruins in the three vanilla dimensions with their chests, the structures of the Java loaders
-  - [x] The two reserved destinations, built when first dialed, and the writings that tell of them; writings were read
+  - [x] The two reserved destinations, with their address from the start, built when someone comes or dials, and the
+        writings that tell of them; writings were read
     by a scripted player
   - [x] Writings in vanilla chests, fishing and archaeology
   - [x] The Portal Interface (energy, a redstone pulse closing, a comparator) and access cards
@@ -117,10 +118,12 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
   - [x] Range and wireless modules: the tablet reaches further, or gates in any dimension
   - [x] Places of dimensions from data packs, as on the Java loaders
   - [ ] Automation module and control of a gate by other mods (§11.1)
+  - [ ] Entity types that stay behind from the `astraporta:no_travel` tag; Horizon has a fixed list
   - [ ] Appearance settings other than colour, light and camouflage, and allowing to be viewed
   - [ ] Portal Vision
   - [ ] Tint of the lit blocks; the openings already take one of 17 colours
-  - [x] Destinations of a modpack on Horizon: the same data pack files as on the Java loaders
+  - [x] Destinations of a modpack on Horizon: the same data pack files as on the Java loaders, for drawings up to
+        16 by 16
   - [x] A Core that is gone, however it was removed, leaves an item naming its gate, and the gate moves with it
     (§4.1)
 - [ ] Sunrise implementation

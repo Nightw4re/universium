@@ -133,12 +133,22 @@ fn cost(places: &Places, from: &Gate, to: &Gate, area: usize) -> i64 {
 }
 
 fn hold(world: &mut impl World, gate: &Gate, connection: u128, held: bool) {
+    hold_around(world, &gate.dimension, gate.core, connection, held);
+}
+
+fn hold_around(world: &mut impl World, dimension: &str, core: Pos, ticket: u128, held: bool) {
     for x in -HOLD_RADIUS..=HOLD_RADIUS {
         for z in -HOLD_RADIUS..=HOLD_RADIUS {
-            let chunk = [(gate.core.x >> 4) + x, (gate.core.z >> 4) + z];
-            world.hold(&gate.dimension, chunk, connection, held);
+            let chunk = [(core.x >> 4) + x, (core.z >> 4) + z];
+            world.hold(dimension, chunk, ticket, held);
         }
     }
+}
+
+/// The ticket of a woken place, apart from those of connections.
+fn woken(core: Pos) -> u128 {
+    let [x, y, z] = [core.x, core.y, core.z].map(|c| u128::from(c as u32));
+    1 << 100 | x << 64 | y << 32 | z
 }
 
 pub struct Gate {
@@ -411,8 +421,6 @@ pub enum Refusal {
 
 /// How long a tablet keeps a far gate loaded.
 const AWAKE_TICKS: u64 = 20 * 60;
-/// Sets these chunk tickets apart from those of connections.
-const WOKEN: u128 = 1 << 64;
 
 /// The light levels a gate's blocks can have, as on the Java loaders.
 pub const LIGHTS: [u8; 4] = [0, 5, 10, 15];
@@ -475,7 +483,7 @@ pub struct Gates {
     pub catalogue: Vec<Definition>,
     pub places: Places,
     /// Gates a tablet woke, and until when.
-    awake: HashMap<usize, u64>,
+    awake: HashMap<(String, Pos), u64>,
     /// Dimension and address of the gates that show a surface, and in which colour.
     surfaced: HashMap<(String, String), usize>,
     /// Dimensions whose gates hold something new to save.
@@ -820,12 +828,27 @@ impl Gates {
         Some(made)
     }
 
-    /// Builds the reserved destinations of that dimension that are being dialed: the game lets only a level's own
-    /// tick put blocks into it.
-    fn build(&mut self, world: &mut impl World, dimension: &str) {
-        for connection in &self.connections {
-            let gate = &mut self.gates[connection.destination];
-            if !gate.unbuilt || gate.dimension != dimension {
+    /// Gives every destination of that dimension its gate and address. Called from the level's tick, when what the
+    /// level saved has been read.
+    pub fn reserve_all(&mut self, dimension: &str, mut random: impl FnMut(usize) -> usize) {
+        let missing: Vec<String> = self
+            .catalogue
+            .iter()
+            .filter(|d| d.dimension.to_string() == dimension)
+            .filter(|d| !self.gates.iter().any(|g| g.definition.as_deref() == Some(d.id.as_str())))
+            .map(|d| d.id.clone())
+            .collect();
+        for id in missing {
+            self.reserve(&id, &mut random);
+        }
+    }
+
+    /// Builds the reserved destinations of that dimension whose chunks are loaded: the game lets only a level's own
+    /// tick put blocks into it. One that is being dialed is tried at once, the others once a second.
+    fn build(&mut self, world: &mut impl World, dimension: &str, now: u64) {
+        for (index, gate) in self.gates.iter_mut().enumerate() {
+            let due = now % 20 == 0 || self.connections.iter().any(|c| c.destination == index);
+            if !due || !gate.unbuilt || gate.carried || gate.dimension != dimension {
                 continue;
             }
             let id = gate.definition.as_deref();
@@ -1049,18 +1072,16 @@ impl Gates {
 
     /// Keeps the chunks of a gate far away loaded for a while, so that it can be seen and dialed from a tablet.
     pub fn wake(&mut self, world: &mut impl World, dimension: &str, core: Pos, now: u64) {
-        let Some(index) = self.at(dimension, core) else { return };
-        if self.awake.insert(index, now + AWAKE_TICKS).is_none() {
-            hold(world, &self.gates[index], WOKEN + index as u128, true);
+        if self.awake.insert((dimension.to_string(), core), now + AWAKE_TICKS).is_none() {
+            hold_around(world, dimension, core, woken(core), true);
         }
     }
 
     fn rest(&mut self, world: &mut impl World, dimension: &str, now: u64) {
-        let gates = &self.gates;
-        self.awake.retain(|&index, &mut until| {
-            let done = until <= now && gates[index].dimension == dimension;
+        self.awake.retain(|(held, core), &mut until| {
+            let done = until <= now && held == dimension;
             if done {
-                hold(world, &gates[index], WOKEN + index as u128, false);
+                hold_around(world, held, *core, woken(*core), false);
             }
             !done
         });
@@ -1199,7 +1220,7 @@ impl Gates {
             self.find_inlets(world, dimension);
         }
         self.intake(world, dimension);
-        self.build(world, dimension);
+        self.build(world, dimension, now);
         if now % 20 == 0 {
             self.shields(world, dimension);
         }
@@ -1940,6 +1961,30 @@ mod tests {
         assert!(shape(&world, built).is_ok(), "the drawing is a gate");
         gates.tick(&mut world, HERE, 3 + DIAL_TICKS);
         assert!(world.popped.is_empty());
+    }
+
+    #[test]
+    fn destinations_have_an_address_from_the_start_and_stand_where_someone_is() {
+        let mut world = Fake::new();
+        let (mut gates, _) = two(&world);
+        gates.catalogue[0].address = "027MC9O".into();
+        gates.reserve_all(HERE, |_| 1);
+        gates.reserve_all(HERE, |_| 2);
+        assert_eq!(gates.gates.len(), 3, "once, and only those of this dimension");
+        assert_eq!(gates.gates[2].address, "027MC9O");
+        gates.tick(&mut world, HERE, 20);
+        assert!(!gates.gates[2].unbuilt && world.cells[&gates.catalogue[0].core()] == Cell::Core);
+    }
+
+    #[test]
+    fn a_woken_place_is_released_though_the_core_has_moved() {
+        let mut world = Fake::new();
+        let (mut gates, _) = two(&world);
+        gates.wake(&mut world, HERE, B, 0);
+        assert!(!world.held.is_empty());
+        gates.gates[1].core = Pos::new(5000, 70, 5000);
+        gates.tick(&mut world, HERE, AWAKE_TICKS);
+        assert!(world.held.is_empty());
     }
 
     #[test]
