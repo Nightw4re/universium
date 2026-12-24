@@ -1,6 +1,8 @@
 package com.universium.astranavis.gametest;
 
 import com.universium.astranavis.Content;
+import com.universium.astranavis.air.Breathing;
+import com.universium.astranavis.block.AirBlock;
 import com.universium.astranavis.block.ModuleBlock;
 import com.universium.astranavis.core.ShipWorld;
 import com.universium.astranavis.ship.ShipEntity;
@@ -25,6 +27,10 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.animal.pig.Pig;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.ItemStack;
@@ -51,6 +57,8 @@ public final class AstraNavisGameTests {
         BODIES.put("a_ship_keeps_what_is_in_it", AstraNavisGameTests::keeps);
         BODIES.put("a_pilot_flies_and_sets_down", AstraNavisGameTests::flies);
         BODIES.put("what_cannot_be_a_ship_is_left_alone", AstraNavisGameTests::refused);
+        BODIES.put("air_is_held_by_rooms_and_shields", AstraNavisGameTests::air);
+        BODIES.put("a_ship_keeps_its_air", AstraNavisGameTests::shipAir);
     }
 
     private AstraNavisGameTests() {
@@ -65,7 +73,7 @@ public final class AstraNavisGameTests {
         BODIES.keySet().forEach(name -> {
             Identifier id = Content.id(name);
             register.accept(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id),
-                    new TestData<>(environment, Level.OVERWORLD, Identifier.withDefaultNamespace("empty"), 600, 0,
+                    new TestData<>(environment, Level.OVERWORLD, Identifier.withDefaultNamespace("empty"), 900, 0,
                             true, Rotation.NONE, false, 1, 1, false, 48)));
         });
     }
@@ -212,4 +220,119 @@ public final class AstraNavisGameTests {
         level.setBlockAndUpdate(helm, Blocks.AIR.defaultBlockState());
         helper.succeed();
     }
+
+    private static ServerLevel vacuum(ServerLevel any, int chunk) {
+        ServerLevel level = any.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, Content.id("vacuum")));
+        for (int x = chunk - 2; x <= chunk + 2; x++) {
+            for (int z = -2; z <= 2; z++) {
+                level.setChunkForced(x, z, true);
+            }
+        }
+        return level;
+    }
+
+    /** A hollow box of stone with a generator in its floor and a reactor under it. */
+    private static void room(ServerLevel level, BlockPos generator) {
+        for (int x = -3; x <= 3; x++) {
+            for (int y = 0; y <= 5; y++) {
+                for (int z = -3; z <= 3; z++) {
+                    boolean wall = Math.abs(x) == 3 || y == 0 || y == 5 || Math.abs(z) == 3;
+                    level.setBlockAndUpdate(generator.offset(x, y, z),
+                            wall ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        level.setBlockAndUpdate(generator.below(), module("reactor", Direction.UP));
+        level.setBlockAndUpdate(generator, module("oxygen_generator", Direction.UP));
+    }
+
+    private static Pig pig(ServerLevel level, double x, double y, double z) {
+        Pig pig = new Pig(EntityTypes.PIG, level);
+        pig.setPos(x, y, z);
+        pig.setNoAi(true);
+        pig.setNoGravity(true);
+        level.addFreshEntity(pig);
+        return pig;
+    }
+
+    private static void air(GameTestHelper helper) {
+        ServerLevel level = vacuum(helper.getLevel(), 0);
+        BlockPos generator = new BlockPos(8, 60, 8);
+        room(level, generator);
+        BlockPos shield = new BlockPos(30, 60, 8);
+        level.setBlockAndUpdate(shield.below(), module("reactor", Direction.UP));
+        level.setBlockAndUpdate(shield, module("containment_shield", Direction.UP));
+        Pig inside = pig(level, 9.5, 61, 9.5);
+        Pig outside = pig(level, 8.5, 70, 8.5);
+        Pig covered = pig(level, 33.5, 61, 8.5);
+        Breathing breathing = Breathing.of(level.getServer());
+        List<Pig> pigs = List.of(inside, outside, covered);
+        float healthy = inside.getHealth();
+        helper.onEachTick(() -> pigs.stream().filter(Pig::isAlive).forEach(breathing::breathe));
+        float[] then = new float[3];
+        helper.startSequence()
+                .thenIdle(Breathing.BREATH + 50)
+                .thenExecute(() -> {
+                    check(helper, inside.getHealth() == healthy, "a sealed room holds air: " + inside.getHealth());
+                    check(helper, covered.getHealth() == healthy, "a shield holds air without walls");
+                    check(helper, outside.getHealth() < healthy, "no air outside: " + outside.getHealth());
+                    // A hole in the wall, and no more power for the shield.
+                    level.setBlockAndUpdate(generator.offset(3, 2, 0), Blocks.AIR.defaultBlockState());
+                    level.setBlockAndUpdate(shield.below(), Blocks.AIR.defaultBlockState());
+                    then[0] = inside.getHealth();
+                    then[2] = covered.getHealth();
+                })
+                .thenIdle(Breathing.BREATH + 100)
+                .thenExecute(() -> {
+                    check(helper, inside.getHealth() < then[0], "the air leaked: " + inside.getHealth());
+                    check(helper, covered.getHealth() < then[2], "the shield is off: " + covered.getHealth());
+                    // Under water the ball of air is breathed from as well.
+                    level.setBlockAndUpdate(shield.below(), module("reactor", Direction.UP));
+                    for (int x = 2; x <= 4; x++) {
+                        for (int y = 0; y <= 3; y++) {
+                            for (int z = -1; z <= 1; z++) {
+                                level.setBlock(shield.offset(x, y, z), Blocks.WATER.defaultBlockState(),
+                                        Block.UPDATE_CLIENTS);
+                            }
+                        }
+                    }
+                })
+                .thenIdle(AirBlock.PERIOD + 20)
+                .thenExecute(() -> {
+                    covered.setAirSupply(5);
+                    check(helper, covered.isEyeInFluid(FluidTags.WATER), "the pig is under water");
+                    breathing.breathe(covered);
+                    check(helper, covered.getAirSupply() == covered.getMaxAirSupply(), "it breathes under water");
+                    pigs.forEach(Pig::discard);
+                })
+                .thenSucceed();
+    }
+
+    private static void shipAir(GameTestHelper helper) {
+        ServerLevel level = vacuum(helper.getLevel(), 20);
+        BlockPos helm = build(level, new BlockPos(328, 80, 8), Direction.SOUTH);
+        level.setBlockAndUpdate(helm.offset(1, 0, -1), module("containment_shield", Direction.UP));
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = yard.assemble(level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        Vec3 at = Vec3.atCenterOf(helm.above());
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    check(helper, yard.air(level, at, true), "the shield of the flying ship holds air");
+                    check(helper, !yard.air(level, at.add(40, 0, 0), true), "not far away");
+                    check(helper, !yard.air(level, at, false), "it is no sealed room");
+                    Shipyard.Result down = yard.disassemble(made.ship());
+                    check(helper, down.done(), "set down: " + down.message().getString());
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    Pig beside = pig(level, helm.getX() + 0.5, helm.getY() + 1, helm.getZ() + 0.5);
+                    Breathing.of(level.getServer()).breathe(beside);
+                    check(helper, !yard.air(level, at, true), "the ship is gone");
+                    beside.discard();
+                })
+                .thenSucceed();
+    }
 }
+

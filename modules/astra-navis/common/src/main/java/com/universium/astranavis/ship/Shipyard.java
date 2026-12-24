@@ -1,6 +1,7 @@
 package com.universium.astranavis.ship;
 
 import com.universium.astranavis.Content;
+import com.universium.astranavis.block.AirBlock;
 import com.universium.astranavis.block.HelmBlock;
 import com.universium.astranavis.block.ModuleBlock;
 import com.universium.astranavis.core.ModuleKind;
@@ -9,8 +10,10 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -22,11 +25,13 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Quaterniond;
 import org.joml.Quaternionf;
@@ -71,6 +76,8 @@ public final class Shipyard {
     private final Map<ResourceKey<Level>, Space> spaces = new HashMap<>();
     /** The ships whose body is in the physics now, with their entity. */
     private final Map<Integer, ShipEntity> awake = new HashMap<>();
+    /** The air holders of the ships that are awake. */
+    private final Map<Integer, List<Holder>> holders = new HashMap<>();
     private int ticks;
 
     private Shipyard(MinecraftServer server) {
@@ -253,6 +260,12 @@ public final class Shipyard {
             moves.add(new BlockMover.Move(from, to, shipyard.getBlockState(from).rotate(out)));
         }
         BlockMover.move(shipyard, level, moves);
+        // Moved blocks are not told that they were placed; the air holders need their ticks.
+        for (BlockMover.Move move : moves) {
+            if (move.state().getBlock() instanceof AirBlock) {
+                level.scheduleTick(move.to(), move.state().getBlock(), 1);
+            }
+        }
         space(ship.dimension).world.removeShip(id);
         ShipEntity entity = awake.remove(id);
         if (entity != null) {
@@ -290,6 +303,65 @@ public final class Shipyard {
         };
     }
 
+    /** An air holder of a ship: its module, where it sits and the air around it. */
+    private record Holder(int module, BlockPos at, Set<BlockPos> room, double radius) {
+    }
+
+    /** A flying ship does not change, so its rooms are found once. */
+    private List<Holder> holders(List<ShipBlocks.Part> parts) {
+        var modules = ModuleData.read(server);
+        Set<BlockPos> walls = new HashSet<>();
+        for (ShipBlocks.Part part : parts) {
+            if (part.state().isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) {
+                walls.add(part.at());
+            }
+        }
+        List<Holder> found = new ArrayList<>();
+        int module = 1;
+        for (ShipBlocks.Part part : parts) {
+            ModuleKind kind = modules.get(BuiltInRegistries.BLOCK.getKey(part.state().getBlock()));
+            if (kind == null) {
+                continue;
+            }
+            if (kind instanceof ModuleKind.Oxygen oxygen) {
+                BlockPos at = part.at();
+                Set<BlockPos> room = new HashSet<>();
+                ShipWorld.Library.bundled().sealedRoom(at.getX(), at.getY(), at.getZ(), (int) oxygen.volume(),
+                                (x, y, z) -> !walls.contains(new BlockPos(x, y, z)))
+                        .forEach(cell -> room.add(new BlockPos(cell.x(), cell.y(), cell.z())));
+                found.add(new Holder(module, at, room, 0));
+            } else if (kind instanceof ModuleKind.Containment containment) {
+                found.add(new Holder(module, part.at(), Set.of(), containment.radius()));
+            }
+            module++;
+        }
+        return found;
+    }
+
+    /** Whether a ship holds air at a point of a dimension: in a ball with {@code bubble}, else in a sealed room. */
+    public boolean air(ServerLevel level, Vec3 point, boolean bubble) {
+        for (Map.Entry<Integer, ShipEntity> entry : awake.entrySet()) {
+            int id = entry.getKey();
+            if (record(id).dimension != level.dimension()) {
+                continue;
+            }
+            ShipWorld world = space(level.dimension()).world;
+            ShipWorld.Pose pose = world.state(id).pose();
+            Vector3d local = new Quaterniond(pose.qx(), pose.qy(), pose.qz(), pose.qw()).conjugate()
+                    .transform(new Vector3d(point.x - pose.x(), point.y - pose.y(), point.z - pose.z()));
+            for (Holder holder : holders.getOrDefault(id, List.of())) {
+                boolean inside = bubble
+                        ? holder.radius() > 0 && local.distance(holder.at().getX() + 0.5, holder.at().getY() + 0.5,
+                                holder.at().getZ() + 0.5) < holder.radius()
+                        : holder.room().contains(BlockPos.containing(local.x, local.y, local.z));
+                if (inside && world.powered(id, holder.module())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private ShipEntity spawn(ServerLevel level, ShipRecords.Ship ship, ShipWorld.State state) {
         ShipEntity entity = new ShipEntity(Content.ship.get(), level);
         entity.ship(ship.id);
@@ -299,6 +371,7 @@ public final class Shipyard {
         entity.parts(ship.cells.stream()
                 .map(cell -> new ShipBlocks.Part(cell, shipyard.getBlockState(plot.offset(cell))))
                 .toList());
+        holders.put(ship.id, holders(entity.parts()));
         place(entity, state.pose());
         level.addFreshEntity(entity);
         return entity;

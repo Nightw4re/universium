@@ -1,5 +1,6 @@
 package com.universium.astranavis;
 
+import com.universium.astranavis.block.AirBlock;
 import com.universium.astranavis.block.HelmBlock;
 import com.universium.astranavis.block.ModuleBlock;
 import com.universium.astranavis.ship.ShipEntity;
@@ -47,8 +48,8 @@ public final class Setup {
         block("shield_generator", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         block("cannon", properties -> new ModuleBlock(properties, ModuleBlock.Aim.LOOK));
         block("travel_drive", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
-        block("oxygen_generator", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
-        block("containment_shield", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
+        block("oxygen_generator", AirBlock::new);
+        block("containment_shield", AirBlock::new);
         block("gyroscope", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         block("stabiliser", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         Content.ship = registrar.add(Registries.ENTITY_TYPE, "ship",
