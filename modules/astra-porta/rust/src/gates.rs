@@ -147,22 +147,25 @@ impl Gates {
         Ok(())
     }
 
-    /// The gates of one dimension as text, one line each: address and Core position.
+    /// The gates of one dimension as text, one line each: dimension, address and Core position.
     pub fn save(&self, dimension: &str) -> String {
         let of_it = self.gates.iter().filter(|g| g.dimension == dimension);
-        of_it.map(|g| format!("{} {} {} {}\n", g.address, g.core.x, g.core.y, g.core.z)).collect()
+        of_it.map(|g| format!("{} {} {} {} {}\n", g.dimension, g.address, g.core.x, g.core.y, g.core.z)).collect()
     }
 
-    /// Takes in what [`Gates::save`] wrote; a line that is not a gate, or one already known, is passed over.
+    /// Takes in what [`Gates::save`] wrote; a line that is not a gate of this dimension, or one already known, is passed over.
     pub fn load(&mut self, dimension: &str, text: &str) {
         for line in text.lines() {
             let parts: Vec<&str> = line.split(' ').collect();
-            let [name, x, y, z] = parts[..] else {
+            let [of, name, x, y, z] = parts[..] else {
                 continue;
             };
             let (Some(address), Ok(x), Ok(y), Ok(z)) = (address::parse(name), x.parse(), y.parse(), z.parse()) else {
                 continue;
             };
+            if of != dimension {
+                continue;
+            }
             let core = Pos::new(x, y, z);
             let known = |g: &Gate| g.address == address || (g.dimension == dimension && g.core == core);
             if !self.gates.iter().any(known) {
@@ -359,6 +362,8 @@ mod tests {
         let world = Fake::new();
         let (gates, _) = two(&world);
         let mut again = Gates::default();
+        again.load("minecraft:the_nether", &gates.save("minecraft:overworld"));
+        assert!(again.gates.is_empty());
         again.load("minecraft:overworld", &(gates.save("minecraft:overworld") + "nonsense\n"));
         again.load("minecraft:overworld", &gates.save("minecraft:overworld"));
         assert_eq!(again.gates, gates.gates);

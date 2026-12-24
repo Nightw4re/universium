@@ -45,6 +45,7 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
 - Shield effects beyond sparks and a sound, and own sounds. A borrowed look does not merge with neighbouring blocks.
 - One kind of puzzle (a concealed address: reversed or shifted) besides address fragments; no rules per dimension.
 - Wrench tools of other mods with the Portal Controller (§12.2) were not examined.
+- The Portal Interface offers energy, a comparator signal and a redstone input. There is no data interface.
 - What the eighth Node is for beyond lighting in turn (§5.1) is still open.
 - Test scenarios without an automated test are the unticked ones in [Testing](TESTING.md).
 - A tab inside the AE2 Wireless Terminal (§12.5): no class for adding one was found in `appeng/api` of AE2 26.3.3.
@@ -58,7 +59,8 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
 - Ship systems (§15): not started; see below.
 - The Horizon mod (§2) has blocks, addresses, dialing by command, players passing through, saved gates and chunk
   tickets while connected. It has no energy, items, security or shields. It was compiled, unit tested against a fake
-  world and packaged, never run in a game.
+  world and packaged, never run in a game. The code joining it to the game (`lib.rs`) has no test. After a restart
+  the gates of a dimension are unknown until that dimension has opened.
 - Fabric and Forge: not started.
 
 ## External mods and platforms, checked 2026-12-24
