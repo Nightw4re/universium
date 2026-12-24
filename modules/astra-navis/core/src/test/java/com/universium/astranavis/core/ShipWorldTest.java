@@ -1,26 +1,26 @@
 package com.universium.astranavis.core;
 
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The rules themselves are tested in Rust; this checks that Java reaches them. Run with -PwithNative. */
+/** The rules themselves are tested in Rust; this checks that Java reaches them. */
 class ShipWorldTest {
     private static final int SOUTH = 3;
     private static ShipWorld.Library library;
 
     @BeforeAll
     static void load() {
-        String file = System.getProperty("astranavis.native");
-        Assumptions.assumeTrue(file != null, "the native library is only built with -PwithNative");
-        library = new ShipWorld.Library(Path.of(file));
+        // The same way the game does it: from the resources, which the build fills.
+        library = ShipWorld.Library.bundled();
     }
 
     private static ShipWorld space() {
@@ -76,5 +76,44 @@ class ShipWorldTest {
             assertTrue(planet.state(7).pose().vy() < -0.4);
             assertThrows(IllegalArgumentException.class, () -> space.state(7));
         }
+    }
+
+    @Test
+    void savingBoundsAndAirCross() {
+        try (ShipWorld world = space(); ShipWorld other = space()) {
+            world.fit(7, 3, new ModuleKind.Oxygen(100, 20), 1, 0, 0, 1);
+            world.tick();
+            assertTrue(world.powered(7, 3));
+            assertEquals(3, world.bounds(7).orElseThrow().maxX() - world.bounds(7).orElseThrow().minX(), 1e-9);
+            byte[] saved = world.save(7);
+            assertFalse(other.load(7, saved), "the number is taken");
+            other.removeShip(7);
+            assertTrue(other.load(7, saved));
+            assertArrayEquals(saved, other.save(7));
+            assertFalse(other.load(8, new byte[]{1, 2, 3}));
+        }
+    }
+
+    @Test
+    void fillingAsksJava() {
+        var line = library.connected(0, 0, 0, 10, (x, y, z) -> y == 0 && z == 0 && x >= 0 && x < 4);
+        assertEquals(4, line.size());
+        assertTrue(library.connected(0, 0, 0, 3, (x, y, z) -> y == 0 && z == 0 && x >= 0 && x < 4).isEmpty());
+        // A shell around one cell of air with the generator in its floor.
+        var room = library.sealedRoom(0, -1, 0, 50, (x, y, z) -> x == 0 && y == 0 && z == 0);
+        assertEquals(List.of(new ShipWorld.Cell(0, 0, 0)), room);
+        assertThrows(IllegalStateException.class, () -> library.connected(0, 0, 0, 10, (x, y, z) -> {
+            throw new IllegalStateException("from the game");
+        }));
+    }
+
+    @Test
+    void modulesComeFromData() {
+        assertEquals(new ModuleKind.Engine(90, 1, 10),
+                ModuleKind.of("engine", Map.of("thrust", 90.0, "ramp", 1.0, "power", 10.0)));
+        assertThrows(IllegalArgumentException.class, () -> ModuleKind.of("engine", Map.of("thrust", 90.0)));
+        assertThrows(IllegalArgumentException.class,
+                () -> ModuleKind.of("lift", Map.of("force", 1.0, "power", 1.0, "colour", 1.0)));
+        assertThrows(IllegalArgumentException.class, () -> ModuleKind.of("teapot", Map.of()));
     }
 }

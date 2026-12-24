@@ -1,0 +1,17 @@
+// The physics is the Rust library in native/. Every jar that runs it carries it, for the system it was built on.
+def crate = new File(buildscript.sourceFile.parentFile, "native")
+def os = System.getProperty("os.name").toLowerCase()
+def system = os.startsWith("windows") ? "windows" : os.startsWith("mac") ? "macos" : "linux"
+def arch = System.getProperty("os.arch")
+def platform = system + "-" + (arch == "amd64" ? "x86_64" : arch)
+
+def cargoBuild = tasks.register("cargoBuild", Exec) {
+    commandLine "cargo", "build", "--release", "--manifest-path", new File(crate, "Cargo.toml")
+}
+
+tasks.named("processResources", ProcessResources).configure {
+    dependsOn cargoBuild
+    from(new File(crate, "target/release/" + System.mapLibraryName("astranavis_native"))) {
+        into "astranavis/native/" + platform
+    }
+}

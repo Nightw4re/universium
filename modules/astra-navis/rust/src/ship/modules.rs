@@ -47,6 +47,10 @@ pub enum Kind {
     Weapon { cooldown: f64, energy: f64, recoil: f64 },
     /// Charges while asked to, then sends the whole ship away.
     Drive { charge: f64, cooldown: f64, power: f64, max_mass: f64 },
+    /// Fills a sealed room of up to `volume` blocks with air.
+    Oxygen { volume: f64, power: f64 },
+    /// Holds air in a ball of `radius` blocks, with no walls, under water too.
+    Containment { radius: f64, power: f64 },
 }
 
 impl Kind {
@@ -63,8 +67,25 @@ impl Kind {
             (4, &[capacity, recharge, power]) => Kind::Shield { capacity, recharge, power },
             (5, &[cooldown, energy, recoil]) => Kind::Weapon { cooldown, energy, recoil },
             (6, &[charge, cooldown, power, max_mass]) => Kind::Drive { charge, cooldown, power, max_mass },
+            (7, &[volume, power]) => Kind::Oxygen { volume, power },
+            (8, &[radius, power]) => Kind::Containment { radius, power },
             _ => return None,
         })
+    }
+
+    /// The number of the kind and its numbers, as `from_parts` takes them.
+    pub fn parts(self) -> (u32, Vec<f64>) {
+        match self {
+            Kind::Power { output, storage } => (0, vec![output, storage]),
+            Kind::Helm { turn, level, power } => (1, vec![turn, level, power]),
+            Kind::Lift { force, power } => (2, vec![force, power]),
+            Kind::Engine { thrust, ramp, power } => (3, vec![thrust, ramp, power]),
+            Kind::Shield { capacity, recharge, power } => (4, vec![capacity, recharge, power]),
+            Kind::Weapon { cooldown, energy, recoil } => (5, vec![cooldown, energy, recoil]),
+            Kind::Drive { charge, cooldown, power, max_mass } => (6, vec![charge, cooldown, power, max_mass]),
+            Kind::Oxygen { volume, power } => (7, vec![volume, power]),
+            Kind::Containment { radius, power } => (8, vec![radius, power]),
+        }
     }
 }
 

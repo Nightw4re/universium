@@ -6,11 +6,15 @@ import java.lang.foreign.Linker;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
@@ -21,7 +25,7 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  * The side of a block is numbered down, up, north, south, west, east, as Minecraft numbers its directions.
  */
 public final class ShipWorld implements AutoCloseable {
-    private static final int VERSION = 2;
+    private static final int VERSION = 3;
     private static final int EVENT = 9;
 
     /** What the pilot asks for, each from -1 to 1. It holds until it is changed. */
@@ -52,6 +56,40 @@ public final class ShipWorld implements AutoCloseable {
     public record State(Pose pose, double mass, double energy, double shield) {
     }
 
+    /** The place of a block. */
+    public record Cell(int x, int y, int z) {
+    }
+
+    /** The box around a ship as it is turned, in the world. */
+    public record Bounds(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
+    }
+
+    /** Carries an exception over the native call, which it must not cross. */
+    private static final class Answer {
+        private final Library.Cells cells;
+        private RuntimeException failed;
+
+        Answer(Library.Cells cells) {
+            this.cells = cells;
+        }
+
+        @SuppressWarnings("unused") // called from native code
+        public int ask(int x, int y, int z) {
+            try {
+                return failed == null && cells.takes(x, y, z) ? 1 : 0;
+            } catch (RuntimeException e) {
+                failed = e;
+                return 0;
+            }
+        }
+
+        void rethrow() {
+            if (failed != null) {
+                throw failed;
+            }
+        }
+    }
+
     /** The loaded library. One is enough for the whole game. */
     public static final class Library {
         private final MethodHandle create;
@@ -73,6 +111,12 @@ public final class ShipWorld implements AutoCloseable {
         private final MethodHandle tick;
         private final MethodHandle state;
         private final MethodHandle damage;
+        private final MethodHandle powered;
+        private final MethodHandle bounds;
+        private final MethodHandle save;
+        private final MethodHandle load;
+        private final MethodHandle connected;
+        private final MethodHandle sealed;
 
         public Library(Path file) {
             SymbolLookup symbols = SymbolLookup.libraryLookup(file, Arena.global());
@@ -102,6 +146,69 @@ public final class ShipWorld implements AutoCloseable {
             tick = handle(symbols, "an_world_tick", FunctionDescriptor.of(JAVA_LONG, ADDRESS, ADDRESS, JAVA_LONG));
             state = handle(symbols, "an_ship_state", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, ADDRESS));
             damage = handle(symbols, "an_ship_damage", FunctionDescriptor.of(JAVA_DOUBLE, ADDRESS, JAVA_INT, JAVA_DOUBLE));
+            powered = handle(symbols, "an_ship_powered", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT));
+            bounds = handle(symbols, "an_ship_bounds", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, ADDRESS));
+            save = handle(symbols, "an_ship_save",
+                    FunctionDescriptor.of(JAVA_LONG, ADDRESS, JAVA_INT, ADDRESS, JAVA_LONG));
+            load = handle(symbols, "an_ship_load",
+                    FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, JAVA_LONG));
+            FunctionDescriptor fill = FunctionDescriptor.of(JAVA_LONG, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS, ADDRESS,
+                    JAVA_LONG);
+            connected = handle(symbols, "an_fill_connected", fill);
+            sealed = handle(symbols, "an_fill_sealed", fill);
+        }
+
+        /** The library packed in the jar, unpacked once. */
+        public static synchronized Library bundled() {
+            if (bundled == null) {
+                bundled = new Library(NativeFile.unpack());
+            }
+            return bundled;
+        }
+
+        private static Library bundled;
+
+        /** Whether a block at a place is taken. */
+        @FunctionalInterface
+        public interface Cells {
+            boolean takes(int x, int y, int z);
+        }
+
+        /**
+         * The blocks that make up a ship from the start on: those taken that touch by a face. Empty when the start is
+         * not one of them or there are more than {@code limit}.
+         */
+        public List<Cell> connected(int x, int y, int z, int limit, Cells takes) {
+            return fill(connected, x, y, z, limit, takes);
+        }
+
+        /** The closed in air around a generator, at most {@code limit} cells. Empty when it leaks. */
+        public List<Cell> sealedRoom(int x, int y, int z, int limit, Cells open) {
+            return fill(sealed, x, y, z, limit, open);
+        }
+
+        private List<Cell> fill(MethodHandle handle, int x, int y, int z, int limit, Cells cells) {
+            if (limit <= 0) {
+                return List.of();
+            }
+            try (Arena arena = Arena.ofConfined()) {
+                Answer answer = new Answer(cells);
+                MethodHandle target = MethodHandles.lookup().findVirtual(Answer.class, "ask",
+                        MethodType.methodType(int.class, int.class, int.class, int.class)).bindTo(answer);
+                MemorySegment callback = Linker.nativeLinker().upcallStub(target,
+                        FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT), arena);
+                MemorySegment out = arena.allocate(JAVA_INT, limit * 3L);
+                long count = (long) call(handle, x, y, z, callback, out, (long) limit);
+                answer.rethrow();
+                List<Cell> found = new ArrayList<>();
+                for (long i = 0; i < count; i++) {
+                    found.add(new Cell(out.getAtIndex(JAVA_INT, i * 3), out.getAtIndex(JAVA_INT, i * 3 + 1),
+                            out.getAtIndex(JAVA_INT, i * 3 + 2)));
+                }
+                return found;
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
         }
 
         private static MethodHandle handle(SymbolLookup symbols, String name, FunctionDescriptor signature) {
@@ -239,6 +346,44 @@ public final class ShipWorld implements AutoCloseable {
     /** Lets a ship's shields take damage and returns what reaches its hull. */
     public double damage(int ship, double amount) {
         return (double) call(library.damage, world(), ship, amount);
+    }
+
+    /** Whether a module that holds air has the power to do it. */
+    public boolean powered(int ship, int module) {
+        return (int) call(library.powered, world(), ship, module) != 0;
+    }
+
+    /** Empty for a ship without blocks. */
+    public Optional<Bounds> bounds(int ship) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment buffer = arena.allocate(JAVA_DOUBLE, 6);
+            if ((int) call(library.bounds, world(), ship, buffer) == 0) {
+                return Optional.empty();
+            }
+            double[] v = buffer.toArray(JAVA_DOUBLE);
+            return Optional.of(new Bounds(v[0], v[1], v[2], v[3], v[4], v[5]));
+        }
+    }
+
+    /** The whole ship as bytes, to be given to {@link #load}. */
+    public byte[] save(int ship) {
+        try (Arena arena = Arena.ofConfined()) {
+            long length = (long) call(library.save, world(), ship, MemorySegment.NULL, 0L);
+            if (length == 0) {
+                throw new IllegalArgumentException("No ship " + ship);
+            }
+            MemorySegment buffer = arena.allocate(length);
+            call(library.save, world(), ship, buffer, length);
+            return buffer.toArray(JAVA_BYTE);
+        }
+    }
+
+    /** False, and nothing changes, when the bytes are not a whole ship or the number is taken. */
+    public boolean load(int ship, byte[] saved) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment buffer = arena.allocateFrom(JAVA_BYTE, saved);
+            return (int) call(library.load, world(), ship, buffer, (long) saved.length) != 0;
+        }
     }
 
     @Override

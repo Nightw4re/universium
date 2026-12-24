@@ -13,6 +13,8 @@ sourceSets {
     }
 }
 
+apply from: rootProject.file("native.gradle")
+
 base {
     archivesName = "astra-navis"
 }

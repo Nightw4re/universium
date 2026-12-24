@@ -7,10 +7,10 @@ mod ship;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use ship::{Environment, Event, Facing, Input, Kind, Module, Pose6, World};
+use ship::{Environment, Event, Facing, Input, Kind, Module, Pose6, World, fill};
 
 /// Changes whenever a function or the layout of an array changes.
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 /// The numbers of one event: type, module, position, direction and ship.
 const EVENT: usize = 9;
 /// The numbers of a pose: position, rotation (x, y, z, w), velocity and spin.
@@ -254,4 +254,100 @@ pub unsafe extern "C" fn an_ship_state(world: *mut World, id: u32, out: *mut f64
             1
         })
     }
+}
+
+/// Whether an air holding module has its power.
+///
+/// # Safety
+/// As `with`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_ship_powered(world: *mut World, id: u32, module: u32) -> u32 {
+    unsafe { with(world, 0, |w| u32::from(w.powered(id, module))) }
+}
+
+/// Writes the least and the greatest corner of the box around a ship. Returns 0 when it has none.
+///
+/// # Safety
+/// As `with`; `out` has room for 6 numbers.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_ship_bounds(world: *mut World, id: u32, out: *mut f64) -> u32 {
+    if out.is_null() {
+        return 0;
+    }
+    let out = unsafe { std::slice::from_raw_parts_mut(out, 6) };
+    unsafe {
+        with(world, 0, |w| {
+            let Some((min, max)) = w.bounds(id) else { return 0 };
+            out[..3].copy_from_slice(&min);
+            out[3..].copy_from_slice(&max);
+            1
+        })
+    }
+}
+
+/// Returns how long the saved ship is, 0 when there is none, and writes it when it fits.
+///
+/// # Safety
+/// As `with`; `out` has room for `capacity` bytes, or is null with a capacity of 0.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_ship_save(world: *mut World, id: u32, out: *mut u8, capacity: usize) -> usize {
+    unsafe {
+        with(world, 0, |w| {
+            let Some(bytes) = w.save(id) else { return 0 };
+            if !out.is_null() && bytes.len() <= capacity {
+                std::ptr::copy_nonoverlapping(bytes.as_ptr(), out, bytes.len());
+            }
+            bytes.len()
+        })
+    }
+}
+
+/// # Safety
+/// As `with`; `bytes` points to `length` bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_ship_load(world: *mut World, id: u32, bytes: *const u8, length: usize) -> u32 {
+    if bytes.is_null() {
+        return 0;
+    }
+    let bytes = unsafe { std::slice::from_raw_parts(bytes, length) };
+    unsafe { with(world, 0, |w| u32::from(w.load(id, bytes))) }
+}
+
+/// What the caller says about a cell: not 0 to take it. It must not unwind.
+type Takes = extern "C" fn(i32, i32, i32) -> u32;
+
+/// Writes the cells, three numbers each, and returns how many there are; -1 for none.
+///
+/// # Safety
+/// `out` has room for `capacity` cells.
+unsafe fn cells(found: Option<Vec<[i32; 3]>>, out: *mut i32, capacity: usize) -> i64 {
+    let Some(found) = found else { return -1 };
+    if out.is_null() || found.len() > capacity {
+        return -1;
+    }
+    let out = unsafe { std::slice::from_raw_parts_mut(out, capacity * 3) };
+    for (slot, cell) in out.chunks_exact_mut(3).zip(&found) {
+        slot.copy_from_slice(cell);
+    }
+    found.len() as i64
+}
+
+/// The blocks that make up a ship from `x y z` on, at most `capacity`; -1 when there are none or more.
+///
+/// # Safety
+/// `out` has room for `capacity` cells.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_fill_connected(x: i32, y: i32, z: i32, takes: Takes, out: *mut i32, capacity: usize) -> i64 {
+    let found = guard(None, || fill::connected([x, y, z], capacity, |[x, y, z]| takes(x, y, z) != 0));
+    unsafe { cells(found, out, capacity) }
+}
+
+/// The sealed air around a generator at `x y z`, at most `capacity` cells.
+///
+/// # Safety
+/// `out` has room for `capacity` cells.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_fill_sealed(x: i32, y: i32, z: i32, open: Takes, out: *mut i32, capacity: usize) -> i64 {
+    let found = guard(None, || Some(fill::sealed_room([x, y, z], capacity, |[x, y, z]| open(x, y, z) != 0)));
+    unsafe { cells(found, out, capacity) }
 }

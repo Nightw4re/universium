@@ -33,8 +33,8 @@ modules\astra-navis\forge\gradlew.bat -p modules/astra-navis/forge build
 The Fabric build needs Gradle itself to run on Java 25: point `JAVA_HOME` at a JDK 25 before it. NeoForge and Forge
 need JDK 25 only as a toolchain.
 
-Add `-PwithNative` to the first command, with Cargo installed, to build the native library and test Java against it.
-The jars do not carry the library yet.
+Cargo has to be installed: every build compiles the physics library in `native/` and packs it into the jar for the
+system it is built on. So far only Windows on x86-64 has been built and tried.
 
 Each jar is in `<loader>/build/mc<version>/libs/`. Where an API differs between the versions, put the file under
 `src/minecraft/<version>/` beside `src/main/`; only the selected folder is compiled.
