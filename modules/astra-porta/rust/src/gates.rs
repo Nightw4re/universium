@@ -1409,6 +1409,7 @@ mod tests {
         gates.gates[0].energy.set(CAPACITY);
         gates.dial(&mut world, HERE, A, &b, Some(OWNER), 0).unwrap();
         gates.tick(&mut world, HERE, DIAL_TICKS);
+        assert_eq!(gates.unlock(HERE, A, "", OWNER + 1, DIAL_TICKS), Err(Refusal::Denied), "not a stranger's card");
         assert_eq!(gates.unlock(HERE, A, "", OWNER, DIAL_TICKS), Ok(()));
         let mut again = Gates::default();
         again.load(HERE, &gates.save(HERE));
