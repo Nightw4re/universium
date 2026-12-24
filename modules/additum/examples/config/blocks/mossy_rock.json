@@ -1,0 +1,23 @@
+{
+  "id": "mossy_rock",
+  "model": "boulder.glb",
+  "name": {
+    "en_us": "Mossy Rock",
+    "cs_cz": "Mechový kámen"
+  },
+  "icon": "boulder.png",
+  "place": {
+    "scale": 1.0,
+    "sound": "stone",
+    "hardness": 1.5
+  },
+  "recipes": [
+    {
+      "type": "minecraft:crafting_shapeless",
+      "ingredients": [
+        "minecraft:cobblestone",
+        "minecraft:moss_block"
+      ]
+    }
+  ]
+}

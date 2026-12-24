@@ -1,0 +1,49 @@
+{
+  "id": "orb_fire",
+  "block": "minecraft:shroomlight",
+  "type": "orbit",
+  "scale": 0.34,
+  "icon": "minecraft:item/blaze_powder",
+  "rarity": "epic",
+  "name": {
+    "en_us": "Fire Orb",
+    "cs_cz": "Ohnivý orb"
+  },
+  "orbit": {
+    "shape": "circle",
+    "radius": 1.0,
+    "height": 1.2,
+    "bob": 0,
+    "tilt": 30,
+    "turn": 0,
+    "period": 4,
+    "phase": 0.0,
+    "spin": 90,
+    "reverse": false,
+    "spin_x": 55,
+    "spin_z": 30
+  },
+  "glow": {
+    "color": "#ff7a1a",
+    "size": 1.15,
+    "strength": 0.75,
+    "pulse": 2
+  },
+  "light": 6,
+  "particles": [
+    {
+      "type": "minecraft:flame",
+      "rate": 8,
+      "spread": 0.1,
+      "velocity": [
+        0,
+        0.3,
+        0
+      ],
+      "size": 1.0
+    }
+  ],
+  "place": {
+    "keys": "alt"
+  }
+}

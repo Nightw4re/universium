@@ -1,0 +1,52 @@
+{
+  "id": "holy",
+  "rarity": "epic",
+  "fire_resistant": true,
+  "material": {
+    "durability": 37,
+    "enchantability": 22,
+    "toughness": 3,
+    "knockback_resistance": 0.1
+  },
+  "repair": [
+    "minecraft:gold_ingot"
+  ],
+  "pieces": {
+    "helmet": {
+      "defense": 3,
+      "light": 12,
+      "icon": "holy_helmet.png",
+      "name": {
+        "en_us": "Holy Helmet",
+        "cs_cz": "Svatá helma"
+      }
+    },
+    "chestplate": {
+      "defense": 8,
+      "light": 12,
+      "icon": "holy_chestplate.png",
+      "name": {
+        "en_us": "Holy Chestplate",
+        "cs_cz": "Svatý hrudní plát"
+      }
+    },
+    "leggings": {
+      "defense": 6,
+      "light": 12,
+      "icon": "holy_leggings.png",
+      "name": {
+        "en_us": "Holy Leggings",
+        "cs_cz": "Svaté kalhoty"
+      }
+    },
+    "boots": {
+      "defense": 3,
+      "light": 12,
+      "icon": "holy_boots.png",
+      "name": {
+        "en_us": "Holy Boots",
+        "cs_cz": "Svaté boty"
+      }
+    }
+  }
+}

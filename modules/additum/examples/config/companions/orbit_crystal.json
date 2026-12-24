@@ -1,0 +1,23 @@
+{
+  "id": "orbit_crystal",
+  "entity": "minecraft:end_crystal",
+  "type": "orbit",
+  "scale": 0.3,
+  "name": {
+    "en_us": "Orbiting Crystal",
+    "cs_cz": "Obíhající krystal"
+  },
+  "icon": "minecraft:item/end_crystal",
+  "orbit": {
+    "shape": "figure8",
+    "radius": 1.5,
+    "height": 1.3
+  },
+  "sounds": {
+    "ambient": {
+      "sound": "minecraft:block.amethyst_block.chime",
+      "every": 8,
+      "volume": 0.4
+    }
+  }
+}

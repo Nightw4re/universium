@@ -1,0 +1,45 @@
+{
+  "id": "orb_water",
+  "block": "minecraft:sea_lantern",
+  "type": "orbit",
+  "scale": 0.15,
+  "icon": "minecraft:item/prismarine_crystals",
+  "rarity": "epic",
+  "name": {
+    "en_us": "Water Orb",
+    "cs_cz": "Vodní orb"
+  },
+  "orbit": {
+    "shape": "circle",
+    "radius": 1.5,
+    "height": 1.2,
+    "bob": 0,
+    "tilt": -25,
+    "turn": 60,
+    "period": 6,
+    "phase": 0.33,
+    "spin": 45,
+    "reverse": true,
+    "spin_x": 0,
+    "spin_z": 80
+  },
+  "glow": {
+    "color": "#2fb8ff",
+    "size": 0.55,
+    "strength": 0.75,
+    "pulse": 0
+  },
+  "light": 6,
+  "particles": [
+    {
+      "type": "minecraft:dust",
+      "color": "#3fa9ff",
+      "rate": 10,
+      "size": 0.6,
+      "spread": 0.15
+    }
+  ],
+  "place": {
+    "keys": "alt"
+  }
+}

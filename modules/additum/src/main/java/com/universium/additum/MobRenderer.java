@@ -1,0 +1,165 @@
+package com.universium.additum;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.logging.LogUtils;
+import java.util.Map;
+import java.util.WeakHashMap;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntitySpawnRequest;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import org.slf4j.Logger;
+
+/**
+ * Draws an {@link AdditumMob} as what its definition looks like. For an entity look a stand-in that is never put
+ * into the world mirrors the mob's movement and feeds that entity's own renderer.
+ */
+final class MobRenderer extends EntityRenderer<AdditumMob, MobRenderer.State> {
+    private static final Logger LOG = LogUtils.getLogger();
+
+    static final class State extends EntityRenderState {
+        EntityRenderState inner;
+        ItemStackRenderState item;
+        float yaw;
+        float scale;
+    }
+
+    private record Stand(String look, boolean baby, Entity entity) {}
+
+    private final Map<AdditumMob, Stand> stands = new WeakHashMap<>();
+    private static int nextId = -1_000_000;
+    /** How often a creature was drawn, and how often its look could not be; read by the client smoke test. */
+    static int drawn;
+    static int failures;
+
+    MobRenderer(EntityRendererProvider.Context context) {
+        super(context);
+    }
+
+    @Override
+    public State createRenderState() {
+        return new State();
+    }
+
+    @Override
+    public void extractRenderState(AdditumMob mob, State state, float partial) {
+        super.extractRenderState(mob, state, partial);
+        state.inner = null;
+        state.item = null;
+        String look = mob.look();
+        state.scale = mob.getScale();
+        state.yaw = mob.getPreciseBodyRotation(partial);
+        state.shadowRadius = mob.getBbWidth() * 0.7f;
+        if (look.startsWith("block:")) {
+            // Server data: a client must survive whatever it says.
+            Identifier name = Identifier.tryParse(look.substring(6));
+            if (name == null) return;
+            var item = BuiltInRegistries.BLOCK.getOptional(name).map(Block::asItem)
+                    .orElseGet(() -> BuiltInRegistries.ITEM.getValue(name));
+            state.item = new ItemStackRenderState();
+            Minecraft.getInstance().getItemModelResolver().updateForTopItem(state.item, new ItemStack(item),
+                    ItemDisplayContext.NONE, Minecraft.getInstance().level, null, 0);
+        } else if (look.startsWith("entity:")) {
+            Entity stand = stand(mob, look);
+            if (stand == null) return;
+            try {
+                follow(mob, stand);
+                var inner = Minecraft.getInstance().getEntityRenderDispatcher().extractEntity(stand, partial);
+                inner.lightCoords = state.lightCoords;
+                inner.shadowRadius = 0;
+                inner.shadowPieces.clear();
+                inner.nameTag = null;
+                state.inner = inner;
+            } catch (Throwable e) {
+                failures++;
+                LOG.warn("Additum: {} cannot be drawn", look, e);
+                stands.put(mob, new Stand(look, mob.shownAsBaby(), null));
+            }
+        }
+    }
+
+    private Entity stand(AdditumMob mob, String look) {
+        Stand stand = stands.get(mob);
+        if (stand != null && stand.look.equals(look) && stand.baby == mob.shownAsBaby()) return stand.entity;
+        Entity entity = null;
+        try {
+            var type = BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.parse(look.substring(7))).orElse(null);
+            if (type != null && type.canSummon()) {
+                entity = type.create(mob.level(), new EntitySpawnRequest(EntitySpawnReason.COMMAND, true));
+            }
+            if (entity != null) {
+                entity.setId(nextId--);
+                entity.setSilent(true);
+                if (mob.shownAsBaby() && entity instanceof Mob young) young.setBaby(true);
+            } else {
+                failures++;
+                LOG.warn("Additum: no entity {} can be shown", look);
+            }
+        } catch (Throwable e) {
+            failures++;
+            LOG.warn("Additum: {} cannot be created", look, e);
+        }
+        stands.put(mob, new Stand(look, mob.shownAsBaby(), entity));
+        return entity;
+    }
+
+    private static void follow(AdditumMob mob, Entity stand) {
+        boolean ticked = stand.tickCount != mob.tickCount;
+        stand.tickCount = mob.tickCount;
+        stand.setPos(mob.getX(), mob.getY(), mob.getZ());
+        stand.xo = mob.xo;
+        stand.yo = mob.yo;
+        stand.zo = mob.zo;
+        stand.xOld = mob.xOld;
+        stand.yOld = mob.yOld;
+        stand.zOld = mob.zOld;
+        stand.setYRot(mob.getYRot());
+        stand.setXRot(mob.getXRot());
+        stand.yRotO = mob.yRotO;
+        stand.xRotO = mob.xRotO;
+        if (stand instanceof LivingEntity living) {
+            living.yBodyRot = mob.yBodyRot;
+            living.yBodyRotO = mob.yBodyRotO;
+            living.yHeadRot = mob.yHeadRot;
+            living.yHeadRotO = mob.yHeadRotO;
+            living.hurtTime = mob.hurtTime;
+            living.deathTime = mob.deathTime;
+            living.setHealth(mob.getHealth() > 0 ? living.getMaxHealth() : 0);
+            var scale = living.getAttribute(Attributes.SCALE);
+            if (scale != null) scale.setBaseValue(mob.getScale());
+            if (ticked) living.walkAnimation.update(mob.walkAnimation.speed(), 1, 1);
+        }
+        if (stand instanceof Mob other) other.setAggressive(mob.isAggressive());
+    }
+
+    @Override
+    public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
+        if (state.inner != null) {
+            Minecraft.getInstance().getEntityRenderDispatcher().submit(state.inner, camera, 0, 0, 0, pose, collector);
+        } else if (state.item != null) {
+            pose.pushPose();
+            pose.mulPose(new org.joml.Matrix4f().rotationY((float) Math.toRadians(180 - state.yaw)));
+            pose.scale(state.scale, state.scale, state.scale);
+            pose.translate(0, 0.5f, 0);
+            state.item.submit(pose, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
+            pose.popPose();
+        }
+        if (state.inner != null || state.item != null) drawn++;
+        super.submit(state, pose, collector, camera);
+    }
+}

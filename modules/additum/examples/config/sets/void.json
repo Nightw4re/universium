@@ -1,0 +1,280 @@
+{
+  "id": "void",
+  "model": "void.glb",
+  "fire_resistant": true,
+  "rarity": "epic",
+  "material": {
+    "durability": 42,
+    "enchantability": 18,
+    "toughness": 3.5,
+    "knockback_resistance": 0.15,
+    "equip_sound": "minecraft:item.armor.equip_netherite"
+  },
+  "repair": [
+    "minecraft:netherite_ingot",
+    "minecraft:echo_shard"
+  ],
+  "transform": {
+    "scale": 1.0,
+    "offset": [
+      0,
+      0,
+      0
+    ]
+  },
+  "pieces": {
+    "helmet": {
+      "name": {
+        "en_us": "Void Helmet",
+        "cs_cz": "Helma prázdnoty"
+      },
+      "defense": 3,
+      "icon": "void_helmet.png",
+      "parts": [
+        {
+          "node": "Helmet",
+          "bone": "head",
+          "rotation": [
+            0,
+            -12.0,
+            0
+          ],
+          "scale": 1.65,
+          "offset": [
+            0,
+            -0.1,
+            0
+          ]
+        }
+      ],
+      "recipes": [
+        {
+          "type": "minecraft:smithing_transform",
+          "template": "minecraft:netherite_upgrade_smithing_template",
+          "base": "minecraft:netherite_helmet",
+          "addition": "minecraft:echo_shard"
+        }
+      ],
+      "loot": [
+        {
+          "table": "minecraft:chests/end_city_treasure",
+          "chance": 0.03
+        }
+      ],
+      "drops": [],
+      "hide": [
+        "head"
+      ]
+    },
+    "chestplate": {
+      "name": {
+        "en_us": "Void Chestplate",
+        "cs_cz": "Hrudní plát prázdnoty"
+      },
+      "defense": 8,
+      "icon": "void_chestplate.png",
+      "parts": [
+        {
+          "node": "Body",
+          "bone": "body",
+          "rotation": [
+            0,
+            -11.0,
+            0
+          ],
+          "scale": 1.3,
+          "offset": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "node": "LeftArm",
+          "bone": "left_arm",
+          "scale": 1.12,
+          "offset": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "node": "RightArm",
+          "bone": "right_arm",
+          "scale": 1.12,
+          "offset": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "node": "Waist",
+          "bone": "body",
+          "rotation": [
+            0,
+            -10.0,
+            0
+          ],
+          "scale": 1.15,
+          "offset": [
+            0,
+            0.09,
+            0
+          ]
+        }
+      ],
+      "recipes": [
+        {
+          "type": "minecraft:smithing_transform",
+          "template": "minecraft:netherite_upgrade_smithing_template",
+          "base": "minecraft:netherite_chestplate",
+          "addition": "minecraft:echo_shard"
+        }
+      ],
+      "loot": [
+        {
+          "table": "minecraft:chests/end_city_treasure",
+          "chance": 0.03
+        }
+      ],
+      "drops": [],
+      "hide": [
+        "body",
+        "left_arm",
+        "right_arm"
+      ]
+    },
+    "leggings": {
+      "name": {
+        "en_us": "Void Leggings",
+        "cs_cz": "Kalhoty prázdnoty"
+      },
+      "defense": 6,
+      "icon": "void_leggings.png",
+      "parts": [
+        {
+          "node": "Waist",
+          "bone": "body",
+          "rotation": [
+            0,
+            -10.0,
+            0
+          ],
+          "scale": 1.15,
+          "offset": [
+            0,
+            0.09,
+            0
+          ]
+        },
+        {
+          "node": "LeftLeg",
+          "bone": "left_leg",
+          "rotation": [
+            0,
+            -12,
+            0
+          ],
+          "scale": 1.15,
+          "offset": [
+            -0.071,
+            0.04,
+            0.001
+          ]
+        },
+        {
+          "node": "RightLeg",
+          "bone": "right_leg",
+          "rotation": [
+            0,
+            2,
+            0
+          ],
+          "scale": 1.15,
+          "offset": [
+            0.069,
+            0.04,
+            -0.034
+          ]
+        }
+      ],
+      "recipes": [
+        {
+          "type": "minecraft:smithing_transform",
+          "template": "minecraft:netherite_upgrade_smithing_template",
+          "base": "minecraft:netherite_leggings",
+          "addition": "minecraft:echo_shard"
+        }
+      ],
+      "loot": [
+        {
+          "table": "minecraft:chests/end_city_treasure",
+          "chance": 0.03
+        }
+      ],
+      "drops": [],
+      "hide": [
+        "left_leg",
+        "right_leg"
+      ]
+    },
+    "boots": {
+      "name": {
+        "en_us": "Void Boots",
+        "cs_cz": "Boty prázdnoty"
+      },
+      "defense": 4,
+      "icon": "void_boots.png",
+      "parts": [
+        {
+          "node": "LeftBoot",
+          "bone": "left_leg",
+          "rotation": [
+            0,
+            -22,
+            0
+          ],
+          "scale": 1.5,
+          "offset": [
+            -0.114,
+            0.375,
+            -0.017
+          ]
+        },
+        {
+          "node": "RightBoot",
+          "bone": "right_leg",
+          "rotation": [
+            0,
+            18,
+            0
+          ],
+          "scale": 1.5,
+          "offset": [
+            0.109,
+            0.375,
+            -0.061
+          ]
+        }
+      ],
+      "recipes": [
+        {
+          "type": "minecraft:smithing_transform",
+          "template": "minecraft:netherite_upgrade_smithing_template",
+          "base": "minecraft:netherite_boots",
+          "addition": "minecraft:echo_shard"
+        }
+      ],
+      "loot": [
+        {
+          "table": "minecraft:chests/end_city_treasure",
+          "chance": 0.03
+        }
+      ],
+      "drops": [],
+      "hide": []
+    }
+  }
+}
