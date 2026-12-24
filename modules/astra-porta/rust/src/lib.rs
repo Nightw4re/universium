@@ -407,27 +407,25 @@ impl AstraPorta {
             _ => player.selected_slot(&*host).map(|slot| slot as u32),
         };
         let Some(held) = held else { return };
-        let mut slot = held;
+        // With more than one in hand, the written one goes to a free slot first, so that a refusal loses nothing.
+        let mut free = None;
         if stack.count() > 1 {
             let used: HashSet<u32> =
                 player.inventory_slots(&*host).unwrap_or_default().into_iter().map(|(slot, _)| slot).collect();
-            match (0..36).find(|slot| !used.contains(slot)) {
-                Some(free) => {
-                    if player.set_inventory_slot(host, held, stack.clone().shrink(1)).is_err() {
-                        return;
-                    }
-                    slot = free;
-                }
-                // With no room to set one aside, the pile says the same.
-                None => {
-                    if written.set_count(stack.count()).is_err() {
-                        return;
-                    }
-                }
+            free = (0..36).find(|slot| !used.contains(slot));
+            // With no room to set one aside, the pile says the same.
+            if free.is_none() && written.set_count(stack.count()).is_err() {
+                return;
             }
         }
-        if let Err(refusal) = player.set_inventory_slot(host, slot, Some(written)) {
+        if let Err(refusal) = player.set_inventory_slot(host, free.unwrap_or(held), Some(written)) {
             warn(host, &format!("A writing was not given: {refusal:?}"));
+            return;
+        }
+        if free.is_some()
+            && let Err(refusal) = player.set_inventory_slot(host, held, stack.clone().shrink(1))
+        {
+            warn(host, &format!("The pile of writings was not made smaller: {refusal:?}"));
         }
     }
 }
@@ -445,11 +443,12 @@ fn combine(host: &mut dyn ServerHost, player: PlayerRef, item: ItemKey, definiti
             Some(Part { index: number(s, "astraporta_index")?, text: text(s, "astraporta_text")? })
         })
         .collect();
-    let line = match writings::join(&parts, count) {
-        Some(address) => Text::translate("astraporta.writing.complete", vec![Text::literal(address)]),
-        None => Text::translate("astraporta.writing.missing", Vec::new()),
+    // As on the Java loaders: the address stays in the chat, what is missing only passes by.
+    let sent = match writings::join(&parts, count) {
+        Some(address) => player.tell(host, Text::translate("astraporta.writing.complete", vec![Text::literal(address)])),
+        None => player.action_bar(host, Text::translate("astraporta.writing.missing", Vec::new())),
     };
-    if let Err(error) = player.tell(host, line) {
+    if let Err(error) = sent {
         warn(host, &format!("An answer was not sent: {error:?}"));
     }
 }
