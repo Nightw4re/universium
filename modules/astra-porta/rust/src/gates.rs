@@ -631,6 +631,51 @@ impl Gates {
             && shape(world, gate).is_ok_and(|shape| shape.interfaces.iter().any(touches))
     }
 
+    /// What another mod asks through the Interface at that place: `status`, `dial <address>` or `close`. Anyone may
+    /// ask what the gate is doing; dialing and closing need the automation module. None for a place that is no
+    /// Interface of a gate, an unknown request or a refusal.
+    pub fn control(
+        &mut self,
+        world: &mut impl World,
+        dimension: &str,
+        interface: Pos,
+        request: &str,
+        now: u64,
+    ) -> Option<String> {
+        let index = (0..self.gates.len()).find(|&i| {
+            let gate = &self.gates[i];
+            gate.dimension == dimension && shape(world, gate).is_ok_and(|shape| shape.interfaces.contains(&interface))
+        })?;
+        let core = self.gates[index].core;
+        let (verb, word) = request.split_once(' ').unwrap_or((request, ""));
+        match verb {
+            "status" => {
+                let gate = &self.gates[index];
+                let connection = self.connections.iter().find(|c| c.origin == index || c.destination == index);
+                let (state, other) = match connection {
+                    None => ("idle", None),
+                    Some(c) if c.destination == index => ("dialed", None),
+                    Some(c) if !c.open => ("dialing", Some(c.destination)),
+                    Some(c) => ("open", Some(c.destination)),
+                };
+                Some(format!(
+                    "address={}\nstate={state}\ndestination={}\nenergy={}\ncapacity={}",
+                    gate.address,
+                    other.map_or("", |other| self.gates[other].address.as_str()),
+                    gate.energy.amount(),
+                    gate.energy.capacity(),
+                ))
+            }
+            "dial" | "close" if !self.gates[index].upgrades.contains(&Upgrade::Automation) => None,
+            "dial" => self.dial(world, dimension, core, word, None, now).ok().map(|()| String::new()),
+            "close" => {
+                self.destination(dimension, core)?;
+                self.close(world, dimension, core, None).ok().map(|()| String::new())
+            }
+            _ => None,
+        }
+    }
+
     /// What the players of that dimension have to draw themselves.
     pub fn sheets(&self, dimension: &str) -> Vec<Sheet> {
         self.drawn.iter().filter(|(at, _)| at.0 == dimension).flat_map(|(_, sheets)| sheets.iter().copied()).collect()
@@ -2226,6 +2271,27 @@ mod tests {
         assert!(gates.gates[0].insert(Upgrade::Automation));
         assert!(gates.automated(&world, HERE, A, beside));
         assert!(!gates.automated(&world, HERE, A, Pos::new(inlet.x, inlet.y, inlet.z + 2)));
+    }
+
+    #[test]
+    fn another_mod_asks_and_commands_a_gate_through_its_interface() {
+        let mut world = Fake::new();
+        let (mut gates, to) = two(&world);
+        gates.gates[0].energy.set(CAPACITY);
+        let blocks = shape(&world, &gates.gates[0]).unwrap().blocks;
+        let inlet = blocks.into_iter().find(|p| world.cells[p] == Cell::Frame).unwrap();
+        world.cells.insert(inlet, Cell::Interface);
+        let status = gates.control(&mut world, HERE, inlet, "status", 0).unwrap();
+        assert!(status.contains("state=idle") && status.contains(&format!("energy={CAPACITY}")));
+        assert_eq!(gates.control(&mut world, HERE, inlet, &format!("dial {to}"), 0), None, "no module");
+        assert!(gates.gates[0].insert(Upgrade::Automation));
+        assert_eq!(gates.control(&mut world, HERE, inlet, "close", 0), None, "nothing to close");
+        assert_eq!(gates.control(&mut world, HERE, inlet, "dial NOWHERE", 0), None);
+        assert_eq!(gates.control(&mut world, HERE, inlet, &format!("dial {to}"), 0), Some(String::new()));
+        let status = gates.control(&mut world, HERE, inlet, "status", 1).unwrap();
+        assert!(status.contains("state=dialing") && status.contains(&format!("destination={to}")));
+        assert_eq!(gates.control(&mut world, HERE, inlet, "close", 1), Some(String::new()));
+        assert_eq!(gates.control(&mut world, HERE, A, "status", 1), None, "not an Interface");
     }
 
     #[test]

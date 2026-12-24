@@ -118,7 +118,7 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
   - [x] Range and wireless modules: the tablet reaches further, or gates in any dimension
   - [x] Places of dimensions from data packs, as on the Java loaders
   - [x] Automation module: a command block touching a Portal Interface dials, closes and asks
-  - [ ] Control of a gate by other mods through the Interface (§12.3): no shared API for it on Horizon
+  - [x] Control of a gate by other mods through the Interface (§12.3), not yet called by a second mod
   - [x] Entity types that stay behind from the `astraporta:no_travel` tag
   - [x] Appearance settings: emissive surface, tint and glow of the lit blocks, particles, opacity, wave speed and
     ripples; the last three are drawn by the client and have not been looked at

@@ -163,6 +163,8 @@ the shared mods on `horizon:mod_list` and the server's `horizon:block_registry` 
 - [x] The commands behind the sounds and particles are accepted by the server (from the console)
 - [x] A real game client receives a surface it has to draw, finds its model, draws it (emissive and lit by the
       world) without an error and is told when the gate closes; nobody has looked at the picture
+- [x] The control capability of an Interface, asked for on a server, answered with the gate's status; its dial and
+      close by unit test
 - [x] Range module: a tablet 45 blocks away finds no gate, and opens its window once the module is in
 - [x] A destination of a data pack 20 wide across chunk borders: built, dialed, its surface placed and removed
 - [ ] The window, the lit blocks, the camouflage and the portal surface as a game client draws them

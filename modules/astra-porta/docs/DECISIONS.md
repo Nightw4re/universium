@@ -65,15 +65,17 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   Core that keeps its gate, an owner, a list of allowed players, access keys and a shield. It is operated by
   `/astraporta` commands: `address`, `dial`, `close`, `public`, `allow`, `key`, `revoke`, `unlock`, `shield`,
   `status`, `remove`, and by using an upgrade on the Core.
-- Still missing on Horizon: control of a gate by other mods through the Interface (§12.3), allowing a gate to be
-  viewed, Portal Vision, ships.
+- Still missing on Horizon: allowing a gate to be viewed, Portal Vision, ships.
 - Portal Vision on Horizon (not required by §14.2): the pinned SDK can draw the world a second time from another
   camera (`world_views`), but only the level the player is in (other levels are refused as not drawn yet) and only
   the chunks the client holds. Between two dimensions, which is what the Java loaders show, it cannot be done, so
   neither the view nor the setting that allows it was added.
 - Automation on Horizon (§11.1): with the automation module in the Core, a command block touching a Portal Interface
-  may dial, close and ask for status. A capability of the mod's own would have no other mod to call it, so none was
-  made.
+  may dial, close and ask for status.
+- Other mods (§12.3) on Horizon: the Interface answers the block capability `astraporta:portal_control`, a function
+  of the server host and a request (`status`, `dial <address>`, `close`) that returns `key=value` lines, an empty text
+  for done or nothing for a refusal; dial and close need the automation module. The type is made of the SDK's own, so
+  a caller needs no code of this mod. It was asked for by the mod itself only; no second mod has called it.
 - `astraporta:no_travel` is read from the entity tag on Horizon, besides a fixed list of what cannot move.
 - Horizon appearance (§14): emissive, tint, glow and particles are done by the server with the game's own displays
   and particles. Opacity, wave speed and ripples cannot be done that way: while one of them differs from its default
@@ -142,10 +144,14 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
 
 ## External mods and platforms, checked 2026-12-24
 
-From web search results only; check the project page before relying on a version.
+From web search results and project pages; check the project page before relying on a version.
+
+- [Immersive Portals Continued](https://www.curseforge.com/minecraft/mc-mods/ipc) (Apache-2.0, mod id
+  `immersive_portals`) has files for Fabric, NeoForge and Forge on both 26.3 (26.3.0-beta.4) and 26.4.1
+  (26.4.1-beta.1), dated 2026-12-21. Portal Vision on Fabric, Forge and NeoForge 26.4.1 is therefore possible and
+  not yet done.
 
 - [AE2](https://modrinth.com/mod/ae2): alpha releases for 26.3 and 26.4.1 on NeoForge.
-- [Immersive Portals Continued](https://www.curseforge.com/minecraft/mc-mods/ipc): lists 26.3 and 26.4.1 (beta).
 - Immersive Portals Reforged: NeoForge 26.3 in its Maven repository (0.1.0-alpha.1), no 26.4.1. Its flags let a portal
   be visible only; that version has no interaction through portals.
 - Modrinth search on 2026-12-24 restricted to versions 26.3 and 26.4.1 found no release of Valkyrien Skies, Create

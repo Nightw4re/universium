@@ -19,6 +19,7 @@ mod writings;
 
 use mod_api::serde_json::Value;
 use mod_api::StateLight;
+use mod_api::CapabilityKey;
 use mod_api::{
     ClientHost, IPayloadContext, IPayloadHandler, LightCoords, LightLayer, ModelInstance, Overlay, PayloadBytes, PayloadHandleError,
     PayloadId, StandaloneModelsEvent, SubmitCustomGeometryEvent,
@@ -66,6 +67,14 @@ impl IPayloadHandler for Receiver {
         Ok(())
     }
 }
+
+/// What another mod calls: `status`, `dial <address>` or `close`, answered with `key=value` lines, an empty text for
+/// done, or nothing when refused.
+type Control = dyn Fn(&mut dyn ServerHost, &str) -> Option<String>;
+
+/// The control of a gate through its Interfaces. Another mod needs no code of this one: it makes the same key from
+/// the name and the signature, and asks the block for it (`LevelRef::capability`).
+const PORTAL_CONTROL: CapabilityKey<Control> = CapabilityKey::new("astraporta:portal_control");
 
 /// What a Core block takes from cables before its gate takes it over, enough for any input upgrades.
 const INLET: i32 = 100_000_000;
@@ -1236,6 +1245,20 @@ impl Hooks for AstraPorta {
         let interface = registrar.block_key("astraporta:portal_interface");
         registrar.block_energy(&interface, buffer);
         registrar.block_part(interface, InterfacePart { wires: self.wires.clone(), state: self.state.clone() });
+        let (state, tickets) = (self.state.clone(), self.tickets.get().copied());
+        registrar.block_capability(&PORTAL_CONTROL, &interface, move |_, at, _, _| {
+            let state = state.clone();
+            let ask: Box<Control> = Box::new(move |host: &mut dyn ServerHost, request: &str| {
+                let dimension = at.level.dimension_id().to_string();
+                let mut state = state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                let State { gates, ticks, changed, .. } = &mut *state;
+                let place = Pos::new(at.pos[0], at.pos[1], at.pos[2]);
+                let answer = gates.control(&mut Game::new(host, tickets), &dimension, place, request, *ticks);
+                changed.insert(dimension);
+                answer
+            });
+            Some(ask)
+        });
         for name in ["astraporta:portal_frame", "astraporta:portal_node"] {
             let key = registrar.block_key(name);
             registrar.block_part(key, FramePart { state: self.state.clone() });
