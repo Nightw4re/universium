@@ -24,3 +24,11 @@ pub const COLORS: [(&str, u32); 17] = [
 pub fn index(name: &str) -> usize {
     COLORS.iter().position(|(known, _)| *known == name).unwrap_or(0)
 }
+
+/// Its name, in the game's own words where it has them.
+pub fn word(color: usize) -> crate::words::Msg {
+    match COLORS[color].0 {
+        "water" => crate::words::WATER.msg(),
+        name => crate::words::Msg::Theirs(format!("color.minecraft.{name}"), name.to_string()),
+    }
+}

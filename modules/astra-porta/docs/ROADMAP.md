@@ -108,7 +108,7 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
   - [x] A settings page: keys, allowing players, entry and exit side, taking upgrades out
   - [x] A raised shield and a walled-up exit push travellers back
   - [x] Window: shield share, colour, the gate log, Destination Scanner, refusals in plain words
-  - [ ] Window: translation keys and appearance settings
+  - [x] Window and messages: translation keys, with English sent along for who has no language file
   - [x] Blocks take their active look: nodes one by one while dialing, both gates once open
   - [x] A portal surface in open gates
   - [x] The surface is water of the active resource pack, in a colour the gate chooses

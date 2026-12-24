@@ -8,6 +8,7 @@ use crate::rules::connection::{CloseReason, Link, Reservations};
 use crate::rules::energy::{EnergyBuffer, Point};
 use crate::colors::{self, COLORS};
 use crate::camo::Wardrobe;
+use crate::words::{self, Msg, raw, yes};
 use crate::rules::geometry::{Cell, GateShape, Plane, Pos, Status, scan};
 use crate::rules::passage::{self, Basis, Vec3};
 use crate::rules::security::{Access, KeyRing, Permission, RateLimit};
@@ -75,7 +76,7 @@ pub trait World {
     fn dangers(&self, dimension: &str, core: Pos) -> Vec<&'static str>;
     /// Puts a traveller back where they were and throws them that way.
     fn repel(&mut self, id: u128, dimension: &str, feet: Vec3, velocity: Vec3);
-    fn tell(&mut self, id: u128, line: &str);
+    fn tell(&mut self, id: u128, line: Msg);
     /// Keeps a chunk loaded for one connection, or lets it go.
     fn hold(&mut self, dimension: &str, chunk: [i32; 2], connection: u128, held: bool);
     /// Takes up to `most` of what cables have put into the Core block there, and says how much it took.
@@ -383,20 +384,21 @@ pub enum Refusal {
 
 impl Refusal {
     /// What a player is told.
-    pub fn words(&self) -> &'static str {
-        match self {
-            Refusal::NotAGate(Status::Obstructed) => "Something blocks the opening",
-            Refusal::NotAGate(_) => "This is not a complete gate",
-            Refusal::UnknownAddress => "No gate has that address",
-            Refusal::OwnAddress => "That is this gate's own address",
-            Refusal::Busy => "That gate is busy",
-            Refusal::Denied => "You are not allowed to do that",
-            Refusal::NoEnergy => "Not enough energy",
-            Refusal::NotConnected => "The gate is not connected",
-            Refusal::WrongKey => "The key is wrong",
-            Refusal::TooOften => "Too many attempts, wait a moment",
-            Refusal::NoShieldModule => "There is no shield module",
-        }
+    pub fn words(&self) -> Msg {
+        let word = match self {
+            Refusal::NotAGate(Status::Obstructed) => words::OBSTRUCTED,
+            Refusal::NotAGate(_) => words::INCOMPLETE,
+            Refusal::UnknownAddress => words::UNKNOWN_ADDRESS,
+            Refusal::OwnAddress => words::OWN_ADDRESS,
+            Refusal::Busy => words::BUSY,
+            Refusal::Denied => words::DENIED_ACT,
+            Refusal::NoEnergy => words::NO_ENERGY,
+            Refusal::NotConnected => words::NOT_CONNECTED,
+            Refusal::WrongKey => words::WRONG_KEY,
+            Refusal::TooOften => words::TOO_OFTEN,
+            Refusal::NoShieldModule => words::NO_SHIELD,
+        };
+        word.msg()
     }
 }
 
@@ -929,15 +931,16 @@ impl Gates {
     }
 
     /// What the window says about the connection.
-    pub fn status(&self, dimension: &str, core: Pos, now: u64) -> String {
-        let Some(gate) = self.at(dimension, core) else { return "no gate".into() };
+    pub fn status(&self, dimension: &str, core: Pos, now: u64) -> Msg {
+        let Some(gate) = self.at(dimension, core) else { return words::STATE_NO_GATE.msg() };
+        let other = |c: usize| raw(&self.gates[c].address);
         match self.connections.iter().find(|c| c.origin == gate || c.destination == gate) {
-            None => "idle".into(),
-            Some(c) if c.destination == gate => "a gate has dialed this one".into(),
-            Some(c) if !c.open => format!("dialing {}", self.gates[c.destination].address),
+            None => words::STATE_IDLE.msg(),
+            Some(c) if c.destination == gate => words::STATE_DIALED.msg(),
+            Some(c) if !c.open => words::STATE_DIALING.with([other(c.destination)]),
             Some(c) => {
                 let seconds = c.link.ticks_left(now, self.settings.idle_ticks, self.settings.max_ticks) / 20;
-                format!("open to {}, {seconds} seconds left", self.gates[c.destination].address)
+                words::STATE_OPEN.with([other(c.destination), raw(seconds)])
             }
         }
     }
@@ -964,23 +967,23 @@ impl Gates {
         near.into_iter().map(|g| (g.address.clone(), g.core)).collect()
     }
 
-    pub fn toggle_shield(&mut self, dimension: &str, core: Pos, actor: Actor) -> Result<String, Refusal> {
+    pub fn toggle_shield(&mut self, dimension: &str, core: Pos, actor: Actor) -> Result<Msg, Refusal> {
         let gate = self.permitted(dimension, core, actor, Permission::Shield)?;
         if !gate.shield_on && !gate.has_shield() {
             return Err(Refusal::NoShieldModule);
         }
         gate.shield_on = !gate.shield_on;
-        Ok(format!("Shield on: {}", gate.shield_on))
+        Ok(words::SHIELD_SET.with([yes(gate.shield_on)]))
     }
 
-    pub fn toggle_open(&mut self, dimension: &str, core: Pos, actor: Actor) -> Result<String, Refusal> {
+    pub fn toggle_open(&mut self, dimension: &str, core: Pos, actor: Actor) -> Result<Msg, Refusal> {
         let gate = self.permitted(dimension, core, actor, Permission::Configure)?;
         gate.access.open = !gate.access.open;
-        Ok(format!("Open to everyone: {}", gate.access.open))
+        Ok(words::OPEN_SET.with([yes(gate.access.open)]))
     }
 
     /// Both sides, then only the front, then only the back.
-    pub fn turn_entry(&mut self, dimension: &str, core: Pos, actor: Actor) -> Result<String, Refusal> {
+    pub fn turn_entry(&mut self, dimension: &str, core: Pos, actor: Actor) -> Result<Msg, Refusal> {
         let gate = self.permitted(dimension, core, actor, Permission::Configure)?;
         // The value is the direction of travel, so entering from the front is -1.
         gate.entry_side = match gate.entry_side {
@@ -988,13 +991,13 @@ impl Gates {
             -1 => 1,
             _ => 0,
         };
-        Ok("Entry side changed".into())
+        Ok(words::ENTRY_CHANGED.msg())
     }
 
-    pub fn turn_exit(&mut self, dimension: &str, core: Pos, actor: Actor) -> Result<String, Refusal> {
+    pub fn turn_exit(&mut self, dimension: &str, core: Pos, actor: Actor) -> Result<Msg, Refusal> {
         let gate = self.permitted(dimension, core, actor, Permission::Configure)?;
         gate.exit_side = -gate.exit_side;
-        Ok("Exit side changed".into())
+        Ok(words::EXIT_CHANGED.msg())
     }
 
     /// What the destination scanner sees beyond an open connection; none without the upgrade or the right to use it.
@@ -1010,12 +1013,12 @@ impl Gates {
     }
 
     /// Twenty percent more of the input for the shield, and after all of it none.
-    pub fn turn_share(&mut self, dimension: &str, core: Pos, actor: Actor) -> Result<String, Refusal> {
+    pub fn turn_share(&mut self, dimension: &str, core: Pos, actor: Actor) -> Result<Msg, Refusal> {
         let gate = self.permitted(dimension, core, actor, Permission::Shield)?;
         gate.shield_share = (gate.shield_share + 20) % 120;
         let share = gate.shield_share;
         self.changed.insert(dimension.to_string());
-        Ok(format!("Shield charge: {share}% of the input"))
+        Ok(words::SHARE_SET.with([raw(share)]))
     }
 
     pub fn note(&mut self, dimension: &str, core: Pos, event: String) {
@@ -1025,11 +1028,11 @@ impl Gates {
         }
     }
 
-    pub fn turn_color(&mut self, dimension: &str, core: Pos, actor: Actor) -> Result<String, Refusal> {
+    pub fn turn_color(&mut self, dimension: &str, core: Pos, actor: Actor) -> Result<Msg, Refusal> {
         let gate = self.permitted(dimension, core, actor, Permission::Configure)?;
         gate.color = (gate.color + 1) % COLORS.len();
         self.changed.insert(dimension.to_string());
-        Ok(format!("Colour: {}", COLORS[self.gates[self.at(dimension, core).expect("found above")].color].0))
+        Ok(words::COLOR_SET.with([crate::colors::word(self.gates[self.at(dimension, core).expect("found above")].color)]))
     }
 
     /// Lets that player use the gate, or no longer.
@@ -1202,7 +1205,7 @@ impl Gates {
             let side = destination.exit_side;
             let Some(feet) = passage::exit(&to, side, relative, body.width, body.height, free) else {
                 world.repel(body.id, &origin.dimension, back, throw(0.3));
-                world.tell(body.id, "There is no room on the other side");
+                world.tell(body.id, words::NO_ROOM_BEYOND.msg());
                 connection.seen.insert(body.id, before);
                 continue;
             };
@@ -1308,7 +1311,8 @@ mod tests {
             self.repelled = Some((feet, velocity));
         }
 
-        fn tell(&mut self, _: u128, line: &str) {
+        fn tell(&mut self, _: u128, line: Msg) {
+            let line = line.english();
             self.told.push(line.to_string());
         }
 
@@ -1608,7 +1612,7 @@ mod tests {
         let from = gates.gates[0].address.clone();
         assert_eq!(gates.gates[1].log, [format!("connection from {from}"), format!("wrong key from {from}")]);
         assert!(gates.gates[0].log.is_empty(), "no security module there");
-        assert_eq!(gates.turn_share(HERE, A, Some(OWNER)), Ok("Shield charge: 0% of the input".into()));
+        assert_eq!(gates.turn_share(HERE, A, Some(OWNER)), Ok(words::SHARE_SET.with([raw(0)])));
         let mut again = Gates::default();
         again.load(HERE, &gates.save(HERE));
         again.load(HERE, &gates.save(HERE));
@@ -1857,12 +1861,12 @@ mod tests {
         assert!(near[0].1 == A, "the nearest first");
         assert!(gates.near(HERE, [2.5, 1.0, 0.5], 5, OWNER).len() == 1);
         assert_eq!(gates.near(HERE, [2.5, 1.0, 0.5], 32, OWNER + 1), [], "not a stranger's");
-        assert_eq!(gates.status(HERE, A, 0), "idle");
+        assert_eq!(gates.status(HERE, A, 0).english(), "idle");
         gates.gates[0].energy.set(CAPACITY);
         gates.dial(&mut world, HERE, A, &b, Some(OWNER), 0).unwrap();
-        assert_eq!(gates.status(HERE, A, 0), format!("dialing {b}"));
+        assert_eq!(gates.status(HERE, A, 0).english(), format!("dialing {b}"));
         gates.tick(&mut world, HERE, DIAL_TICKS);
-        assert!(gates.status(HERE, A, DIAL_TICKS).starts_with(&format!("open to {b}, ")));
+        assert!(gates.status(HERE, A, DIAL_TICKS).english().starts_with(&format!("open to {b}, ")));
         assert_eq!(gates.destination(HERE, A), Some(b));
         assert_eq!(gates.toggle_shield(HERE, A, Some(OWNER)), Err(Refusal::NoShieldModule));
         assert_eq!(gates.toggle_open(HERE, A, Some(OWNER + 1)), Err(Refusal::Denied));
@@ -1883,7 +1887,7 @@ mod tests {
         assert_eq!(world.surfaces.len(), 2, "both openings");
         assert!(world.surfaces.values().all(|r| r.len() == 1 && (r[0].1, r[0].2) == (3, 3)));
         assert!(whole > 7 && world.active.contains(&A));
-        assert_eq!(gates.turn_color(HERE, A, Some(OWNER)), Ok("Colour: white".into()));
+        assert_eq!(gates.turn_color(HERE, A, Some(OWNER)), Ok(words::COLOR_SET.with([crate::colors::word(1)])));
         gates.tick(&mut world, HERE, DIAL_TICKS);
         assert_eq!(world.surfaces.len(), 2, "shown anew in the new colour");
         gates.close(&mut world, HERE, A, Some(OWNER)).unwrap();

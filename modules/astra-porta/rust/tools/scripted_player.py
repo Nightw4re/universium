@@ -58,6 +58,19 @@ def read_varint(buf, at=0):
             return value, at
 
 
+def plain(part):
+    """The English of a text component: its own text, or the fallback of a translation with its arguments."""
+    if not isinstance(part, dict):
+        return str(part)
+    out = part.get("text", "")
+    if "translate" in part:
+        template = part.get("fallback", part["translate"])
+        for argument in part.get("with", []):
+            template = template.replace("%s", plain(argument), 1)
+        out += template.replace("%%", "%")
+    return out + "".join(plain(child) for child in part.get("extra", []))
+
+
 def nbt(buf, at, kind):
     """One value of network NBT (strings, ints, bytes, lists and compounds are all a dialog has)."""
     if kind == 1:
@@ -210,9 +223,9 @@ class Bot:
             holder, at = read_varint(body)
             if holder == 0:
                 self.dialog = nbt(body, at + 1, body[at])[0]
-                lines = [line["contents"] for line in self.dialog.get("body", [])]
-                print(self.name, "dialog", self.dialog["title"], lines, flush=True)
-                print(self.name, "buttons", [a["label"] for a in self.dialog["actions"]], flush=True)
+                lines = [plain(line["contents"]) for line in self.dialog.get("body", [])]
+                print(self.name, "dialog", plain(self.dialog["title"]), lines, flush=True)
+                print(self.name, "buttons", [plain(a["label"]) for a in self.dialog["actions"]], flush=True)
         if packet == 46:
             self.send(28, body)
         elif packet == 63:
@@ -254,7 +267,7 @@ class Bot:
         self.send(43, bytes([0x20 if on else 0]))
 
     def press(self, label, typed):
-        action = next(a["action"] for a in self.dialog["actions"] if a["label"].startswith(label))
+        action = next(a["action"] for a in self.dialog["actions"] if plain(a["label"]).startswith(label))
         kind, data = tag({**action["additions"], **typed})
         payload = bytes([kind]) + data
         self.send(68, string(action["id"]) + varint(len(payload)) + payload)

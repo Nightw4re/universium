@@ -4,6 +4,7 @@
 use mod_api::{Compound, Tag};
 
 use crate::settings::Settings;
+use crate::words::{self, Msg, Word, raw};
 
 /// The id of every button of the window.
 pub const CLICK: &str = "astraporta:gate";
@@ -23,7 +24,7 @@ pub enum Source {
 /// Another gate the tablet could turn to, or an address it remembers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
-    pub label: String,
+    pub label: Msg,
     pub address: String,
     pub core: [i32; 3],
 }
@@ -33,8 +34,8 @@ pub struct View {
     pub address: String,
     pub core: [i32; 3],
     /// What happened to the last press.
-    pub message: String,
-    pub state: String,
+    pub message: Msg,
+    pub state: Msg,
     pub energy: i64,
     pub capacity: i64,
     pub upgrades: Vec<String>,
@@ -45,7 +46,7 @@ pub struct View {
     pub settings: bool,
     pub entry_side: i32,
     pub exit_side: i32,
-    pub color: String,
+    pub color: usize,
     pub shield_share: i64,
     /// What the destination scanner sees, where it sees anything.
     pub dangers: Option<Vec<String>>,
@@ -101,7 +102,7 @@ fn string(value: impl AsRef<str>) -> Tag {
     Tag::String(value.as_ref().into())
 }
 
-fn button(label: &str, core: [i32; 3], source: Source, settings: bool, verb: &str, argument: &str) -> Tag {
+fn button(label: Msg, core: [i32; 3], source: Source, settings: bool, verb: &str, argument: &str) -> Tag {
     let (kind, at) = match source {
         Source::Core => ("core", [0; 3]),
         Source::Controller(at) => ("controller", at),
@@ -120,16 +121,42 @@ fn button(label: &str, core: [i32; 3], source: Source, settings: bool, verb: &st
         ("page", string(if settings { "settings" } else { "" })),
     ]);
     let action = compound([("type", string("minecraft:dynamic/custom")), ("id", string(CLICK)), ("additions", additions)]);
-    compound([("label", string(label)), ("action", action)])
+    compound([("label", label.tag()), ("action", action)])
 }
 
-fn field(key: &str, label: &str) -> Tag {
+fn field(key: &str, label: Word) -> Tag {
     compound([
         ("type", string("minecraft:text")),
         ("key", string(key)),
-        ("label", string(label)),
+        ("label", label.msg().tag()),
         ("max_length", Tag::Int(TYPED as i32)),
     ])
+}
+
+/// A stored log entry in the reader's language; one of an unknown kind stays as it is.
+fn logged(event: &str) -> Msg {
+    [
+        ("refused: ", words::LOG_REFUSED),
+        ("connection from ", words::LOG_CONNECTION),
+        ("accepted key from ", words::LOG_ACCEPTED),
+        ("wrong key from ", words::LOG_WRONG),
+    ]
+    .into_iter()
+    .find_map(|(start, word)| event.strip_prefix(start).map(|rest| word.with([raw(rest)])))
+    .unwrap_or_else(|| raw(event))
+}
+
+fn danger(name: &str) -> Msg {
+    let word = match name {
+        "lava" => words::LAVA,
+        "water" => words::WATER_DANGER,
+        "fire" => words::FIRE,
+        "fall" => words::FALL,
+        "void" => words::VOID,
+        "hostiles" => words::HOSTILES,
+        _ => words::UNKNOWN,
+    };
+    word.msg()
 }
 
 /// The dialog, as a data pack would write it.
@@ -138,78 +165,98 @@ pub fn dialog(view: &View, source: Source) -> Compound {
     if !view.message.is_empty() {
         lines.push(view.message.clone());
     }
-    lines.push(format!("State: {}", view.state));
-    lines.push(format!("Energy: {} of {} FE", view.energy, view.capacity));
+    lines.push(words::STATE.with([view.state.clone()]));
+    lines.push(words::ENERGY.with([raw(view.energy), raw(view.capacity)]));
     if let Some((on, stored)) = view.shield {
-        lines.push(format!("Shield: {}, {stored} FE", if on { "on" } else { "off" }));
+        lines.push(words::SHIELD_LINE.with([if on { words::ON } else { words::OFF }.msg(), raw(stored)]));
     }
-    let upgrades = if view.upgrades.is_empty() { "none".to_string() } else { view.upgrades.join(", ") };
-    lines.push(format!("Upgrades: {upgrades}"));
+    let upgrades = if view.upgrades.is_empty() {
+        words::NONE.msg()
+    } else {
+        Msg::List(view.upgrades.iter().map(|id| words::upgrade(id)).collect())
+    };
+    lines.push(words::UPGRADES.with([upgrades]));
 
     if let Some(dangers) = &view.dangers {
-        let seen = if dangers.is_empty() { "nothing".to_string() } else { dangers.join(", ") };
-        lines.push(format!("Scanner: {seen}"));
+        let seen = if dangers.is_empty() {
+            words::NOTHING.msg()
+        } else {
+            Msg::List(dangers.iter().map(|name| danger(name)).collect())
+        };
+        lines.push(words::SCANNER_LINE.with([seen]));
     }
 
     let core = view.core;
     let page = view.settings;
-    let at = |label: &str, verb: &str, argument: &str| button(label, core, source, page, verb, argument);
+    let at = |label: Msg, verb: &str, argument: &str| button(label, core, source, page, verb, argument);
     let mut inputs = Vec::new();
     let mut actions = Vec::new();
     if view.settings {
         let entry = match view.entry_side {
-            0 => "both",
+            0 => words::BOTH,
             // Stored as the direction of travel: who goes towards the front came from the back.
-            -1 => "front",
-            _ => "back",
+            -1 => words::FRONT,
+            _ => words::BACK_SIDE,
         };
-        lines.push(format!("Entry: {entry}, exit: {}", if view.exit_side > 0 { "front" } else { "back" }));
-        lines.push(format!("Allowed players: {}", view.members.len()));
-        inputs.extend([field("key", "Name of a key"), field("player", "Name of a player")]);
-        actions.extend([at("Back", "page", ""), at("Change entry side", "entry", ""), at("Change exit side", "exit", "")]);
-        actions.push(at(&format!("Colour: {}", view.color), "color", ""));
+        let exit = if view.exit_side > 0 { words::FRONT } else { words::BACK_SIDE };
+        lines.push(words::ENTRY_EXIT.with([entry.msg(), exit.msg()]));
+        lines.push(words::MEMBERS.with([raw(view.members.len())]));
+        inputs.extend([field("key", words::KEY_FIELD), field("player", words::PLAYER_FIELD)]);
+        actions.extend([
+            at(words::BACK.msg(), "page", ""),
+            at(words::CHANGE_ENTRY.msg(), "entry", ""),
+            at(words::CHANGE_EXIT.msg(), "exit", ""),
+        ]);
+        actions.push(at(words::COLOR_BUTTON.with([crate::colors::word(view.color)]), "color", ""));
         if view.shield.is_some() {
-            actions.push(at(&format!("Shield charge: {}%", view.shield_share), "share", ""));
+            actions.push(at(words::SHARE_BUTTON.with([raw(view.shield_share)]), "share", ""));
         }
-        lines.extend(view.log.iter().map(|event| format!("Log: {event}")));
-        actions.push(at(if view.open_to_all { "Close to others" } else { "Open to everyone" }, "public", ""));
-        actions.extend([at("Allow player", "allow", ""), at("Deny player", "deny", ""), at("New key", "key", "")]);
-        actions.extend(view.members.iter().map(|(name, id)| at(&format!("Deny {name}"), "deny_id", id)));
-        actions.extend(view.keys.iter().map(|name| at(&format!("Revoke {name}"), "revoke", name)));
-        actions.extend(view.upgrades.iter().map(|id| at(&format!("Remove {id}"), "remove", id)));
+        lines.extend(view.log.iter().map(|event| words::LOG_LINE.with([logged(event)])));
+        let public = if view.open_to_all { words::CLOSE_OTHERS } else { words::OPEN_ALL };
+        actions.push(at(public.msg(), "public", ""));
+        actions.extend([
+            at(words::ALLOW_PLAYER.msg(), "allow", ""),
+            at(words::DENY_PLAYER.msg(), "deny", ""),
+            at(words::NEW_KEY.msg(), "key", ""),
+        ]);
+        actions.extend(view.members.iter().map(|(name, id)| at(words::DENY_NAMED.with([raw(name)]), "deny_id", id)));
+        actions.extend(view.keys.iter().map(|name| at(words::REVOKE_NAMED.with([raw(name)]), "revoke", name)));
+        actions.extend(view.upgrades.iter().map(|id| at(words::REMOVE_NAMED.with([words::upgrade(id)]), "remove", id)));
     } else {
-        inputs.extend([field("address", "Address"), field("secret", "Access key")]);
-        actions.extend([at("Dial", "dial", ""), at("Close", "close", ""), at("Unlock shield", "unlock", "")]);
+        inputs.extend([field("address", words::ADDRESS_FIELD), field("secret", words::SECRET_FIELD)]);
+        actions.extend([
+            at(words::DIAL.msg(), "dial", ""),
+            at(words::CLOSE.msg(), "close", ""),
+            at(words::UNLOCK.msg(), "unlock", ""),
+        ]);
         if let Some((on, _)) = view.shield {
-            actions.push(at(if on { "Shield off" } else { "Shield on" }, "shield", ""));
+            let toggle = if on { words::SHIELD_OFF } else { words::SHIELD_ON };
+            actions.push(at(toggle.msg(), "shield", ""));
         }
-        actions.extend([at("Settings", "page", "settings"), at("Refresh", "refresh", "")]);
+        actions.extend([at(words::SETTINGS.msg(), "page", "settings"), at(words::REFRESH.msg(), "refresh", "")]);
     }
     if source == Source::Tablet && !view.settings {
-        inputs.push(field("name", "Name in the address book"));
-        actions.push(at("Save address", "save", ""));
+        inputs.push(field("name", words::BOOK_FIELD));
+        actions.push(at(words::SAVE_ADDRESS.msg(), "save", ""));
         for (name, address) in &view.book {
-            actions.push(at(&format!("Dial {name} ({address})"), "dial", address));
-            actions.push(at(&format!("Forget {name}"), "forget", name));
+            actions.push(at(words::DIAL_NAMED.with([raw(name), raw(address)]), "dial", address));
+            actions.push(at(words::FORGET_NAMED.with([raw(name)]), "forget", name));
         }
         for other in &view.others {
-            actions.push(button(&other.label, other.core, source, false, "refresh", ""));
+            actions.push(button(other.label.clone(), other.core, source, false, "refresh", ""));
         }
     }
 
-    let body = lines
-        .iter()
-        .map(|line| compound([("type", string("minecraft:plain_message")), ("contents", string(line))]))
-        .collect();
+    let body = lines.iter().map(|line| compound([("type", string("minecraft:plain_message")), ("contents", line.tag())])).collect();
     [
         ("type", string("minecraft:multi_action")),
-        ("title", string(format!("Astra Porta {}", view.address))),
+        ("title", words::TITLE.with([raw(&view.address)]).tag()),
         // A single world goes on while the window is open, dialing included.
         ("pause", Tag::Byte(0)),
         ("body", Tag::List(body)),
         ("inputs", Tag::List(inputs)),
         ("actions", Tag::List(actions)),
-        ("exit_action", compound([("label", string("Done"))])),
+        ("exit_action", compound([("label", words::DONE.msg().tag())])),
         ("columns", Tag::Int(2)),
     ]
     .into_iter()
@@ -289,12 +336,35 @@ fn centre(block: [i32; 3]) -> [f64; 3] {
 mod tests {
     use super::*;
 
+    /// The English of a component, as a client without the language file shows it.
+    fn plain(tag: &Tag) -> String {
+        let Tag::Compound(c) = tag else { panic!("not a component: {tag:?}") };
+        let text = |tag: &Tag| match tag {
+            Tag::String(s) => s.to_string().expect("plain text"),
+            other => panic!("not a string: {other:?}"),
+        };
+        let mut out = c.get(&"text".into()).map(&text).unwrap_or_default();
+        if let Some(fallback) = c.get(&"fallback".into()) {
+            let mut template = text(fallback);
+            if let Some(Tag::List(with)) = c.get(&"with".into()) {
+                for argument in with {
+                    template = template.replacen("%s", &plain(argument), 1);
+                }
+            }
+            out.push_str(&template.replace("%%", "%"));
+        }
+        if let Some(Tag::List(extra)) = c.get(&"extra".into()) {
+            out.extend(extra.iter().map(plain));
+        }
+        out
+    }
+
     fn pressed(view: &View, source: Source, label: &str, typed: &[(&str, &str)]) -> Tag {
         let dialog = dialog(view, source);
         let Some(Tag::List(actions)) = dialog.get(&"actions".into()) else { panic!("no actions") };
         for action in actions {
             let Tag::Compound(button) = action else { panic!("not a button") };
-            if button.get(&"label".into()) != Some(&string(label)) {
+            if button.get(&"label".into()).map(plain).as_deref() != Some(label) {
                 continue;
             }
             let Some(Tag::Compound(action)) = button.get(&"action".into()) else { panic!("no action") };
@@ -314,7 +384,7 @@ mod tests {
             core: [2, 100, 0],
             shield: Some((false, 5)),
             book: vec![("Home".into(), "HOME123".into())],
-            others: vec![Entry { label: "Gate XYZ".into(), address: "XYZ".into(), core: [30, 100, 0] }],
+            others: vec![Entry { label: words::GATE_NAMED.with([raw("XYZ")]), address: "XYZ".into(), core: [30, 100, 0] }],
             ..View::default()
         };
         let read = |label, typed: &[(&str, &str)]| click(&pressed(&view, Source::Tablet, label, typed)).unwrap();
@@ -348,8 +418,8 @@ mod tests {
             let view = View { settings: true, entry_side: stored, exit_side: 1, ..View::default() };
             let dialog = dialog(&view, Source::Core);
             let Some(Tag::List(body)) = dialog.get(&"body".into()) else { panic!("no body") };
-            let wanted = string(&format!("Entry: {shown}, exit: front"));
-            assert!(body.iter().any(|line| matches!(line, Tag::Compound(c) if c.get(&"contents".into()) == Some(&wanted))));
+            let wanted = format!("Entry: {shown}, exit: front");
+            assert!(body.iter().any(|line| matches!(line, Tag::Compound(c) if c.get(&"contents".into()).map(plain).as_ref() == Some(&wanted))));
         }
     }
 

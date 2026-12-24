@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::screen::{self, Action, Click, Entry, Source, View};
+use crate::words::{self, Msg, raw};
 
 const BOOK: &str = "astraporta_book";
 const KEYS: &str = "astraporta_keys";
@@ -21,8 +22,8 @@ fn level_of(host: &dyn ServerHost, player: PlayerRef) -> Option<String> {
     player.entity().level(host).map(|level| level.dimension_id().to_string())
 }
 
-pub(crate) fn say(host: &mut dyn ServerHost, player: PlayerRef, line: &str) {
-    if let Err(error) = player.action_bar(host, Text::literal(line)) {
+pub(crate) fn say(host: &mut dyn ServerHost, player: PlayerRef, line: Msg) {
+    if let Err(error) = player.action_bar(host, line.text()) {
         warn(host, &format!("An answer was not sent: {error:?}"));
     }
 }
@@ -82,7 +83,7 @@ pub(crate) fn show(
     player: PlayerRef,
     core: Pos,
     source: Source,
-    message: String,
+    message: Msg,
     settings: bool,
 ) {
     let who = player.uuid();
@@ -120,7 +121,7 @@ pub(crate) fn show(
             settings: settings && configures,
             entry_side: gate.entry_side,
             exit_side: gate.exit_side,
-            color: crate::colors::COLORS[gate.color].0.to_string(),
+            color: gate.color,
             members: {
                 let mut members: Vec<u128> = gate.access.members().collect();
                 members.sort_unstable();
@@ -144,7 +145,7 @@ pub(crate) fn show(
                 .into_iter()
                 .filter(|(_, at)| *at != core)
                 .take(PAGES)
-                .map(|(address, at)| Entry { label: format!("Gate {address}"), address, core: [at.x, at.y, at.z] })
+                .map(|(address, at)| Entry { label: words::GATE_NAMED.with([raw(&address)]), address, core: [at.x, at.y, at.z] })
                 .collect(),
             book: carried.map(|(_, stack)| remembered(&stack, BOOK)).unwrap_or_default(),
         })
@@ -181,7 +182,7 @@ pub(crate) fn open_controller(state: &Mutex<State>, host: &mut dyn ServerHost, p
         state.gates.near(&dimension, centre, state.gates.settings.controller_range, player.uuid())
     };
     if near.is_empty() {
-        say(host, player, "No gate in range");
+        say(host, player, words::NO_GATE.msg());
         return;
     }
     let current = near.iter().position(|(address, _)| Some(address) == held.as_ref());
@@ -189,7 +190,7 @@ pub(crate) fn open_controller(state: &Mutex<State>, host: &mut dyn ServerHost, p
         Some(index) if !sneaking => &near[index],
         _ => &near[current.map_or(0, |index| (index + 1) % near.len())],
     };
-    let mut message = String::new();
+    let mut message = Msg::default();
     if held.as_ref() != Some(&chosen.0) {
         let data: Compound = [("paired".into(), Tag::String(chosen.0.as_str().into()))].into();
         let Some(level) = host.level(&dimension) else { return };
@@ -198,7 +199,7 @@ pub(crate) fn open_controller(state: &Mutex<State>, host: &mut dyn ServerHost, p
             warn(host, &format!("The controller was not paired: {error:?}"));
             return;
         }
-        message = format!("Paired with {}", chosen.0);
+        message = words::PAIRED.with([raw(&chosen.0)]);
     }
     show(state, host, player, chosen.1, Source::Controller(at), message, false);
 }
@@ -212,8 +213,8 @@ pub(crate) fn open_tablet(state: &Mutex<State>, host: &mut dyn ServerHost, playe
         state.gates.near(&dimension, feet, state.gates.settings.tablet_range, player.uuid())
     };
     match near.first() {
-        Some((_, core)) => show(state, host, player, *core, Source::Tablet, String::new(), false),
-        None => say(host, player, "No gate in range"),
+        Some((_, core)) => show(state, host, player, *core, Source::Tablet, Msg::default(), false),
+        None => say(host, player, words::NO_GATE.msg()),
     }
 }
 
@@ -225,7 +226,7 @@ pub(crate) fn import(host: &mut dyn ServerHost, player: PlayerRef, card: &ItemSt
     if !remember(host, player, KEYS, &address, Some(&secret)) {
         return false;
     }
-    say(host, player, "The tablet keeps the key");
+    say(host, player, words::TABLET_KEEPS.msg());
     true
 }
 
@@ -296,7 +297,7 @@ impl AstraPorta {
             screen::reaches(&settings, source, [core.x, core.y, core.z], feet, paired, holds.is_some())
         };
         if !reaches {
-            say(host, player, "Out of reach");
+            say(host, player, words::OUT_OF_REACH.msg());
             return;
         }
         let tickets = self.tickets.get().copied();
@@ -304,19 +305,19 @@ impl AstraPorta {
             Action::Save { name, address } => {
                 match (name.is_empty(), crate::rules::address::parse(&address)) {
                     (false, Some(address)) if remember(host, player, BOOK, &name, Some(&address)) => {
-                        format!("Saved {name}")
+                        words::SAVED.with([raw(name)])
                     }
-                    _ => "A name and an address of seven characters are needed".into(),
+                    _ => words::NEED_NAME.msg(),
                 }
             }
             Action::Forget(name) => {
                 remember(host, player, BOOK, &name, None);
-                format!("Forgot {name}")
+                words::FORGOT.with([raw(name)])
             }
-            Action::Refresh => String::new(),
+            Action::Refresh => Msg::default(),
             Action::Page(second) => {
                 settings = second;
-                String::new()
+                Msg::default()
             }
             Action::NewKey(name) => self.new_key(host, player, &dimension, core, &name),
             Action::Remove(id) => match Upgrade::by_id(&id) {
@@ -343,8 +344,8 @@ impl AstraPorta {
                 let done = match action {
                     Action::Dial(address) => gates
                         .dial(&mut game, &dimension, core, &address, actor, *ticks)
-                        .map(|()| format!("Dialing {address}")),
-                    Action::Close => gates.close(&mut game, &dimension, core, actor).map(|()| "Closed".into()),
+                        .map(|()| words::DIALING.with([raw(&address)])),
+                    Action::Close => gates.close(&mut game, &dimension, core, actor).map(|()| words::CLOSED.msg()),
                     Action::Unlock(typed) => {
                         let secret = if typed.is_empty() {
                             let to = gates.destination(&dimension, core);
@@ -352,42 +353,42 @@ impl AstraPorta {
                         } else {
                             typed
                         };
-                        gates.unlock(&dimension, core, &secret, who, *ticks).map(|()| "Unlocked".into())
+                        gates.unlock(&dimension, core, &secret, who, *ticks).map(|()| words::UNLOCKED.msg())
                     }
                     Action::Shield => gates.toggle_shield(&dimension, core, actor),
                     Action::Public => gates.toggle_open(&dimension, core, actor),
                     Action::DenyId(guest) => {
-                        gates.set_member(&dimension, core, actor, guest, false).map(|()| "Denied".into())
+                        gates.set_member(&dimension, core, actor, guest, false).map(|()| words::NOT_ALLOWED.msg())
                     }
                     Action::EntrySide => gates.turn_entry(&dimension, core, actor),
                     Action::Share => gates.turn_share(&dimension, core, actor),
                     Action::Color => gates.turn_color(&dimension, core, actor),
                     Action::ExitSide => gates.turn_exit(&dimension, core, actor),
                     Action::Revoke(name) => gates.permitted(&dimension, core, actor, Permission::Keys).map(|gate| {
-                        if gate.keys.revoke(&name) { "Revoked".into() } else { "No such key".into() }
+                        if gate.keys.revoke(&name) { words::REVOKED.msg() } else { words::NO_KEY.msg() }
                     }),
                     ref change @ (Action::Allow(_) | Action::Deny(_)) => match guest {
                         Some(guest) => {
                             let on = matches!(change, Action::Allow(_));
                             gates
                                 .set_member(&dimension, core, actor, guest, on)
-                                .map(|()| if on { "Allowed".into() } else { "Denied".into() })
+                                .map(|()| if on { words::ALLOWED } else { words::NOT_ALLOWED }.msg())
                         }
-                        None => Ok("No such player here".into()),
+                        None => Ok(words::NO_PLAYER.msg()),
                     },
                     Action::Save { .. }
                     | Action::Forget(_)
                     | Action::Refresh
                     | Action::Page(_)
                     | Action::NewKey(_)
-                    | Action::Remove(_) => Ok(String::new()),
+                    | Action::Remove(_) => Ok(Msg::default()),
                 };
                 done.unwrap_or_else(|refusal| {
                     if refusal == Refusal::Denied {
                         let name = player.name(game.host()).unwrap_or_default();
                         gates.note(&dimension, core, format!("refused: {name}"));
                     }
-                    refusal.words().to_string()
+                    refusal.words()
                 })
             }
         };
@@ -395,9 +396,9 @@ impl AstraPorta {
     }
 
     /// A new key of the gate, told once and put on a card.
-    fn new_key(&self, host: &mut dyn ServerHost, player: PlayerRef, dimension: &str, core: Pos, name: &str) -> String {
+    fn new_key(&self, host: &mut dyn ServerHost, player: PlayerRef, dimension: &str, core: Pos, name: &str) -> Msg {
         if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
-            return "A key is named with letters, digits, - and _".into();
+            return words::BAD_KEY_NAME.msg();
         }
         let made = {
             let mut state = locked(&self.state);
@@ -410,13 +411,13 @@ impl AstraPorta {
         match made {
             Ok(Some((address, secret))) => {
                 if give_card(host, player, &address, &secret) {
-                    format!("Key {name} is on a new card: {secret}")
+                    words::KEY_ON_CARD.with([raw(name), raw(&secret)])
                 } else {
-                    format!("Key {name}: {secret}")
+                    words::KEY_IS.with([raw(name), raw(&secret)])
                 }
             }
-            Ok(None) => "The gate has all the keys it can hold".into(),
-            Err(refusal) => refusal.words().to_string(),
+            Ok(None) => words::KEYS_FULL.msg(),
+            Err(refusal) => refusal.words(),
         }
     }
 }

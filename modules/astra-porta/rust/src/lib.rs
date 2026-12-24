@@ -13,8 +13,10 @@ mod rules;
 mod screen;
 mod settings;
 mod upgrades;
+mod words;
 mod writings;
 
+use words::{Msg, raw, yes};
 use std::sync::{Mutex, OnceLock};
 
 use crate::rules::geometry::{Cell, Pos, Plane};
@@ -442,7 +444,7 @@ impl World for Game<'_> {
         entity.set_velocity(self.host, velocity);
     }
 
-    fn tell(&mut self, id: u128, line: &str) {
+    fn tell(&mut self, id: u128, line: words::Msg) {
         if let Some(player) = self.player(id) {
             devices::say(self.host, player, line);
         }
@@ -570,7 +572,7 @@ impl BlockPart for CorePart {
         }
         let player = host.players().server_players().into_iter().find(|p| p.uuid() == click.player)?;
         let core = Pos::new(click.pos[0], click.pos[1], click.pos[2]);
-        devices::show(&self.state, host, player, core, screen::Source::Core, String::new(), false);
+        devices::show(&self.state, host, player, core, screen::Source::Core, words::Msg::default(), false);
         Some(InteractionResult::Success)
     }
 
@@ -609,7 +611,7 @@ impl AstraPorta {
         left
     }
 
-    fn take_out(&self, host: &mut dyn ServerHost, dimension: &str, core: Pos, who: gates::Actor, upgrade: Upgrade) -> String {
+    fn take_out(&self, host: &mut dyn ServerHost, dimension: &str, core: Pos, who: gates::Actor, upgrade: Upgrade) -> Msg {
         let removed = {
             let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             let State { gates, changed, .. } = &mut *state;
@@ -617,9 +619,9 @@ impl AstraPorta {
             gates.permitted(dimension, core, who, Permission::Configure).map(|gate| gate.remove(upgrade))
         };
         match removed {
-            Ok(true) if self.hand_out(host, dimension, core, who, upgrade) => format!("Removed: {}", upgrade.id()),
-            Ok(_) => "It is not there, or what is stored would not fit without it".into(),
-            Err(refusal) => refusal.words().to_string(),
+            Ok(true) if self.hand_out(host, dimension, core, who, upgrade) => words::REMOVED.with([words::upgrade(upgrade.id())]),
+            Ok(_) => words::NOT_REMOVED.msg(),
+            Err(refusal) => refusal.words(),
         }
     }
 
@@ -645,7 +647,7 @@ impl AstraPorta {
         };
         let line = match taken {
             Ok(()) => Text::translate("astraporta.card.imported", Vec::new()),
-            Err(refusal) => Text::literal(refusal.words()),
+            Err(refusal) => refusal.words().text(),
         };
         if let Err(error) = player.action_bar(host, line) {
             warn(host, &format!("An answer was not sent: {error:?}"));
@@ -910,12 +912,12 @@ impl Hooks for AstraPorta {
                         }
                     }
                 }
-                format!("Inserted: {}", upgrade.id())
+                words::INSERTED.with([words::upgrade(upgrade.id())])
             }
-            Ok(false) => "The Core has no room for it".into(),
-            Err(refusal) => refusal.words().to_string(),
+            Ok(false) => words::NO_SLOT.msg(),
+            Err(refusal) => refusal.words(),
         };
-        if let Err(error) = player.action_bar(host, Text::literal(line)) {
+        if let Err(error) = player.action_bar(host, line.text()) {
             warn(host, &format!("An answer was not sent: {error:?}"));
         }
         *event.cancellation_result = InteractionResult::Success;
@@ -1048,8 +1050,8 @@ impl Hooks for AstraPorta {
             let State { gates, ticks, random, .. } = &mut *state;
             let made = gates.reserve(id, |most| next_random(random, *ticks, most));
             drop(state);
-            let line = made.map_or("No such destination".to_string(), |address| format!("Address: {address}"));
-            if let Err(error) = host.commands().feedback(Text::literal(line)) {
+            let line = made.map_or_else(|| words::NO_DESTINATION.msg(), |address| words::ADDRESS_IS.with([raw(address)]));
+            if let Err(error) = host.commands().feedback(line.text()) {
                 warn(host, &format!("An answer was not sent: {error:?}"));
             }
             return Flow::Cancel;
@@ -1082,24 +1084,24 @@ impl Hooks for AstraPorta {
         let mut game = Game::new(host, tickets);
         let mut removed = None;
         let mut card = None;
-        let done: Result<String, Refusal> = match action.unwrap_or_default() {
+        let done: Result<Msg, Refusal> = match action.unwrap_or_default() {
             "address" => gates
                 .register(&game, dimension, core, |most| next_random(random, *ticks, most))
-                .map(|address| format!("Address: {address}")),
+                .map(|address| words::ADDRESS_IS.with([raw(address)])),
             "dial" => gates
                 .dial(&mut game, dimension, core, word("address"), who, *ticks)
-                .map(|()| format!("Dialing {}: {} seconds", word("address"), gates.settings.dial_ticks() / 20)),
-            "close" => gates.close(&mut game, dimension, core, who).map(|()| "Closed".into()),
+                .map(|()| words::DIALING_SECONDS.with([raw(word("address")), raw(gates.settings.dial_ticks() / 20)])),
+            "close" => gates.close(&mut game, dimension, core, who).map(|()| words::CLOSED.msg()),
             "public" => gates.permitted(dimension, core, who, Permission::Configure).map(|gate| {
                 gate.access.open = on;
-                format!("Open to everyone: {on}")
+                words::OPEN_SET.with([yes(on)])
             }),
             "allow" => match invocation.argument("who") {
                 Some(CommandArgumentValue::Player(guest)) => {
                     let guest = guest.uuid();
                     gates.permitted(dimension, core, who, Permission::Configure).map(|gate| {
                         gate.access.grant(guest, if on { visitor() } else { Default::default() });
-                        format!("Allowed: {on}")
+                        words::ALLOWED_SET.with([yes(on)])
                     })
                 }
                 _ => return Flow::Continue,
@@ -1108,16 +1110,16 @@ impl Hooks for AstraPorta {
                 match gate.keys.create(word("name"), secure_random) {
                     Some(secret) => {
                         card = Some((gate.address.clone(), secret.clone()));
-                        format!("Key {}: {secret}", word("name"))
+                        words::KEY_IS.with([raw(word("name")), raw(secret)])
                     }
-                    None => "The gate has all the keys it can hold".into(),
+                    None => words::KEYS_FULL.msg(),
                 }
             }),
             "revoke" => gates.permitted(dimension, core, who, Permission::Keys).map(|gate| {
-                if gate.keys.revoke(word("name")) { "Revoked".into() } else { "No such key".into() }
+                if gate.keys.revoke(word("name")) { words::REVOKED.msg() } else { words::NO_KEY.msg() }
             }),
             "unlock" => match who {
-                Some(who) => gates.unlock(dimension, core, word("secret"), who, *ticks).map(|()| "Unlocked".into()),
+                Some(who) => gates.unlock(dimension, core, word("secret"), who, *ticks).map(|()| words::UNLOCKED.msg()),
                 None => return Flow::Continue,
             },
             "shield" => gates.permitted(dimension, core, who, Permission::Shield).and_then(|gate| {
@@ -1125,32 +1127,35 @@ impl Hooks for AstraPorta {
                     return Err(Refusal::NoShieldModule);
                 }
                 gate.shield_on = on;
-                Ok(format!("Shield on: {on}"))
+                Ok(words::SHIELD_SET.with([yes(on)]))
             }),
             "remove" => match Upgrade::by_id(word("upgrade")) {
                 Some(upgrade) => gates.permitted(dimension, core, who, Permission::Configure).map(|gate| {
                     if !gate.remove(upgrade) {
-                        return "It is not there, or what is stored would not fit without it".into();
+                        return words::NOT_REMOVED.msg();
                     }
                     removed = Some(upgrade);
-                    format!("Removed: {}", upgrade.id())
+                    words::REMOVED.with([words::upgrade(upgrade.id())])
                 }),
                 None => return Flow::Continue,
             },
             "status" => gates.permitted(dimension, core, who, Permission::Operate).map(|gate| {
-                let upgrades: Vec<&str> = gate.upgrades.iter().map(|u| u.id()).collect();
-                format!(
-                    "{}: {} of {} FE, shield {} FE, upgrades: {}",
-                    gate.address,
-                    gate.energy.amount(),
-                    gate.energy.capacity(),
-                    gate.shield.amount(),
-                    if upgrades.is_empty() { "none".into() } else { upgrades.join(", ") },
-                )
+                let upgrades = if gate.upgrades.is_empty() {
+                    words::NONE.msg()
+                } else {
+                    Msg::List(gate.upgrades.iter().map(|u| words::upgrade(u.id())).collect())
+                };
+                words::STATUS_LINE.with([
+                    raw(&gate.address),
+                    raw(gate.energy.amount()),
+                    raw(gate.energy.capacity()),
+                    raw(gate.shield.amount()),
+                    upgrades,
+                ])
             }),
             _ => return Flow::Continue,
         };
-        let line = done.unwrap_or_else(|refusal| refusal.words().to_string());
+        let line = done.unwrap_or_else(|refusal| refusal.words());
         changed.insert(dimension.to_string());
         drop(state);
         if let (Some(player), Some((address, secret))) = (player, card)
@@ -1162,7 +1167,7 @@ impl Hooks for AstraPorta {
             self.hand_out(host, dimension, core, who, upgrade);
         }
         // To the player's chat or the console, whichever asked.
-        if let Err(error) = host.commands().feedback(Text::literal(line)) {
+        if let Err(error) = host.commands().feedback(line.text()) {
             warn(host, &format!("An answer was not sent: {error:?}"));
         }
         Flow::Cancel
