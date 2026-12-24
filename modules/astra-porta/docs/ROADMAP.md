@@ -98,7 +98,8 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
   - [x] Blocks, dialing, passage, owners, keys, saving
   - [x] Energy kept by the gate, capacitors and the input, efficiency and shield upgrades
   - [x] Server configuration, `config/astraporta-server.toml`, with the names of the Java loaders
-  - [ ] Interface and controller, card and tablet, writings, ruins, appearance, screen
+  - [x] Ruins in the three vanilla dimensions with their chests, the structures of the Java loaders
+  - [ ] Interface and controller, card and tablet, reading writings, reserved gates, appearance, screen
   - [x] A Core that is gone, however it was removed, leaves an item naming its gate, and the gate moves with it
     (§4.1); setting one down needs a player and was not run
 - [ ] Sunrise implementation

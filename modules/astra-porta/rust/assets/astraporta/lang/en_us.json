@@ -10,5 +10,9 @@
   "item.astraporta.input_upgrade": "Input Upgrade",
   "item.astraporta.efficiency_upgrade": "Efficiency Upgrade",
   "item.astraporta.shield_module": "Shield Module",
-  "item.astraporta.shield_capacitor": "Shield Capacitor"
+  "item.astraporta.shield_capacitor": "Shield Capacitor",
+  "item.astraporta.address_fragment": "Address Fragment",
+  "item.astraporta.address_scroll": "Ancient Address Scroll",
+  "item.astraporta.expedition_journal": "Lost Expedition Journal",
+  "item.astraporta.data_crystal": "Ancient Data Crystal"
 }

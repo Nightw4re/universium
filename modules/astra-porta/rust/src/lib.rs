@@ -348,6 +348,10 @@ impl Hooks for AstraPorta {
     }
 
     fn items(&self, _: &RegistrationContext, event: &mut ItemsEvent<'_>) {
+        // What the chests of ruins hold besides upgrades. Reading them is not there yet.
+        for writing in ["address_fragment", "address_scroll", "expedition_journal", "data_crystal"] {
+            event.items.push(Item::new(format!("astraporta:{writing}"), "minecraft:paper"));
+        }
         for upgrade in Upgrade::ALL {
             event.items.push(Item::new(format!("astraporta:{}", upgrade.id()), "minecraft:paper"));
         }
@@ -379,7 +383,7 @@ impl Hooks for AstraPorta {
         }
         let who = Some(click.player);
         let done = gates
-            .register(&game, &dimension, core, who, |most| next_random(random, *ticks, most))
+            .register(&game, &dimension, core, |most| next_random(random, *ticks, most))
             .and_then(|_| gates.permitted(&dimension, core, who, Permission::Configure))
             .map(|gate| gate.insert(upgrade));
         changed.insert(dimension);
@@ -489,7 +493,7 @@ impl Hooks for AstraPorta {
         let mut removed = None;
         let done: Result<String, Refusal> = match action.unwrap_or_default() {
             "address" => gates
-                .register(&game, dimension, core, who, |most| next_random(random, *ticks, most))
+                .register(&game, dimension, core, |most| next_random(random, *ticks, most))
                 .map(|address| format!("Address: {address}")),
             "dial" => gates
                 .dial(&mut game, dimension, core, word("address"), who, *ticks)

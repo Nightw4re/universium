@@ -372,20 +372,19 @@ impl Gates {
         gate
     }
 
-    /// The address of the gate with its Core there, made on first use.
+    /// The address of the gate with its Core there, made on first use. A Core nobody set down, from a ruin or a
+    /// command, has no owner.
     pub fn register(
         &mut self,
         world: &impl World,
         dimension: &str,
         core: Pos,
-        actor: Actor,
         random: impl FnMut(usize) -> usize,
     ) -> Result<String, Refusal> {
         if let Some(gate) = self.at(dimension, core).map(|i| &self.gates[i]) {
             return Ok(gate.address.clone());
         }
         let mut gate = self.made(String::new(), dimension, core);
-        gate.access.owner = actor;
         shape(world, &gate).map_err(Refusal::NotAGate)?;
         gate.address = address::generate(random, |a| self.gates.iter().any(|g| g.address == a));
         let made = gate.address.clone();
@@ -520,6 +519,7 @@ impl Gates {
         gate.dimension = dimension.to_string();
         gate.core = core;
         gate.carried = false;
+        gate.access.owner = gate.access.owner.or(placer);
     }
 
     /// The gate there, when the player may do that with it.
@@ -836,9 +836,12 @@ mod tests {
             n += 1;
             n % most
         };
-        gates.register(world, HERE, A, Some(OWNER), &mut random).unwrap();
-        let to = gates.register(world, HERE, B, Some(OWNER), &mut random).unwrap();
+        gates.register(world, HERE, A, &mut random).unwrap();
+        let to = gates.register(world, HERE, B, &mut random).unwrap();
         gates.gates[0].energy.set(CAPACITY);
+        for gate in &mut gates.gates {
+            gate.access.owner = Some(OWNER);
+        }
         (gates, to)
     }
 
@@ -1106,7 +1109,7 @@ mod tests {
         world.cells.insert(lone, Cell::Core);
         gates.place(&mut world, HERE, lone, None, Some(OTHER), |_| 3);
         assert_eq!(gates.gates[2].access.owner, Some(OTHER));
-        assert_eq!(gates.register(&world, HERE, lone, Some(OWNER), |_| 1), Ok(gates.gates[2].address.clone()));
+        assert_eq!(gates.register(&world, HERE, lone, |_| 1), Ok(gates.gates[2].address.clone()));
         assert!(gates.permitted(HERE, lone, Some(OWNER), Permission::Configure).is_err());
         // Set down where a gate is still on record, it takes nothing over and the old one is not lost.
         gates.place(&mut world, HERE, B, None, Some(OTHER), |_| 2);
@@ -1139,6 +1142,20 @@ mod tests {
     }
 
     #[test]
+    fn a_core_nobody_set_down_has_no_owner_until_a_player_moves_it() {
+        let mut world = Fake::new();
+        let mut gates = Gates::default();
+        gates.register(&world, HERE, A, |_| 1).unwrap();
+        assert!(gates.permitted(HERE, A, Some(OTHER), Permission::Dial).is_ok(), "anyone may use it");
+        assert!(gates.permitted(HERE, A, Some(OTHER), Permission::Configure).is_err());
+        let address = gates.gates[0].address.clone();
+        world.cells.remove(&A);
+        gates.tick(&mut world, HERE, 1);
+        gates.place(&mut world, HERE, A, Some(&address), Some(OTHER), |_| 1);
+        assert!(gates.permitted(HERE, A, Some(OTHER), Permission::Configure).is_ok());
+    }
+
+    #[test]
     fn energy_reaches_another_dimension_and_is_saved_there() {
         const FAR: &str = "minecraft:the_nether";
         let mut world = Fake::new();
@@ -1148,8 +1165,8 @@ mod tests {
             n += 1;
             n % most
         };
-        gates.register(&world, HERE, A, None, &mut random).unwrap();
-        let to = gates.register(&world, FAR, B, None, &mut random).unwrap();
+        gates.register(&world, HERE, A, &mut random).unwrap();
+        let to = gates.register(&world, FAR, B, &mut random).unwrap();
         gates.gates[0].energy.set(CAPACITY);
         gates.dial(&mut world, HERE, A, &to, None, 0).unwrap();
         gates.tick(&mut world, HERE, DIAL_TICKS);

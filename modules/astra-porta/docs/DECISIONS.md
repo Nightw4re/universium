@@ -66,10 +66,11 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   `/astraporta` commands: `address`, `dial`, `close`, `public`, `allow`, `key`, `revoke`, `unlock`, `shield`,
   `status`, `remove`, and by using an upgrade on the Core.
 - Still missing on Horizon, each with a hook the pinned SDK has by name (none tried yet): interface and controller
-  (blocks), card and tablet (items, `right_click_item`), writings (`loot_drops`, `container_loot_filled`), ruins
-  (structure data), appearance (`block_entity_submit`), screen (`menu_screen`, `open_menu`, payloads).
+  (blocks), card and tablet (items, `right_click_item`), reading writings and finds outside ruins (`right_click_item`,
+  `loot_drops`), reserved gates, appearance (`block_entity_submit`), screen (`menu_screen`, `open_menu`, payloads).
 - On Horizon the server console may operate any gate (`key` and `unlock` stay with players, so that no secret reaches
-  the log). A gate whose address the console asked first has no owner. Command blocks and entities cannot.
+  the log). A gate nobody set down, from a ruin or a command, has no owner: anyone may use it, and whoever mines its Core and
+  sets it down owns it, as on the Java loaders. Command blocks and entities cannot.
 - Checked on a headless Horizon server (26.4.1, `fe2aeab`), from the console: addresses, dialing, opening cost,
   transfer within and between the overworld and the Nether, an item and an armor stand through a gate, an item into
   the Nether, an unloaded destination loaded by dialing, a broken gate closing, and gates kept over a restart, energy taken over from a Core block, and a removed Core leaving its item.
