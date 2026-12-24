@@ -65,7 +65,8 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   Core that keeps its gate, an owner, a list of allowed players, access keys and a shield. It is operated by
   `/astraporta` commands: `address`, `dial`, `close`, `public`, `allow`, `key`, `revoke`, `unlock`, `shield`,
   `status`, `remove`, and by using an upgrade on the Core.
-- Still missing on Horizon: allowing a gate to be viewed, Portal Vision, ships.
+- Still missing on Horizon: control of a gate by other mods through the Interface (§12.3), allowing a gate to be
+  viewed, Portal Vision, ships.
 - Portal Vision on Horizon (not required by §14.2): the pinned SDK can draw the world a second time from another
   camera (`world_views`), but only the level the player is in (other levels are refused as not drawn yet) and only
   the chunks the client holds. Between two dimensions, which is what the Java loaders show, it cannot be done, so
@@ -76,9 +77,10 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
 - `astraporta:no_travel` is read from the entity tag on Horizon, besides a fixed list of what cannot move.
 - Horizon appearance (§14): emissive, tint, glow and particles are done by the server with the game's own displays
   and particles. Opacity, wave speed and ripples cannot be done that way: while one of them differs from its default
-  (70 %, 1, 1) the server places no display for that gate and tells the players of the dimension over an optional
+  (opacity 70 %, ripples 0; speed only moves ripples) the server places no display for that gate and tells the players of the dimension over an optional
   payload channel, and their client lays the surface model over the opening each frame. A client without the mod
-  sees no surface there; travel does not depend on it. Such a surface takes its light from the corner of the opening.
+  sees no surface there; travel does not depend on it. Such a surface takes its light from the corner of the opening. The Java loaders ripple by default (1); Horizon
+  starts at 0, so that a default gate needs no drawing on the client.
 - A modpack's own ruins on Horizon: yes in principle, since structures and loot tables are the game's data and a
   scroll, fragment or crystal is written when first used; no modpack ruin has been tried.
 - On Horizon every reserved destination has its gate and address from the first tick of its dimension, as on the Java

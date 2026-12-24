@@ -410,7 +410,7 @@ impl Gate {
                     particles: look.next() == Some("1"),
                     opacity: look.next().and_then(|v| v.parse().ok()).unwrap_or(OPACITY).clamp(10, 100),
                     speed: look.next().and_then(|v| v.parse().ok()).unwrap_or(1).min(3),
-                    ripples: look.next().and_then(|v| v.parse().ok()).unwrap_or(1).min(3),
+                    ripples: look.next().and_then(|v| v.parse().ok()).unwrap_or(0).min(3),
                 };
                 gate.light = light.parse().ok().filter(|light| LIGHTS.contains(light)).unwrap_or(10);
                 gate.shield_share = share.parse().unwrap_or(100).clamp(0, 100);
@@ -515,7 +515,7 @@ pub struct Look {
 
 impl Default for Look {
     fn default() -> Self {
-        Look { emissive: true, tint: 0, glow: false, particles: false, opacity: OPACITY, speed: 1, ripples: 1 }
+        Look { emissive: true, tint: 0, glow: false, particles: false, opacity: OPACITY, speed: 1, ripples: 0 }
     }
 }
 
@@ -524,7 +524,8 @@ const OPACITY: u8 = 70;
 impl Look {
     /// Whether the client has to draw the surface: the server's display entities cannot show these.
     pub fn drawn(&self) -> bool {
-        (self.opacity, self.speed, self.ripples) != (OPACITY, 1, 1)
+        // Speed only moves ripples, so alone it changes nothing.
+        self.opacity != OPACITY || self.ripples != 0
     }
 }
 

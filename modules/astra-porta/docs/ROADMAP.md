@@ -118,12 +118,13 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
   - [x] Range and wireless modules: the tablet reaches further, or gates in any dimension
   - [x] Places of dimensions from data packs, as on the Java loaders
   - [x] Automation module: a command block touching a Portal Interface dials, closes and asks
+  - [ ] Control of a gate by other mods through the Interface (§12.3): no shared API for it on Horizon
   - [x] Entity types that stay behind from the `astraporta:no_travel` tag
   - [x] Appearance settings: emissive surface, tint and glow of the lit blocks, particles, opacity, wave speed and
     ripples; the last three are drawn by the client and have not been looked at
   - [ ] Allowing a gate to be viewed, and Portal Vision (not required by §14.2; see the decisions)
   - [x] Destinations of a modpack on Horizon: the same data pack files as on the Java loaders, for drawings up to
-        16 by 16
+        64 by 64
   - [x] A Core that is gone, however it was removed, leaves an item naming its gate, and the gate moves with it
     (§4.1)
 - [ ] Sunrise implementation
