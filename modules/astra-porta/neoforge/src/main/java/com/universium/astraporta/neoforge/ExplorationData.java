@@ -32,7 +32,7 @@ final class ExplorationData {
     }
 
     private record Gate(String dimension, BlockPos origin, String plane, List<String> rows, List<String> upgrades,
-                        long energy, String address, String description, String hint, int fragments) {
+                        long energy, String address, String description, String hint, int fragments, int room) {
         static final Codec<Gate> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.STRING.fieldOf("dimension").forGetter(Gate::dimension),
                 BlockPos.CODEC.fieldOf("origin").forGetter(Gate::origin),
@@ -43,7 +43,8 @@ final class ExplorationData {
                 Codec.STRING.optionalFieldOf("address", "").forGetter(Gate::address),
                 Codec.STRING.optionalFieldOf("description", "").forGetter(Gate::description),
                 Codec.STRING.optionalFieldOf("hint", "").forGetter(Gate::hint),
-                Codec.INT.optionalFieldOf("fragments", 1).forGetter(Gate::fragments)).apply(i, Gate::new));
+                Codec.INT.optionalFieldOf("fragments", 1).forGetter(Gate::fragments),
+                Codec.intRange(0, 16).optionalFieldOf("room", 0).forGetter(Gate::room)).apply(i, Gate::new));
     }
 
     private static volatile Map<String, Costs.Point> points = Map.of();
@@ -85,7 +86,7 @@ final class ExplorationData {
     private static ReservedGates.Definition definition(Identifier id, Gate gate) {
         List<Upgrade> upgrades = gate.upgrades().stream().map(Upgrade::byId).filter(u -> u != null).toList();
         return new ReservedGates.Definition(id.toString(), gate.dimension(), gate.origin(), gate.plane(), gate.rows(),
-                upgrades, gate.energy(), gate.address(), gate.description(), gate.hint(), gate.fragments());
+                upgrades, gate.energy(), gate.address(), gate.description(), gate.hint(), gate.fragments(), gate.room());
     }
 
     /** A dimension that no data pack places gets a point of its own near home, the same every time. */

@@ -1,0 +1,145 @@
+package com.universium.astraporta.neoforge.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.universium.astraporta.AstraPorta;
+import com.universium.astraporta.block.CamoEntity;
+import com.universium.astraporta.block.CoreEntity;
+import com.universium.astraporta.block.GateBlock;
+import com.universium.astraporta.core.geometry.Plane;
+import com.universium.astraporta.core.geometry.Vec;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.block.MovingBlockRenderState;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+
+/** Draws the borrowed look of a gate block and, for a connected Core, the water surface over the whole opening. */
+final class GateRenderer<T extends CamoEntity> implements BlockEntityRenderer<T, GateRenderer.State> {
+    private static final Identifier SURFACE =
+            Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, "textures/misc/surface.png");
+    private static final int FULL_BRIGHT = 0xF000F0;
+
+    static final class State extends BlockEntityRenderState {
+        @Nullable MovingBlockRenderState camo;
+        CoreEntity.@Nullable Surface surface;
+        BlockPos origin = BlockPos.ZERO;
+        float time;
+    }
+
+    @Override
+    public State createRenderState() {
+        return new State();
+    }
+
+    @Override
+    public void extractRenderState(T entity, State state, float partialTicks, Vec3 cameraPosition,
+                                   ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress) {
+        BlockEntityRenderer.super.extractRenderState(entity, state, partialTicks, cameraPosition, breakProgress);
+        state.camo = null;
+        state.surface = entity instanceof CoreEntity core ? core.surface() : null;
+        state.origin = entity.getBlockPos();
+        if (!(entity.getLevel() instanceof ClientLevel level)) {
+            return;
+        }
+        state.time = level.getGameTime() % 24000 + partialTicks;
+        BlockState own = entity.getBlockState();
+        BlockState look = own.getValue(GateBlock.CAMO) ? entity.look(own.getValue(GateBlock.ACTIVE)) : null;
+        if (look != null) {
+            MovingBlockRenderState camo = new MovingBlockRenderState();
+            camo.randomSeedPos = entity.getBlockPos();
+            camo.blockPos = entity.getBlockPos();
+            camo.blockState = look;
+            camo.biome = level.getBiome(entity.getBlockPos());
+            camo.cardinalLighting = level.cardinalLighting();
+            camo.lightEngine = level.getLightEngine();
+            state.camo = camo;
+        }
+    }
+
+    @Override
+    public void submit(State state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
+        if (state.camo != null) {
+            collector.submitMovingBlock(poseStack, state.camo, 0);
+        }
+        CoreEntity.Surface surface = state.surface;
+        if (surface != null) {
+            BlockPos origin = state.origin;
+            float time = state.time;
+            collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucentEmissive(SURFACE),
+                    (pose, consumer) -> water(pose, consumer, surface, origin, time));
+        }
+    }
+
+    private static void water(PoseStack.Pose pose, VertexConsumer consumer, CoreEntity.Surface surface,
+                              BlockPos origin, float time) {
+        Plane plane = Plane.values()[surface.plane()];
+        Vec normal = plane.vec(0, 0, 1);
+        for (int index = 0; index < surface.width() * surface.height(); index++) {
+            if ((index >> 6) >= surface.open().length || (surface.open()[index >> 6] & 1L << index) == 0) {
+                continue;
+            }
+            int u = surface.uMin() + index % surface.width();
+            int v = surface.vMin() + index / surface.width();
+            // A slow swell: each corner gets its own brightness, shared with the neighbouring cells.
+            for (int side = 0; side < 2; side++) {
+                for (int i = 0; i < 4; i++) {
+                    int corner = side == 0 ? i : 3 - i;
+                    int du = corner == 1 || corner == 2 ? 1 : 0;
+                    int dv = corner >= 2 ? 1 : 0;
+                    float wave = (float) Math.sin(time * 0.08 + (u + du) * 0.9 + (v + dv) * 0.7);
+                    Vec at = plane.vec(u + du, v + dv, surface.w() + 0.5);
+                    Vec facing = side == 0 ? normal : normal.scale(-1);
+                    consumer.addVertex(pose, (float) (at.x() - origin.getX()), (float) (at.y() - origin.getY()),
+                                    (float) (at.z() - origin.getZ()))
+                            .setColor(shade(surface.color(), 1 + 0.2F * wave, 170 + (int) (30 * wave)))
+                            .setUv(du, dv)
+                            .setOverlay(OverlayTexture.NO_OVERLAY)
+                            .setLight(FULL_BRIGHT)
+                            .setNormal(pose, (float) facing.x(), (float) facing.y(), (float) facing.z());
+                }
+            }
+        }
+    }
+
+    private static int shade(int color, float brightness, int alpha) {
+        int red = Math.min(255, (int) ((color >> 16 & 255) * brightness));
+        int green = Math.min(255, (int) ((color >> 8 & 255) * brightness));
+        int blue = Math.min(255, (int) ((color & 255) * brightness));
+        return alpha << 24 | red << 16 | green << 8 | blue;
+    }
+
+    @Override
+    public AABB getRenderBoundingBox(T entity) {
+        CoreEntity.Surface surface = entity instanceof CoreEntity core ? core.surface() : null;
+        if (surface == null) {
+            return new AABB(entity.getBlockPos());
+        }
+        Plane plane = Plane.values()[surface.plane()];
+        Vec low = plane.vec(surface.uMin(), surface.vMin(), surface.w());
+        Vec high = plane.vec(surface.uMin() + surface.width(), surface.vMin() + surface.height(), surface.w() + 1);
+        return new AABB(low.x(), low.y(), low.z(), high.x(), high.y(), high.z())
+                .minmax(new AABB(entity.getBlockPos()));
+    }
+
+    /** The Core draws the surface, which stays in sight when the Core itself is not. */
+    @Override
+    public boolean shouldRenderOffScreen() {
+        return true;
+    }
+
+    @Override
+    public int getViewDistance() {
+        return 128;
+    }
+}

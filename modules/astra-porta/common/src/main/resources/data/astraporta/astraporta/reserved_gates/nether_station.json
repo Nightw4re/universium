@@ -1,0 +1,22 @@
+{
+  "dimension": "minecraft:the_nether",
+  "origin": [
+    -520,
+    48,
+    610
+  ],
+  "rows": [
+    " NNN ",
+    "N...N",
+    "N...N",
+    "N...F",
+    " FCF "
+  ],
+  "upgrades": [
+    "capacitor_basic"
+  ],
+  "energy": 30000000,
+  "description": "astraporta.destination.nether_station",
+  "hint": "astraporta.destination.nether_station.hint",
+  "room": 4
+}

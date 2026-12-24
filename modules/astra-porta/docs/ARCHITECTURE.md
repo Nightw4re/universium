@@ -4,11 +4,17 @@
 
 | Folder | Contents |
 | --- | --- |
-| `common/` | Java shared by mod loaders, compiled against vanilla Minecraft only. Entry `AstraPorta.init(Platform)`. |
-| `neoforge/` | NeoForge entry point. Compiles the sources of `common/` into its jar. |
-| `rust/` | Horizon mod on `horizon-mod-api`, pinned to one game build. |
+| `core/` | Rules in plain Java without Minecraft: geometry and passage, addresses, energy and costs, connection life and reservations, permissions and keys. Unit tests. |
+| `common/` | The mod against vanilla Minecraft: blocks, the gate registry (saved data), connections, chunk tickets, passage, device requests, items, reserved gates. Entry `AstraPorta.init(Platform)`. |
+| `neoforge/` | Registration, server configuration, energy capability, payloads, data loading, loot, screen and renderers. Compiles the sources of `core/` and `common/` into one jar. Game tests in `src/gametest`, not part of the jar. |
+| `rust/` | Horizon mod on `horizon-mod-api`, pinned to one game build; still empty. |
 
-Everything below is a **proposal**, to be confirmed by the stage 0 prototypes ([Roadmap](ROADMAP.md)).
+A Core block holds only the id of its gate; energy, keys and upgrades live in the server registry, and the item of a
+mined Core carries the id and a generation number, so that copies get nothing. Connections are never saved, so a restart
+closes all of them.
+
+The sections below were written before the implementation as the plan for it; where they differ, the code and
+[Decisions](DECISIONS.md) hold.
 
 ## Proposed layers
 

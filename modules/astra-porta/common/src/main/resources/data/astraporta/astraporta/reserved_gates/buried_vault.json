@@ -1,0 +1,23 @@
+{
+  "dimension": "minecraft:overworld",
+  "origin": [
+    3170,
+    -32,
+    -2740
+  ],
+  "rows": [
+    " NNN ",
+    "N...N",
+    "N...N",
+    "N...F",
+    " FCF "
+  ],
+  "upgrades": [
+    "capacitor_advanced"
+  ],
+  "energy": 60000000,
+  "description": "astraporta.destination.buried_vault",
+  "hint": "astraporta.destination.buried_vault.hint",
+  "fragments": 3,
+  "room": 4
+}

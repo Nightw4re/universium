@@ -643,7 +643,7 @@ public final class AstraPortaGameTests {
         BlockPos origin = from.pos().offset(20_000, 40, 20_000);
         ReservedGates.define(List.of(new ReservedGates.Definition("astraporta:test", "minecraft:overworld", origin,
                 "xy", List.of(RECTANGLE).stream().map(r -> r.replaceFirst("^\\.", " ")).toList(), List.of(), 7,
-                "OUTPOST", "", "", 1)));
+                "OUTPOST", "", "", 1, 2)));
         GateRegistry registry = GateRegistry.get(level.getServer());
         ReservedGates.register(level.getServer(), registry);
         GateRecord to = registry.byAddress("OUTPOST");
@@ -653,6 +653,9 @@ public final class AstraPortaGameTests {
             check(helper, to.state() == GateRecord.State.PLACED, "built");
             check(helper, level.getBlockState(to.pos()).is(Content.core.get()), "with its Core");
             check(helper, gate(level, to.pos()) == to, "taking over the reserved identity");
+            check(helper, level.getBlockState(to.pos().offset(0, 1, 2)).isAir()
+                    && level.getBlockState(to.pos().offset(0, 0, 2)).is(Blocks.STONE_BRICKS)
+                    && level.getBlockState(to.pos().offset(0, 1, 3)).is(Blocks.STONE_BRICKS), "in a chamber");
             connections(helper).close(from);
             // Taking it apart must not bring it back.
             level.setBlock(to.pos(), Blocks.AIR.defaultBlockState(), 3);

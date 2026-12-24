@@ -29,11 +29,12 @@ import org.jspecify.annotations.Nullable;
 public final class ReservedGates {
     /**
      * Rows are drawn from the top down: C Core, N Node, F frame, I interface, dot opening, space nothing. The plane is
-     * xy or yz (standing) or xz (lying); origin is the block of the lower left character.
+     * xy or yz (standing) or xz (lying); origin is the block of the lower left character. A standing gate with a room
+     * gets a chamber of that depth on both sides, so that one can arrive deep underground.
      */
     public record Definition(String id, String dimension, BlockPos origin, String plane, List<String> rows,
                              List<Upgrade> upgrades, long energy, String address, String description, String hint,
-                             int fragments) {
+                             int fragments, int room) {
         BlockPos at(int column, int row) {
             int up = rows.size() - 1 - row;
             return switch (plane) {
@@ -108,7 +109,7 @@ public final class ReservedGates {
         for (String row : definition.rows()) {
             size = Math.max(size, row.length());
         }
-        return (size >> 4) + 1;
+        return (size + definition.room() >> 4) + 1;
     }
 
     /** Builds a reserved gate whose chunks are loaded. False when it cannot be built. */
@@ -126,6 +127,9 @@ public final class ReservedGates {
             }
         }
         BlockPos core = definition.core();
+        if (definition.room() > 0 && !definition.plane().equals("xz") && !room(level, definition)) {
+            return false;
+        }
         for (int row = 0; row < definition.rows().size(); row++) {
             for (int column = 0; column < definition.rows().get(row).length(); column++) {
                 Block block = switch (definition.rows().get(row).charAt(column)) {
@@ -149,6 +153,33 @@ public final class ReservedGates {
         record.energy.add(definition.energy());
         record.changed();
         entity.take(record);
+        return true;
+    }
+
+    /** A walled chamber around the gate, its floor level with the lower edge of the opening. */
+    private static boolean room(ServerLevel level, Definition definition) {
+        int width = definition.rows().stream().mapToInt(String::length).max().orElse(0);
+        int height = definition.rows().size();
+        int depth = definition.room() + 1;
+        boolean alongZ = definition.plane().equals("yz");
+        Map<BlockPos, Block> blocks = new LinkedHashMap<>();
+        for (int column = -1; column <= width; column++) {
+            for (int up = 0; up <= height; up++) {
+                for (int off = -depth; off <= depth; off++) {
+                    BlockPos pos = definition.origin().offset(alongZ ? off : column, up, alongZ ? column : off);
+                    if (!level.isLoaded(pos) || level.isOutsideBuildHeight(pos)) {
+                        return false;
+                    }
+                    boolean wall = column == -1 || column == width || up == 0 || up == height
+                            || Math.abs(off) == depth;
+                    // The drawing itself is built afterwards.
+                    if (off != 0 || wall) {
+                        blocks.put(pos, wall ? Blocks.STONE_BRICKS : Blocks.AIR);
+                    }
+                }
+            }
+        }
+        blocks.forEach((pos, block) -> level.setBlock(pos, block.defaultBlockState(), 3));
         return true;
     }
 

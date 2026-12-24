@@ -37,10 +37,13 @@ lookup type (kept in `common/src/minecraft/<version>/`), and some sound constant
 
 ## Not done yet
 
-- Screens, the client side of the payloads, camouflage rendering and the water surface. Until the renderer exists, a
-  construction block with a borrowed look is invisible.
-- No reserved gate ships with the mod, so writings are illegible until a data pack defines destinations. Gates inside
-  generated structures (§6) are not implemented.
+- Screens and rendering have only been compiled; see the README for what to check in a game.
+- No dialing animation, shield effects beyond sparks and a sound, or own sounds. The camouflage is drawn over the
+  whole block and does not merge with neighbouring blocks.
+- Reserved gates are a fixed list of places (two ship with the mod). Gates inside generated structures (§6), puzzles
+  beyond address fragments, and regeneration rules per dimension are not implemented.
+- Portal Vision (§14.2), AE2 (§12.5), ship systems (§15), Supergates above the configured limits, Fabric or Forge,
+  and everything beyond the empty Horizon skeleton (§2) are not started.
 
 ## Not verified
 

@@ -81,9 +81,9 @@ public final class Registration {
     private static final DeferredBlock<ControllerBlock> CONTROLLER = block("portal_controller", ControllerBlock::new,
             properties -> properties.strength(3.0F).noOcclusion());
 
-    private static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CoreEntity>> CORE_ENTITY =
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CoreEntity>> CORE_ENTITY =
             ENTITIES.register("portal_core", () -> new BlockEntityType<>(CoreEntity::new, Set.of(CORE.get())));
-    private static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CamoEntity>> CAMO_ENTITY =
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CamoEntity>> CAMO_ENTITY =
             ENTITIES.register("camouflage", () -> new BlockEntityType<>(CamoEntity::new,
                     Set.of(FRAME.get(), NODE.get(), INTERFACE.get())));
     private static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ControllerEntity>> CONTROLLER_ENTITY =

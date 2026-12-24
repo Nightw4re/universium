@@ -55,7 +55,7 @@ public final class GateControl {
             say(player, "astraporta.fail.no_permission");
             return;
         }
-        send(player, view(player, gate, source, pos));
+        send(player, opening(view(player, gate, source, pos)));
     }
 
     public static void openController(ServerPlayer player, ControllerEntity controller, boolean pairNext) {
@@ -84,7 +84,7 @@ public final class GateControl {
         if (near.isEmpty()) {
             say(player, "astraporta.fail.no_gate_near");
         } else {
-            send(player, view(player, near.getFirst(), Source.TABLET, player.blockPosition()));
+            send(player, opening(view(player, near.getFirst(), Source.TABLET, player.blockPosition())));
         }
     }
 
@@ -322,6 +322,12 @@ public final class GateControl {
         ItemData.write(tablet, data);
     }
 
+    /** Marks a view that answers the use of a device, so that it may open a screen. */
+    private static CompoundTag opening(CompoundTag view) {
+        view.putBoolean("opening", true);
+        return view;
+    }
+
     private static CompoundTag view(ServerPlayer player, GateRecord gate, Source source, BlockPos pos) {
         GateRegistry registry = GateRegistry.get(player.level().getServer());
         Connections connections = registry.connections(player.level().getServer());
@@ -335,6 +341,7 @@ public final class GateControl {
         tag.putLong("shieldCapacity", gate.shield.capacity());
         tag.putBoolean("shieldOn", gate.shieldOn);
         tag.putInt("shieldShare", gate.shieldShare);
+        tag.putInt("color", gate.color);
         tag.putBoolean("open", gate.access.open());
         tag.putInt("exitSide", gate.exitSide);
         tag.putInt("entrySide", gate.entrySide);

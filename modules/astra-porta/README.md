@@ -4,7 +4,26 @@ A standalone technology mod for Minecraft: configurable interdimensional gates, 
 automation and security. It is inspired by the idea of star gates, with its own code, assets and mechanics, and does
 not depend on Stargate Journey. It is made primarily for the Universum modpack and has to work in any other pack.
 
-**Status:** specification and skeleton. The mod loads and adds nothing to the game yet.
+**Status:** playable first version on NeoForge. Gate logic is covered by tests in a running server; screens and
+rendering compile but have not been looked at in a game yet. See the [Roadmap](docs/ROADMAP.md) for what is missing.
+
+## Playing
+
+1. Build a closed frame around an opening, standing or lying: one Portal Core and 9 Portal Nodes, the rest Portal
+   Frame or Portal Interface. Corner blocks do not count. The smallest openings are 2x3 and 1x4.
+2. Give the Core energy (any cable or generator of the pack) and capacitors (use one on the Core).
+3. Use the Core to open its screen, enter the 7-character address of another gate and dial. The connection goes one
+   way, from the dialing gate to the destination.
+4. A Portal Controller near the gate, or a Portal Tablet, controls it from a distance.
+5. Use a full block on a frame block to borrow its look; glowstone dust in the other hand sets the look of the
+   connected gate; sneaking with an empty hand restores it.
+
+## To check in a game
+
+- The gate screen from the Core, the controller and the tablet; its layout at large GUI scales.
+- The water surface on standing and lying gates, small and large, seen from both sides and from far away.
+- Borrowed block looks, inactive and active, including biome-tinted blocks.
+- Dialing, passage, shield sparks and sounds as a player sees them, on a client connected to a server.
 
 | Document | What it holds |
 | --- | --- |
@@ -18,12 +37,12 @@ not depend on Stargate Journey. It is made primarily for the Universum modpack a
 
 | Platform | Folder | State |
 | --- | --- | --- |
-| Minecraft 26.3, NeoForge (primary) | `neoforge/` | skeleton |
-| Minecraft 26.4.1, NeoForge (secondary) | `neoforge/` | skeleton; NeoForge for it is in beta |
+| Minecraft 26.3, NeoForge (primary) | `neoforge/` | first version |
+| Minecraft 26.4.1, NeoForge (secondary) | `neoforge/` | first version; NeoForge for it is in beta |
 | Horizon (Rust, later) | `rust/` | skeleton |
 | Sunrise (Rust, later) | - | not identified yet |
 
-`common/` holds the Java code every mod loader shares. The mod id is `astraporta` everywhere; worlds save it, so it
+`core/` holds the rules in plain Java, `common/` the Minecraft code every mod loader shares. The mod id is `astraporta` everywhere; worlds save it, so it
 must not change once something is released. Java and Rust share no code, only behaviour, data formats and test cases.
 The project uses the [MIT license](LICENSE).
 
