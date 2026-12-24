@@ -137,12 +137,12 @@ fn cost(places: &Places, from: &Gate, to: &Gate, area: usize) -> i64 {
 }
 
 fn hold(world: &mut impl World, gate: &Gate, connection: u128, held: bool) {
-    hold_around(world, &gate.dimension, gate.core, connection, held);
+    hold_around(world, &gate.dimension, gate.core, gate.reach, connection, held);
 }
 
-fn hold_around(world: &mut impl World, dimension: &str, core: Pos, ticket: u128, held: bool) {
-    for x in -HOLD_RADIUS..=HOLD_RADIUS {
-        for z in -HOLD_RADIUS..=HOLD_RADIUS {
+fn hold_around(world: &mut impl World, dimension: &str, core: Pos, reach: i32, ticket: u128, held: bool) {
+    for x in -reach..=reach {
+        for z in -reach..=reach {
             let chunk = [(core.x >> 4) + x, (core.z >> 4) + z];
             world.hold(dimension, chunk, ticket, held);
         }
@@ -167,6 +167,8 @@ pub struct Gate {
     pub definition: Option<String>,
     /// Whether its blocks are still to be built.
     pub unbuilt: bool,
+    /// How many chunks around the Core a connection keeps loaded: enough to build a large destination.
+    reach: i32,
     /// The Interfaces in its frame, looked at once a second.
     pub inlets: Vec<Pos>,
     /// Loaded from a save, so its blocks may still look active.
@@ -204,6 +206,7 @@ impl Gate {
             carried: false,
             definition: None,
             unbuilt: false,
+            reach: HOLD_RADIUS,
             inlets: Vec::new(),
             stale: false,
             cards: Default::default(),
@@ -263,7 +266,7 @@ impl Gate {
 
     /// False when the Core has no room for it.
     pub fn insert(&mut self, upgrade: Upgrade) -> bool {
-        let once = matches!(upgrade, Upgrade::ShieldModule | Upgrade::Scanner | Upgrade::Security | Upgrade::Wireless);
+        let once = matches!(upgrade, Upgrade::ShieldModule | Upgrade::Scanner | Upgrade::Security | Upgrade::Wireless | Upgrade::Automation);
         if self.upgrades.len() >= self.settings.slots || once && self.upgrades.contains(&upgrade) {
             return false;
         }
@@ -558,6 +561,16 @@ fn shape(world: &impl World, gate: &Gate) -> Result<GateShape, Status> {
 }
 
 impl Gates {
+    /// Whether a machine at that place may control the gate: the gate has an automation module and one of its
+    /// Interfaces touches the place.
+    pub fn automated(&self, world: &impl World, dimension: &str, core: Pos, machine: Pos) -> bool {
+        let Some(index) = self.at(dimension, core) else { return false };
+        let gate = &self.gates[index];
+        let touches = |p: &Pos| (p.x - machine.x).abs() + (p.y - machine.y).abs() + (p.z - machine.z).abs() == 1;
+        gate.upgrades.contains(&Upgrade::Automation)
+            && shape(world, gate).is_ok_and(|shape| shape.interfaces.iter().any(touches))
+    }
+
     pub fn limits(&self) -> Limits {
         self.settings.limits
     }
@@ -695,6 +708,10 @@ impl Gates {
             if gate.dimension == dimension && !self.gates.iter().any(known) {
                 self.gates.push(gate);
             }
+        }
+        for gate in &mut self.gates {
+            let definition = self.catalogue.iter().find(|d| Some(d.id.as_str()) == gate.definition.as_deref());
+            gate.reach = definition.map_or(HOLD_RADIUS, |d| d.reach().max(HOLD_RADIUS));
         }
         unread
     }
@@ -848,6 +865,7 @@ impl Gates {
         let made = wanted.unwrap_or_else(|| address::generate(random, taken));
         let mut gate = self.made(made.clone(), &definition.dimension, definition.core());
         gate.definition = Some(definition.id.clone());
+        gate.reach = definition.reach().max(HOLD_RADIUS);
         gate.unbuilt = true;
         gate.access.open = true;
         for &upgrade in &definition.upgrades {
@@ -1104,7 +1122,7 @@ impl Gates {
     /// Keeps the chunks of a gate far away loaded for a while, so that it can be seen and dialed from a tablet.
     pub fn wake(&mut self, world: &mut impl World, dimension: &str, core: Pos, now: u64) {
         if self.awake.insert((dimension.to_string(), core), now + AWAKE_TICKS).is_none() {
-            hold_around(world, dimension, core, woken(core), true);
+            hold_around(world, dimension, core, HOLD_RADIUS, woken(core), true);
         }
     }
 
@@ -1112,7 +1130,7 @@ impl Gates {
         self.awake.retain(|(held, core), &mut until| {
             let done = until <= now && held == dimension;
             if done {
-                hold_around(world, held, *core, woken(*core), false);
+                hold_around(world, held, *core, HOLD_RADIUS, woken(*core), false);
             }
             !done
         });
@@ -2057,6 +2075,20 @@ mod tests {
         assert_eq!(world.heard.iter().filter(|s| *s == "portal.trigger").count(), 2);
         gates.close(&mut world, HERE, A, Some(OWNER)).unwrap();
         assert_eq!(world.heard.iter().filter(|s| *s == "beacon.deactivate").count(), 2);
+    }
+
+    #[test]
+    fn only_a_machine_at_an_interface_of_a_gate_with_the_module_controls_it() {
+        let mut world = Fake::new();
+        let (mut gates, _) = two(&world);
+        let blocks = shape(&world, &gates.gates[0]).unwrap().blocks;
+        let inlet = blocks.into_iter().find(|p| world.cells[p] == Cell::Frame).unwrap();
+        world.cells.insert(inlet, Cell::Interface);
+        let beside = Pos::new(inlet.x, inlet.y, inlet.z + 1);
+        assert!(!gates.automated(&world, HERE, A, beside), "no module");
+        assert!(gates.gates[0].insert(Upgrade::Automation));
+        assert!(gates.automated(&world, HERE, A, beside));
+        assert!(!gates.automated(&world, HERE, A, Pos::new(inlet.x, inlet.y, inlet.z + 2)));
     }
 
     #[test]

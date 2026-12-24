@@ -53,7 +53,9 @@ pub struct Definition {
 /// The registry's path in the mod's namespace.
 pub const REGISTRY: &str = "reserved_gates";
 /// The largest drawing and room a file may ask for.
-pub const SIDE: usize = 16;
+pub const SIDE: usize = 64;
+/// The deepest room, as on the Java loaders.
+pub const ROOM: usize = 16;
 
 /// The two that come with the mod, as the tests read them; a server reads them from its data packs.
 #[cfg(test)]
@@ -94,7 +96,7 @@ impl Definition {
             rows,
             plane: Some(text("plane")).filter(|p| !p.is_empty()).unwrap_or_else(|| "xy".into()),
             address: text("address"),
-            room: number("room", 0).clamp(0, SIDE as i64) as i32,
+            room: number("room", 0).clamp(0, ROOM as i64) as i32,
             upgrades: list("upgrades").iter().filter_map(|u| Upgrade::by_id(u.as_str()?)).collect(),
             energy: number("energy", 0).max(0),
             fragments: number("fragments", 1).max(1) as usize,
@@ -136,6 +138,12 @@ impl Definition {
             Some(Built::Air) | None => Cell::Empty,
         };
         scan(cell, self.core(), limits).status
+    }
+
+    /// How many chunks around the Core the drawing and its room reach.
+    pub fn reach(&self) -> i32 {
+        let size = self.rows.iter().map(|row| row.chars().count()).chain([self.rows.len()]).max().unwrap_or(0);
+        (size as i32 + self.room >> 4) + 1
     }
 
     /// The room around the gate, and the gate in it.

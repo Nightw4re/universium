@@ -219,13 +219,19 @@ impl World for Game<'_> {
             bodies.push(Body { id: *id, feet, width: 0.6, height: 1.8, velocity: [0.0; 3], player: true });
         }
         let Some(level) = self.host.level(dimension) else { return bodies };
+        // Whether a kind of entity is in the data packs' tag, asked once a kind.
+        let mut tagged: HashMap<String, bool> = HashMap::new();
         for entity in level.entities_in(&*self.host, min, max).unwrap_or_default() {
             if entity.is_passenger(&*self.host) == Some(true) || entity.is_alive(&*self.host) == Some(false) {
                 continue;
             }
             let Some(kind) = entity.kind(&*self.host) else { continue };
             let kind = kind.id(&*self.host).to_string();
-            if STAYS.contains(&kind.as_str()) {
+            let stays = *tagged.entry(kind.clone()).or_insert_with(|| {
+                let tags = self.host.tags().entity_type_tags(&kind).unwrap_or_default();
+                tags.into_iter().any(|tag| self.host.tags().name(tag).is_some_and(|name| name.to_string() == "astraporta:no_travel"))
+            });
+            if stays || STAYS.contains(&kind.as_str()) {
                 continue;
             }
             let Some(id) = entity.uuid(self.host).filter(|id| !online.contains(id)) else { continue };
@@ -579,7 +585,7 @@ fn fields() -> Vec<DatapackField> {
         DatapackField::required("rows", lines(word())),
         optional("plane", word(), DatapackValue::Text("xy".into())),
         optional("address", word(), none()),
-        optional("room", Int { min: 0, max: reserved::SIDE as i64 }, DatapackValue::Int(0)),
+        optional("room", Int { min: 0, max: reserved::ROOM as i64 }, DatapackValue::Int(0)),
         optional("upgrades", lines(word()), DatapackValue::List(Vec::new())),
         optional("energy", Int { min: 0, max: i64::MAX }, DatapackValue::Int(0)),
         optional("fragments", Int { min: 1, max: 7 }, DatapackValue::Int(1)),
@@ -1176,6 +1182,8 @@ impl Hooks for AstraPorta {
         let player = match event.source {
             CommandSource::Player { player, .. } => Some(*player),
             CommandSource::Console { permission: PermissionLevel::Owners } if invocation.entity.is_none() => None,
+            // A command block is the machine of the automation module.
+            CommandSource::CommandBlock { .. } if matches!(action, Some("dial" | "close" | "status")) => None,
             _ => return Flow::Continue,
         };
         // For whoever runs the server: the address of a reserved destination, without a writing.
@@ -1202,6 +1210,13 @@ impl Hooks for AstraPorta {
         let Some(&CommandArgumentValue::BlockPos([x, y, z])) = invocation.argument("core") else {
             return Flow::Continue;
         };
+        let machine = match event.source {
+            CommandSource::CommandBlock { position, level, .. } => {
+                let Some(name) = level.id(&*host) else { return Flow::Continue };
+                Some((Pos::new(position[0], position[1], position[2]), name))
+            }
+            _ => None,
+        };
         let dimension = match player {
             Some(player) => match player.entity().level(&*host) {
                 Some(level) => level.dimension_id().to_string(),
@@ -1227,7 +1242,10 @@ impl Hooks for AstraPorta {
         let mut game = Game::new(host, tickets);
         let mut removed = None;
         let mut card = None;
+        // It reaches only the gate whose Interface it touches, in its own dimension.
+        let barred = machine.as_ref().is_some_and(|(at, level)| level != dimension || !gates.automated(&game, dimension, core, *at));
         let done: Result<Msg, Refusal> = match action.unwrap_or_default() {
+            _ if barred => Err(Refusal::Denied),
             "address" => gates
                 .register(&game, dimension, core, |most| next_random(random, *ticks, most))
                 .map(|address| words::ADDRESS_IS.with([raw(address)])),

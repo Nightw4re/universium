@@ -150,5 +150,6 @@
   "astraporta.message.light_set": "Light: %s",
   "astraporta.window.button.light": "Light: %s",
   "item.astraporta.range_upgrade": "Range Upgrade",
-  "item.astraporta.wireless_module": "Wireless Module"
+  "item.astraporta.wireless_module": "Wireless Module",
+  "item.astraporta.automation_module": "Automation Module"
 }
