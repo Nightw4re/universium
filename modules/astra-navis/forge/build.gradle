@@ -1,0 +1,86 @@
+plugins {
+    id "java"
+    id "net.minecraftforge.gradle" version "[7.0.17,8)"
+}
+
+def minecraftVersion = providers.gradleProperty("minecraftVersion").orElse("26.3").get()
+def targets = [
+        "26.3"  : [forge: "66.1.13"],
+        "26.4.1": [forge: "68.0.2"]
+]
+if (!targets.containsKey(minecraftVersion)) {
+    throw new GradleException("Unsupported Minecraft target: ${minecraftVersion}. Select ${targets.keySet().join(' or ')}.")
+}
+def target = targets[minecraftVersion]
+def module = projectDir.parentFile
+// The shared folders of a part of the mod and the ones of the selected version.
+def sources = { File part, String scope, String kind ->
+    [new File(part, "src/${scope}/${kind}"), new File(part, "src/minecraft/${minecraftVersion}/${scope}/${kind}")]
+}
+
+def shared = new Properties()
+new File(module, "gradle.properties").withInputStream { shared.load(it) }
+group = "com.universium"
+version = shared.getProperty("modVersion")
+
+layout.buildDirectory.set(layout.projectDirectory.dir("build/mc${minecraftVersion}"))
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+sourceSets {
+    main {
+        java.setSrcDirs(sources(new File(module, "core"), "main", "java")
+                + sources(new File(module, "common"), "main", "java")
+                + sources(projectDir, "main", "java"))
+        resources.setSrcDirs(sources(new File(module, "common"), "main", "resources")
+                + sources(projectDir, "main", "resources"))
+    }
+}
+
+minecraft {
+    runs {
+        configureEach {
+            workingDir = layout.projectDirectory.dir("run")
+        }
+        register("client")
+        register("server") {
+            args "--nogui"
+        }
+    }
+}
+
+repositories {
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
+    mavenCentral()
+}
+
+dependencies {
+    implementation minecraft.dependency("net.minecraftforge:forge:${minecraftVersion}-${target.forge}")
+    annotationProcessor "net.minecraftforge:eventbus-validator:7.0.6"
+}
+
+base {
+    archivesName = "astra-navis"
+}
+
+tasks.named("jar", Jar).configure {
+    archiveClassifier = "forge-${minecraftVersion}"
+    from(new File(module, "LICENSE")) {
+        into "META-INF"
+    }
+}
+
+tasks.named("processResources", ProcessResources).configure {
+    def metadata = [mod_version: project.version.toString(), minecraft_version: minecraftVersion,
+                    forge_version: target.forge]
+    inputs.properties(metadata)
+    filesMatching("META-INF/mods.toml") {
+        expand(metadata)
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+}

@@ -2,6 +2,8 @@
 
 Universium is a Minecraft mod monorepo. The same Gradle project builds WebCraft Core and Essentials for Minecraft 1.21.1 and 26.1.2. WebCraft Core includes the client-only Exporter.
 
+[Astra Navis](modules/astra-navis/README.md) is a separate MIT mod about flying ships for Minecraft 26.3 and 26.4.1 and for Rust. So far it is a repository skeleton with its own Gradle builds.
+
 ## Minecraft build targets
 
 Run these commands from the same checkout with the Gradle 9.2.1 wrapper. Install JDK 21 and JDK 25 so Gradle can select the toolchain for each target.
@@ -24,6 +26,7 @@ Shared Java sources and resources live in `src/main/`. Files that depend on a pa
 | Coding, Gradle, Git and hosted workflows | [Development guide](AI.md) |
 | Local mod builds, changelogs and CurseForge publication | [Release guide](docs/releases.md) |
 | WebCraft server, add-ons, API contracts, export pipeline and static client | [WebCraft index](modules/webcraft/README.md) |
+| Astra Navis: flying ships, specification and open questions | [Astra Navis](modules/astra-navis/README.md) |
 | Trace architecture or dependencies across modules | [Graphify](docs/graphify.md) |
 | Maintain or measure documentation | [Documentation maintenance](docs/documentation.md) |
 | Original bridge direction and Marketplace prototype | [Historical references](docs/documentation.md#historical-references) |

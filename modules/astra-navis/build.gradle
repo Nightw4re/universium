@@ -1,0 +1,49 @@
+plugins {
+    id "base"
+    id "net.neoforged.moddev" version "2.0.151" apply false
+}
+
+def minecraftVersion = providers.gradleProperty("minecraftVersion").orElse("26.3").get()
+def targets = [
+        "26.3"  : [java: 25, neoForm: "26.3-2", neoForge: "26.3.0.119"],
+        "26.4.1": [java: 25, neoForm: "26.4.1-1", neoForge: "26.4.1.5-beta"]
+]
+if (!targets.containsKey(minecraftVersion)) {
+    throw new GradleException("Unsupported Minecraft target: ${minecraftVersion}. Select ${targets.keySet().join(' or ')}.")
+}
+
+ext.astraNavisTarget = targets[minecraftVersion] + [minecraft: minecraftVersion]
+// The shared folders of a module and the ones of the selected version.
+ext.astraNavisSources = { File module, String scope, String kind ->
+    [new File(module, "src/${scope}/${kind}"), new File(module, "src/minecraft/${minecraftVersion}/${scope}/${kind}")]
+}
+
+allprojects {
+    group = "com.universium"
+    version = property("modVersion")
+}
+
+subprojects {
+    apply plugin: "java-library"
+
+    repositories {
+        mavenCentral()
+    }
+
+    layout.buildDirectory.set(layout.projectDirectory.dir("build/mc${minecraftVersion}"))
+
+    java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(rootProject.astraNavisTarget.java)
+        }
+    }
+
+    sourceSets.configureEach {
+        java.setSrcDirs(rootProject.astraNavisSources(projectDir, name, "java"))
+        resources.setSrcDirs(rootProject.astraNavisSources(projectDir, name, "resources"))
+    }
+
+    tasks.withType(Test).configureEach {
+        useJUnitPlatform()
+    }
+}
