@@ -440,6 +440,21 @@ impl World for Game<'_> {
             .collect()
     }
 
+    fn play(&mut self, dimension: &str, at: Vec3, sound: &str, volume: f32, pitch: f32) {
+        let [x, y, z] = at;
+        let command = format!("execute in {dimension} run playsound {sound} block @a {x:.2} {y:.2} {z:.2} {volume} {pitch}");
+        // Nobody near to hear it counts as a failed command.
+        self.host.commands().run_command(&command);
+    }
+
+    fn particles(&mut self, dimension: &str, name: &str, at: Vec3, spread: Vec3, speed: f64, count: u32) {
+        let ([x, y, z], [dx, dy, dz]) = (at, spread);
+        let command = format!(
+            "execute in {dimension} run particle {name} {x:.2} {y:.2} {z:.2} {dx:.3} {dy:.3} {dz:.3} {speed} {count}"
+        );
+        self.host.commands().run_command(&command);
+    }
+
     fn repel(&mut self, id: u128, dimension: &str, feet: Vec3, velocity: Vec3) {
         if let Some(player) = self.player(id) {
             if player.entity().teleport_to_level(self.host, dimension, feet, None) {

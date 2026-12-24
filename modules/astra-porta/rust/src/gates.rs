@@ -74,6 +74,10 @@ pub trait World {
     fn wear(&mut self, dimension: &str, pos: Pos, block: Option<&str>) -> bool;
     /// What threatens a traveller around that Core.
     fn dangers(&self, dimension: &str, core: Pos) -> Vec<&'static str>;
+    /// A sound everyone near that place hears.
+    fn play(&mut self, dimension: &str, at: Vec3, sound: &str, volume: f32, pitch: f32);
+    /// Particles around that place; with a count of zero one that flies the way `spread` points.
+    fn particles(&mut self, dimension: &str, name: &str, at: Vec3, spread: Vec3, speed: f64, count: u32);
     /// Puts a traveller back where they were and throws them that way.
     fn repel(&mut self, id: u128, dimension: &str, feet: Vec3, velocity: Vec3);
     fn tell(&mut self, id: u128, line: Msg);
@@ -422,6 +426,24 @@ pub enum Refusal {
 /// How long a tablet keeps a far gate loaded.
 const AWAKE_TICKS: u64 = 20 * 60;
 
+const SPARK: &str = "minecraft:electric_spark";
+/// How long one traveller's hit on a shield counts as the same.
+const IMPACT_PAUSE: u64 = 10;
+
+fn middle(pos: Pos) -> Vec3 {
+    [pos.x, pos.y, pos.z].map(|c| f64::from(c) + 0.5)
+}
+
+/// Sparks and a chime where a shield was hit, with a ring running outwards in the plane of the gate.
+fn impact(world: &mut impl World, dimension: &str, plane: Plane, at: Vec3) {
+    world.particles(dimension, SPARK, at, [0.3; 3], 0.4, 30);
+    for i in 0..24 {
+        let angle = std::f64::consts::PI * f64::from(i) / 12.0;
+        world.particles(dimension, SPARK, at, passage::vec(plane, angle.cos(), angle.sin(), 0.0), 0.8, 0);
+    }
+    world.play(dimension, at, "minecraft:block.amethyst_block.chime", 1.0, 0.5);
+}
+
 /// The light levels a gate's blocks can have, as on the Java loaders.
 pub const LIGHTS: [u8; 4] = [0, 5, 10, 15];
 
@@ -462,6 +484,8 @@ struct Connection {
     next_upkeep: u64,
     /// Whether a key of the destination lets travellers through its shield.
     unlocked: bool,
+    /// Who hit the shield, and when.
+    impacts: HashMap<u128, u64>,
     /// Nodes and blocks of the origin and the destination, read once they are first shown.
     shape: [Option<Shown>; 2],
 }
@@ -622,6 +646,7 @@ impl Gates {
             cost,
             next_upkeep: 0,
             unlocked: false,
+            impacts: HashMap::new(),
             shape: [None, None],
         });
         Ok(())
@@ -782,6 +807,12 @@ impl Gates {
         self.reservations.release(id);
         hold(world, &self.gates[connection.origin], id, false);
         hold(world, &self.gates[connection.destination], id, false);
+        if connection.open {
+            for end in [connection.origin, connection.destination] {
+                let gate = &self.gates[end];
+                world.play(&gate.dimension, middle(gate.core), "minecraft:block.beacon.deactivate", 1.0, 1.0);
+            }
+        }
     }
 
     /// Once a second: every shield that is on fills from its gate and pays for itself.
@@ -1251,6 +1282,16 @@ impl Gates {
         if self.gates[connection.origin].carried || self.gates[connection.destination].carried {
             return Some(CloseReason::Damaged);
         }
+        if now <= connection.open_at {
+            // A chime for every character typed.
+            let done = self.settings.dial_ticks().saturating_sub(connection.open_at - now);
+            let typed = done / self.settings.ticks_per_character;
+            if typed > 0 && done % self.settings.ticks_per_character == 0 {
+                let gate = &self.gates[connection.origin];
+                let pitch = 1.0 + typed as f32 * 0.1;
+                world.play(&gate.dimension, middle(gate.core), "minecraft:block.note_block.chime", 1.0, pitch);
+            }
+        }
         if now < connection.open_at {
             return None;
         }
@@ -1271,6 +1312,10 @@ impl Gates {
                     connection.open = true;
                     connection.link = Link::new(now);
                     connection.next_upkeep = now + 20;
+                    for end in ends {
+                        let gate = &self.gates[end];
+                        world.play(&gate.dimension, middle(gate.core), "minecraft:block.portal.trigger", 1.0, 1.6);
+                    }
                 }
                 errors if errors.iter().flatten().all(|e| *e == Status::Unavailable) => {
                     return (now >= connection.open_at + LOAD_TICKS).then_some(CloseReason::Unavailable);
@@ -1295,6 +1340,14 @@ impl Gates {
         let (Ok(from), Ok(to)) = (shape(world, origin), shape(world, destination)) else {
             return Some(CloseReason::Damaged);
         };
+        let raised = destination.shield_on && destination.shield.amount() > 0 && !connection.unlocked;
+        if raised && now % 4 == 0 {
+            let opening: Vec<Pos> = from.opening().collect();
+            for i in 0..opening.len().min(6) {
+                let at = middle(opening[(now as usize / 4 * 5 + i * 7) % opening.len()]);
+                world.particles(&origin.dimension, SPARK, at, [0.3; 3], 0.02, 1);
+            }
+        }
         let corner = |u: i32, v: i32, w: i32| passage::vec(from.plane, f64::from(u), f64::from(v), f64::from(w));
         let low = corner(from.u_min, from.v_min, from.w);
         let high = corner(from.u_min + from.width, from.v_min + from.height, from.w + 1);
@@ -1302,19 +1355,19 @@ impl Gates {
         // Only who was seen a tick ago has a path; one who left and came back starts anew.
         let mut before_all = std::mem::take(&mut connection.seen);
         for body in bodies {
-            let middle = [body.feet[0], body.feet[1] + body.height / 2.0, body.feet[2]];
-            connection.seen.insert(body.id, middle);
+            let centre = [body.feet[0], body.feet[1] + body.height / 2.0, body.feet[2]];
+            connection.seen.insert(body.id, centre);
             let Some(before) = before_all.remove(&body.id) else {
                 continue;
             };
-            let Some((sign, _)) = passage::crossing(&from, before, middle) else {
+            let Some((sign, hit)) = passage::crossing(&from, before, centre) else {
                 continue;
             };
             if origin.entry_side != 0 && origin.entry_side != sign {
                 continue;
             }
             // A player's own motion is known to their client alone, so it is taken from the path.
-            let motion = if body.player { [0, 1, 2].map(|i| middle[i] - before[i]) } else { body.velocity };
+            let motion = if body.player { [0, 1, 2].map(|i| centre[i] - before[i]) } else { body.velocity };
             let back = [before[0], before[1] - body.height / 2.0, before[2]];
             let normal = passage::vec(from.plane, 0.0, 0.0, f64::from(sign));
             let throw = |strength: f64| {
@@ -1325,7 +1378,11 @@ impl Gates {
                 // Large and fast things cost the shield more.
                 let speed = motion.iter().map(|v| v * v).sum::<f64>().sqrt();
                 let weight = (1.0 + body.width * body.width * body.height) * (1.0 + speed);
-                turned_away += (self.settings.shield_impact as f64 * weight).round() as i64;
+                if connection.impacts.get(&body.id).is_none_or(|&last| now >= last + IMPACT_PAUSE) {
+                    connection.impacts.insert(body.id, now);
+                    turned_away += (self.settings.shield_impact as f64 * weight).round() as i64;
+                    impact(world, &origin.dimension, from.plane, hit);
+                }
                 world.repel(body.id, &origin.dimension, back, throw(self.settings.repel_strength));
                 connection.seen.insert(body.id, before);
                 continue;
@@ -1344,6 +1401,7 @@ impl Gates {
             if world.teleport(body.id, &origin.dimension, &destination.dimension, feet, velocity) {
                 connection.seen.remove(&body.id);
                 connection.link.transit(now, body.player);
+                world.play(&origin.dimension, hit, "minecraft:block.portal.travel", 0.2, 2.0);
             }
         }
         let shield = &mut self.gates[connection.destination].shield;
@@ -1376,6 +1434,8 @@ mod tests {
         walled: bool,
         repelled: Option<(Vec3, Vec3)>,
         told: Vec<String>,
+        heard: Vec<String>,
+        sparks: u32,
         active: HashSet<Pos>,
         energy: HashMap<Pos, i64>,
         popped: Vec<String>,
@@ -1398,7 +1458,7 @@ mod tests {
                 }
             }
             let player = Body { id: 7, feet: [2.5, 1.0, -1.0], width: 0.6, height: 1.8, velocity: [0.0; 3], player: true };
-            Fake { cells, player, moved: None, velocity: [0.0; 3], gone: false, held: Default::default(), far_unloaded: false, refreshed: 0, brightness: HashMap::new(), worn: HashMap::new(), surfaces: HashMap::new(), color: 0, walled: false, repelled: None, told: Vec::new(), active: Default::default(), energy: HashMap::new(), popped: Vec::new() }
+            Fake { cells, player, moved: None, velocity: [0.0; 3], gone: false, held: Default::default(), far_unloaded: false, refreshed: 0, brightness: HashMap::new(), worn: HashMap::new(), surfaces: HashMap::new(), color: 0, walled: false, repelled: None, told: Vec::new(), heard: Vec::new(), sparks: 0, active: Default::default(), energy: HashMap::new(), popped: Vec::new() }
         }
     }
 
@@ -1437,6 +1497,14 @@ mod tests {
 
         fn dangers(&self, _: &str, _: Pos) -> Vec<&'static str> {
             vec!["lava"]
+        }
+
+        fn play(&mut self, _: &str, _: Vec3, sound: &str, _: f32, _: f32) {
+            self.heard.push(sound.trim_start_matches("minecraft:block.").to_string());
+        }
+
+        fn particles(&mut self, _: &str, _: &str, _: Vec3, _: Vec3, _: f64, count: u32) {
+            self.sparks += count.max(1);
         }
 
         fn repel(&mut self, _: u128, _: &str, feet: Vec3, velocity: Vec3) {
@@ -1974,6 +2042,21 @@ mod tests {
         assert_eq!(gates.gates[2].address, "027MC9O");
         gates.tick(&mut world, HERE, 20);
         assert!(!gates.gates[2].unbuilt && world.cells[&gates.catalogue[0].core()] == Cell::Core);
+    }
+
+    #[test]
+    fn a_connection_is_heard_from_the_first_character_to_its_end() {
+        let mut world = Fake::new();
+        let (mut gates, to) = two(&world);
+        gates.gates[0].energy.set(CAPACITY);
+        gates.dial(&mut world, HERE, A, &to, Some(OWNER), 0).unwrap();
+        for now in 1..=DIAL_TICKS {
+            gates.tick(&mut world, HERE, now);
+        }
+        assert_eq!(world.heard.iter().filter(|s| *s == "note_block.chime").count(), 7);
+        assert_eq!(world.heard.iter().filter(|s| *s == "portal.trigger").count(), 2);
+        gates.close(&mut world, HERE, A, Some(OWNER)).unwrap();
+        assert_eq!(world.heard.iter().filter(|s| *s == "beacon.deactivate").count(), 2);
     }
 
     #[test]
