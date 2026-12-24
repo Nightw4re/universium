@@ -37,6 +37,9 @@ final class GateRenderer<T extends CamoEntity> implements BlockEntityRenderer<T,
         float time;
     }
 
+    /** How often each was drawn; the client smoke run checks that both happen. */
+    static int camoDrawn;
+    static int waterDrawn;
     private final boolean core;
 
     GateRenderer(boolean core) {
@@ -77,6 +80,7 @@ final class GateRenderer<T extends CamoEntity> implements BlockEntityRenderer<T,
     public void submit(State state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
         if (state.camo != null) {
             collector.submitMovingBlock(poseStack, state.camo, 0);
+            camoDrawn++;
         }
         CoreEntity.Surface surface = state.surface;
         if (surface != null) {
@@ -84,6 +88,7 @@ final class GateRenderer<T extends CamoEntity> implements BlockEntityRenderer<T,
             float time = state.time;
             collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucentEmissive(SURFACE),
                     (pose, consumer) -> water(pose, consumer, surface, origin, time));
+            waterDrawn++;
         }
     }
 

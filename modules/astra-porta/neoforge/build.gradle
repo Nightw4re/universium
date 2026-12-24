@@ -45,6 +45,12 @@ neoForge {
         server {
             server()
         }
+        // Plays the client once by itself and writes SMOKE PASSED or FAILED to the log.
+        clientSmoke {
+            client()
+            sourceSet = sourceSets.gametest
+            systemProperty "astraporta.smoke", "true"
+        }
         gameTestServer {
             type = "gameTestServer"
             sourceSet = sourceSets.gametest

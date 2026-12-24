@@ -1,0 +1,260 @@
+package com.universium.astraporta.neoforge.client;
+
+import com.universium.astraporta.AstraPorta;
+import com.universium.astraporta.Content;
+import com.universium.astraporta.block.CamoEntity;
+import com.universium.astraporta.block.CoreEntity;
+import com.universium.astraporta.block.GateBlock;
+import com.universium.astraporta.connection.Connections;
+import com.universium.astraporta.core.connection.Link;
+import com.universium.astraporta.gate.GateRecord;
+import com.universium.astraporta.gate.GateRegistry;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.common.NeoForge;
+
+/**
+ * Plays the client once, without anyone looking: a new world, two gates, the screens, a connection, leaving and coming
+ * back. It only writes to the log. Runs with the system property {@code astraporta.smoke}.
+ */
+@Mod(value = AstraPorta.MOD_ID, dist = Dist.CLIENT)
+public final class ClientSmoke {
+    private static final String[] GATE = {".NNN.", "N...N", "N...N", "N...F", ".FCF."};
+    private final String world = "smoke-" + UUID.randomUUID().toString().substring(0, 8);
+    private int step;
+    private int wait = 100;
+    private int patience = 2400;
+    private BlockPos core = BlockPos.ZERO;
+    private BlockPos far = BlockPos.ZERO;
+
+    public ClientSmoke() {
+        if (Boolean.getBoolean("astraporta.smoke")) {
+            NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> tick(Minecraft.getInstance()));
+        }
+    }
+
+    private void tick(Minecraft minecraft) {
+        if (step < 0) {
+            return;
+        }
+        if (--patience < 0) {
+            finish(minecraft, "FAILED: stuck at step " + step);
+            return;
+        }
+        if (wait > 0) {
+            wait--;
+            return;
+        }
+        try {
+            run(minecraft);
+        } catch (Throwable e) {
+            AstraPorta.LOGGER.error("Smoke step " + step, e);
+            finish(minecraft, "FAILED: " + e);
+        }
+    }
+
+    private void next(int pause) {
+        AstraPorta.LOGGER.info("Smoke: step {} done", step);
+        step++;
+        wait = pause;
+        patience = 2400;
+    }
+
+    private void finish(Minecraft minecraft, String result) {
+        step = -1;
+        AstraPorta.LOGGER.info("SMOKE {}", result);
+        minecraft.stop();
+    }
+
+    private static void check(boolean condition, String what) {
+        if (!condition) {
+            throw new IllegalStateException(what);
+        }
+    }
+
+    private static boolean playing(Minecraft minecraft) {
+        return minecraft.player != null && minecraft.level != null && minecraft.getSingleplayerServer() != null;
+    }
+
+    private static void onServer(Minecraft minecraft, Runnable action) {
+        MinecraftServer server = minecraft.getSingleplayerServer();
+        server.submit(action).join();
+    }
+
+    private static ServerPlayer player(Minecraft minecraft) {
+        return minecraft.getSingleplayerServer().getPlayerList().getPlayer(minecraft.player.getUUID());
+    }
+
+    private static String screen(Minecraft minecraft) {
+        var screen = minecraft.gui.screen();
+        return screen == null ? "none" : screen.getClass().getSimpleName();
+    }
+
+    private void run(Minecraft minecraft) {
+        switch (step) {
+            case 0 -> {
+                minecraft.options.pauseOnLostFocus = false;
+                LevelSettings settings = new LevelSettings(world, GameType.CREATIVE,
+                        LevelSettings.DifficultySettings.DEFAULT, true, WorldDataConfiguration.DEFAULT);
+                minecraft.createWorldOpenFlows().createFreshLevel(world, settings, new WorldOptions(1, false, false),
+                        WorldPresets::createTestWorldDimensions, minecraft.gui.screen());
+                next(100);
+            }
+            case 1 -> {
+                if (!playing(minecraft) || minecraft.gui.screen() != null) {
+                    return;
+                }
+                onServer(minecraft, () -> {
+                    ServerPlayer player = player(minecraft);
+                    ServerLevel level = player.level();
+                    BlockPos base = player.blockPosition().offset(0, 0, 8);
+                    core = build(level, base);
+                    far = build(level, base.offset(20, 0, 0));
+                    // One frame block that looks like something else.
+                    ((CamoEntity) level.getBlockEntity(core.offset(1, 0, 0))).look(false,
+                            Blocks.OAK_PLANKS.defaultBlockState());
+                    player.teleportTo(core.getX() + 0.5, core.getY() + 1, core.getZ() - 2.5);
+                });
+                next(60);
+            }
+            case 2 -> {
+                minecraft.player.setYRot(0);
+                minecraft.player.setXRot(15);
+                minecraft.gameMode.useItemOn(minecraft.player, InteractionHand.MAIN_HAND,
+                        new BlockHitResult(Vec3.atCenterOf(core), Direction.NORTH, core, false));
+                next(60);
+            }
+            case 3 -> {
+                check(screen(minecraft).equals("GateScreen"), "the Core opens its screen, got " + screen(minecraft));
+                minecraft.gui.setScreen(null);
+                onServer(minecraft, () -> player(minecraft).setItemInHand(InteractionHand.MAIN_HAND,
+                        new ItemStack(BuiltInRegistries.ITEM.getValue(
+                                Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, "portal_tablet")))));
+                next(20);
+            }
+            case 4 -> {
+                minecraft.gameMode.useItem(minecraft.player, InteractionHand.MAIN_HAND);
+                next(60);
+            }
+            case 5 -> {
+                check(screen(minecraft).equals("GateScreen"), "the tablet opens its screen, got " + screen(minecraft));
+                minecraft.gui.setScreen(null);
+                check(GateRenderer.camoDrawn > 0, "the borrowed look was drawn");
+                onServer(minecraft, () -> {
+                    MinecraftServer server = minecraft.getSingleplayerServer();
+                    ServerLevel level = player(minecraft).level();
+                    GateRegistry registry = GateRegistry.get(server);
+                    GateRecord from = ((CoreEntity) level.getBlockEntity(core)).record();
+                    GateRecord to = ((CoreEntity) level.getBlockEntity(far)).record();
+                    from.energy.add(40_000_000);
+                    check(registry.connections(server).dial(from, to.address, player(minecraft))
+                            == Connections.Result.OK, "dialing");
+                });
+                next(40);
+            }
+            case 6 -> {
+                boolean[] open = {false};
+                onServer(minecraft, () -> {
+                    MinecraftServer server = minecraft.getSingleplayerServer();
+                    var session = GateRegistry.get(server).connections(server)
+                            .session(((CoreEntity) player(minecraft).level().getBlockEntity(core)).record().id);
+                    check(session != null, "the connection was lost while dialing");
+                    open[0] = session.state() == Link.State.OUTGOING;
+                });
+                if (open[0]) {
+                    next(100);
+                }
+            }
+            case 7 -> {
+                check(GateRenderer.waterDrawn > 0, "the water surface was drawn");
+                minecraft.disconnectFromWorld(Component.literal("smoke"));
+                next(60);
+            }
+            case 8 -> {
+                if (minecraft.level != null || minecraft.getSingleplayerServer() != null) {
+                    return;
+                }
+                minecraft.createWorldOpenFlows().openWorld(world, () -> finish(minecraft, "FAILED: not reopened"));
+                next(100);
+            }
+            case 9 -> {
+                if (patience % 400 == 0) {
+                    AstraPorta.LOGGER.info("Smoke: waiting for the world, playing {}, screen {}", playing(minecraft),
+                            screen(minecraft));
+                }
+                // Vanilla asks about a backup before it opens a world with an unusual preset.
+                if (screen(minecraft).equals("BackupConfirmScreen")) {
+                    Component skip = Component.translatable("selectWorld.backupJoinSkipButton");
+                    minecraft.gui.screen().children().stream()
+                            .filter(c -> c instanceof Button b && b.getMessage().equals(skip))
+                            .findFirst()
+                            .ifPresent(c -> SmokeInput.press((Button) c));
+                    wait = 20;
+                    return;
+                }
+                if (!playing(minecraft) || minecraft.gui.screen() != null) {
+                    return;
+                }
+                onServer(minecraft, () -> {
+                    MinecraftServer server = minecraft.getSingleplayerServer();
+                    ServerPlayer player = player(minecraft);
+                    check(!player.level().getBlockState(core).getValue(GateBlock.ACTIVE)
+                            && !player.level().getBlockState(far).getValue(GateBlock.ACTIVE), "the gates are dark");
+                    GateRecord from = ((CoreEntity) player.level().getBlockEntity(core)).record();
+                    check(GateRegistry.get(server).connections(server).session(from.id) == null, "no connection");
+                    player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                    player.teleportTo(core.getX() + 0.5, core.getY() + 1, core.getZ() - 2.5);
+                });
+                next(40);
+            }
+            case 10 -> {
+                minecraft.gameMode.useItemOn(minecraft.player, InteractionHand.MAIN_HAND,
+                        new BlockHitResult(Vec3.atCenterOf(core), Direction.NORTH, core, false));
+                next(40);
+            }
+            default -> {
+                check(screen(minecraft).equals("GateScreen"), "it answers after the restart, got " + screen(minecraft));
+                finish(minecraft, "PASSED");
+            }
+        }
+    }
+
+    private static BlockPos build(ServerLevel level, BlockPos corner) {
+        for (int row = 0; row < GATE.length; row++) {
+            for (int column = 0; column < GATE[row].length(); column++) {
+                Block block = switch (GATE[row].charAt(column)) {
+                    case 'C' -> Content.core.get();
+                    case 'N' -> Content.node.get();
+                    case 'F' -> Content.frame.get();
+                    default -> Blocks.AIR;
+                };
+                level.setBlock(corner.offset(column, GATE.length - 1 - row, 0), block.defaultBlockState(), 3);
+            }
+        }
+        return corner.offset(2, 0, 0);
+    }
+}
