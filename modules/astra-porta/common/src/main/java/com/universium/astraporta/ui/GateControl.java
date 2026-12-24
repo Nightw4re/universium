@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.HashMap;
 import com.universium.astraporta.AstraPorta;
 import com.universium.astraporta.Content;
-import com.universium.astraporta.block.ControllerEntity;
+import com.universium.astraporta.block.ConsoleEntity;
 import com.universium.astraporta.connection.Connections;
 import com.universium.astraporta.connection.Session;
 import com.universium.astraporta.core.security.Access.Permission;
@@ -41,7 +41,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class GateControl {
     public enum Source {
-        CORE, CONTROLLER, TABLET
+        CORE, CONSOLE, TABLET
     }
 
     private static final double TOUCH = 8 * 8;
@@ -95,23 +95,23 @@ public final class GateControl {
         send(player, opening(view(player, gate, source, pos)));
     }
 
-    public static void openController(ServerPlayer player, ControllerEntity controller, boolean pairNext) {
+    public static void openConsole(ServerPlayer player, ConsoleEntity console, boolean pairNext) {
         ServerLevel level = player.level();
         GateRegistry registry = GateRegistry.get(level.getServer());
-        BlockPos at = controller.getBlockPos();
-        List<GateRecord> near = near(registry, level, at, AstraPorta.settings().controllerRange()).stream()
+        BlockPos at = console.getBlockPos();
+        List<GateRecord> near = near(registry, level, at, AstraPorta.settings().consoleRange()).stream()
                 .filter(g -> permits(g, player, Permission.OPERATE)).toList();
-        GateRecord gate = controller.gate() == null ? null : registry.byId(controller.gate());
+        GateRecord gate = console.gate() == null ? null : registry.byId(console.gate());
         if (near.isEmpty()) {
             say(player, "astraporta.fail.no_gate_near");
             return;
         }
         if (gate == null || !near.contains(gate) || pairNext) {
             gate = near.get((near.indexOf(gate) + 1) % near.size());
-            controller.pair(gate.id);
-            player.sendOverlayMessage(Component.translatable("astraporta.controller.paired", gate.address));
+            console.pair(gate.id);
+            player.sendOverlayMessage(Component.translatable("astraporta.console.paired", gate.address));
         }
-        open(player, gate, Source.CONTROLLER, at);
+        open(player, gate, Source.CONSOLE, at);
     }
 
     public static void openTablet(ServerPlayer player) {
@@ -153,10 +153,10 @@ public final class GateControl {
         }
         return switch (source) {
             case CORE -> gate.pos().equals(pos) && player.blockPosition().distSqr(pos) <= TOUCH;
-            case CONTROLLER -> player.blockPosition().distSqr(pos) <= TOUCH && level.isLoaded(pos)
-                    && level.getBlockEntity(pos) instanceof ControllerEntity controller
-                    && gate.id.equals(controller.gate())
-                    && gate.pos().distSqr(pos) <= Math.pow(AstraPorta.settings().controllerRange(), 2);
+            case CONSOLE -> player.blockPosition().distSqr(pos) <= TOUCH && level.isLoaded(pos)
+                    && level.getBlockEntity(pos) instanceof ConsoleEntity console
+                    && gate.id.equals(console.gate())
+                    && gate.pos().distSqr(pos) <= Math.pow(AstraPorta.settings().consoleRange(), 2);
             case TABLET -> !tablet(player).isEmpty() && tabletReaches(player, gate, relay.find(player, tablet(player)));
         };
     }

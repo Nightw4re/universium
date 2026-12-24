@@ -665,17 +665,17 @@ fn record(entry: &[(String, DatapackValue)]) -> Value {
     Value::Object(entry.iter().map(|(name, v)| (name.clone(), value(v))).collect())
 }
 
-/// The controller outside a gate.
-struct ControllerPart {
+/// The console outside a gate.
+struct ConsolePart {
     state: Arc<Mutex<State>>,
 }
 
 #[mod_api::horizon_part]
-impl BlockPart for ControllerPart {
+impl BlockPart for ConsolePart {
     fn use_without_item(&self, host: &mut dyn ServerHost, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
         let click = event.click;
         let player = host.players().server_players().into_iter().find(|p| p.uuid() == click.player)?;
-        devices::open_controller(&self.state, host, player, click.pos);
+        devices::open_console(&self.state, host, player, click.pos);
         Some(InteractionResult::Success)
     }
 }
@@ -1049,7 +1049,7 @@ impl Hooks for AstraPorta {
             });
             event.blocks.push(block);
         }
-        event.blocks.push(Block::new("astraporta:portal_controller", "minecraft:stone"));
+        event.blocks.push(Block::new("astraporta:dialing_console", "minecraft:stone"));
         // Never placed: the display entities of an open gate show it.
         let mut surface = Block::new("astraporta:portal_surface", "minecraft:glass");
         surface.item = false;
@@ -1264,9 +1264,9 @@ impl Hooks for AstraPorta {
             registrar.block_part(key, FramePart { state: self.state.clone() });
         }
         registrar.block_part(core, CorePart { state: self.state.clone() });
-        registrar.block_entity_type("controller").blocks(&["portal_controller"]).build();
-        let controller = registrar.block_key("astraporta:portal_controller");
-        registrar.block_part(controller, ControllerPart { state: self.state.clone() });
+        registrar.block_entity_type("console").blocks(&["dialing_console"]).build();
+        let console = registrar.block_key("astraporta:dialing_console");
+        registrar.block_part(console, ConsolePart { state: self.state.clone() });
     }
 
     fn level_load(&self, host: &mut dyn ServerHost, event: &mut LevelLoadEvent<'_>) {

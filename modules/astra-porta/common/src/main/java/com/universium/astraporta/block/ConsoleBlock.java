@@ -13,14 +13,14 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
 /** A static control outside the gate, paired with one Core nearby. */
-public class ControllerBlock extends BaseEntityBlock {
-    public ControllerBlock(Properties properties) {
+public class ConsoleBlock extends BaseEntityBlock {
+    public ConsoleBlock(Properties properties) {
         super(properties);
     }
 
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-        return new ControllerEntity(pos, state);
+        return new ConsoleEntity(pos, state);
     }
 
     @Override
@@ -33,8 +33,8 @@ public class ControllerBlock extends BaseEntityBlock {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
                                                BlockHitResult hit) {
         if (player instanceof ServerPlayer serverPlayer
-                && level.getBlockEntity(pos) instanceof ControllerEntity controller) {
-            GateControl.openController(serverPlayer, controller, player.isShiftKeyDown());
+                && level.getBlockEntity(pos) instanceof ConsoleEntity console) {
+            GateControl.openConsole(serverPlayer, console, player.isShiftKeyDown());
         }
         return InteractionResult.SUCCESS;
     }

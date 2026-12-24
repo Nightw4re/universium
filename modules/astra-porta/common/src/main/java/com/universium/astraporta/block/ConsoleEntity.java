@@ -10,11 +10,11 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
-public class ControllerEntity extends BlockEntity {
+public class ConsoleEntity extends BlockEntity {
     private @Nullable UUID gate;
 
-    public ControllerEntity(BlockPos pos, BlockState state) {
-        super(Content.controllerEntity.get(), pos, state);
+    public ConsoleEntity(BlockPos pos, BlockState state) {
+        super(Content.consoleEntity.get(), pos, state);
     }
 
     public @Nullable UUID gate() {

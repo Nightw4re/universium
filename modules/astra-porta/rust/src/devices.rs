@@ -1,4 +1,4 @@
-//! The Core, the controller and the tablet: each opens the gate window, and every press is checked again here.
+//! The Core, the console and the tablet: each opens the gate window, and every press is checked again here.
 
 use super::*;
 use crate::screen::{self, Action, Click, Entry, Source, View};
@@ -178,7 +178,7 @@ pub(crate) fn show(
     }
 }
 
-/// The gate a controller is paired with, as its block remembers it.
+/// The gate a console is paired with, as its block remembers it.
 fn paired(host: &mut dyn ServerHost, dimension: &str, at: [i32; 3]) -> Option<String> {
     let level = host.level(dimension)?;
     let entity = host.block_entity(level, at)?;
@@ -189,14 +189,14 @@ fn paired(host: &mut dyn ServerHost, dimension: &str, at: [i32; 3]) -> Option<St
 }
 
 /// Opens the paired gate; sneaking pairs the next one in range.
-pub(crate) fn open_controller(state: &Mutex<State>, host: &mut dyn ServerHost, player: PlayerRef, at: [i32; 3]) {
+pub(crate) fn open_console(state: &Mutex<State>, host: &mut dyn ServerHost, player: PlayerRef, at: [i32; 3]) {
     let Some(dimension) = level_of(host, player) else { return };
     let sneaking = player.entity().is_shift_key_down(&*host) == Some(true);
     let held = paired(host, &dimension, at);
     let centre = at.map(|c| f64::from(c) + 0.5);
     let near = {
         let state = locked(state);
-        state.gates.near(&dimension, centre, state.gates.settings.controller_range, player.uuid())
+        state.gates.near(&dimension, centre, state.gates.settings.console_range, player.uuid())
     };
     if near.is_empty() {
         say(host, player, words::NO_GATE.msg());
@@ -213,12 +213,12 @@ pub(crate) fn open_controller(state: &Mutex<State>, host: &mut dyn ServerHost, p
         let Some(level) = host.level(&dimension) else { return };
         let Some(entity) = host.block_entity(level, at) else { return };
         if let Err(error) = entity.merge_data(host, data) {
-            warn(host, &format!("The controller was not paired: {error:?}"));
+            warn(host, &format!("The console was not paired: {error:?}"));
             return;
         }
         message = words::PAIRED.with([raw(&chosen.0)]);
     }
-    show(state, host, player, chosen.1, Source::Controller(at), message, false, "", None);
+    show(state, host, player, chosen.1, Source::Console(at), message, false, "", None);
 }
 
 /// Opens the nearest gate the tablet reaches.
@@ -310,7 +310,7 @@ impl AstraPorta {
         let Some(feet) = player.entity().position(&*host) else { return };
         let holds = tablet(host, player);
         let held = match source {
-            Source::Controller(at) => paired(host, &dimension, at),
+            Source::Console(at) => paired(host, &dimension, at),
             _ => None,
         };
         let reaches = {

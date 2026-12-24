@@ -1,8 +1,8 @@
 package com.universium.astraporta;
 
 import com.universium.astraporta.block.CamoEntity;
-import com.universium.astraporta.block.ControllerBlock;
-import com.universium.astraporta.block.ControllerEntity;
+import com.universium.astraporta.block.ConsoleBlock;
+import com.universium.astraporta.block.ConsoleEntity;
 import com.universium.astraporta.block.CoreBlock;
 import com.universium.astraporta.block.CoreEntity;
 import com.universium.astraporta.block.GateBlock;
@@ -73,21 +73,21 @@ public final class Setup {
         Supplier<GateBlock> node = block("portal_node", GateBlock::new, Setup::gate);
         Supplier<CoreBlock> core = block("portal_core", CoreBlock::new, Setup::gate);
         Supplier<InterfaceBlock> gateInterface = block("portal_interface", InterfaceBlock::new, Setup::gate);
-        Supplier<ControllerBlock> controller = block("portal_controller", ControllerBlock::new,
+        Supplier<ConsoleBlock> console = block("dialing_console", ConsoleBlock::new,
                 properties -> properties.strength(3.0F).noOcclusion());
 
         Content.frame = frame::get;
         Content.node = node::get;
         Content.core = core::get;
         Content.gateInterface = gateInterface::get;
-        Content.controller = controller::get;
+        Content.console = console::get;
         Content.coreEntity = registrar.add(Registries.BLOCK_ENTITY_TYPE, "portal_core",
                 key -> registrar.blockEntityType(CoreEntity::new, Set.of(core.get())));
         Content.camoEntity = registrar.add(Registries.BLOCK_ENTITY_TYPE, "camouflage",
                 key -> registrar.blockEntityType(CamoEntity::new,
                         Set.of(frame.get(), node.get(), gateInterface.get())));
-        Content.controllerEntity = registrar.add(Registries.BLOCK_ENTITY_TYPE, "portal_controller",
-                key -> registrar.blockEntityType(ControllerEntity::new, Set.of(controller.get())));
+        Content.consoleEntity = registrar.add(Registries.BLOCK_ENTITY_TYPE, "dialing_console",
+                key -> registrar.blockEntityType(ConsoleEntity::new, Set.of(console.get())));
         Content.gateRef = registrar.add(Registries.DATA_COMPONENT_TYPE, "gate",
                 key -> DataComponentType.<GateRef>builder()
                         .persistent(GateRef.CODEC).networkSynchronized(GateRef.STREAM_CODEC).build());

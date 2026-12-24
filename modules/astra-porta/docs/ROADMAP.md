@@ -46,7 +46,7 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 
 ## Stage 3: control and security
 
-- [x] Portal Controller (§12.2)
+- [x] Dialing Console (§12.2)
 - [x] Portal Interface (§12.3)
 - [x] Portal Tablet (§12.4)
 - [x] Address book (§12.4)

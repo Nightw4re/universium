@@ -8,7 +8,7 @@ use crate::words::{self, Msg, Word, raw, yes};
 
 /// The id of every button of the window.
 pub const CLICK: &str = "astraporta:gate";
-/// How close a player stands to a Core or a controller to use it.
+/// How close a player stands to a Core or a console to use it.
 const TOUCH: f64 = 8.0;
 /// The longest thing a player may type.
 const TYPED: usize = 64;
@@ -17,7 +17,7 @@ const TYPED: usize = 64;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
     Core,
-    Controller([i32; 3]),
+    Console([i32; 3]),
     Tablet,
 }
 
@@ -114,7 +114,7 @@ fn string(value: impl AsRef<str>) -> Tag {
 fn button(label: Msg, dimension: &str, core: [i32; 3], source: Source, settings: bool, verb: &str, argument: &str) -> Tag {
     let (kind, at) = match source {
         Source::Core => ("core", [0; 3]),
-        Source::Controller(at) => ("controller", at),
+        Source::Console(at) => ("console", at),
         Source::Tablet => ("tablet", [0; 3]),
     };
     let additions = compound([
@@ -301,7 +301,7 @@ pub fn click(payload: &Tag) -> Option<Click> {
     let core = [number("x")?, number("y")?, number("z")?];
     let source = match word("source")?.as_str() {
         "core" => Source::Core,
-        "controller" => Source::Controller([number("sx")?, number("sy")?, number("sz")?]),
+        "console" => Source::Console([number("sx")?, number("sy")?, number("sz")?]),
         "tablet" => Source::Tablet,
         _ => return None,
     };
@@ -344,13 +344,13 @@ fn within(feet: [f64; 3], block: [i32; 3], range: f64) -> bool {
     (0..3).map(|i| (feet[i] - (f64::from(block[i]) + 0.5)).powi(2)).sum::<f64>() <= range * range
 }
 
-/// Whether the device named is really there and reaches. `paired` says that the controller at that place holds the
+/// Whether the device named is really there and reaches. `paired` says that the console at that place holds the
 /// address of this gate, `tablet` that the player holds one.
 pub fn reaches(settings: &Settings, source: Source, core: [i32; 3], feet: [f64; 3], paired: bool, tablet: bool) -> bool {
     match source {
         Source::Core => within(feet, core, TOUCH),
-        Source::Controller(at) => {
-            paired && within(feet, at, TOUCH) && within(centre(at), core, f64::from(settings.controller_range))
+        Source::Console(at) => {
+            paired && within(feet, at, TOUCH) && within(centre(at), core, f64::from(settings.console_range))
         }
         // How far it reaches is the gate's to say: see `Gates::tablet_reaches`.
         Source::Tablet => tablet,
@@ -433,8 +433,8 @@ mod tests {
         assert_eq!(on_it("Allow player", &[("player", "Alex")]).action, Action::Allow("Alex".into()));
         assert_eq!(on_it("Remove capacitor_basic", &[]).action, Action::Remove("capacitor_basic".into()));
         assert!(on_it("Change exit side", &[]).settings);
-        let controller = Source::Controller([4, 5, 6]);
-        assert_eq!(click(&pressed(&view, controller, "Close", &[])).unwrap().source, controller);
+        let console = Source::Console([4, 5, 6]);
+        assert_eq!(click(&pressed(&view, console, "Close", &[])).unwrap().source, console);
         let long = "a".repeat(TYPED + 1);
         assert_eq!(click(&pressed(&view, Source::Core, "Dial", &[("address", &long)])), None);
         assert_eq!(click(&string("dial")), None);
@@ -458,10 +458,10 @@ mod tests {
         let core = [0, 0, 0];
         assert!(reaches(&settings, Source::Core, core, [5.0, 0.0, 0.0], false, false));
         assert!(!reaches(&settings, Source::Core, core, [20.0, 0.0, 0.0], false, false));
-        let controller = Source::Controller([12, 0, 0]);
-        assert!(reaches(&settings, controller, core, [14.0, 0.0, 0.0], true, false));
-        assert!(!reaches(&settings, controller, core, [14.0, 0.0, 0.0], false, false), "not paired with it");
-        assert!(!reaches(&settings, Source::Controller([40, 0, 0]), core, [40.0, 0.0, 0.0], true, false));
+        let console = Source::Console([12, 0, 0]);
+        assert!(reaches(&settings, console, core, [14.0, 0.0, 0.0], true, false));
+        assert!(!reaches(&settings, console, core, [14.0, 0.0, 0.0], false, false), "not paired with it");
+        assert!(!reaches(&settings, Source::Console([40, 0, 0]), core, [40.0, 0.0, 0.0], true, false));
         assert!(reaches(&settings, Source::Tablet, core, [30.0, 0.0, 0.0], false, true));
         assert!(!reaches(&settings, Source::Tablet, core, [30.0, 0.0, 0.0], false, false), "no tablet in hand");
     }

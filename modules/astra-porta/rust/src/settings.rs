@@ -22,8 +22,8 @@ pub struct Settings {
     pub shield_impact: i64,
     /// Strength of the push back off a raised shield.
     pub repel_strength: f64,
-    /// From a controller to its Core, and from a player with a tablet to one.
-    pub controller_range: i32,
+    /// From a console to its Core, and from a player with a tablet to one.
+    pub console_range: i32,
     pub tablet_range: i32,
 }
 
@@ -43,7 +43,7 @@ impl Default for Settings {
             shield_upkeep: SHIELD_UPKEEP,
             shield_impact: SHIELD_IMPACT,
             repel_strength: 0.8,
-            controller_range: 16,
+            console_range: 16,
             tablet_range: 32,
         }
     }
@@ -83,8 +83,8 @@ impactCost = 50000
 repelStrength = 0.8
 
 [wireless]
-# From a controller to its Core, and from a player with a tablet
-controllerRange = 16
+# From a console to its Core, and from a player with a tablet
+consoleRange = 16
 tabletRange = 32
 ";
 
@@ -124,7 +124,7 @@ impl Settings {
         let within = |min: i64, max: i64| (min..=max).contains(&value).then_some(value);
         let amount = || within(0, i64::MAX);
         match key {
-            "controllerRange" => self.controller_range = within(1, 512)? as _,
+            "consoleRange" => self.console_range = within(1, 512)? as _,
             "tabletRange" => self.tablet_range = within(1, 512)? as _,
             "maxSpan" => self.limits.span = within(3, 512)? as _,
             "maxArea" => self.limits.area = within(1, 262_144)? as _,

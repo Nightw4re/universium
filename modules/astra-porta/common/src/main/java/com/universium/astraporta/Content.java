@@ -1,7 +1,7 @@
 package com.universium.astraporta;
 
 import com.universium.astraporta.block.CamoEntity;
-import com.universium.astraporta.block.ControllerEntity;
+import com.universium.astraporta.block.ConsoleEntity;
 import com.universium.astraporta.block.CoreEntity;
 import com.universium.astraporta.gate.GateRef;
 import com.universium.astraporta.gate.Upgrade;
@@ -19,10 +19,10 @@ public final class Content {
     public static Supplier<Block> node;
     public static Supplier<Block> core;
     public static Supplier<Block> gateInterface;
-    public static Supplier<Block> controller;
+    public static Supplier<Block> console;
     public static Supplier<BlockEntityType<CoreEntity>> coreEntity;
     public static Supplier<BlockEntityType<CamoEntity>> camoEntity;
-    public static Supplier<BlockEntityType<ControllerEntity>> controllerEntity;
+    public static Supplier<BlockEntityType<ConsoleEntity>> consoleEntity;
     /** The identity carried by a Core item. */
     public static Supplier<DataComponentType<GateRef>> gateRef;
     public static Supplier<TicketType> ticket;

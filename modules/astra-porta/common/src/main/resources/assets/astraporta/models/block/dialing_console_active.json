@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "astraporta:block/portal_controller"
+    "all": "astraporta:block/dialing_console_active"
   }
 }

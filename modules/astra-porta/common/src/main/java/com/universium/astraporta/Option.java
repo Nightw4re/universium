@@ -38,8 +38,8 @@ public enum Option {
     MAINTENANCE("shield", "maintenancePerSecond", Settings.DEFAULT.shieldPerSecond(), "Cost of a raised shield"),
     IMPACT("shield", "impactCost", Settings.DEFAULT.shieldImpact(), "Cost of repelling something small and slow"),
     REPEL("shield", "repelStrength", Settings.DEFAULT.repelStrength(), 0, 5, "Strength of the push back"),
-    CONTROLLER("wireless", "controllerRange", Settings.DEFAULT.controllerRange(), 1, 512,
-            "From a controller to its Core"),
+    CONSOLE("wireless", "consoleRange", Settings.DEFAULT.consoleRange(), 1, 512,
+            "From a console to its Core"),
     TABLET("wireless", "tabletRange", Settings.DEFAULT.tabletRange(), 1, 512, "From a player with a tablet to a Core");
 
     public final String section;
@@ -83,6 +83,6 @@ public enum Option {
                         v.apply(GALAXY).longValue(), v.apply(SIZE).doubleValue(), v.apply(UPKEEP).intValue()),
                 v.apply(CAPACITY).longValue(), v.apply(INPUT).longValue(), v.apply(SLOTS).intValue(),
                 v.apply(SHIELD_CAPACITY).longValue(), v.apply(MAINTENANCE).longValue(), v.apply(IMPACT).longValue(),
-                v.apply(REPEL).doubleValue(), v.apply(CONTROLLER).intValue(), v.apply(TABLET).intValue());
+                v.apply(REPEL).doubleValue(), v.apply(CONSOLE).intValue(), v.apply(TABLET).intValue());
     }
 }

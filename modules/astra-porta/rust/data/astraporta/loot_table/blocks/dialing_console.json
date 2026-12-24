@@ -6,7 +6,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "astraporta:portal_controller"
+          "name": "astraporta:dialing_console"
         }
       ],
       "condition": {

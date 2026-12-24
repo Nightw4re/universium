@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "astraporta:block/portal_controller"
+    "model": "astraporta:block/dialing_console"
   }
 }

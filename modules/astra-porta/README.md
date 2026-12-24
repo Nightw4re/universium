@@ -14,7 +14,7 @@ rendering run in an unattended client but have not been looked at by a person ye
 2. Give the Core energy (any cable or generator of the pack) and capacitors (use one on the Core).
 3. Use the Core to open its screen, enter the 7-character address of another gate and dial. The connection goes one
    way, from the dialing gate to the destination.
-4. A Portal Controller near the gate, or a Portal Tablet, controls it from a distance. With AE2 installed, put the
+4. A Dialing Console near the gate, or a Portal Tablet, controls it from a distance. With AE2 installed, put the
    tablet into a Wireless Access Point to link it: within range of that access point it also controls the gates near
    the access point.
 5. Addresses are found on scrolls, journals, crystals and fragments in chests, by fishing and by archaeology.

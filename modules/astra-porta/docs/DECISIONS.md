@@ -45,7 +45,7 @@ walks through the gate, reopens the world with a connection in it, compares the 
 generated ruin. Nobody has looked at the result yet, and no client has been tried against a dedicated server.
 - Shield effects beyond sparks and a sound, and own sounds. A borrowed look does not merge with neighbouring blocks.
 - One kind of puzzle (a concealed address: reversed or shifted) besides address fragments; no rules per dimension.
-- Wrench tools of other mods with the Portal Controller (§12.2) were not examined.
+- Wrench tools of other mods with the Dialing Console (§12.2) were not examined.
 - The Portal Interface offers energy, a comparator signal, a redstone input and a data interface for other mods
   (`PortalControl`: status; dial and close with the automation upgrade). No adapter for a particular automation mod.
 - What the eighth Node is for beyond lighting in turn (§5.1) is still open.

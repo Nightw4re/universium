@@ -14,7 +14,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 
 /**
- * The one screen of a gate, for the Core, a controller and the tablet. It shows what the server sent and asks the
+ * The one screen of a gate, for the Core, a console and the tablet. It shows what the server sent and asks the
  * server for everything; it decides nothing itself.
  */
 public final class GateScreen extends LayeredScreen {

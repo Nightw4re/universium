@@ -14,7 +14,7 @@ import java.util.EnumSet;
 import com.universium.astraporta.ui.GateControl;
 import com.universium.astraporta.ui.GateActionPayload;
 import com.universium.astraporta.core.security.Access;
-import com.universium.astraporta.block.ControllerEntity;
+import com.universium.astraporta.block.ConsoleEntity;
 import com.universium.astraporta.item.ItemData;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
@@ -127,7 +127,7 @@ public final class AstraPortaGameTests {
         test("ruined_gate_structure_is_complete", 100, AstraPortaGameTests::ruins);
         test("ruins_generate_with_a_working_gate", 400, AstraPortaGameTests::generated);
         test("strangers_and_bad_requests_change_nothing", 200, AstraPortaGameTests::requests);
-        test("keys_tablet_and_controller", 900, AstraPortaGameTests::devices);
+        test("keys_tablet_and_console", 900, AstraPortaGameTests::devices);
         test("leftover_light_tags_and_figures", 200, AstraPortaGameTests::leftovers);
         test("appearance_lights_and_dresses_a_connected_gate", 600, AstraPortaGameTests::appearance);
         test("modules_add_reach_records_and_automation", 600, AstraPortaGameTests::modules);
@@ -998,7 +998,7 @@ public final class AstraPortaGameTests {
             }
         }
         for (Block block : List.of(Content.frame.get(), Content.node.get(), Content.gateInterface.get(),
-                Content.controller.get())) {
+                Content.console.get())) {
             List<ItemStack> drops = block.defaultBlockState().getDrops(new LootParams.Builder(level)
                     .withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(helper.absolutePos(BlockPos.ZERO)))
                     .withParameter(LootContextParams.TOOL, new ItemStack(Items.IRON_PICKAXE)));
@@ -1152,7 +1152,7 @@ public final class AstraPortaGameTests {
         own.access.owner(second.getUUID());
         before = state(helper, own, true);
         request(second, GateControl.Source.CORE, core.above(), own, "open", "");
-        request(second, GateControl.Source.CONTROLLER, core, own, "open", "");
+        request(second, GateControl.Source.CONSOLE, core, own, "open", "");
         request(second, GateControl.Source.TABLET, core, own, "open", "");
         GateControl.act(second, new GateActionPayload(7, core, own.address, "open", ""));
         GateControl.act(second, new GateActionPayload(-1, core, own.address, "open", ""));
@@ -1205,16 +1205,16 @@ public final class AstraPortaGameTests {
         check(helper, !ItemData.read(tablet).getCompoundOrEmpty("book").contains(to.address), "forgotten");
 
         BlockPos panel = core.offset(0, 0, -4);
-        level.setBlock(panel, Content.controller.get().defaultBlockState(), 3);
-        ControllerEntity controller = (ControllerEntity) level.getBlockEntity(panel);
-        GateControl.openController(player, controller, false);
-        check(helper, controller.gate() != null, "paired with a gate in range");
-        java.util.UUID first = controller.gate();
-        GateControl.openController(player, controller, true);
-        check(helper, first.equals(controller.gate()) && first.equals(from.id), "an owned gate is not offered");
+        level.setBlock(panel, Content.console.get().defaultBlockState(), 3);
+        ConsoleEntity console = (ConsoleEntity) level.getBlockEntity(panel);
+        GateControl.openConsole(player, console, false);
+        check(helper, console.gate() != null, "paired with a gate in range");
+        java.util.UUID first = console.gate();
+        GateControl.openConsole(player, console, true);
+        check(helper, first.equals(console.gate()) && first.equals(from.id), "an owned gate is not offered");
         to.access.open(true);
-        GateControl.openController(player, controller, true);
-        check(helper, !first.equals(controller.gate()), "sneaking pairs the next one");
+        GateControl.openConsole(player, console, true);
+        check(helper, !first.equals(console.gate()), "sneaking pairs the next one");
 
         from.energy.add(40_000_000);
         request(player, GateControl.Source.TABLET, core, from, "dial", to.address);

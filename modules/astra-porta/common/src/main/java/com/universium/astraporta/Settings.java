@@ -20,7 +20,7 @@ public record Settings(
         long shieldPerSecond,
         long shieldImpact,
         double repelStrength,
-        int controllerRange,
+        int consoleRange,
         int tabletRange) {
 
     public static final Settings DEFAULT = new Settings(new GateScanner.Limits(64, 2048, 512), 16, 2048, 1200, 6000,
