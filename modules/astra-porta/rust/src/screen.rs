@@ -48,6 +48,7 @@ pub struct View {
     pub exit_side: i32,
     pub color: usize,
     pub shield_share: i64,
+    pub light: u8,
     /// What the destination scanner sees, where it sees anything.
     pub dangers: Option<Vec<String>>,
     pub log: Vec<String>,
@@ -79,6 +80,7 @@ pub enum Action {
     ExitSide,
     Color,
     Share,
+    Light,
     Remove(String),
     Save { name: String, address: String },
     Forget(String),
@@ -208,6 +210,7 @@ pub fn dialog(view: &View, source: Source) -> Compound {
             at(words::CHANGE_EXIT.msg(), "exit", ""),
         ]);
         actions.push(at(words::COLOR_BUTTON.with([crate::colors::word(view.color)]), "color", ""));
+        actions.push(at(words::LIGHT_BUTTON.with([raw(view.light)]), "light", ""));
         if view.shield.is_some() {
             actions.push(at(words::SHARE_BUTTON.with([raw(view.shield_share)]), "share", ""));
         }
@@ -302,6 +305,7 @@ pub fn click(payload: &Tag) -> Option<Click> {
         "exit" => Action::ExitSide,
         "color" => Action::Color,
         "share" => Action::Share,
+        "light" => Action::Light,
         "remove" => Action::Remove(argument),
         "save" => Action::Save { name: word("name")?, address: word("address")?.to_ascii_uppercase() },
         "forget" => Action::Forget(argument),

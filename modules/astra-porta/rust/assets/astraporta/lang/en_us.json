@@ -146,5 +146,7 @@
   "astraporta.window.button.save": "Save address",
   "astraporta.window.button.dial_named": "Dial %s (%s)",
   "astraporta.window.button.forget": "Forget %s",
-  "astraporta.window.button.done": "Done"
+  "astraporta.window.button.done": "Done",
+  "astraporta.message.light_set": "Light: %s",
+  "astraporta.window.button.light": "Light: %s"
 }

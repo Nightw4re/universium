@@ -17,6 +17,7 @@ mod words;
 mod writings;
 
 use mod_api::serde_json::Value;
+use mod_api::StateLight;
 use mod_api::{DatapackField, DatapackFieldKind, DatapackRegistrySync, DatapackValue};
 use words::{Msg, raw, yes};
 use std::sync::{Mutex, OnceLock};
@@ -311,14 +312,17 @@ impl World for Game<'_> {
         true
     }
 
-    fn activate(&mut self, dimension: &str, pos: Pos, on: bool) -> bool {
+    fn activate(&mut self, dimension: &str, pos: Pos, light: Option<u8>) -> bool {
         let Some(level) = self.host.level(dimension) else { return false };
         let at = [pos.x, pos.y, pos.z];
         let Some(state) = level.block_state(&*self.host, at) else { return false };
         // Anything that has no such look, air where a frame was, needs nothing.
-        let Ok(wanted) = state.with(&self.host.block_states(), "active", if on { "true" } else { "false" }) else {
+        let states = self.host.block_states();
+        let Ok(wanted) = state.with(&states, "active", if light.is_some() { "true" } else { "false" }) else {
             return true;
         };
+        // The level is only read while the block is lit; a dark one keeps what it had.
+        let wanted = light.and_then(|light| wanted.with(&states, "light", &light.to_string()).ok()).unwrap_or(wanted);
         if wanted == state {
             return true;
         }
@@ -882,6 +886,14 @@ impl Hooks for AstraPorta {
             let mut block = Block::new(id, "minecraft:stone");
             block.state_properties.insert("active".into(), BlockStateProperty::Boolean);
             block.default_state.insert("active".into(), "false".into());
+            let levels = gates::LIGHTS.map(|light| light.to_string());
+            block.state_properties.insert("light".into(), BlockStateProperty::Enum { values: levels.to_vec() });
+            block.default_state.insert("light".into(), "10".into());
+            block.state_light = Some(StateLight {
+                properties: vec!["active".into(), "light".into()],
+                values: gates::LIGHTS.map(|light| (format!("true,{light}"), light)).into_iter().collect(),
+                default: Some(0),
+            });
             event.blocks.push(block);
         }
         event.blocks.push(Block::new("astraporta:portal_controller", "minecraft:stone"));

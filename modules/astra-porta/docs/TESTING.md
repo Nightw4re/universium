@@ -152,4 +152,5 @@ the shared mods on `horizon:mod_list` and the server's `horizon:block_registry` 
 - [x] The gate log (a refusal and an incoming connection) and a scanner reporting lava
 - [x] A destination from a data pack of the world: given an address, built on dialing and connected; a broken file is
       left out with a warning
+- [x] Blocks light at the chosen level, follow a change while connected and go dark on closing
 - [ ] The window, the lit blocks, the camouflage and the portal surface as a game client draws them

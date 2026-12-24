@@ -65,7 +65,7 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   Core that keeps its gate, an owner, a list of allowed players, access keys and a shield. It is operated by
   `/astraporta` commands: `address`, `dial`, `close`, `public`, `allow`, `key`, `revoke`, `unlock`, `shield`,
   `status`, `remove`, and by using an upgrade on the Core.
-- Still missing on Horizon: appearance settings (light level, tint), ships.
+- Still missing on Horizon: a tint of the lit blocks, ships.
 - On Horizon camouflage is a `block_display` of the borrowed block, a hair larger than the construction block,
   saved with the gates. As on the Java loaders any full block in the main hand lends its look, glowstone dust in the
   other hand makes it the connected look, and sneaking with empty hands takes it off. A display inside its own block
@@ -77,8 +77,11 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   loaders, and is given by the mod's block tint source on the client, which no test has run.
 - On Horizon a level's blocks can be written only during its own tick, so a reserved destination is built by the
   tick of its dimension while it is being dialed.
-- On Horizon the two reserved destinations are constants of the code; `/astraporta reserve <destination>`, for the
-  server console only, gives their address without a writing.
+- On Horizon reserved destinations are a datapack registry of the mod that reads the same files as the Java loaders.
+  A file that cannot be built (no single Core, a drawing over 16 by 16) is left out with a warning.
+  `/astraporta reserve <destination>`, for the server console only, gives an address without a writing; a destination
+  of another namespace is named with it (`pack:name`).
+- A gate's light level is a state of its blocks on Horizon, 0, 5, 10 (default) or 15, as on the Java loaders.
 - On Horizon the server console may operate any gate (`key` and `unlock` stay with players, so that no secret reaches
   the log). A gate nobody set down, from a ruin or a command, has no owner: anyone may use it, and whoever mines its Core and
   sets it down owns it, as on the Java loaders. Command blocks and entities cannot.

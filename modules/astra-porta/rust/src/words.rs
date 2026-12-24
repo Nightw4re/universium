@@ -109,6 +109,8 @@ words! {
     CHANGE_ENTRY = "astraporta.window.button.entry", "Change entry side";
     CHANGE_EXIT = "astraporta.window.button.exit", "Change exit side";
     COLOR_BUTTON = "astraporta.window.button.color", "Colour: %s";
+    LIGHT_SET = "astraporta.message.light_set", "Light: %s";
+    LIGHT_BUTTON = "astraporta.window.button.light", "Light: %s";
     SHARE_BUTTON = "astraporta.window.button.share", "Shield charge: %s%%";
     CLOSE_OTHERS = "astraporta.window.button.close_others", "Close to others";
     OPEN_ALL = "astraporta.window.button.open_all", "Open to everyone";

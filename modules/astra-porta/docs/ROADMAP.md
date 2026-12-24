@@ -113,7 +113,8 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
   - [x] A portal surface in open gates
   - [x] The surface is water of the active resource pack, in a colour the gate chooses
   - [x] Camouflage: a full block lends its look, with another for the connected gate
-  - [ ] Appearance settings (light level, tint)
+  - [x] Light level of a connected gate (0, 5, 10, 15)
+  - [ ] Tint of the lit blocks; the openings already take one of 17 colours
   - [x] Destinations of a modpack on Horizon: the same data pack files as on the Java loaders
   - [x] A Core that is gone, however it was removed, leaves an item naming its gate, and the gate moves with it
     (§4.1)

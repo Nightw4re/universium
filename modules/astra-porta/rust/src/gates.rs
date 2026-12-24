@@ -88,7 +88,7 @@ pub trait World {
     /// Tells the comparators at an Interface whether there is a connection now.
     fn refresh(&mut self, dimension: &str, pos: Pos, connected: bool);
     /// Gives a gate's block its active look or takes it; false where the block could not be reached.
-    fn activate(&mut self, dimension: &str, pos: Pos, on: bool) -> bool;
+    fn activate(&mut self, dimension: &str, pos: Pos, light: Option<u8>) -> bool;
 }
 
 /// The share of what a connection took that reaches its destination; what does not fit is lost.
@@ -171,6 +171,8 @@ pub struct Gate {
     pub color: usize,
     /// Percent of the gate's input that may go into the shield each second.
     pub shield_share: i64,
+    /// The light its blocks give off while connected.
+    pub light: u8,
     /// What happened lately, kept where there is a security module.
     pub log: Vec<String>,
 }
@@ -198,6 +200,7 @@ impl Gate {
             exit_side: 1,
             color: 0,
             shield_share: 100,
+            light: 10,
             log: Vec::new(),
         }
     }
@@ -277,7 +280,7 @@ impl Gate {
         let upgrades = list(self.upgrades.iter().map(|u| u.id().to_string()).collect());
         // The leading 2 is the form of the line; lines of the first form have no number.
         format!(
-            "2 {} {} {} {} {} {owner} {} {} {} {keys} {} {} {upgrades} {} {}{} {} {}:{}:{}:{}\n",
+            "2 {} {} {} {} {} {owner} {} {} {} {keys} {} {} {upgrades} {} {}{} {} {}:{}:{}:{}:{}\n",
             self.dimension,
             self.address,
             self.core.x,
@@ -296,6 +299,7 @@ impl Gate {
             self.exit_side,
             COLORS[self.color].0,
             self.shield_share,
+            self.light,
         )
     }
 
@@ -347,6 +351,8 @@ impl Gate {
             if let Some((entry, exit)) = parts.get(16).and_then(|sides| sides.split_once(':')) {
                 let (exit, color) = exit.split_once(':').unwrap_or((exit, ""));
                 let (color, share) = color.split_once(':').unwrap_or((color, "100"));
+                let (share, light) = share.split_once(':').unwrap_or((share, "10"));
+                gate.light = light.parse().ok().filter(|light| LIGHTS.contains(light)).unwrap_or(10);
                 gate.shield_share = share.parse().unwrap_or(100).clamp(0, 100);
                 gate.entry_side = entry.parse().map_or(0, i32::signum);
                 gate.exit_side = if exit == "-1" { -1 } else { 1 };
@@ -382,6 +388,9 @@ pub enum Refusal {
     TooOften,
     NoShieldModule,
 }
+
+/// The light levels a gate's blocks can have, as on the Java loaders.
+pub const LIGHTS: [u8; 4] = [0, 5, 10, 15];
 
 impl Refusal {
     /// What a player is told.
@@ -435,7 +444,7 @@ pub struct Gates {
     /// The Interfaces that told their comparators of a connection.
     lit: HashSet<(String, Pos)>,
     /// The blocks that have their active look.
-    shining: HashSet<(String, Pos)>,
+    shining: HashMap<(String, Pos), u8>,
     pub wardrobe: Wardrobe,
     /// The reserved destinations there can be.
     pub catalogue: Vec<Definition>,
@@ -459,7 +468,7 @@ impl Default for Gates {
             unlocks: RateLimit::new(5, 200),
             powered: HashSet::new(),
             lit: HashSet::new(),
-            shining: HashSet::new(),
+            shining: HashMap::new(),
             wardrobe: Wardrobe::default(),
             #[cfg(test)]
             catalogue: crate::reserved::builtin(),
@@ -848,7 +857,7 @@ impl Gates {
     /// The look of the gates: the origin's nodes light one by one as it dials, both ends whole once they are open.
     fn shine(&mut self, world: &mut impl World, dimension: &str, now: u64) {
         let here = |pos: Pos| (dimension.to_string(), pos);
-        let mut wanted = HashSet::new();
+        let mut wanted = HashMap::new();
         let mut covered = HashMap::new();
         for index in 0..self.connections.len() {
             let connection = &self.connections[index];
@@ -869,11 +878,11 @@ impl Gates {
                 let Some((nodes, blocks, rectangles)) = &self.connections[index].shape[end] else { continue };
                 if open {
                     covered.insert((dimension.to_string(), gate.address.clone()), (gate.color, rectangles.clone()));
-                    wanted.extend(blocks.iter().map(|&pos| here(pos)));
+                    wanted.extend(blocks.iter().map(|&pos| (here(pos), gate.light)));
                 } else {
                     let left = open_at.saturating_sub(now);
                     let typed = self.settings.dial_ticks().saturating_sub(left) / self.settings.ticks_per_character;
-                    wanted.extend(nodes.iter().take(typed as usize).map(|&pos| here(pos)));
+                    wanted.extend(nodes.iter().take(typed as usize).map(|&pos| (here(pos), gate.light)));
                 }
             }
         }
@@ -882,27 +891,27 @@ impl Gates {
             if gate.stale && !gate.carried && !gate.unbuilt && gate.dimension == dimension {
                 match shape(world, gate) {
                     Ok(shape) => {
-                        self.shining.extend(shape.blocks.iter().chain([&shape.core]).map(|&pos| here(pos)));
+                        self.shining.extend(shape.blocks.iter().chain([&shape.core]).map(|&pos| (here(pos), u8::MAX)));
                         gate.stale = false;
                     }
                     Err(Status::Unavailable) => {}
                     // A broken frame has no shape to put out; its Core at least goes dark.
                     Err(_) => {
-                        self.shining.insert(here(gate.core));
+                        self.shining.insert(here(gate.core), u8::MAX);
                         gate.stale = false;
                     }
                 }
             }
         }
-        let off: Vec<_> = self.shining.iter().filter(|at| at.0 == dimension && !wanted.contains(*at)).cloned().collect();
+        let off: Vec<_> = self.shining.keys().filter(|at| at.0 == dimension && !wanted.contains_key(*at)).cloned().collect();
         for at in off {
-            if world.activate(dimension, at.1, false) {
+            if world.activate(dimension, at.1, None) {
                 self.shining.remove(&at);
             }
         }
-        for at in wanted {
-            if !self.shining.contains(&at) && world.activate(dimension, at.1, true) {
-                self.shining.insert(at);
+        for (at, light) in wanted {
+            if self.shining.get(&at) != Some(&light) && world.activate(dimension, at.1, Some(light)) {
+                self.shining.insert(at, light);
             }
         }
         // Gone, or shown in a colour the gate no longer has.
@@ -924,7 +933,7 @@ impl Gates {
     }
 
     pub(crate) fn shines(&self, dimension: &str, pos: Pos) -> bool {
-        self.shining.contains(&(dimension.to_string(), pos))
+        self.shining.contains_key(&(dimension.to_string(), pos))
     }
 
     /// The gate takes the key an access card holds, to offer it to that destination.
@@ -1035,6 +1044,16 @@ impl Gates {
             self.gates[index].note(event);
             self.changed.insert(dimension.to_string());
         }
+    }
+
+    /// The next of the light levels.
+    pub fn turn_light(&mut self, dimension: &str, core: Pos, actor: Actor) -> Result<Msg, Refusal> {
+        let gate = self.permitted(dimension, core, actor, Permission::Configure)?;
+        let next = LIGHTS.iter().position(|&light| light == gate.light).map_or(0, |at| (at + 1) % LIGHTS.len());
+        gate.light = LIGHTS[next];
+        let light = gate.light;
+        self.changed.insert(dimension.to_string());
+        Ok(words::LIGHT_SET.with([raw(light)]))
     }
 
     pub fn turn_color(&mut self, dimension: &str, core: Pos, actor: Actor) -> Result<Msg, Refusal> {
@@ -1247,6 +1266,7 @@ mod tests {
         held: std::collections::HashSet<[i32; 2]>,
         far_unloaded: bool,
         refreshed: u32,
+        brightness: HashMap<Pos, u8>,
         worn: HashMap<Pos, String>,
         surfaces: HashMap<String, Vec<(Pos, i32, i32)>>,
         color: usize,
@@ -1275,7 +1295,7 @@ mod tests {
                 }
             }
             let player = Body { id: 7, feet: [2.5, 1.0, -1.0], width: 0.6, height: 1.8, velocity: [0.0; 3], player: true };
-            Fake { cells, player, moved: None, velocity: [0.0; 3], gone: false, held: Default::default(), far_unloaded: false, refreshed: 0, worn: HashMap::new(), surfaces: HashMap::new(), color: 0, walled: false, repelled: None, told: Vec::new(), active: Default::default(), energy: HashMap::new(), popped: Vec::new() }
+            Fake { cells, player, moved: None, velocity: [0.0; 3], gone: false, held: Default::default(), far_unloaded: false, refreshed: 0, brightness: HashMap::new(), worn: HashMap::new(), surfaces: HashMap::new(), color: 0, walled: false, repelled: None, told: Vec::new(), active: Default::default(), energy: HashMap::new(), popped: Vec::new() }
         }
     }
 
@@ -1355,8 +1375,9 @@ mod tests {
             true
         }
 
-        fn activate(&mut self, _: &str, pos: Pos, on: bool) -> bool {
-            if on { self.active.insert(pos) } else { self.active.remove(&pos) };
+        fn activate(&mut self, _: &str, pos: Pos, light: Option<u8>) -> bool {
+            if let Some(light) = light {
+                self.brightness.insert(pos, light); self.active.insert(pos) } else { self.active.remove(&pos) };
             true
         }
         fn refresh(&mut self, _: &str, _: Pos, _: bool) {
@@ -1627,6 +1648,23 @@ mod tests {
         again.load(HERE, &gates.save(HERE));
         assert_eq!(again.gates[1].log, gates.gates[1].log);
         assert_eq!(again.gates[0].shield_share, 0);
+    }
+
+    #[test]
+    fn the_light_of_a_connected_gate_can_be_changed() {
+        let mut world = Fake::new();
+        let (mut gates, to) = two(&world);
+        gates.gates[0].energy.set(CAPACITY);
+        gates.dial(&mut world, HERE, A, &to, Some(OWNER), 0).unwrap();
+        gates.tick(&mut world, HERE, DIAL_TICKS);
+        assert_eq!(world.brightness[&A], 10);
+        assert_eq!(gates.turn_light(HERE, A, Some(OWNER)), Ok(words::LIGHT_SET.with([raw(15)])));
+        gates.tick(&mut world, HERE, DIAL_TICKS + 1);
+        assert_eq!(world.brightness[&A], 15);
+        assert_eq!(gates.turn_light(HERE, A, Some(OWNER + 1)), Err(Refusal::Denied));
+        let mut again = Gates::default();
+        again.load(HERE, &gates.save(HERE));
+        assert_eq!(again.gates[0].light, 15);
     }
 
     #[test]

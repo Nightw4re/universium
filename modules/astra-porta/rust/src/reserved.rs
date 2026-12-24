@@ -2,7 +2,9 @@
 //! and are built when first dialed. They are data pack files, the same as on the Java loaders:
 //! `data/<namespace>/astraporta/reserved_gates/<name>.json`.
 
-use mod_api::serde_json::{self, Value};
+#[cfg(test)]
+use mod_api::serde_json;
+use mod_api::serde_json::Value;
 
 use crate::rules::geometry::Pos;
 use crate::upgrades::Upgrade;

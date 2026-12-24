@@ -116,6 +116,7 @@ pub(crate) fn show(
         let configures = gates.permitted(&dimension, core, Some(who), Permission::Configure).is_ok();
         gates.permitted(&dimension, core, Some(who), Permission::Operate).map(|gate| View {
             shield_share: gate.shield_share,
+            light: gate.light,
             dangers,
             log: if keeper { gate.log.clone() } else { Vec::new() },
             settings: settings && configures,
@@ -362,6 +363,7 @@ impl AstraPorta {
                     }
                     Action::EntrySide => gates.turn_entry(&dimension, core, actor),
                     Action::Share => gates.turn_share(&dimension, core, actor),
+                    Action::Light => gates.turn_light(&dimension, core, actor),
                     Action::Color => gates.turn_color(&dimension, core, actor),
                     Action::ExitSide => gates.turn_exit(&dimension, core, actor),
                     Action::Revoke(name) => gates.permitted(&dimension, core, actor, Permission::Keys).map(|gate| {
