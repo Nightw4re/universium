@@ -1,25 +1,14 @@
-//! Astra Navis for Horizon: so far only the physics prototype, run once when a server starts ticking.
+//! Astra Navis for Horizon. There is nothing to do in the game yet: the ship rules in `ship` are not
+//! connected to it.
 
-mod physics;
+// Not called from the game yet.
+#[allow(dead_code, unused_imports)]
+mod ship;
 
-use std::sync::atomic::{AtomicBool, Ordering};
-
-use mod_api::{ConsoleLevel, Hooks, ServerHost, ServerTickEvent};
+use mod_api::Hooks;
 
 #[derive(Default)]
-struct AstraNavis {
-    reported: AtomicBool,
-}
+struct AstraNavis;
 
 #[mod_api::horizon_mod]
-impl Hooks for AstraNavis {
-    fn server_tick(&self, host: &mut dyn ServerHost, _: &mut ServerTickEvent<'_>) {
-        if self.reported.swap(true, Ordering::Relaxed) {
-            return;
-        }
-        let state = physics::drop_body(&[[0, 0, 0], [1, 0, 0]], 10.0, 200);
-        let line = format!("physics prototype: position {:?}, velocity {:?}", state.position, state.velocity);
-        // The `log` crate of a native mod goes nowhere; this is the game's console.
-        let _ = host.messages().console_log("astranavis", ConsoleLevel::Warn, &line);
-    }
-}
+impl Hooks for AstraNavis {}

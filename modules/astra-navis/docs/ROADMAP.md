@@ -3,7 +3,8 @@
 The order is a proposal.
 
 - [x] Repository skeleton for NeoForge, Fabric, Forge and Horizon
-- [ ] Prototype: one rigid body of blocks moving with Rapier on one Java loader and on Horizon
+- [x] Physics and modules outside the game, reached from Rust and from Java
+- [ ] Ship the Java library inside the jars
 - [ ] Decide how a moving ship is represented
 - [ ] Assemble a ship from blocks and move it; a player can stand on it
 - [ ] Engines and steering

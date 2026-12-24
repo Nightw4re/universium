@@ -1,0 +1,18 @@
+[package]
+name = "astranavis-native"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "The ship rules of Astra Navis as a library for Java."
+publish = false
+
+[lib]
+name = "astranavis_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+# The same version and features as in rust/Cargo.toml: both build the sources in rust/src/ship.
+rapier3d-f64 = { version = "0.36.1", features = ["enhanced-determinism"] }
+
+[profile.release]
+panic = "unwind"
