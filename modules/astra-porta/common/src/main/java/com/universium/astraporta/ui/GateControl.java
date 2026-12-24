@@ -46,7 +46,29 @@ public final class GateControl {
     private static final RateLimit DIALS = new RateLimit(5, 100);
     private static final RateLimit KEYS = new RateLimit(3, 200);
 
+    /** A distant point a tablet may control gates from, such as a wireless access point of another mod. */
+    public interface Relay {
+        @Nullable
+        BlockPos find(ServerPlayer player, ItemStack tablet);
+    }
+
+    private static Relay relay = (player, tablet) -> null;
+
     private GateControl() {
+    }
+
+    public static void relay(Relay value) {
+        relay = value;
+    }
+
+    /** Whether the tablet in the player's hand reaches the gate, by itself or through its relay. */
+    private static boolean tabletReaches(ServerPlayer player, GateRecord gate) {
+        double range = Math.pow(gate.wirelessRange(AstraPorta.settings().tabletRange()), 2);
+        if (gate.pos().distSqr(player.blockPosition()) <= range) {
+            return true;
+        }
+        BlockPos from = relay.find(player, tablet(player));
+        return from != null && gate.pos().distSqr(from) <= range;
     }
 
     public static boolean permits(GateRecord gate, ServerPlayer player, Permission permission) {
@@ -101,11 +123,12 @@ public final class GateControl {
     }
 
     private static List<GateRecord> reachable(GateRegistry registry, ServerPlayer player) {
-        int base = AstraPorta.settings().tabletRange();
-        return near(registry, player.level(), player.blockPosition(), 512).stream()
+        String dimension = player.level().dimension().identifier().toString();
+        return registry.all().stream()
+                .filter(g -> g.state() == GateRecord.State.PLACED && g.dimension().equals(dimension))
                 .filter(g -> permits(g, player, Permission.OPERATE))
-                .filter(g -> g.pos().distSqr(player.blockPosition())
-                        <= Math.pow(g.wirelessRange(base), 2))
+                .filter(g -> tabletReaches(player, g))
+                .sorted(Comparator.comparingDouble(g -> g.pos().distSqr(player.blockPosition())))
                 .toList();
     }
 
@@ -122,8 +145,7 @@ public final class GateControl {
                     && level.getBlockEntity(pos) instanceof ControllerEntity controller
                     && gate.id.equals(controller.gate())
                     && gate.pos().distSqr(pos) <= Math.pow(AstraPorta.settings().controllerRange(), 2);
-            case TABLET -> !tablet(player).isEmpty() && gate.pos().distSqr(player.blockPosition())
-                    <= Math.pow(gate.wirelessRange(AstraPorta.settings().tabletRange()), 2);
+            case TABLET -> !tablet(player).isEmpty() && tabletReaches(player, gate);
         };
     }
 

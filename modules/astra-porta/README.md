@@ -5,7 +5,7 @@ automation and security. It is inspired by the idea of star gates, with its own 
 not depend on Stargate Journey. It is made primarily for the Universum modpack and has to work in any other pack.
 
 **Status:** playable first version on NeoForge. Gate logic is covered by tests in a running server; screens and
-rendering compile but have not been looked at in a game yet. See the [Roadmap](docs/ROADMAP.md) for what is missing.
+rendering run in an unattended client but have not been looked at by a person yet. See the [Roadmap](docs/ROADMAP.md) for what is missing.
 
 ## Playing
 
@@ -14,7 +14,9 @@ rendering compile but have not been looked at in a game yet. See the [Roadmap](d
 2. Give the Core energy (any cable or generator of the pack) and capacitors (use one on the Core).
 3. Use the Core to open its screen, enter the 7-character address of another gate and dial. The connection goes one
    way, from the dialing gate to the destination.
-4. A Portal Controller near the gate, or a Portal Tablet, controls it from a distance.
+4. A Portal Controller near the gate, or a Portal Tablet, controls it from a distance. With AE2 installed, put the
+   tablet into a Wireless Access Point to link it: within range of that access point it also controls the gates near
+   the access point.
 5. Addresses are found on scrolls, journals, crystals and fragments in chests, by fishing and by archaeology.
    Rare ruins in the overworld hold a complete gate and a chest.
 6. Use a full block on a frame block to borrow its look; glowstone dust in the other hand sets the look of the
@@ -26,6 +28,20 @@ rendering compile but have not been looked at in a game yet. See the [Roadmap](d
 - The water surface on standing and lying gates, small and large, seen from both sides and from far away.
 - Borrowed block looks, inactive and active, including biome-tinted blocks.
 - Dialing, passage, shield sparks and sounds as a player sees them, on a client connected to a server.
+- Ruined gates found while exploring new terrain.
+- Linking the tablet in an AE2 Wireless Access Point by hand.
+
+## Development checks
+
+Run from the repository root; add `-PminecraftVersion=26.4.1` for the other version.
+
+```
+gradlew.bat -p modules/astra-porta build :neoforge:runGameTestServer
+gradlew.bat -p modules/astra-porta :neoforge:runGameTestServer -PwithAe2
+gradlew.bat -p modules/astra-porta :neoforge:runClientSmoke
+```
+
+The last one opens the game, plays by itself in a new world and writes `SMOKE PASSED` or `SMOKE FAILED` to the log.
 
 | Document | What it holds |
 | --- | --- |

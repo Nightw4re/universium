@@ -85,7 +85,7 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 - [ ] Portal Vision Module (§14.2)
 - [ ] Optimised remote rendering (§14.2)
 - [ ] Shader compatibility (§14.2)
-- [ ] AE2 integration (§12.5)
+- [x] AE2 integration (§12.5): the tablet linked to a Wireless Access Point; no terminal tab
 - [ ] Automation integrations (§12.3)
 - [ ] Ship system integration (§15)
 - [ ] Supergates (§3.2)

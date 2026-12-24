@@ -18,3 +18,7 @@ versionRange = "[${neo_version},)"
 modId = "minecraft"
 type = "required"
 versionRange = "[${minecraft_version}]"
+
+[[dependencies.astraporta]]
+modId = "ae2"
+type = "optional"

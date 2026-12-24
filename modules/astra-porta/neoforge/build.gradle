@@ -20,6 +20,19 @@ def gametest = sourceSets.create("gametest") {
     runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
 }
 
+// AE2 is optional: compiled against, and in the development runs only with -PwithAe2.
+dependencies {
+    compileOnly("org.appliedenergistics:appliedenergistics2:${target.ae2}") {
+        transitive = false
+    }
+    gametestCompileOnly("org.appliedenergistics:appliedenergistics2:${target.ae2}") {
+        transitive = false
+    }
+    if (providers.gradleProperty("withAe2").present) {
+        runtimeOnly("org.appliedenergistics:appliedenergistics2:${target.ae2}")
+    }
+}
+
 base {
     archivesName = "astra-porta"
 }

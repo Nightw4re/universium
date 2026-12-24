@@ -37,13 +37,15 @@ lookup type (kept in `common/src/minecraft/<version>/`), and some sound constant
 
 ## Not done yet
 
-- Screens and rendering compile and the client starts, but nothing has been looked at in a game.
+- An unattended client run opens the screens, draws a borrowed look and the water surface, and reopens a world with a
+  connection in it. Nobody has looked at the result yet.
 - Shield effects beyond sparks and a sound, and own sounds. A borrowed look does not merge with neighbouring blocks.
 - Reserved gates are a fixed list (two ship with the mod). One kind of ruin with a gate generates in the overworld;
   there are no ruins in other dimensions, puzzles beyond address fragments, or rules per dimension.
 - The Portal Interface offers energy, a comparator signal and a redstone input. There is no data interface.
-- AE2 integration (§12.5): AE2 has alpha releases for 26.3 and 26.4.1, so it is possible; not started. The Portal
-  Tablet covers the same functions meanwhile.
+- A tab inside the AE2 Wireless Terminal (§12.5): AE2's public API (`appeng.api.features`) offers no way to add one.
+  The compatible device the specification asks for instead is the Portal Tablet linked in a Wireless Access Point,
+  compiled against AE2 26.3.3-alpha and 26.4.1-alpha and not tried with the Quantum Bridge.
 - Portal Vision (§14.2) and shader compatibility: not started. Rendering another place needs its own renderer.
 - Ship systems (§15): not started. No 26.3 release of a ship mod was found.
 - Supergates above the configured limits, Fabric and Forge, and the Rust port beyond its empty skeleton (§2): not
@@ -60,4 +62,6 @@ From web search results only; check the project page before relying on a version
   archived.
 - Sunrise: no Minecraft platform of this name found.
 - Stargate Journey's handling of ungenerated destinations (§6.1) and wrench tools (§12.2) were not examined.
-- What the Horizon mod API allows was not examined.
+- Horizon mod API (the SDK pinned in `rust/`): it has parts for blocks and block entities, energy capabilities,
+  menus, payloads, structures and chunk tickets, and entities can be teleported to another level. The Rust port is
+  therefore not blocked by the platform as far as this search went; it is not started.

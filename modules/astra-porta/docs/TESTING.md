@@ -68,7 +68,7 @@ Every change of behaviour comes with a test. A box is ticked when an automated t
 - [x] Refusing to close from the destination side before a player passed
 - [x] Allowing to close after a real player passed
 - [x] Projectiles, items and NPCs do not unlock closing
-- [ ] Restart during an active connection
+- [x] Restart during an active connection
 
 ## Teleportation
 

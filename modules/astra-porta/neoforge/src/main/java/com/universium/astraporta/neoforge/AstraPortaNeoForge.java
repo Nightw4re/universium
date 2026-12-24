@@ -1,6 +1,10 @@
 package com.universium.astraporta.neoforge;
 
 import com.universium.astraporta.AstraPorta;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.fml.ModList;
+import net.minecraft.resources.Identifier;
+import net.minecraft.core.registries.BuiltInRegistries;
 import com.universium.astraporta.Content;
 import com.universium.astraporta.Platform;
 import com.universium.astraporta.Settings;
@@ -38,6 +42,11 @@ public final class AstraPortaNeoForge implements Platform {
         container.registerConfig(ModConfig.Type.SYNCED, ServerConfig.SPEC);
         modBus.addListener(AstraPortaNeoForge::capabilities);
         modBus.addListener(AstraPortaNeoForge::payloads);
+        if (ModList.get().isLoaded("ae2")) {
+            modBus.addListener(FMLCommonSetupEvent.class, event -> event.enqueueWork(() ->
+                    Ae2Link.register(BuiltInRegistries.ITEM.getValue(
+                            Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, "portal_tablet")))));
+        }
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> tick(event.getServer()));
         NeoForge.EVENT_BUS.addListener(ServerStoppingEvent.class, event -> GateRegistry.get(event.getServer())
                 .connections(event.getServer()).stop());

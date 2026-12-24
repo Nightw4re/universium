@@ -1,5 +1,7 @@
 package com.universium.astraporta.gametest;
 
+import net.minecraft.core.GlobalPos;
+import net.neoforged.fml.ModList;
 import net.minecraft.world.level.levelgen.Heightmap;
 import java.util.EnumSet;
 import com.universium.astraporta.ui.GateControl;
@@ -118,6 +120,10 @@ public final class AstraPortaGameTests {
         test("ruins_generate_with_a_working_gate", 400, AstraPortaGameTests::generated);
         test("strangers_and_bad_requests_change_nothing", 200, AstraPortaGameTests::requests);
         test("keys_tablet_and_controller", 900, AstraPortaGameTests::devices);
+        // Only with AE2 in the run: -PwithAe2.
+        if (ModList.get().isLoaded("ae2")) {
+            test("tablet_linked_to_ae2", 400, AstraPortaGameTests::ae2);
+        }
     }
 
     private static void test(String name, int ticks, Consumer<GameTestHelper> body) {
@@ -1117,6 +1123,50 @@ public final class AstraPortaGameTests {
                     check(helper, state(helper, from) == Link.State.IDLE, "closed by tablet");
                     level.getServer().getPlayerList().remove(player);
                     level.getServer().getPlayerList().remove(keeper);
+                })
+                .thenSucceed();
+    }
+
+    private static void ae2(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord gate = gate(helper, 0);
+        BlockPos core = gate.pos();
+        int range = gate.wirelessRange(AstraPorta.settings().tabletRange());
+        // The access point is just within the tablet range of the gate, the player ten blocks beyond it.
+        BlockPos point = core.offset(range - 2, 0, 0);
+        BlockPos far = point.offset(10, 0, 0);
+        level.setChunkForced(point.getX() >> 4, point.getZ() >> 4, true);
+        Block power = BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("ae2", "creative_energy_cell"));
+        Block access = BuiltInRegistries.BLOCK.getValue(
+                Identifier.fromNamespaceAndPath("ae2", "wireless_access_point"));
+        level.setBlock(point, access.defaultBlockState(), 3);
+        // It takes power through its back only, whichever way it faces.
+        for (Direction side : Direction.values()) {
+            level.setBlock(point.relative(side), power.defaultBlockState(), 3);
+        }
+        ServerPlayer player = standAt(helper, far);
+        ItemStack tablet = new ItemStack(BuiltInRegistries.ITEM.getValue(
+                Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, "portal_tablet")));
+        player.setItemInHand(InteractionHand.MAIN_HAND, tablet);
+        Ae2TestLink.link(tablet, GlobalPos.of(level.dimension(), point));
+        gate.access.owner(player.getUUID());
+        boolean open = gate.access.open();
+        helper.startSequence()
+                .thenIdle(100)
+                .thenExecute(() -> {
+                    request(player, GateControl.Source.TABLET, core, gate, "open", "");
+                    check(helper, gate.access.open() != open, "controlled through the access point: "
+                            + Ae2TestLink.describe(level, point) + " range " + range);
+                    for (Direction side : Direction.values()) {
+                        level.setBlock(point.relative(side), Blocks.AIR.defaultBlockState(), 3);
+                    }
+                })
+                .thenIdle(100)
+                .thenExecute(() -> {
+                    request(player, GateControl.Source.TABLET, core, gate, "open", "");
+                    check(helper, gate.access.open() != open, "not without power");
+                    level.setChunkForced(point.getX() >> 4, point.getZ() >> 4, false);
+                    level.getServer().getPlayerList().remove(player);
                 })
                 .thenSucceed();
     }
