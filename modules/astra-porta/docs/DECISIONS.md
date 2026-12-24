@@ -67,8 +67,7 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   `status`, `remove`, and by using an upgrade on the Core.
 - Still missing on Horizon, each with a hook the pinned SDK has by name (none tried yet): interface and controller
   (blocks), card and tablet (items, `right_click_item`), writings (`loot_drops`, `container_loot_filled`), ruins
-  (structure data), appearance (`block_entity_submit`), screen (`menu_screen`, `open_menu`, payloads),
-  configuration (`setting`, `config_loading`).
+  (structure data), appearance (`block_entity_submit`), screen (`menu_screen`, `open_menu`, payloads).
 - On Horizon the server console may operate any gate (`key` and `unlock` stay with players, so that no secret reaches
   the log). A gate whose address the console asked first has no owner. Command blocks and entities cannot.
 - Checked on a headless Horizon server (26.4.1, `fe2aeab`), from the console: addresses, dialing, opening cost,

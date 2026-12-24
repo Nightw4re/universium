@@ -5,6 +5,7 @@
 
 mod gates;
 mod rules;
+mod settings;
 mod upgrades;
 
 use std::sync::{Mutex, OnceLock};
@@ -15,7 +16,7 @@ use mod_api::{
     AttachmentCodec, AttachmentError, AttachmentType, Compound, ModEnergyBuffer, Holder, LevelLoadEvent, Registrar, Tag, TicketController,
     Block, BlocksEvent, Command, HostBlockStates, CommandArgumentValue, CommandSource, Flow, Hooks, PlayerRef, RegisterCommandsEvent,
     RegistrationContext,
-    BlockPart, SetPlacedByEvent,
+    BlockPart, SetPlacedByEvent, Config, ConfigFile, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, RegisterConfigsEvent,
     RunModCommandEvent, Identifier, Hand, InteractionResult, Item, ItemKey, ItemStack, ItemsEvent, UseItemOnBlockEvent, UsePhase, ServerHost, ServerTickEvent, ServerTickPhase, Text,
     EntityRef, HostSide, LevelTickPostEvent, PermissionLevel, ConsoleLevel,
 };
@@ -23,9 +24,10 @@ use mod_api::{
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use crate::gates::{Body, DIAL_TICKS, Gates, Refusal, World, visitor};
+use crate::gates::{Body, Gates, Refusal, World, visitor};
 use crate::rules::security::Permission;
 use crate::upgrades::Upgrade;
+use crate::settings::{DEFAULT_TEXT, Settings};
 
 /// What a Core block takes from cables before its gate takes it over, enough for any input upgrades.
 const INLET: i32 = 100_000_000;
@@ -102,6 +104,8 @@ fn secure_random(most: usize) -> usize {
 #[derive(Default)]
 struct State {
     gates: Gates,
+    /// Configuration lines that could not be used, not yet told.
+    refused: Vec<String>,
     ticks: u64,
     random: u64,
     /// Dimensions whose gates a command changed since their level last saved them.
@@ -310,12 +314,37 @@ impl BlockPart for CorePart {
     }
 }
 
+impl AstraPorta {
+    /// The config phase allows no messages, so what could not be used is told when a level loads.
+    fn configure(&self, file: &ConfigFile) {
+        if file.mod_id != "astraporta" {
+            return;
+        }
+        let (settings, refused) = Settings::parse(&file.text);
+        let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        state.gates.configure(settings);
+        state.refused = refused;
+    }
+}
+
 #[mod_api::horizon_mod]
 impl Hooks for AstraPorta {
     fn blocks(&self, _: &RegistrationContext, event: &mut BlocksEvent<'_>) {
         for (id, _) in BLOCKS {
             event.blocks.push(Block::new(id, "minecraft:stone"));
         }
+    }
+
+    fn register_configs(&self, _: HostSide, event: &mut RegisterConfigsEvent<'_>) {
+        event.configs.push(Config::new("astraporta", ConfigKind::Server, DEFAULT_TEXT));
+    }
+
+    fn config_loading(&self, _: HostSide, event: &mut ConfigLoadingEvent<'_>) {
+        self.configure(event.config);
+    }
+
+    fn config_reloading(&self, _: HostSide, event: &mut ConfigReloadingEvent<'_>) {
+        self.configure(event.config);
     }
 
     fn items(&self, _: &RegistrationContext, event: &mut ItemsEvent<'_>) {
@@ -343,7 +372,7 @@ impl Hooks for AstraPorta {
         };
         let core = Pos::new(click.pos[0], click.pos[1], click.pos[2]);
         let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let State { gates, ticks, random, changed } = &mut *state;
+        let State { gates, ticks, random, changed, .. } = &mut *state;
         let game = Game::new(host, None);
         if game.cell(&dimension, core) != Cell::Core {
             return Flow::Continue;
@@ -398,6 +427,10 @@ impl Hooks for AstraPorta {
     }
 
     fn level_load(&self, host: &mut dyn ServerHost, event: &mut LevelLoadEvent<'_>) {
+        let refused = std::mem::take(&mut self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner).refused);
+        for line in refused {
+            warn(host, &format!("A configuration line was not used: {line}"));
+        }
         let dimension = event.dimension.to_string();
         if let Ok(text) = SAVED.get(host, Holder::Level) {
             let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -448,7 +481,7 @@ impl Hooks for AstraPorta {
         let on = word("on") == "on";
         let core = Pos::new(x, y, z);
         let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let State { gates, ticks, random, changed } = &mut *state;
+        let State { gates, ticks, random, changed, .. } = &mut *state;
         let who = player.map(|player| player.uuid());
         *random = random.wrapping_add(who.unwrap_or_default() as u64);
         let tickets = self.tickets.get().copied();
@@ -460,7 +493,7 @@ impl Hooks for AstraPorta {
                 .map(|address| format!("Address: {address}")),
             "dial" => gates
                 .dial(&mut game, dimension, core, word("address"), who, *ticks)
-                .map(|()| format!("Dialing {}: {} seconds", word("address"), DIAL_TICKS / 20)),
+                .map(|()| format!("Dialing {}: {} seconds", word("address"), gates.settings.dial_ticks() / 20)),
             "close" => gates.close(&mut game, dimension, core, who).map(|()| "Closed".into()),
             "public" => gates.permitted(dimension, core, who, Permission::Configure).map(|gate| {
                 gate.access.open = on;

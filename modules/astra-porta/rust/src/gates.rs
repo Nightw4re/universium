@@ -5,15 +5,13 @@ use std::collections::{HashMap, HashSet};
 
 use crate::rules::address;
 use crate::rules::connection::{CloseReason, Link, Reservations};
-use crate::rules::energy::{Costs, EnergyBuffer, Point};
-use crate::rules::geometry::{Cell, GateShape, Limits, Pos, Status, scan};
+use crate::rules::energy::{EnergyBuffer, Point};
+use crate::rules::geometry::{Cell, GateShape, Pos, Status, scan};
 use crate::rules::passage::{self, Basis, Vec3};
 use crate::rules::security::{Access, KeyRing, Permission, RateLimit};
-use crate::upgrades::{SLOTS, Upgrade};
+use crate::settings::Settings;
+use crate::upgrades::Upgrade;
 
-pub const LIMITS: Limits = Limits { span: 32, area: 1024, blocks: 256 };
-/// Two seconds for every character of the address, as on NeoForge.
-pub const DIAL_TICKS: u64 = address::LENGTH as u64 * 40;
 pub const IDLE_TICKS: u64 = 1200;
 pub const MAX_TICKS: u64 = 6000;
 /// How long the chunks of a destination may take to arrive.
@@ -101,7 +99,7 @@ fn point(dimension: &str) -> Point<'static> {
 }
 
 fn cost(from: &Gate, to: &Gate, area: usize) -> i64 {
-    let costs = Costs::default();
+    let costs = from.settings.costs;
     let efficiency = from.efficiency();
     if from.dimension != to.dimension {
         return costs.between_dimensions(&point(&from.dimension), &point(&to.dimension), area, efficiency);
@@ -124,6 +122,8 @@ pub struct Gate {
     pub address: String,
     pub dimension: String,
     pub core: Pos,
+    /// The server's configuration.
+    settings: Settings,
     /// Whether its Core was mined and travels as an item; then it stands nowhere.
     pub carried: bool,
     pub access: Access,
@@ -141,11 +141,12 @@ impl Gate {
             address,
             dimension: dimension.to_string(),
             core,
+            settings: Settings::default(),
             carried: false,
             access: Access::default(),
             keys: KeyRing::default(),
             shield_on: false,
-            energy: EnergyBuffer::new(CAPACITY),
+            energy: EnergyBuffer::new(Settings::default().capacity),
             upgrades: Vec::new(),
             shield: EnergyBuffer::new(0),
         }
@@ -155,28 +156,30 @@ impl Gate {
         self.upgrades.iter().filter(|u| **u == upgrade).count() as i64
     }
 
-    fn capacity_of(upgrades: &[Upgrade]) -> i64 {
-        upgrades.iter().fold(CAPACITY, |sum, u| sum.saturating_add(u.capacity()))
+    fn capacity_of(&self, upgrades: &[Upgrade]) -> i64 {
+        upgrades.iter().fold(self.settings.capacity, |sum, u| sum.saturating_add(u.capacity()))
     }
 
     /// Without a module there is no shield to hold anything.
-    fn shield_capacity_of(upgrades: &[Upgrade]) -> i64 {
+    fn shield_capacity_of(&self, upgrades: &[Upgrade]) -> i64 {
         if !upgrades.contains(&Upgrade::ShieldModule) {
             return 0;
         }
         let more = upgrades.iter().filter(|u| **u == Upgrade::ShieldCapacitor).count() as i64;
-        SHIELD_CAPACITY + more * SHIELD_CAPACITOR
+        self.settings.shield_capacity.saturating_add(more * SHIELD_CAPACITOR)
     }
 
     fn resize(&mut self) {
         // A capacity below what is stored keeps the energy.
-        self.energy.resize(Gate::capacity_of(&self.upgrades).max(self.energy.amount()));
-        self.shield.resize(Gate::shield_capacity_of(&self.upgrades).max(self.shield.amount()));
+        let energy = self.capacity_of(&self.upgrades).max(self.energy.amount());
+        let shield = self.shield_capacity_of(&self.upgrades).max(self.shield.amount());
+        self.energy.resize(energy);
+        self.shield.resize(shield);
     }
 
     /// What it takes in from cables each tick.
     pub fn input(&self) -> i64 {
-        INPUT + self.count(Upgrade::Input) * INPUT_UPGRADE
+        self.settings.input.saturating_add(self.count(Upgrade::Input) * INPUT_UPGRADE)
     }
 
     /// Percent off the cost of opening.
@@ -191,7 +194,7 @@ impl Gate {
     /// False when the Core has no room for it.
     pub fn insert(&mut self, upgrade: Upgrade) -> bool {
         let once = upgrade == Upgrade::ShieldModule;
-        if self.upgrades.len() >= SLOTS || once && self.upgrades.contains(&upgrade) {
+        if self.upgrades.len() >= self.settings.slots || once && self.upgrades.contains(&upgrade) {
             return false;
         }
         self.upgrades.push(upgrade);
@@ -205,8 +208,8 @@ impl Gate {
         let mut without = self.upgrades.clone();
         without.remove(index);
         // A charged shield module may leave; the shield keeps its energy for when one returns.
-        if Gate::capacity_of(&without) < self.energy.amount()
-            || upgrade != Upgrade::ShieldModule && Gate::shield_capacity_of(&without) < self.shield.amount()
+        if self.capacity_of(&without) < self.energy.amount()
+            || upgrade != Upgrade::ShieldModule && self.shield_capacity_of(&without) < self.shield.amount()
         {
             return false;
         }
@@ -239,7 +242,7 @@ impl Gate {
         )
     }
 
-    fn parse(line: &str) -> Option<Gate> {
+    fn parse(line: &str, settings: Settings) -> Option<Gate> {
         let mut parts: Vec<&str> = line.split(' ').collect();
         let second = parts.first() == Some(&"2");
         if second {
@@ -254,6 +257,8 @@ impl Gate {
         };
         let core = Pos::new(x.parse().ok()?, y.parse().ok()?, z.parse().ok()?);
         let mut gate = Gate::new(address::parse(name)?, dimension, core);
+        gate.settings = settings;
+        gate.resize();
         gate.access.owner = owner.parse().ok();
         gate.access.open = open == "1";
         gate.shield_on = shield == "1";
@@ -268,9 +273,9 @@ impl Gate {
             gate.upgrades = parts[12].split(',').filter_map(Upgrade::by_id).collect();
             let energy: i64 = parts[10].parse().ok()?;
             let charge: i64 = parts[11].parse().ok()?;
-            gate.energy.resize(Gate::capacity_of(&gate.upgrades).max(energy));
+            gate.energy.resize(gate.capacity_of(&gate.upgrades).max(energy));
             gate.energy.set(energy);
-            gate.shield.resize(Gate::shield_capacity_of(&gate.upgrades).max(charge));
+            gate.shield.resize(gate.shield_capacity_of(&gate.upgrades).max(charge));
             gate.shield.set(charge);
         }
         Some(gate)
@@ -314,6 +319,7 @@ struct Connection {
 
 pub struct Gates {
     pub gates: Vec<Gate>,
+    pub settings: Settings,
     reservations: Reservations,
     connections: Vec<Connection>,
     unlocks: RateLimit,
@@ -329,6 +335,7 @@ impl Default for Gates {
     fn default() -> Self {
         Gates {
             gates: Vec::new(),
+            settings: Settings::default(),
             reservations: Reservations::default(),
             connections: Vec::new(),
             unlocks: RateLimit::new(5, 200),
@@ -340,7 +347,7 @@ impl Default for Gates {
 }
 
 fn shape(world: &impl World, gate: &Gate) -> Result<GateShape, Status> {
-    let result = scan(|p| world.cell(&gate.dimension, p), gate.core, LIMITS);
+    let result = scan(|p| world.cell(&gate.dimension, p), gate.core, gate.settings.limits);
     match result.shape {
         Some(shape) if result.status == Status::Ok => Ok(shape),
         _ => Err(result.status),
@@ -348,6 +355,23 @@ fn shape(world: &impl World, gate: &Gate) -> Result<GateShape, Status> {
 }
 
 impl Gates {
+    /// Takes the server's configuration; what is stored stays even where it no longer fits.
+    pub fn configure(&mut self, settings: Settings) {
+        self.settings = settings;
+        for gate in &mut self.gates {
+            gate.settings = settings;
+            gate.resize();
+        }
+    }
+
+    /// A gate with no owner yet, under the configuration.
+    fn made(&self, address: String, dimension: &str, core: Pos) -> Gate {
+        let mut gate = Gate::new(address, dimension, core);
+        gate.settings = self.settings;
+        gate.resize();
+        gate
+    }
+
     /// The address of the gate with its Core there, made on first use.
     pub fn register(
         &mut self,
@@ -360,7 +384,7 @@ impl Gates {
         if let Some(gate) = self.at(dimension, core).map(|i| &self.gates[i]) {
             return Ok(gate.address.clone());
         }
-        let mut gate = Gate::new(String::new(), dimension, core);
+        let mut gate = self.made(String::new(), dimension, core);
         gate.access.owner = actor;
         shape(world, &gate).map_err(Refusal::NotAGate)?;
         gate.address = address::generate(random, |a| self.gates.iter().any(|g| g.address == a));
@@ -409,8 +433,8 @@ impl Gates {
         self.connections.push(Connection {
             origin,
             destination,
-            link: Link::new(now + DIAL_TICKS),
-            open_at: now + DIAL_TICKS,
+            link: Link::new(now + self.settings.dial_ticks()),
+            open_at: now + self.settings.dial_ticks(),
             open: false,
             seen: HashMap::new(),
             cost,
@@ -432,7 +456,7 @@ impl Gates {
     pub fn load(&mut self, dimension: &str, text: &str) -> usize {
         let mut unread = 0;
         for line in text.lines().filter(|line| !line.is_empty()) {
-            let Some(gate) = Gate::parse(line) else {
+            let Some(gate) = Gate::parse(line, self.settings) else {
                 let kept = (dimension.to_string(), line.to_string());
                 if !self.unread.contains(&kept) {
                     self.unread.push(kept);
@@ -482,7 +506,7 @@ impl Gates {
         let carried = |g: &Gate| g.carried && Some(g.address.as_str()) == address;
         let Some(index) = self.gates.iter().position(carried) else {
             let made = address::generate(random, |a| self.gates.iter().any(|g| g.address == a));
-            let mut gate = Gate::new(made, dimension, core);
+            let mut gate = self.made(made, dimension, core);
             gate.access.owner = placer;
             self.gates.push(gate);
             return;
@@ -559,7 +583,7 @@ impl Gates {
             if charge > 0 && gate.energy.take(charge) {
                 gate.shield.add(charge);
             }
-            gate.shield.take(SHIELD_UPKEEP.min(gate.shield.amount()));
+            gate.shield.take(gate.settings.shield_upkeep.min(gate.shield.amount()));
             self.changed.insert(dimension.to_string());
         }
     }
@@ -646,7 +670,7 @@ impl Gates {
                     if !pay(&mut self.gates[connection.origin], &mut self.changed, connection.cost) {
                         return Some(CloseReason::NoEnergy);
                     }
-                    arrive(&mut self.gates, &mut self.changed, connection, connection.cost / 100 * TRANSFER);
+                    arrive(&mut self.gates, &mut self.changed, connection, connection.cost / 100 * self.settings.transfer);
                     connection.open = true;
                     connection.link = Link::new(now);
                     connection.next_upkeep = now + 20;
@@ -657,15 +681,15 @@ impl Gates {
                 _ => return Some(CloseReason::Damaged),
             }
         }
-        if let Some(reason) = connection.link.expired(now, IDLE_TICKS, MAX_TICKS) {
+        if let Some(reason) = connection.link.expired(now, self.settings.idle_ticks, self.settings.max_ticks) {
             return Some(reason);
         }
         if now >= connection.next_upkeep {
-            let upkeep = Costs::default().upkeep_per_second(connection.cost);
+            let upkeep = self.settings.costs.upkeep_per_second(connection.cost);
             if !pay(&mut self.gates[connection.origin], &mut self.changed, upkeep) {
                 return Some(CloseReason::NoEnergy);
             }
-            arrive(&mut self.gates, &mut self.changed, connection, upkeep / 100 * TRANSFER);
+            arrive(&mut self.gates, &mut self.changed, connection, upkeep / 100 * self.settings.transfer);
             connection.next_upkeep = now + 20;
         }
         let origin = &self.gates[connection.origin];
@@ -710,7 +734,7 @@ impl Gates {
             }
         }
         let shield = &mut self.gates[connection.destination].shield;
-        shield.take((SHIELD_IMPACT * turned_away).min(shield.amount()));
+        shield.take(self.settings.shield_impact.saturating_mul(turned_away).min(shield.amount()));
         None
     }
 }
@@ -718,6 +742,9 @@ impl Gates {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::upgrades::SLOTS;
+    /// What dialing takes with the default settings.
+    const DIAL_TICKS: u64 = 280;
 
     /// Gates of 3 by 3 at x 0 and x 20, and one player.
     struct Fake {
@@ -1096,6 +1123,19 @@ mod tests {
         assert_eq!(gates.gates[0].energy.amount(), 41);
         assert!(!gates.gates[0].carried);
         assert!(gates.save(HERE).ends_with("9 something newer\n"));
+    }
+
+    #[test]
+    fn the_configuration_reaches_gates_that_are_already_there() {
+        let mut world = Fake::new();
+        let (mut gates, to) = two(&world);
+        let (settings, _) = Settings::parse("baseCapacity = 7\nticksPerCharacter = 1\nmaxSpan = 3\n");
+        gates.configure(settings);
+        assert_eq!(gates.gates[1].energy.capacity(), 7);
+        assert_eq!(gates.gates[0].energy.amount(), CAPACITY, "kept even where it no longer fits");
+        gates.dial(&mut world, HERE, A, &to, Some(OWNER), 0).unwrap();
+        assert_eq!(gates.tick(&mut world, HERE, 7), []);
+        assert!(gates.gates[1].energy.amount() <= 7);
     }
 
     #[test]

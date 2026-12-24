@@ -97,7 +97,8 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 - [ ] Horizon implementation: tried from the console of a headless server, never with a player
   - [x] Blocks, dialing, passage, owners, keys, saving
   - [x] Energy kept by the gate, capacitors and the input, efficiency and shield upgrades
-  - [ ] Interface and controller, card and tablet, writings, ruins, appearance, screen, configuration
+  - [x] Server configuration, `config/astraporta-server.toml`, with the names of the Java loaders
+  - [ ] Interface and controller, card and tablet, writings, ruins, appearance, screen
   - [x] A Core that is gone, however it was removed, leaves an item naming its gate, and the gate moves with it
     (§4.1); setting one down needs a player and was not run
 - [ ] Sunrise implementation

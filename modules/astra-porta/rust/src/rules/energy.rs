@@ -64,6 +64,7 @@ impl Meter {
     }
 }
 
+#[derive(Clone, Copy)]
 pub struct Costs {
     pub base: i64,
     pub per_block: i64,
