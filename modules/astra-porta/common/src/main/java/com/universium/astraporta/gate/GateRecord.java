@@ -144,8 +144,9 @@ public final class GateRecord {
     /** Refused while the energy stored would not fit any more, so that none is lost. */
     public boolean remove(Upgrade upgrade) {
         List<Upgrade> without = new ArrayList<>(upgrades);
+        // A charged shield module may leave; the shield keeps its energy for when one returns.
         if (!without.remove(upgrade) || capacityOf(without) < energy.amount()
-                || shieldCapacityOf(without) < shield.amount()) {
+                || upgrade != Upgrade.SHIELD_MODULE && shieldCapacityOf(without) < shield.amount()) {
             return false;
         }
         upgrades.remove(upgrade);

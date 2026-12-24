@@ -1,5 +1,7 @@
 package com.universium.astraporta.connection;
 
+import net.minecraft.world.entity.boss.enderdragon.EnderDragonPart;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import com.universium.astraporta.AstraPorta;
 import com.universium.astraporta.Settings;
 import com.universium.astraporta.core.geometry.GateShape;
@@ -53,8 +55,7 @@ final class Transit {
             Vec current = vec(entity.getBoundingBox().getCenter());
             Vec previous = session.last.put(entity.getUUID(), current);
             if (previous == null) {
-                previous = current.add(new Vec(entity.xOld - entity.getX(), entity.yOld - entity.getY(),
-                        entity.zOld - entity.getZ()));
+                previous = current.add(lastStep(entity));
             }
             Optional<Passage.Crossing> crossing = Passage.crossing(shape, previous, current);
             if (crossing.isEmpty() || origin.entrySide != 0 && origin.entrySide != crossing.get().sign()) {
@@ -71,10 +72,21 @@ final class Transit {
         session.last.keySet().retainAll(present);
     }
 
+    /**
+     * From the current position back to the one before the last tick. An entity that has not ticked yet has no old
+     * position, only zeros, which would draw a path from the middle of the world.
+     */
+    private static Vec lastStep(Entity entity) {
+        Vec step = new Vec(entity.xOld - entity.getX(), entity.yOld - entity.getY(), entity.zOld - entity.getZ());
+        return entity.tickCount == 0 || step.dot(step) > REACH * REACH ? new Vec(0, 0, 0) : step;
+    }
+
     private static boolean travels(Entity entity) {
         return !entity.isSpectator() && !entity.isPassenger() && entity.isAlive()
                 && !(entity instanceof Display) && !(entity instanceof Marker) && !(entity instanceof Interaction)
-                && !(entity instanceof HangingEntity) && AstraPorta.platform().mayTravel(entity);
+                && !(entity instanceof HangingEntity)
+                // The dragon must not leave its fight, and a part of it alone would become a second dragon.
+                && !(entity instanceof EnderDragon) && !(entity instanceof EnderDragonPart) && AstraPorta.platform().mayTravel(entity);
     }
 
     /** The velocity of a player is known to the client alone, so it is taken from the path. */
@@ -137,7 +149,7 @@ final class Transit {
             destination.changed();
             Vec at = crossing.point();
             level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x(), at.y(), at.z(), 30, 0.3, 0.3, 0.3, 0.4);
-            level.playSound(null, at.x(), at.y(), at.z(), SoundEvents.AMETHYST_BLOCK_HIT, SoundSource.BLOCKS,
+            level.playSound(null, at.x(), at.y(), at.z(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS,
                     1.0F, 0.5F);
         }
         push(entity, previous, current, session.originShape, crossing.sign(), settings.repelStrength());

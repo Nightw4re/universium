@@ -9,8 +9,9 @@ import net.minecraft.world.level.ChunkPos;
 /** The chunks connections keep loaded. The tickets are not saved, so none outlives the server. */
 final class Tickets {
     record Held(ServerLevel level, ChunkPos center, int radius) {
+        /** What the ticket keeps loaded: two more than asked, so that entities in the whole radius keep ticking. */
         int chunks() {
-            return (2 * radius + 1) * (2 * radius + 1);
+            return (2 * radius + 5) * (2 * radius + 5);
         }
 
         boolean loaded() {
@@ -37,7 +38,6 @@ final class Tickets {
                 return null;
             }
             chunks += held.chunks();
-            // Two more, so that entities in the whole radius keep ticking.
             level.getChunkSource().addTicketWithRadius(Content.ticket.get(), center, radius + 2);
         }
         users.merge(held, 1, Integer::sum);

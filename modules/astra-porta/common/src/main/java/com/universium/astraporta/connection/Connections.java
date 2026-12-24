@@ -478,8 +478,8 @@ public final class Connections {
         BlockState state = level.getBlockState(pos);
         if (state.getBlock() instanceof GateBlock && state.getValue(GateBlock.ACTIVE) != active) {
             level.setBlock(pos, state.setValue(GateBlock.ACTIVE, active), 2);
-            // Redstone next to an interface listens to this.
-            level.updateNeighborsAt(pos, state.getBlock());
+            // A comparator beside an interface reads this.
+            level.updateNeighbourForOutputSignal(pos, state.getBlock());
             if (level.getBlockEntity(pos) instanceof CamoEntity camo) {
                 camo.update();
             }

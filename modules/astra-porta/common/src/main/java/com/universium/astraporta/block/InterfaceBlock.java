@@ -6,7 +6,6 @@ import com.universium.astraporta.gate.Gates;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -16,7 +15,7 @@ import net.minecraft.world.level.redstone.Orientation;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The optional connector in a gate. It takes energy for the gate, gives a redstone signal while the gate is connected,
+ * The optional connector in a gate. It takes energy for the gate, tells a comparator whether the gate is connected,
  * and a redstone pulse into it closes the connection from the origin side.
  */
 public class InterfaceBlock extends GateBlock {
@@ -34,12 +33,12 @@ public class InterfaceBlock extends GateBlock {
     }
 
     @Override
-    protected boolean isSignalSource(BlockState state) {
+    protected boolean hasAnalogOutputSignal(BlockState state) {
         return true;
     }
 
     @Override
-    protected int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction direction) {
         return state.getValue(ACTIVE) ? 15 : 0;
     }
 
@@ -54,10 +53,6 @@ public class InterfaceBlock extends GateBlock {
             return;
         }
         level.setBlock(pos, state.setValue(POWERED, powered), 2);
-        // Its own output must not count as a command.
-        if (powered && !state.getValue(ACTIVE)) {
-            return;
-        }
         GateRecord gate = powered ? gate(server, pos) : null;
         if (gate != null) {
             var connections = GateRegistry.get(server.getServer()).connections(server.getServer());
@@ -68,8 +63,15 @@ public class InterfaceBlock extends GateBlock {
         }
     }
 
-    /** The gate this interface is part of; it looks at the Cores near it. */
+    /** The gate this interface is part of, looked up at most once a second. */
     public static @Nullable GateRecord gate(ServerLevel level, BlockPos pos) {
+        if (!(level.getBlockEntity(pos) instanceof CamoEntity entity)) {
+            return null;
+        }
+        return entity.linkedGate(level.getGameTime(), () -> find(level, pos));
+    }
+
+    private static @Nullable GateRecord find(ServerLevel level, BlockPos pos) {
         String dimension = level.dimension().identifier().toString();
         for (GateRecord gate : GateRegistry.get(level.getServer()).all()) {
             if (gate.state() == GateRecord.State.PLACED && gate.dimension().equals(dimension)

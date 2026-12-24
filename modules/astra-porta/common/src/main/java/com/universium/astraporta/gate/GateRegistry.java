@@ -70,6 +70,13 @@ public final class GateRegistry extends SavedData {
         return record;
     }
 
+    /** For an identity that was never used. */
+    public void delete(GateRecord record) {
+        gates.remove(record.id);
+        addresses.remove(record.address);
+        setDirty();
+    }
+
     public SecureRandom random() {
         return random;
     }
@@ -79,7 +86,7 @@ public final class GateRegistry extends SavedData {
         addresses.put(record.address, record);
     }
 
-    private CompoundTag save() {
+    CompoundTag save() {
         ListTag list = new ListTag();
         gates.values().forEach(gate -> list.add(gate.save()));
         CompoundTag tag = new CompoundTag();
@@ -87,7 +94,7 @@ public final class GateRegistry extends SavedData {
         return tag;
     }
 
-    private static GateRegistry load(CompoundTag tag) {
+    static GateRegistry load(CompoundTag tag) {
         GateRegistry registry = new GateRegistry();
         for (Tag entry : tag.getListOrEmpty("gates")) {
             entry.asCompound().ifPresent(gate -> registry.add(GateRecord.load(gate, registry::setDirty)));

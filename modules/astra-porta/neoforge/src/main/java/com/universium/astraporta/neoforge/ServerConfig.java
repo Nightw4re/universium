@@ -27,7 +27,7 @@ final class ServerConfig {
 
     private static final ModConfigSpec.IntValue CONNECTIONS = integer("maxConnections", D.maxConnections(), 1, 1024,
             "Connections at once");
-    private static final ModConfigSpec.IntValue CHUNKS = integer("maxLoadedChunks", D.maxChunks(), 18, 100000,
+    private static final ModConfigSpec.IntValue CHUNKS = integer("maxLoadedChunks", D.maxChunks(), 50, 100000,
             "Chunks all connections may keep loaded together");
     private static final ModConfigSpec.IntValue IDLE = integer("idleSeconds", (int) D.idleTicks() / 20, 1, 86400,
             "Closes after this long without a teleportation");

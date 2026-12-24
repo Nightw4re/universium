@@ -13,12 +13,34 @@
 | 2026-12-24 | Corner blocks are optional and do not count. So 9 required blocks need an opening with at least 9 places by face, for example 2x3 or 1x4 (10 places). | Owner; the sizes follow from §3.1. |
 | 2026-12-24 | A closed connection frees both gates, with no cooldown. Dialing is slow, for example 2 s per character. | Owner. |
 
+## Implemented provisionally
+
+Suggestions from the open questions below that the code follows until the owner decides otherwise. Limits, costs and
+times are server configuration.
+
+- Questions 1, 2, 3, 5, 6, 7 and 8 work as suggested there.
+- A Portal Interface reports a connection to a comparator, not as redstone power; its own signal would otherwise close
+  the gate. A redstone signal into it closes the connection from the origin side.
+- A charged Shield Module can be removed; the gate keeps the shield energy for when a module returns.
+- Ender dragons and their parts do not pass through gates.
+- The chunk limit counts the whole area a ticket loads; the default of 2048 covers 16 connections of small gates.
+
 ## Verified
 
 **NeoForge 26.3.0.119 energy API.** `EnergyHandler` reports amount and capacity as `long`, but `insert` and `extract`
 take `int`, so one call moves at most 2,147,483,647 FE. `SimpleEnergyHandler` stores an `int`. The Core therefore
 needs its own `long` storage behind an `EnergyHandler` that accepts energy and always extracts 0 (§8.5). Not checked
 on 26.4.1.
+
+**Differences between 26.3 and 26.4.1 found so far.** The update tag of a block entity takes a different registry
+lookup type (kept in `common/src/minecraft/<version>/`), and some sound constants moved.
+
+## Not done yet
+
+- Screens, the client side of the payloads, camouflage rendering and the water surface. Until the renderer exists, a
+  construction block with a borrowed look is invisible.
+- No reserved gate ships with the mod, so writings are illegible until a data pack defines destinations. Gates inside
+  generated structures (§6) are not implemented.
 
 ## Not verified
 

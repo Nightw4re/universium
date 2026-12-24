@@ -9,40 +9,40 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 - [x] Build an empty Horizon mod for 26.3 and 26.4.1
 - [x] NeoForge 26.3 energy API and 64-bit limits (§8.5, see [Decisions](DECISIONS.md))
 - [ ] Current NeoForge 26.3 API for blocks, saved data, networking, menus and rendering
-- [ ] Teleportation between dimensions (§9)
-- [ ] Chunk loading and tickets (§9.5)
-- [ ] Persistent Core identity and carrying its data into the item (§4.1)
-- [ ] Generating destinations that do not exist yet (§6.1)
+- [x] Teleportation between dimensions (§9)
+- [x] Chunk loading and tickets (§9.5)
+- [x] Persistent Core identity and carrying its data into the item (§4.1)
+- [x] Generating destinations that do not exist yet (§6.1)
 - [ ] Irregular portal surfaces (§13.3)
 - [ ] Dependencies and license limits
 - [ ] Record technical blockers and limits
 
 ## Stage 1: portal foundation
 
-- [ ] Construction blocks (§3.1)
-- [ ] Portal Core (§4)
-- [ ] Plane detection (§3.2)
-- [ ] Validation of irregular frames (§3.3)
-- [ ] Diagonal joining (§3.2)
-- [ ] Persistent identity (§4.1)
-- [ ] Automatic addresses (§5.1)
-- [ ] Global registry (§5.2)
-- [ ] Basic configuration (§17)
+- [x] Construction blocks (§3.1)
+- [x] Portal Core (§4)
+- [x] Plane detection (§3.2)
+- [x] Validation of irregular frames (§3.3)
+- [x] Diagonal joining (§3.2)
+- [x] Persistent identity (§4.1)
+- [x] Automatic addresses (§5.1)
+- [x] Global registry (§5.2)
+- [x] Basic configuration (§17)
 
 ## Stage 2: wormhole engine
 
-- [ ] Energy storage (§8)
-- [ ] Capacitors (§8.5)
-- [ ] Dialing (§7.3)
-- [ ] Atomic reservation of a connection (§7.2)
-- [ ] Chunk loading (§9.5)
-- [ ] One-way teleportation (§7.1)
-- [ ] Relative exit position (§9.2, §9.3)
-- [ ] Collision and fit check (§9.4)
-- [ ] Energy transfer (§8.4)
-- [ ] Time limits (§7.4)
-- [ ] Closing rules (§7.5, §7.6)
-- [ ] Safe recovery from errors (§7.6)
+- [x] Energy storage (§8)
+- [x] Capacitors (§8.5)
+- [x] Dialing (§7.3)
+- [x] Atomic reservation of a connection (§7.2)
+- [x] Chunk loading (§9.5)
+- [x] One-way teleportation (§7.1)
+- [x] Relative exit position (§9.2, §9.3)
+- [x] Collision and fit check (§9.4)
+- [x] Energy transfer (§8.4)
+- [x] Time limits (§7.4)
+- [x] Closing rules (§7.5, §7.6)
+- [x] Safe recovery from errors (§7.6)
 
 ## Stage 3: control and security
 
@@ -53,11 +53,11 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 - [ ] Wireless control (§12)
 - [ ] Access keys and permissions (§11)
 - [ ] Portal Access Card (§11.3)
-- [ ] Shield Module (§10.1)
-- [ ] Separate shield energy (§10.2, §10.3)
-- [ ] Remote projection of the shield (§10.1)
-- [ ] Repelling entities (§10.4)
-- [ ] Authenticated deactivation (§11.1, §11.2)
+- [x] Shield Module (§10.1)
+- [x] Separate shield energy (§10.2, §10.3)
+- [x] Remote projection of the shield (§10.1)
+- [x] Repelling entities (§10.4)
+- [x] Authenticated deactivation (§11.1, §11.2)
 
 ## Stage 4: visual customisation
 
@@ -72,8 +72,8 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 ## Stage 5: world generation and exploration
 
 - [ ] Pregenerated gates (§6)
-- [ ] Reserved destinations (§6.1)
-- [ ] Generating unvisited worlds (§6.1)
+- [x] Reserved destinations (§6.1)
+- [x] Generating unvisited worlds (§6.1)
 - [ ] Address scrolls and journals (§6.2)
 - [ ] Archaeology and fishing (§6.2)
 - [ ] Address fragments (§6.3)

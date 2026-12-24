@@ -1,5 +1,6 @@
 package com.universium.astraporta.block;
 
+import net.minecraft.nbt.CompoundTag;
 import com.universium.astraporta.Content;
 import com.universium.astraporta.core.geometry.GateShape;
 import com.universium.astraporta.gate.GateRecord;
@@ -79,6 +80,14 @@ public class CoreEntity extends CamoEntity {
 
     /** Makes this Core the given gate, which must not stand anywhere else. */
     public void take(GateRecord record) {
+        // Something that asked too early may have given this Core an identity already; it must not live on.
+        if (gate != null && !gate.equals(record.id) && level instanceof ServerLevel server) {
+            GateRegistry registry = GateRegistry.get(server.getServer());
+            GateRecord held = registry.byId(gate);
+            if (held != null && stands(held)) {
+                registry.delete(held);
+            }
+        }
         gate = record.id;
         address = record.address;
         generation = record.generation;
@@ -111,6 +120,8 @@ public class CoreEntity extends CamoEntity {
 
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        // Closing the connection below must not rewrite, and so restore, the block that is being removed.
+        surface = null;
         if (!(level instanceof ServerLevel server) || gate == null) {
             return;
         }
@@ -126,6 +137,14 @@ public class CoreEntity extends CamoEntity {
         stack.set(DataComponents.LORE,
                 new ItemLore(List.of(Component.translatable("astraporta.item.address", record.address))));
         Block.popResource(server, pos, stack);
+    }
+
+    /** Clients get the looks and the water surface; which gate this is stays on the server. */
+    @Override
+    protected void trimUpdateTag(CompoundTag tag) {
+        tag.remove("gate");
+        tag.remove("address");
+        tag.remove("generation");
     }
 
     @Override

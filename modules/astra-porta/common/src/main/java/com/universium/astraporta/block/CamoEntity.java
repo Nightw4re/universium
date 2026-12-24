@@ -1,11 +1,10 @@
 package com.universium.astraporta.block;
 
+import java.util.function.Supplier;
+import com.universium.astraporta.gate.GateRecord;
 import com.universium.astraporta.Content;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
@@ -13,9 +12,11 @@ import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /** The borrowed looks of one construction block. It does not tick. */
-public class CamoEntity extends BlockEntity {
+public class CamoEntity extends SyncedBlockEntity {
     private @Nullable BlockState inactive;
     private @Nullable BlockState active;
+    private @Nullable GateRecord linked;
+    private long linkedUntil = Long.MIN_VALUE;
 
     public CamoEntity(BlockPos pos, BlockState state) {
         this(Content.camoEntity.get(), pos, state);
@@ -23,6 +24,15 @@ public class CamoEntity extends BlockEntity {
 
     protected CamoEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
+    }
+
+    /** For an interface: the gate it serves, remembered for a second. */
+    GateRecord linkedGate(long now, Supplier<GateRecord> find) {
+        if (now >= linkedUntil) {
+            linked = find.get();
+            linkedUntil = now + 20;
+        }
+        return linked;
     }
 
     /** What the block looks like now, or null for its own look. */
@@ -68,11 +78,6 @@ public class CamoEntity extends BlockEntity {
         super.loadAdditional(input);
         inactive = input.read("inactive", BlockState.CODEC).orElse(null);
         active = input.read("active", BlockState.CODEC).orElse(null);
-    }
-
-    @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        return saveCustomOnly(registries);
     }
 
     @Override
