@@ -11,5 +11,6 @@ public final class AstraPortaForgeClient {
     public static void register(BusGroup modBus) {
         ClientGates.toServer = Network::toServer;
         RendererRegistration.register(modBus);
+        ScreenRegistration.register(modBus);
     }
 }

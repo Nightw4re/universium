@@ -2,7 +2,6 @@ package com.universium.astraporta.gametest;
 
 import java.util.function.Predicate;
 import com.universium.astraporta.client.GateRenderer;
-import com.universium.astraporta.client.GateScreen;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.core.HolderSet;
@@ -51,6 +50,7 @@ import net.minecraft.world.phys.Vec3;
  * back. It only writes to the log. Runs with the system property {@code astraporta.smoke}.
  */
 public final class ClientSmoke {
+    private int consoleStep;
     private static final String[] GATE = {".NNN.", "N...N", "N...N", "N...F", ".FCF."};
     private final String world = "smoke-" + UUID.randomUUID().toString().substring(0, 8);
     private int step;
@@ -164,7 +164,7 @@ public final class ClientSmoke {
                 next(60);
             }
             case 3 -> {
-                check(screen(minecraft).equals("GateScreen"), "the Core opens its screen, got " + screen(minecraft));
+                check(screen(minecraft).equals("CoreScreen"), "the Core opens its screen, got " + screen(minecraft));
                 minecraft.gui.setScreen(null);
                 onServer(minecraft, () -> player(minecraft).setItemInHand(InteractionHand.MAIN_HAND,
                         new ItemStack(BuiltInRegistries.ITEM.getValue(
@@ -176,7 +176,7 @@ public final class ClientSmoke {
                 next(60);
             }
             case 5 -> {
-                check(screen(minecraft).equals("GateScreen"), "the tablet opens its screen, got " + screen(minecraft));
+                check(screen(minecraft).equals("TabletScreen"), "the tablet opens its screen, got " + screen(minecraft));
                 minecraft.gui.setScreen(null);
                 check(GateRenderer.camoDrawn > 0, "the borrowed look was drawn");
                 onServer(minecraft, () -> {
@@ -212,7 +212,25 @@ public final class ClientSmoke {
                 next(40);
             }
             case 9 -> {
-                check(screen(minecraft).equals("GateScreen"), "the Core screen is open, got " + screen(minecraft));
+                // Dialing is done at a console next to the gate.
+                BlockPos panel = core.offset(1, 0, -3);
+                if (consoleStep == 0) {
+                    check(screen(minecraft).equals("CoreScreen"), "the Core screen is open, got " + screen(minecraft));
+                    minecraft.gui.setScreen(null);
+                    onServer(minecraft, () -> player(minecraft).level().setBlock(panel,
+                            Content.console.get().defaultBlockState(), 3));
+                    consoleStep = 1;
+                    wait = 20;
+                    return;
+                }
+                if (consoleStep == 1) {
+                    minecraft.gameMode.useItemOn(minecraft.player, InteractionHand.MAIN_HAND,
+                            new BlockHitResult(Vec3.atCenterOf(panel), Direction.NORTH, panel, false));
+                    consoleStep = 2;
+                    wait = 40;
+                    return;
+                }
+                check(screen(minecraft).equals("ConsoleScreen"), "the console opens, got " + screen(minecraft));
                 String[] address = {""};
                 onServer(minecraft, () -> address[0] = record(player(minecraft).level(), far).address);
                 typed = address[0];
@@ -290,7 +308,7 @@ public final class ClientSmoke {
             }
             case 17 -> {
                 if (viewStep == 0) {
-                    check(screen(minecraft).equals("GateScreen"),
+                    check(screen(minecraft).equals("CoreScreen"),
                             "it answers after the restart, got " + screen(minecraft));
                     minecraft.gui.setScreen(null);
                 }

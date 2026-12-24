@@ -694,7 +694,7 @@ impl BlockPart for CorePart {
         }
         let player = host.players().server_players().into_iter().find(|p| p.uuid() == click.player)?;
         let core = Pos::new(click.pos[0], click.pos[1], click.pos[2]);
-        devices::show(&self.state, host, player, core, screen::Source::Core, words::Msg::default(), false, "", None);
+        devices::show(&self.state, host, player, core, screen::Source::Core, words::Msg::default(), "", None);
         Some(InteractionResult::Success)
     }
 

@@ -37,6 +37,7 @@ public final class AstraPortaFabricClient implements ClientModInitializer {
             }
         });
         Renderers.register();
+        ScreenRegistration.register();
     }
 
     /** {@code config/astraporta-client.properties}: {@code portalView=false} turns the views off for this player. */

@@ -135,7 +135,8 @@ Geometry is kept in an efficient internal representation and recomputed only on 
 
 ## 4. Portal Core
 
-The Portal Core is an autonomous control unit. It must not need any external control block to work. It provides:
+The Portal Core is the autonomous heart of a gate: it keeps the gate running and is where the gate is configured. It
+does not dial; that is done from a Dialing Console or a Portal Tablet (§12). It provides:
 
 - the gate's identity,
 - its public address,
@@ -143,7 +144,6 @@ The Portal Core is an autonomous control unit. It must not need any external con
 - validation of the construction,
 - energy management,
 - connection management,
-- dialing addresses,
 - upgrade management,
 - authentication,
 - security configuration,

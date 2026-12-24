@@ -32,7 +32,7 @@ public enum Option {
             "Upkeep of this many seconds costs as much as the opening"),
     CAPACITY("energy", "baseCapacity", Settings.DEFAULT.baseCapacity(), "Storage of a Core without capacitors"),
     INPUT("energy", "baseInput", Settings.DEFAULT.baseInput(), "FE a Core takes per tick"),
-    SLOTS("energy", "upgradeSlots", Settings.DEFAULT.upgradeSlots(), 0, 64, "Upgrade slots of a Core"),
+    SLOTS("energy", "upgradeSlots", Settings.DEFAULT.upgradeSlots(), 0, 18, "Upgrade slots of a Core"),
     SHIELD_CAPACITY("shield", "capacity", Settings.DEFAULT.shieldCapacity(),
             "Shield storage of a module without capacitors"),
     MAINTENANCE("shield", "maintenancePerSecond", Settings.DEFAULT.shieldPerSecond(), "Cost of a raised shield"),

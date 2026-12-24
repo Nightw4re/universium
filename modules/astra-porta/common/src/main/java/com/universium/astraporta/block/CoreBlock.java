@@ -104,7 +104,7 @@ public class CoreBlock extends GateBlock {
             return camo;
         }
         if (player instanceof ServerPlayer serverPlayer && level.getBlockEntity(pos) instanceof CoreEntity core) {
-            GateControl.open(serverPlayer, core.record(), GateControl.Source.CORE, pos);
+            GateControl.openCore(serverPlayer, core.record());
         }
         return InteractionResult.SUCCESS;
     }

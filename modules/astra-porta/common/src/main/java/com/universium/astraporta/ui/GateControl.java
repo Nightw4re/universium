@@ -21,6 +21,7 @@ import com.universium.astraporta.item.TabletItem;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
+import net.minecraft.world.SimpleMenuProvider;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import io.netty.buffer.Unpooled;
@@ -47,7 +48,8 @@ public final class GateControl {
 
     /** The Core configures, the console only dials, and the tablet operates. */
     public static boolean allows(Source source, String action) {
-        return switch (source) {
+        // Every screen keeps itself up to date.
+        return action.equals("refresh") || switch (source) {
             case CORE -> CONFIGURING.contains(action);
             case CONSOLE -> action.equals("dial") || action.equals("close");
             case TABLET -> OPERATING.contains(action);
@@ -107,6 +109,17 @@ public final class GateControl {
             return;
         }
         send(player, opening(view(player, gate, source, pos)));
+    }
+
+    /** The Core opens as an inventory of its modules; what its screen says of the gate follows. */
+    public static void openCore(ServerPlayer player, GateRecord gate) {
+        if (!permits(gate, player, Permission.OPERATE)) {
+            say(player, "astraporta.fail.no_permission");
+            return;
+        }
+        player.openMenu(new SimpleMenuProvider((id, inventory, who) -> new CoreMenu(id, inventory, gate),
+                Component.translatable("astraporta.screen.title", gate.address)));
+        send(player, opening(view(player, gate, Source.CORE, gate.pos())));
     }
 
     public static void openConsole(ServerPlayer player, ConsoleEntity console, boolean pairNext) {

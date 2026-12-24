@@ -158,6 +158,17 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
 - Test server pitfalls: it runs ticks unthrottled, so test gates keep their surroundings loaded; its batches run in
   no fixed order, so a test must not rely on an earlier one; Fabric reuses the world unless it is deleted.
 
+## Control devices, 2026-12-24
+
+- Each device may do only its own part, checked by the server: the Core configures, the console dials and closes, the
+  tablet dials, closes, unlocks, raises the shield and keeps the address book.
+- A console is public. It is told nothing of its gate but the connection and, with a Memory Module, the last
+  destinations (three, `recentDestinations`). Only who may configure the paired gate can pair it to another.
+- On the Java loaders the Core's modules are an inventory: one module per slot, taken and put by hand or shift-click,
+  no dragging of stacks over slots. Horizon shows the same rules in server dialogs, with a button to take a module
+  out; an inventory window there needs a much larger part of its SDK. A module is put in by using it on the Core on
+  every platform.
+
 ## External mods and platforms, checked 2026-12-24
 
 From web search results and project pages; check the project page before relying on a version.

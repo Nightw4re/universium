@@ -26,6 +26,7 @@ public final class AstraPortaClient {
         modBus.addListener(ModConfigEvent.Loading.class, event -> apply());
         modBus.addListener(ModConfigEvent.Reloading.class, event -> apply());
         modBus.addListener(AstraPortaClient::payloads);
+        ScreenRegistration.register(modBus);
         ClientGates.toServer = payload -> ClientPacketDistributor.sendToServer(payload);
         RendererRegistration.register(modBus);
     }

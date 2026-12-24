@@ -105,7 +105,6 @@ words! {
     ADDRESS_FIELD = "astraporta.window.field.address", "Address";
     SECRET_FIELD = "astraporta.window.field.secret", "Access key";
     BOOK_FIELD = "astraporta.window.field.name", "Name in the address book";
-    BACK = "astraporta.window.button.back", "Back";
     CHANGE_ENTRY = "astraporta.window.button.entry", "Change entry side";
     CHANGE_EXIT = "astraporta.window.button.exit", "Change exit side";
     COLOR_BUTTON = "astraporta.window.button.color", "Colour: %s";
@@ -132,7 +131,6 @@ words! {
     UNLOCK = "astraporta.window.button.unlock", "Unlock shield";
     SHIELD_OFF = "astraporta.window.button.shield_off", "Shield off";
     SHIELD_ON = "astraporta.window.button.shield_on", "Shield on";
-    SETTINGS = "astraporta.window.button.settings", "Settings";
     REFRESH = "astraporta.window.button.refresh", "Refresh";
     SAVE_ADDRESS = "astraporta.window.button.save", "Save address";
     DIAL_NAMED = "astraporta.window.button.dial_named", "Dial %s (%s)";

@@ -27,6 +27,10 @@ public interface Registrar {
     <T extends BlockEntity> BlockEntityType<T> blockEntityType(BiFunction<BlockPos, BlockState, T> factory,
                                                                Set<Block> blocks);
 
+    /** The type of a menu that needs nothing but its number and the player's inventory. */
+    <T extends net.minecraft.world.inventory.AbstractContainerMenu> net.minecraft.world.inventory.MenuType<T> menuType(
+            BiFunction<Integer, net.minecraft.world.entity.player.Inventory, T> factory);
+
     /** Vanilla lets only itself fill a tab; the loaders open that up. */
     CreativeModeTab tab(Component title, Supplier<ItemStack> icon, List<Supplier<? extends Item>> items);
 }

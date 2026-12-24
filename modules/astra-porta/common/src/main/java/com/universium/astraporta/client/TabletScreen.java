@@ -14,13 +14,11 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 
 /**
- * The one screen of a gate, for the Core, a console and the tablet. It shows what the server sent and asks the
+ * The Portal Tablet: dialing, the shield, keys and the address book. It shows what the server sent and asks the
  * server for everything; it decides nothing itself.
  */
-public final class GateScreen extends LayeredScreen {
-    private static final int[] COLOURS = {0x3F76E4, 0x1ABC9C, 0x2ECC71, 0xF1C40F, 0xE67E22, 0xE74C3C, 0x9B59B6,
-            0xECF0F1};
-    private static final int WIDTH = 400;
+public final class TabletScreen extends LayeredScreen {
+    private static final int WIDTH = 320;
     private static final int ROW = 20;
 
     private CompoundTag view;
@@ -33,10 +31,9 @@ public final class GateScreen extends LayeredScreen {
     private int top;
     private int age;
     private int nearPage;
-    private boolean lookPage;
     private int bookPage;
 
-    public GateScreen(CompoundTag view) {
+    public TabletScreen(CompoundTag view) {
         super(Component.translatable("astraporta.screen.title", view.getStringOr("address", "")));
         this.view = view;
         this.layout = layout(view);
@@ -54,95 +51,43 @@ public final class GateScreen extends LayeredScreen {
     /** What decides which buttons there are and what they say. */
     private static String layout(CompoundTag view) {
         return String.join("|", view.getStringOr("address", ""), view.getBooleanOr("shieldOn", false) + "",
-                view.getIntOr("shieldShare", 0) + "", view.getBooleanOr("open", false) + "",
-                view.getIntOr("exitSide", 0) + "", view.getIntOr("entrySide", 0) + "",
-                view.getListOrEmpty("upgrades").toString(), view.getListOrEmpty("near").toString(),
-                view.getCompoundOrEmpty("book").toString(), view.getListOrEmpty("keys").toString());
+                view.getListOrEmpty("near").toString(), view.getCompoundOrEmpty("book").toString());
     }
 
     @Override
     protected void init() {
         left = Math.max(width - WIDTH, 0) / 2;
         top = Math.max(height - 230, 0) / 2;
-        int x = left + 180;
+        int x = left + 132;
         int y = top + 14;
 
-        addressBox = box(x, y, 90, "astraporta.screen.address", address, 7);
+        addressBox = box(x, y, 62, "astraporta.screen.address", address, 7);
         addressBox.setResponder(value -> address = value);
-        button(x + 94, y, 60, "astraporta.screen.dial", () -> send("dial", address));
-        button(x + 156, y, 62, "astraporta.screen.close", () -> send("close", ""));
+        button(x + 64, y, 60, "astraporta.screen.dial", () -> send("dial", address));
+        button(x + 126, y, 60, "astraporta.screen.close", () -> send("close", ""));
         y += ROW;
-        button(x, y + 8 * ROW + 2, 90, Component.translatable(lookPage ? "astraporta.screen.back"
-                : "astraporta.screen.look"), () -> {
-            lookPage = !lookPage;
-            rebuildWidgets();
-        });
-        if (lookPage) {
-            lookButtons(x, y);
-            return;
-        }
-        textBox = box(x, y, 90, "astraporta.screen.text", text, 48);
+        textBox = box(x, y, 124, "astraporta.screen.text", text, 48);
         textBox.setResponder(value -> text = value);
-        button(x + 94, y, 60, "astraporta.screen.unlock", () -> send("unlock", text));
-        button(x + 156, y, 62, "astraporta.screen.create_key", () -> send("create_key", text));
+        button(x + 126, y, 60, "astraporta.screen.unlock", () -> send("unlock", text));
         y += ROW;
-        button(x, y, 72, "astraporta.screen.allow", () -> send("allow", text));
-        button(x + 73, y, 72, "astraporta.screen.deny", () -> send("deny", text));
-        button(x + 146, y, 72, "astraporta.screen.revoke", () -> send("revoke_key", text));
-        y += ROW;
-        button(x, y, 108, Component.translatable("astraporta.screen.shield_toggle",
+        button(x, y, 186, Component.translatable("astraporta.screen.shield_toggle",
                 onOff(view.getBooleanOr("shieldOn", false))), () -> send("shield", ""));
-        button(x + 110, y, 108, Component.translatable("astraporta.screen.shield_share",
-                view.getIntOr("shieldShare", 0)), () -> send("shield_share", ""));
-        y += ROW;
-        button(x, y, 108, Component.translatable("astraporta.screen.open",
-                onOff(view.getBooleanOr("open", false))), () -> send("open", ""));
-        button(x + 110, y, 108, "astraporta.screen.color", this::nextColour);
-        y += ROW;
-        button(x, y, 108, Component.translatable("astraporta.screen.exit_side",
-                side(view.getIntOr("exitSide", 1))), () -> send("exit_side", ""));
-        button(x + 110, y, 108, Component.translatable("astraporta.screen.entry_side",
-                side(view.getIntOr("entrySide", 0))), () -> send("entry_side", ""));
-        y += ROW;
-        // Only with a vision module, and a mod that draws the view: what this gate shows and who may see into it.
-        if (view.getBooleanOr("vision", false)) {
-            button(x, y, 108, Component.translatable("astraporta.screen.look_through",
-                    onOff(view.getBooleanOr("lookThrough", true))), () -> send("look_through", ""));
-            button(x + 110, y, 108, Component.translatable("astraporta.screen.viewable",
-                    onOff(view.getBooleanOr("viewable", true))), () -> send("viewable", ""));
-            y += ROW;
-        }
-        y += 4;
-
-        // Upgrades: a click takes one out.
-        int column = 0;
-        for (String id : strings("upgrades")) {
-            button(x + column * 110, y, 108, Component.translatable("item.astraporta." + id), () -> send("eject", id));
-            if (++column == 2) {
-                column = 0;
-                y += ROW;
-            }
-        }
-        if (view.getIntOr("source", 0) == 2) {
-            tablet();
-        }
+        tablet(x, y + ROW + 6);
     }
 
     /** The gates in range of the tablet, and its address book. */
-    private void tablet() {
-        int x = left;
-        int y = top + 140;
-        button(x, y, 84, "astraporta.screen.save", () -> send("save", padded(address) + text));
-        button(x + 86, y, 84, "astraporta.screen.forget", () -> send("forget", padded(address)));
+    private void tablet(int x, int y) {
+        button(x, y, 92, "astraporta.screen.save", () -> send("save", padded(address) + text));
+        button(x + 94, y, 92, "astraporta.screen.forget", () -> send("forget", padded(address)));
         y += ROW;
         List<String> near = strings("near");
         nearPage = page(nearPage, near.size(), 2);
         for (int i = 0; i < 2 && nearPage * 2 + i < near.size(); i++) {
             String gate = near.get(nearPage * 2 + i);
-            button(x + i * 75, y, 73, Component.literal(gate), () -> send(gate, "refresh", ""));
+            button(x + i * 82, y, 80, Component.literal(gate), () -> send(gate, "refresh", ""));
         }
         if (near.size() > 2) {
-            button(x + 150, y, 20, Component.literal(">"), () -> {
+            button(x + 166, y, 20, Component.literal(">"), () -> {
                 nearPage++;
                 rebuildWidgets();
             });
@@ -153,34 +98,16 @@ public final class GateScreen extends LayeredScreen {
         bookPage = page(bookPage, entries.size(), 3);
         for (int i = 0; i < 3 && bookPage * 3 + i < entries.size(); i++) {
             String entry = entries.get(bookPage * 3 + i);
-            button(x, y + i * ROW, entries.size() > 3 ? 148 : 170,
+            button(x, y + i * ROW, entries.size() > 3 ? 164 : 186,
                     Component.literal(entry + " " + book.getStringOr(entry, "")),
                     () -> addressBox.setValue(entry));
         }
         if (entries.size() > 3) {
-            button(x + 150, y, 20, Component.literal(">"), () -> {
+            button(x + 166, y, 20, Component.literal(">"), () -> {
                 bookPage++;
                 rebuildWidgets();
             });
         }
-    }
-
-    /** One button per setting; each press takes the next value. */
-    private void lookButtons(int x, int y) {
-        CompoundTag look = view.getCompoundOrEmpty("appearance");
-        String[] settings = {"opacity", "speed", "ripples", "emissive", "glow", "light", "particles"};
-        for (int i = 0; i < settings.length; i++) {
-            String setting = settings[i];
-            boolean flag = setting.equals("emissive") || setting.equals("glow") || setting.equals("particles");
-            Component value = flag ? onOff(look.getBooleanOr(setting, false))
-                    : Component.literal(Integer.toString(look.getIntOr(setting, 0)));
-            button(x + i % 2 * 110, y + i / 2 * ROW, 108,
-                    Component.translatable("astraporta.screen.look." + setting, value), () -> send("look", setting));
-        }
-        textBox = box(x, y + 4 * ROW, 90, "astraporta.screen.text", text, 48);
-        textBox.setResponder(value -> text = value);
-        button(x + 94, y + 4 * ROW, 124, "astraporta.screen.look.tint", () -> send("look",
-                text.isBlank() ? "tint" : "tint " + text.strip()));
     }
 
     /** The page shown, starting over past the last one. */
@@ -208,17 +135,6 @@ public final class GateScreen extends LayeredScreen {
         addRenderableWidget(Button.builder(label, pressed -> action.run()).bounds(x, y, width, 18).build());
     }
 
-    private void nextColour() {
-        int now = view.getIntOr("color", COLOURS[0]);
-        int next = 0;
-        for (int i = 0; i < COLOURS.length; i++) {
-            if (COLOURS[i] == now) {
-                next = (i + 1) % COLOURS.length;
-            }
-        }
-        send("color", String.format(Locale.ROOT, "%06X", COLOURS[next]));
-    }
-
     private void send(String action, String argument) {
         send(view.getStringOr("address", ""), action, argument);
     }
@@ -243,11 +159,6 @@ public final class GateScreen extends LayeredScreen {
 
     private static Component onOff(boolean on) {
         return Component.translatable(on ? "astraporta.screen.on" : "astraporta.screen.off");
-    }
-
-    private static Component side(int side) {
-        return side == 0 ? Component.translatable("astraporta.screen.both")
-                : Component.literal(side > 0 ? "+" : "-");
     }
 
     private List<String> strings(String key) {
@@ -316,7 +227,7 @@ public final class GateScreen extends LayeredScreen {
 
     @Override
     void backdrop(GuiGraphicsExtractor graphics) {
-        graphics.fill(left - 6, top - 4, left + WIDTH + 2, top + 232, 0xC0101018);
+        graphics.fill(left - 6, top - 4, left + WIDTH + 6, top + 232, 0xC0101018);
     }
 
     @Override
@@ -325,10 +236,9 @@ public final class GateScreen extends LayeredScreen {
         graphics.text(font, Component.translatable("astraporta.screen.title", view.getStringOr("address", "")),
                 left, top + 2, 0xFF5ADCFF);
         int y = top + 16;
-        // Above the buttons of a tablet there is room for fewer lines.
-        int last = view.getIntOr("source", 0) == 2 ? top + 128 : top + 210;
+        int last = top + 214;
         for (Component line : lines()) {
-            for (var part : font.split(line, 174)) {
+            for (var part : font.split(line, 124)) {
                 if (y > last) {
                     break;
                 }
@@ -338,7 +248,7 @@ public final class GateScreen extends LayeredScreen {
         }
         String message = view.getStringOr("message", "");
         if (!message.isEmpty()) {
-            graphics.text(font, Component.translatable(message), left + 180, top + 220, 0xFFFFB74D);
+            graphics.text(font, Component.translatable(message), left + 132, top + 220, 0xFFFFB74D);
         }
     }
 }

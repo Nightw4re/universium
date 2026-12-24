@@ -173,11 +173,7 @@ public final class GateRecord {
 
     /** False when there is no free slot, or the module is there already. */
     public boolean insert(Upgrade upgrade) {
-        Settings settings = AstraPorta.settings();
-        boolean once = upgrade == Upgrade.SHIELD_MODULE || upgrade == Upgrade.SCANNER || upgrade == Upgrade.WIRELESS
-                || upgrade == Upgrade.SECURITY || upgrade == Upgrade.AUTOMATION
-                || upgrade == Upgrade.VISION || upgrade == Upgrade.MEMORY;
-        if (upgrades.size() >= settings.upgradeSlots() || once && upgrades.contains(upgrade)) {
+        if (!canInsert(upgrade)) {
             return false;
         }
         upgrades.add(upgrade);
@@ -186,21 +182,33 @@ public final class GateRecord {
         return true;
     }
 
+    public boolean canInsert(Upgrade upgrade) {
+        Settings settings = AstraPorta.settings();
+        boolean once = upgrade == Upgrade.SHIELD_MODULE || upgrade == Upgrade.SCANNER || upgrade == Upgrade.WIRELESS
+                || upgrade == Upgrade.SECURITY || upgrade == Upgrade.AUTOMATION
+                || upgrade == Upgrade.VISION || upgrade == Upgrade.MEMORY;
+        return upgrades.size() < settings.upgradeSlots() && !(once && upgrades.contains(upgrade));
+    }
+
     /** Refused while the energy stored would not fit any more, so that none is lost. */
     public boolean remove(Upgrade upgrade) {
-        List<Upgrade> without = new ArrayList<>(upgrades);
+        if (!canRemove(upgrade)) {
+            return false;
+        }
         if (upgrade == Upgrade.MEMORY) {
             recent.clear();
-        }
-        // A charged shield module may leave; the shield keeps its energy for when one returns.
-        if (!without.remove(upgrade) || capacityOf(without) < energy.amount()
-                || upgrade != Upgrade.SHIELD_MODULE && shieldCapacityOf(without) < shield.amount()) {
-            return false;
         }
         upgrades.remove(upgrade);
         resize();
         changed();
         return true;
+    }
+
+    public boolean canRemove(Upgrade upgrade) {
+        List<Upgrade> without = new ArrayList<>(upgrades);
+        // A charged shield module may leave; the shield keeps its energy for when one returns.
+        return without.remove(upgrade) && capacityOf(without) >= energy.amount()
+                && (upgrade == Upgrade.SHIELD_MODULE || shieldCapacityOf(without) >= shield.amount());
     }
 
     CompoundTag save() {

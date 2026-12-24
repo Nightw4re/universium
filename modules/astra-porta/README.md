@@ -11,19 +11,21 @@ rendering run in an unattended client but have not been looked at by a person ye
 
 1. Build a closed frame around an opening, standing or lying: one Portal Core and 8 Portal Nodes, the rest Portal
    Frame or Portal Interface. Corner blocks do not count. The smallest openings are 2x3 and 1x4.
-2. Give the Core energy (any cable or generator of the pack) and capacitors (use one on the Core).
-3. Use the Core to open its screen, enter the 7-character address of another gate and dial. The connection goes one
-   way, from the dialing gate to the destination.
-4. A Dialing Console near the gate, or a Portal Tablet, dials it; the Core itself only configures the gate. With AE2 installed, put the
+2. Give the Core energy (any cable or generator of the pack). Using the Core opens its modules as an inventory, with
+   pages for the look, access and state of the gate.
+3. Place a Dialing Console within 16 blocks, use it, enter the 7-character address of another gate and dial. The
+   connection goes one way, from the dialing gate to the destination. With a Memory Module in the Core the console
+   offers the last destinations again.
+4. A Portal Tablet does more: address book, shield and keys. The Core itself only configures. With AE2 installed, put the
    tablet into a Wireless Access Point to link it: within range of that access point it also controls the gates near
    the access point.
 5. Addresses are found on scrolls, journals, crystals and fragments in chests, by fishing and by archaeology.
-   Rare ruins in the overworld hold a complete gate and a chest.
+   Rare ruins in the overworld hold a complete gate, its console and a chest.
 6. Use a full block on a frame block to borrow its look; glowstone dust in the other hand sets the look of the
    connected gate; sneaking with an empty hand restores it.
 
-7. Capacitors, efficiency, shield, wireless, security and automation upgrades go into the Core. The screen's *Look*
-   page sets water, tint, light and particles.
+7. Capacitors, efficiency, shield, wireless, security, automation, vision and memory modules go into the Core's
+   slots. The *Look* page sets water, tint, light and particles.
 8. Ruins with round and pointed gates stand in the Nether and the End; some writings hide their address in a puzzle.
 9. A pack keeps entity types out of gates with the entity type tag `astraporta:no_travel`; operators read server
    figures with `/astraporta stats`.
@@ -33,7 +35,7 @@ rendering run in an unattended client but have not been looked at by a person ye
 
 ## To check in a game
 
-- The gate screen from the Core, the controller and the tablet; its layout at large GUI scales.
+- The screens of the Core, the console and the tablet; their layout at large GUI scales.
 - The water surface on standing and lying gates, small and large, seen from both sides and from far away.
 - Borrowed block looks, inactive and active, including biome-tinted blocks.
 - Dialing, passage, shield sparks and sounds as a player sees them, on a client connected to a server.

@@ -1,5 +1,6 @@
 package com.universium.astraporta;
 
+import com.universium.astraporta.ui.CoreMenu;
 import com.universium.astraporta.block.CamoEntity;
 import com.universium.astraporta.block.ConsoleBlock;
 import com.universium.astraporta.block.ConsoleEntity;
@@ -94,6 +95,9 @@ public final class Setup {
         Content.ticket = registrar.add(Registries.TICKET_TYPE, "connection",
                 key -> new TicketType(TicketType.NO_TIMEOUT, TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION
                         | TicketType.FLAG_KEEP_DIMENSION_ACTIVE));
+
+        Content.coreMenu = registrar.add(Registries.MENU, "portal_core",
+                key -> registrar.menuType(CoreMenu::new));
 
         Map<Upgrade, Supplier<Item>> upgrades = new EnumMap<>(Upgrade.class);
         for (Upgrade upgrade : Upgrade.values()) {

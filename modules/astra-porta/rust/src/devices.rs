@@ -84,7 +84,6 @@ pub(crate) fn show(
     core: Pos,
     source: Source,
     message: Msg,
-    settings: bool,
     // Where the gate is; empty for where the player is.
     at: &str,
     tickets: Option<TicketController>,
@@ -122,7 +121,6 @@ pub(crate) fn show(
         let status = gates.status(&dimension, core, *ticks);
         let dangers = gates.scout(&game, &dimension, core, Some(who)).map(|d| d.into_iter().map(String::from).collect());
         let keeper = gates.permitted(&dimension, core, Some(who), Permission::Keys).is_ok();
-        let configures = gates.permitted(&dimension, core, Some(who), Permission::Configure).is_ok();
         gates.permitted(&dimension, core, Some(who), Permission::Operate).map(|gate| View {
             dimension: elsewhere(&dimension),
             shield_share: gate.shield_share,
@@ -130,7 +128,6 @@ pub(crate) fn show(
             look: gate.look,
             dangers,
             log: if keeper { gate.log.clone() } else { Vec::new() },
-            settings: settings && configures,
             entry_side: gate.entry_side,
             exit_side: gate.exit_side,
             color: gate.color,
@@ -235,7 +232,7 @@ pub(crate) fn open_console(state: &Mutex<State>, host: &mut dyn ServerHost, play
         }
         message = words::PAIRED.with([raw(&chosen.0)]);
     }
-    show(state, host, player, chosen.1, Source::Console(at), message, false, "", None);
+    show(state, host, player, chosen.1, Source::Console(at), message, "", None);
 }
 
 /// Opens the nearest gate the tablet reaches.
@@ -252,7 +249,7 @@ pub(crate) fn open_tablet(
         state.gates.tablet_near(&dimension, feet, player.uuid())
     };
     match near.first() {
-        Some((_, at, core)) => show(state, host, player, *core, Source::Tablet, Msg::default(), false, at, tickets),
+        Some((_, at, core)) => show(state, host, player, *core, Source::Tablet, Msg::default(), at, tickets),
         None => say(host, player, words::NO_GATE.msg()),
     }
 }
@@ -318,7 +315,7 @@ impl AstraPorta {
 
     /// A button of the window. The client writes what it sends, so reach and permission are asked again.
     pub(crate) fn press(&self, host: &mut dyn ServerHost, who: u128, payload: &Tag) {
-        let Some(Click { core, dimension: named, source, mut settings, action }) = screen::click(payload) else { return };
+        let Some(Click { core, dimension: named, source, action }) = screen::click(payload) else { return };
         let Some(player) = player_of(host, who) else { return };
         let Some(standing) = level_of(host, player) else { return };
         // Only a tablet reaches into another dimension.
@@ -360,10 +357,6 @@ impl AstraPorta {
                 words::FORGOT.with([raw(name)])
             }
             Action::Refresh => Msg::default(),
-            Action::Page(second) => {
-                settings = second;
-                Msg::default()
-            }
             Action::NewKey(name) => self.new_key(host, player, &dimension, core, &name),
             Action::Remove(id) => match Upgrade::by_id(&id) {
                 Some(upgrade) => self.take_out(host, &dimension, core, Some(who), upgrade),
@@ -426,7 +419,6 @@ impl AstraPorta {
                     Action::Save { .. }
                     | Action::Forget(_)
                     | Action::Refresh
-                    | Action::Page(_)
                     | Action::NewKey(_)
                     | Action::Remove(_) => Ok(Msg::default()),
                 };
@@ -439,7 +431,7 @@ impl AstraPorta {
                 })
             }
         };
-        show(&self.state, host, player, core, source, message, settings, &dimension, tickets);
+        show(&self.state, host, player, core, source, message, &dimension, tickets);
     }
 
     /// A new key of the gate, told once and put on a card.

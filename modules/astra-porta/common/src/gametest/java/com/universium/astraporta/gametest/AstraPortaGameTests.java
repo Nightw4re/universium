@@ -1,5 +1,8 @@
 package com.universium.astraporta.gametest;
 
+import net.minecraft.world.item.Item;
+import net.minecraft.world.inventory.ContainerInput;
+import com.universium.astraporta.ui.CoreMenu;
 import java.util.stream.Stream;
 import net.minecraft.gametest.framework.GameTestInstance;
 import java.util.function.Function;
@@ -131,6 +134,7 @@ public final class AstraPortaGameTests {
         test("leftover_light_tags_and_figures", 200, AstraPortaGameTests::leftovers);
         test("appearance_lights_and_dresses_a_connected_gate", 600, AstraPortaGameTests::appearance);
         test("modules_add_reach_records_and_automation", 600, AstraPortaGameTests::modules);
+        test("modules_move_through_the_inventory_of_the_core", 200, AstraPortaGameTests::inventory);
         test("nether_and_end_ruins_hold_working_gates", 200, AstraPortaGameTests::otherRuins);
         test("a_supergate_of_100_by_100", 900, AstraPortaGameTests::supergate);
         test("a_core_moves_between_dimensions", 100, AstraPortaGameTests::moved);
@@ -1058,6 +1062,8 @@ public final class AstraPortaGameTests {
         BlockPos core = at.offset(4, 0, 3);
         check(helper, level.getBlockState(core).is(Content.core.get()), "a Core");
         check(helper, Gates.scan(level, core).ok(), "a complete gate: " + Gates.scan(level, core).status());
+        // Whoever arrives can dial home from here.
+        check(helper, level.getBlockState(at.offset(7, 1, 2)).is(Content.console.get()), "a console by the gate");
         var chest = (RandomizableContainerBlockEntity) level.getBlockEntity(at.offset(1, 1, 1));
         check(helper, chest.getLootTable() != null, "a chest with finds");
         chest.unpackLootTable(null);
@@ -1139,6 +1145,9 @@ public final class AstraPortaGameTests {
         for (String[] action : ACTIONS) {
             check(helper, GateControl.allows(GateControl.Source.CONSOLE, action[0]) == action[0].equals("close"),
                     "a console and " + action[0]);
+        }
+        for (GateControl.Source source : GateControl.Source.values()) {
+            check(helper, GateControl.allows(source, "refresh"), source + " screens stay up to date");
         }
         check(helper, !GateControl.allows(GateControl.Source.TABLET, "open")
                 && !GateControl.allows(GateControl.Source.TABLET, "eject"), "a tablet does not configure");
@@ -1450,6 +1459,58 @@ public final class AstraPortaGameTests {
         check(helper, port.close(), "and hangs up");
         level.getServer().getPlayerList().remove(owner);
         level.getServer().getPlayerList().remove(stranger);
+        helper.succeed();
+    }
+
+    private static void inventory(GameTestHelper helper) {
+        GateRecord gate = gate(helper, 0);
+        ServerPlayer owner = standAt(helper, gate.pos());
+        ServerPlayer stranger = standAt(helper, gate.pos());
+        gate.access.owner(owner.getUUID());
+        CoreMenu menu = new CoreMenu(1, owner.getInventory(), gate);
+        check(helper, menu.stillValid(owner), "the owner at the Core");
+        Item vision = Content.upgrades.get(Upgrade.MEMORY).get();
+        Item capacitor = Content.upgrades.get(Upgrade.CAPACITOR_BASIC).get();
+        // The first slot of the hot bar comes after the modules and the rest of the inventory.
+        int hotbar = CoreMenu.MODULES + 27;
+
+        // A stack of two: one goes in, a second of the same is refused and stays with the player.
+        owner.getInventory().setItem(0, new ItemStack(vision, 2));
+        menu.clicked(hotbar, 0, ContainerInput.QUICK_MOVE, owner);
+        menu.clicked(hotbar, 0, ContainerInput.QUICK_MOVE, owner);
+        check(helper, gate.count(Upgrade.MEMORY) == 1 && owner.getInventory().getItem(0).getCount() == 1,
+                "one in: " + gate.upgrades);
+        menu.setCarried(new ItemStack(vision, 2));
+        menu.clicked(1, 0, ContainerInput.PICKUP, owner);
+        check(helper, gate.count(Upgrade.MEMORY) == 1 && menu.getCarried().getCount() == 2, "not a second one");
+        menu.setCarried(ItemStack.EMPTY);
+
+        // Taken out by hand.
+        menu.clicked(0, 0, ContainerInput.PICKUP, owner);
+        check(helper, gate.upgrades.isEmpty() && menu.getCarried().is(vision), "out: " + gate.upgrades);
+        menu.clicked(1, 0, ContainerInput.PICKUP, owner);
+        check(helper, gate.count(Upgrade.MEMORY) == 1 && menu.getCarried().isEmpty(), "and in again");
+
+        // What the stored energy needs stays.
+        gate.insert(Upgrade.CAPACITOR_BASIC);
+        menu.broadcastChanges();
+        gate.energy.add(gate.energy.capacity());
+        int slot = menu.module(0) == Upgrade.CAPACITOR_BASIC ? 0 : 1;
+        check(helper, menu.module(slot) == Upgrade.CAPACITOR_BASIC, "the menu follows the gate");
+        menu.clicked(slot, 0, ContainerInput.PICKUP, owner);
+        menu.clicked(slot, 0, ContainerInput.QUICK_MOVE, owner);
+        check(helper, gate.count(Upgrade.CAPACITOR_BASIC) == 1 && menu.getCarried().isEmpty()
+                && !owner.getInventory().contains(new ItemStack(capacitor)), "the capacitor stays");
+
+        gate.access.open(true);
+        CoreMenu other = new CoreMenu(2, stranger.getInventory(), gate);
+        other.clicked(1 - slot, 0, ContainerInput.PICKUP, stranger);
+        check(helper, gate.count(Upgrade.MEMORY) == 1 && other.getCarried().isEmpty(), "a user takes nothing out");
+
+        helper.getLevel().setBlock(gate.pos(), Blocks.AIR.defaultBlockState(), 3);
+        check(helper, !menu.stillValid(owner), "closed once the Core is gone");
+        helper.getLevel().getServer().getPlayerList().remove(owner);
+        helper.getLevel().getServer().getPlayerList().remove(stranger);
         helper.succeed();
     }
 

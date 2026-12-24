@@ -89,7 +89,9 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 - [ ] Portal Vision on Forge
 - [x] Control as changed on 2026-12-24 (§12), rules in Java and Rust: the Core only configures, the Dialing Console
       only dials and closes, the tablet operates; Memory Module
-- [ ] New screens for the Core, the console and the tablet
+- [x] New screens on the Java loaders: Core modules as an inventory, console keypad, tablet; looks not checked
+- [ ] Core modules as an inventory on Horizon: its dialogs split the same way but take modules out with buttons
+- [x] A Dialing Console stands in every generated gate structure; ruins generated earlier have none
 - [x] Portal Vision Module (§14.2): the looking gate needs it; a gate that has one too can refuse to be seen
 - [ ] Portal Vision Module on Horizon: left out while Horizon cannot draw another dimension
 - [ ] Optimised remote rendering (§14.2): drawing is left to Immersive Portals Reforged; not measured

@@ -15,6 +15,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 
 /** What the loader registered; it fills these before the game uses them. */
 public final class Content {
+    public static Supplier<net.minecraft.world.inventory.MenuType<com.universium.astraporta.ui.CoreMenu>> coreMenu;
     public static Supplier<Block> frame;
     public static Supplier<Block> node;
     public static Supplier<Block> core;

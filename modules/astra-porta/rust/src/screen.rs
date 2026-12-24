@@ -46,8 +46,6 @@ pub struct View {
     /// Whether the shield is on and what it has, where there is one.
     pub shield: Option<(bool, i64)>,
     pub open_to_all: bool,
-    /// The second page, with what changes the gate.
-    pub settings: bool,
     pub entry_side: i32,
     pub exit_side: i32,
     pub color: usize,
@@ -76,7 +74,6 @@ pub enum Action {
     Unlock(String),
     Shield,
     Public,
-    Page(bool),
     NewKey(String),
     Revoke(String),
     Allow(String),
@@ -115,7 +112,6 @@ pub struct Click {
     pub core: [i32; 3],
     pub dimension: String,
     pub source: Source,
-    pub settings: bool,
     pub action: Action,
 }
 
@@ -127,7 +123,7 @@ fn string(value: impl AsRef<str>) -> Tag {
     Tag::String(value.as_ref().into())
 }
 
-fn button(label: Msg, dimension: &str, core: [i32; 3], source: Source, settings: bool, verb: &str, argument: &str) -> Tag {
+fn button(label: Msg, dimension: &str, core: [i32; 3], source: Source, verb: &str, argument: &str) -> Tag {
     let (kind, at) = match source {
         Source::Core => ("core", [0; 3]),
         Source::Console(at) => ("console", at),
@@ -144,7 +140,6 @@ fn button(label: Msg, dimension: &str, core: [i32; 3], source: Source, settings:
         ("sz", Tag::Int(at[2])),
         ("do", string(verb)),
         ("arg", string(argument)),
-        ("page", string(if settings { "settings" } else { "" })),
     ]);
     let action = compound([("type", string("minecraft:dynamic/custom")), ("id", string(CLICK)), ("additions", additions)]);
     compound([("label", label.tag()), ("action", action)])
@@ -216,8 +211,7 @@ pub fn dialog(view: &View, source: Source) -> Compound {
     }
 
     let core = view.core;
-    let page = source == Source::Core;
-    let at = |label: Msg, verb: &str, argument: &str| button(label, &view.dimension, core, source, page, verb, argument);
+    let at = |label: Msg, verb: &str, argument: &str| button(label, &view.dimension, core, source, verb, argument);
     let mut inputs = Vec::new();
     let mut actions = Vec::new();
     if source == Source::Core {
@@ -285,7 +279,7 @@ pub fn dialog(view: &View, source: Source) -> Compound {
             actions.push(at(words::FORGET_NAMED.with([raw(name)]), "forget", name));
         }
         for other in &view.others {
-            actions.push(button(other.label.clone(), &other.dimension, other.core, source, false, "refresh", ""));
+            actions.push(button(other.label.clone(), &other.dimension, other.core, source, "refresh", ""));
         }
     }
 
@@ -334,7 +328,6 @@ pub fn click(payload: &Tag) -> Option<Click> {
         "unlock" => Action::Unlock(word("secret")?),
         "shield" => Action::Shield,
         "public" => Action::Public,
-        "page" => Action::Page(argument == "settings"),
         "key" => Action::NewKey(word("key")?),
         "revoke" => Action::Revoke(argument),
         "allow" => Action::Allow(word("player")?),
@@ -352,13 +345,12 @@ pub fn click(payload: &Tag) -> Option<Click> {
         "refresh" => Action::Refresh,
         _ => return None,
     };
-    let settings = word("page")? == "settings";
     let dimension = match data.get(&"dim".into()) {
         Some(Tag::String(name)) => name.to_string().ok()?,
         _ => String::new(),
     };
     Some(Click {
-        dimension, core, source, settings, action })
+        dimension, core, source, action })
 }
 
 fn within(feet: [f64; 3], block: [i32; 3], range: f64) -> bool {

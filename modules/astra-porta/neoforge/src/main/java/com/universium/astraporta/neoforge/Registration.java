@@ -51,6 +51,12 @@ final class Registration implements Registrar {
     }
 
     @Override
+    public <T extends net.minecraft.world.inventory.AbstractContainerMenu> net.minecraft.world.inventory.MenuType<T> menuType(
+            BiFunction<Integer, net.minecraft.world.entity.player.Inventory, T> factory) {
+        return net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create((id, inventory, data) -> factory.apply(id, inventory));
+    }
+
+    @Override
     public CreativeModeTab tab(Component title, Supplier<ItemStack> icon, List<Supplier<? extends Item>> items) {
         return CreativeModeTab.builder().title(title).icon(icon)
                 .displayItems((parameters, output) -> items.forEach(entry -> output.accept(entry.get())))
