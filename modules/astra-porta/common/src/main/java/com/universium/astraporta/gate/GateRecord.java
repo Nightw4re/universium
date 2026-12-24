@@ -47,6 +47,7 @@ public final class GateRecord {
     public int entrySide;
     public int exitSide = 1;
     public int color = 0x3F76E4;
+    public Appearance appearance = Appearance.DEFAULT;
     /** The reserved gate definition this came from, or empty. */
     public String definition = "";
     /** Blocks switched to their active look, so that a restart can switch them back. */
@@ -187,6 +188,7 @@ public final class GateRecord {
         tag.putInt("entrySide", entrySide);
         tag.putInt("exitSide", exitSide);
         tag.putInt("color", color);
+        tag.put("appearance", appearance.save());
         tag.putString("definition", definition);
         tag.putLongArray("lit", lit.stream().mapToLong(BlockPos::asLong).toArray());
         return tag;
@@ -235,6 +237,7 @@ public final class GateRecord {
         record.entrySide = tag.getIntOr("entrySide", 0);
         record.exitSide = tag.getIntOr("exitSide", 1) < 0 ? -1 : 1;
         record.color = tag.getIntOr("color", 0x3F76E4);
+        record.appearance = Appearance.load(tag.getCompoundOrEmpty("appearance"));
         record.definition = tag.getStringOr("definition", "");
         for (long pos : tag.getLongArray("lit").orElse(new long[0])) {
             record.lit.add(BlockPos.of(pos));

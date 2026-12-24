@@ -34,6 +34,7 @@ final class GateScreen extends LayeredScreen {
     private int top;
     private int age;
     private int nearPage;
+    private boolean lookPage;
     private int bookPage;
 
     GateScreen(CompoundTag view) {
@@ -72,6 +73,15 @@ final class GateScreen extends LayeredScreen {
         button(x + 94, y, 60, "astraporta.screen.dial", () -> send("dial", address));
         button(x + 156, y, 62, "astraporta.screen.close", () -> send("close", ""));
         y += ROW;
+        button(x, y + 8 * ROW + 2, 90, Component.translatable(lookPage ? "astraporta.screen.back"
+                : "astraporta.screen.look"), () -> {
+            lookPage = !lookPage;
+            rebuildWidgets();
+        });
+        if (lookPage) {
+            lookButtons(x, y);
+            return;
+        }
         textBox = box(x, y, 90, "astraporta.screen.text", text, 48);
         textBox.setResponder(value -> text = value);
         button(x + 94, y, 60, "astraporta.screen.unlock", () -> send("unlock", text));
@@ -145,6 +155,24 @@ final class GateScreen extends LayeredScreen {
                 rebuildWidgets();
             });
         }
+    }
+
+    /** One button per setting; each press takes the next value. */
+    private void lookButtons(int x, int y) {
+        CompoundTag look = view.getCompoundOrEmpty("appearance");
+        String[] settings = {"opacity", "speed", "ripples", "emissive", "glow", "light", "particles"};
+        for (int i = 0; i < settings.length; i++) {
+            String setting = settings[i];
+            boolean flag = setting.equals("emissive") || setting.equals("glow") || setting.equals("particles");
+            Component value = flag ? onOff(look.getBooleanOr(setting, false))
+                    : Component.literal(Integer.toString(look.getIntOr(setting, 0)));
+            button(x + i % 2 * 110, y + i / 2 * ROW, 108,
+                    Component.translatable("astraporta.screen.look." + setting, value), () -> send("look", setting));
+        }
+        textBox = box(x, y + 4 * ROW, 90, "astraporta.screen.text", text, 48);
+        textBox.setResponder(value -> text = value);
+        button(x + 94, y + 4 * ROW, 124, "astraporta.screen.look.tint", () -> send("look",
+                text.isBlank() ? "tint" : "tint " + text.strip()));
     }
 
     /** The page shown, starting over past the last one. */

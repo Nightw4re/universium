@@ -1,5 +1,8 @@
 package com.universium.astraporta.gametest;
 
+import com.universium.astraporta.block.CamoEntity;
+import com.universium.astraporta.neoforge.LimitsOverride;
+import com.universium.astraporta.gate.Appearance;
 import net.minecraft.tags.TagKey;
 import net.minecraft.core.GlobalPos;
 import net.neoforged.fml.ModList;
@@ -122,11 +125,16 @@ public final class AstraPortaGameTests {
         test("strangers_and_bad_requests_change_nothing", 200, AstraPortaGameTests::requests);
         test("keys_tablet_and_controller", 900, AstraPortaGameTests::devices);
         test("leftover_light_tags_and_figures", 200, AstraPortaGameTests::leftovers);
+        test("appearance_lights_and_dresses_a_connected_gate", 600, AstraPortaGameTests::appearance);
+        test("a_supergate_of_100_by_100", 900, AstraPortaGameTests::supergate);
         // Only with AE2 in the run: -PwithAe2.
         if (ModList.get().isLoaded("ae2")) {
             test("tablet_linked_to_ae2", 400, AstraPortaGameTests::ae2);
         }
     }
+
+    /** Changes the configuration, so nothing else may run beside it. */
+    private static final String SUPERGATE = "a_supergate_of_100_by_100";
 
     private static void test(String name, int ticks, Consumer<GameTestHelper> body) {
         TESTS.put(name, ticks);
@@ -141,7 +149,7 @@ public final class AstraPortaGameTests {
     private static void register(RegisterGameTestsEvent event) {
         // Each environment is a batch of its own, run after the one before. A server allows 16 connections at once.
         List<Holder<TestEnvironmentDefinition<?>>> batches = new ArrayList<>();
-        for (String batch : List.of("first", "second", "alone")) {
+        for (String batch : List.of("first", "second", "alone", "supergate")) {
             batches.add(event.registerEnvironment(Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, batch),
                     new TestEnvironmentDefinition.AllOf(List.of())));
         }
@@ -150,7 +158,8 @@ public final class AstraPortaGameTests {
             Identifier id = Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, name);
             event.registerTest(id, new FunctionGameTestInstance(
                     ResourceKey.create(Registries.TEST_FUNCTION, id),
-                    new TestData<>(batches.get(name.equals(ALONE) || name.equals(SHIPPED) ? 2 : count[0]++ / 16 % 2), Level.OVERWORLD, Identifier.withDefaultNamespace("empty"), ticks, 0,
+                    new TestData<>(batches.get(name.equals(SUPERGATE) ? 3
+                            : name.equals(ALONE) || name.equals(SHIPPED) ? 2 : count[0]++ / 16 % 2), Level.OVERWORLD, Identifier.withDefaultNamespace("empty"), ticks, 0,
                             true, Rotation.NONE, false, 1, 1, false, 24)));
         });
     }
@@ -1143,6 +1152,114 @@ public final class AstraPortaGameTests {
         check(helper, BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.withDefaultNamespace("snow_golem"))
                 .builtInRegistryHolder().is(noTravel), "a pack's list is read");
         helper.succeed();
+    }
+
+    private static void appearance(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord from = gate(helper, 0);
+        GateRecord to = gate(helper, 14);
+        ServerPlayer owner = standAt(helper, from.pos());
+        from.access.owner(owner.getUUID());
+        for (String setting : new String[]{"opacity", "speed", "ripples", "emissive", "glow", "light", "particles",
+                "tint ff0000"}) {
+            request(owner, GateControl.Source.CORE, from.pos(), from, "look", setting);
+        }
+        Appearance look = from.appearance;
+        check(helper, look.opacity() == 85 && look.speed() == 2 && look.ripples() == 2 && !look.emissive()
+                && look.glow() && look.light() == 15 && look.particles() && look.tint() == 0xff0000, "set: " + look);
+        level.getServer().getPlayerList().remove(owner);
+        BlockPos node = from.pos().offset(0, 4, 0).immutable();
+        connect(helper, from, to, () -> {
+            var lit = level.getBlockState(from.pos());
+            check(helper, lit.getValue(GateBlock.LIGHT) == 15 && lit.getLightEmission() == 15, "real light");
+            check(helper, ((CamoEntity) level.getBlockEntity(from.pos())).appearance().equals(look), "dressed");
+            CoreEntity core = (CoreEntity) level.getBlockEntity(from.pos());
+            check(helper, core.surface().look().equals(look), "the surface knows its look");
+            connections(helper).close(from);
+            check(helper, level.getBlockState(from.pos()).getValue(GateBlock.LIGHT) == 0, "dark again");
+            check(helper, ((CamoEntity) level.getBlockEntity(from.pos())).appearance() == null, "undressed");
+            helper.succeed();
+        });
+    }
+
+    /** A vertical ring around an opening of the given size; returns the Core at the bottom. */
+    private static BlockPos buildRing(ServerLevel level, BlockPos corner, int size) {
+        BlockPos core = corner.offset(size / 2, 0, 0);
+        List<BlockPos> ring = new ArrayList<>();
+        for (int i = 1; i <= size; i++) {
+            ring.add(corner.offset(i, 0, 0));
+            ring.add(corner.offset(i, size + 1, 0));
+            ring.add(corner.offset(0, i, 0));
+            ring.add(corner.offset(size + 1, i, 0));
+        }
+        for (int x = 1; x <= size; x++) {
+            for (int y = 1; y <= size; y++) {
+                level.setBlock(corner.offset(x, y, 0), Blocks.AIR.defaultBlockState(), 2);
+            }
+        }
+        int nodes = 0;
+        for (int i = 0; i < ring.size(); i++) {
+            BlockPos pos = ring.get(i);
+            Block block = pos.equals(core) ? Content.core.get()
+                    : nodes < 8 && i % (ring.size() / 8) == 1 ? Content.node.get() : Content.frame.get();
+            nodes += block == Content.node.get() ? 1 : 0;
+            level.setBlock(pos, block.defaultBlockState(), 3);
+        }
+        return core;
+    }
+
+    private static void supergate(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Runnable restore = LimitsOverride.supergates();
+        BlockPos base = helper.absolutePos(BlockPos.ZERO).offset(0, 0, 600);
+        // The test server runs its ticks unthrottled, so the ground is generated before anything waits for it.
+        for (int x = -2; x <= 9; x++) {
+            for (int z = -4; z <= 7; z++) {
+                level.setChunkForced((base.getX() >> 4) + x, (base.getZ() >> 4) + z, true);
+                level.getChunk((base.getX() >> 4) + x, (base.getZ() >> 4) + z);
+            }
+        }
+        BlockPos first = buildRing(level, base, 100);
+        BlockPos second = buildRing(level, base.offset(0, 0, 40), 100);
+        long start = System.nanoTime();
+        var scan = Gates.scan(level, first);
+        long scanMicros = (System.nanoTime() - start) / 1000;
+        check(helper, scan.ok(), "a supergate: " + scan.status());
+        check(helper, scan.shape().open().cardinality() == 10_000, "its opening " + scan.shape().open().cardinality());
+        GateRecord from = gate(level, first);
+        GateRecord to = gate(level, second);
+        from.energy.resize(Long.MAX_VALUE);
+        from.energy.add(100_000_000_000L);
+        check(helper, connections(helper).dial(from, to.address, null) == Connections.Result.OK, "dialing");
+        // Half way up and a quarter from the left.
+        ItemEntity[] item = {null};
+        helper.startSequence()
+                .thenWaitUntil(() -> check(helper, state(helper, from) == Link.State.OUTGOING,
+                        "not open: " + state(helper, from)))
+                .thenExecute(() -> {
+                    AstraPorta.LOGGER.info("Supergate: scan {} us, {} loaded chunks, {} longs of surface", scanMicros,
+                            connections(helper).loadedChunks(),
+                            ((CoreEntity) level.getBlockEntity(first)).surface().open().length);
+                    item[0] = new ItemEntity(level, first.getX() - 25 + 0.5, first.getY() + 50.5, first.getZ() - 1.5,
+                            new ItemStack(Items.DIAMOND));
+                    item[0].setDeltaMovement(new Vec3(0, 0, 0.4));
+                    item[0].setNoGravity(true);
+                    item[0].setNeverPickUp();
+                    level.addFreshEntity(item[0]);
+                })
+                .thenWaitUntil(() -> check(helper, level.getEntitiesOfClass(ItemEntity.class,
+                        new AABB(second.offset(-25, 50, 0)).inflate(4), e -> e.getItem().is(Items.DIAMOND)).size() == 1,
+                        "it arrives at the same relative place"))
+                .thenExecute(() -> {
+                    connections(helper).close(from);
+                    restore.run();
+                    for (int x = -2; x <= 9; x++) {
+                        for (int z = -4; z <= 7; z++) {
+                            level.setChunkForced((base.getX() >> 4) + x, (base.getZ() >> 4) + z, false);
+                        }
+                    }
+                })
+                .thenSucceed();
     }
 
     private static void ae2(GameTestHelper helper) {

@@ -14,11 +14,11 @@ final class ServerConfig {
         BUILDER.comment("Size of gates").push("gates");
     }
 
-    private static final ModConfigSpec.IntValue SPAN = integer("maxSpan", D.limits().span(), 3, 512,
+    static final ModConfigSpec.IntValue SPAN = integer("maxSpan", D.limits().span(), 3, 512,
             "Widest opening in blocks, in either direction");
-    private static final ModConfigSpec.IntValue AREA = integer("maxArea", D.limits().area(), 1, 65536,
+    static final ModConfigSpec.IntValue AREA = integer("maxArea", D.limits().area(), 1, 262144,
             "Largest opening in blocks");
-    private static final ModConfigSpec.IntValue BLOCKS = integer("maxBlocks", D.limits().blocks(), 9, 4096,
+    static final ModConfigSpec.IntValue BLOCKS = integer("maxBlocks", D.limits().blocks(), 9, 16384,
             "Most construction blocks of a gate");
 
     static {

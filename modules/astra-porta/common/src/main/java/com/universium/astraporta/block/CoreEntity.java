@@ -1,5 +1,6 @@
 package com.universium.astraporta.block;
 
+import com.universium.astraporta.gate.Appearance;
 import net.minecraft.nbt.CompoundTag;
 import com.universium.astraporta.Content;
 import com.universium.astraporta.core.geometry.GateShape;
@@ -27,10 +28,11 @@ import org.jspecify.annotations.Nullable;
  */
 public class CoreEntity extends CamoEntity {
     /** The water surface a client draws while the gate is connected. */
-    public record Surface(int plane, int w, int uMin, int vMin, int width, int height, long[] open, int color) {
-        public static Surface of(GateShape shape, int color) {
+    public record Surface(int plane, int w, int uMin, int vMin, int width, int height, long[] open, int color,
+                          Appearance look) {
+        public static Surface of(GateShape shape, int color, Appearance look) {
             return new Surface(shape.plane().ordinal(), shape.w(), shape.uMin(), shape.vMin(), shape.width(),
-                    shape.height(), shape.open().toLongArray(), color);
+                    shape.height(), shape.open().toLongArray(), color, look);
         }
     }
 
@@ -39,6 +41,8 @@ public class CoreEntity extends CamoEntity {
     private int generation;
     private @Nullable Surface surface;
     private boolean checked;
+    /** Client only: the game time the surface was first drawn at, for its fade in. */
+    public float shownSince = -1;
 
     public CoreEntity(BlockPos pos, BlockState state) {
         super(Content.coreEntity.get(), pos, state);
@@ -171,6 +175,7 @@ public class CoreEntity extends CamoEntity {
                 bits[2 * i + 1] = (int) (surface.open()[i] >>> 32);
             }
             output.putIntArray("open", bits);
+            output.store("surfaceLook", CompoundTag.CODEC, surface.look().save());
         }
     }
 
@@ -189,7 +194,8 @@ public class CoreEntity extends CamoEntity {
             for (int i = 0; i < open.length; i++) {
                 open[i] = bits[2 * i] & 0xffffffffL | (long) bits[2 * i + 1] << 32;
             }
-            surface = new Surface(head[0], head[1], head[2], head[3], head[4], head[5], open, head[6]);
+            surface = new Surface(head[0], head[1], head[2], head[3], head[4], head[5], open, head[6],
+                    Appearance.load(input.read("surfaceLook", CompoundTag.CODEC).orElse(null)));
         }
     }
 }

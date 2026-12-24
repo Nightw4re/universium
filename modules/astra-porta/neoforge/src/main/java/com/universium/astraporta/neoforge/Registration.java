@@ -54,7 +54,7 @@ public final class Registration {
     private static BlockBehaviour.Properties gate(BlockBehaviour.Properties properties) {
         // Not indestructible, only sturdy. Pistons must not move parts of a gate.
         return properties.strength(5.0F, 12.0F).pushReaction(PushReaction.IMMOVEABLE).noOcclusion()
-                .lightLevel(state -> state.getValue(GateBlock.ACTIVE) ? 10 : 0);
+                .lightLevel(state -> state.getValue(GateBlock.LIGHT));
     }
 
     private static <B extends Block> DeferredBlock<B> block(String name,

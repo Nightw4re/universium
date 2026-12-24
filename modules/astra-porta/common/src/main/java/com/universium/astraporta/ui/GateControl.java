@@ -224,6 +224,18 @@ public final class GateControl {
                     gate.changed();
                 }
             }
+            case "look" -> {
+                if (allowed(player, gate, Permission.CONFIGURE)) {
+                    if (argument.equals("tint")) {
+                        gate.appearance = gate.appearance.tinted(-1);
+                    } else if (argument.matches("tint [0-9a-fA-F]{6}")) {
+                        gate.appearance = gate.appearance.tinted(Integer.parseInt(argument.substring(5), 16));
+                    } else {
+                        gate.appearance = gate.appearance.next(argument);
+                    }
+                    gate.changed();
+                }
+            }
             case "create_key" -> createKey(player, registry, gate, argument);
             case "revoke_key" -> {
                 if (allowed(player, gate, Permission.KEYS) && gate.keys.revoke(argument)) {
@@ -365,6 +377,7 @@ public final class GateControl {
         tag.putBoolean("shieldOn", gate.shieldOn);
         tag.putInt("shieldShare", gate.shieldShare);
         tag.putInt("color", gate.color);
+        tag.put("appearance", gate.appearance.save());
         Notice notice = NOTICES.get(player.getUUID());
         if (notice != null) {
             long age = player.level().getServer().getTickCount() - notice.tick();

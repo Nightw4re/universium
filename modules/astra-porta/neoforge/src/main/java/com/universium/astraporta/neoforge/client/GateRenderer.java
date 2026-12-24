@@ -1,5 +1,6 @@
 package com.universium.astraporta.neoforge.client;
 
+import com.universium.astraporta.gate.Appearance;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.universium.astraporta.AstraPorta;
@@ -35,6 +36,8 @@ final class GateRenderer<T extends CamoEntity> implements BlockEntityRenderer<T,
         CoreEntity.@Nullable Surface surface;
         BlockPos origin = BlockPos.ZERO;
         float time;
+        float fade;
+        @Nullable Appearance dress;
     }
 
     /** How often each was drawn; the client smoke run checks that both happen. */
@@ -58,10 +61,20 @@ final class GateRenderer<T extends CamoEntity> implements BlockEntityRenderer<T,
         state.camo = null;
         state.surface = entity instanceof CoreEntity core ? core.surface() : null;
         state.origin = entity.getBlockPos();
+        state.dress = entity.appearance();
         if (!(entity.getLevel() instanceof ClientLevel level)) {
             return;
         }
         state.time = level.getGameTime() % 24000 + partialTicks;
+        if (entity instanceof CoreEntity core) {
+            float now = level.getGameTime() + partialTicks;
+            if (state.surface == null) {
+                core.shownSince = -1;
+            } else if (core.shownSince < 0) {
+                core.shownSince = now;
+            }
+            state.fade = Math.clamp((now - core.shownSince) / 20, 0.05F, 1);
+        }
         BlockState own = entity.getBlockState();
         BlockState look = own.getValue(GateBlock.CAMO) ? entity.look(own.getValue(GateBlock.ACTIVE)) : null;
         if (look != null) {
@@ -82,43 +95,112 @@ final class GateRenderer<T extends CamoEntity> implements BlockEntityRenderer<T,
             collector.submitMovingBlock(poseStack, state.camo, 0);
             camoDrawn++;
         }
+        Appearance dress = state.dress;
+        if (dress != null && (dress.tint() >= 0 || dress.glow())) {
+            int light = dress.glow() ? FULL_BRIGHT : state.lightCoords;
+            int colour = (dress.tint() >= 0 ? 110 : 60) << 24 | (dress.tint() >= 0 ? dress.tint() : 0xFFFFFF);
+            collector.submitCustomGeometry(poseStack, dress.glow() ? RenderTypes.entityTranslucentEmissive(SURFACE)
+                    : RenderTypes.entityTranslucent(SURFACE), (pose, consumer) -> skin(pose, consumer, colour, light));
+        }
         CoreEntity.Surface surface = state.surface;
         if (surface != null) {
             BlockPos origin = state.origin;
             float time = state.time;
-            collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucentEmissive(SURFACE),
-                    (pose, consumer) -> water(pose, consumer, surface, origin, time));
+            float fade = state.fade;
+            boolean emissive = surface.look().emissive();
+            int light = emissive ? FULL_BRIGHT : state.lightCoords;
+            collector.submitCustomGeometry(poseStack, emissive ? RenderTypes.entityTranslucentEmissive(SURFACE)
+                            : RenderTypes.entityTranslucent(SURFACE),
+                    (pose, consumer) -> water(pose, consumer, surface, origin, time, fade, light));
             waterDrawn++;
         }
     }
 
-    private static void water(PoseStack.Pose pose, VertexConsumer consumer, CoreEntity.Surface surface,
-                              BlockPos origin, float time) {
-        Plane plane = Plane.values()[surface.plane()];
-        Vec normal = plane.vec(0, 0, 1);
-        for (int index = 0; index < surface.width() * surface.height(); index++) {
-            if ((index >> 6) >= surface.open().length || (surface.open()[index >> 6] & 1L << index) == 0) {
-                continue;
-            }
-            int u = surface.uMin() + index % surface.width();
-            int v = surface.vMin() + index / surface.width();
-            // A slow swell: each corner gets its own brightness, shared with the neighbouring cells.
+    /** A thin coloured layer just outside the six faces of the block. */
+    private static void skin(PoseStack.Pose pose, VertexConsumer consumer, int colour, int light) {
+        float low = -0.002F;
+        float high = 1.002F;
+        for (Plane plane : Plane.values()) {
             for (int side = 0; side < 2; side++) {
+                Vec facing = plane.vec(0, 0, side == 0 ? -1 : 1);
                 for (int i = 0; i < 4; i++) {
-                    int corner = side == 0 ? i : 3 - i;
-                    int du = corner == 1 || corner == 2 ? 1 : 0;
-                    int dv = corner >= 2 ? 1 : 0;
-                    float wave = (float) Math.sin(time * 0.08 + (u + du) * 0.9 + (v + dv) * 0.7);
-                    Vec at = plane.vec(u + du, v + dv, surface.w() + 0.5);
-                    Vec facing = side == 0 ? normal : normal.scale(-1);
-                    consumer.addVertex(pose, (float) (at.x() - origin.getX()), (float) (at.y() - origin.getY()),
-                                    (float) (at.z() - origin.getZ()))
-                            .setColor(shade(surface.color(), 1 + 0.2F * wave, 170 + (int) (30 * wave)))
-                            .setUv(du, dv)
+                    int corner = side == 0 ? 3 - i : i;
+                    float u = corner == 1 || corner == 2 ? high : low;
+                    float v = corner >= 2 ? high : low;
+                    Vec at = plane.vec(u, v, side == 0 ? low : high);
+                    consumer.addVertex(pose, (float) at.x(), (float) at.y(), (float) at.z())
+                            .setColor(colour)
+                            .setUv(u, v)
                             .setOverlay(OverlayTexture.NO_OVERLAY)
-                            .setLight(FULL_BRIGHT)
+                            .setLight(light)
                             .setNormal(pose, (float) facing.x(), (float) facing.y(), (float) facing.z());
                 }
+            }
+        }
+    }
+
+    private static boolean open(CoreEntity.Surface surface, int column, int row) {
+        int index = row * surface.width() + column;
+        return index >> 6 < surface.open().length && (surface.open()[index >> 6] & 1L << index) != 0;
+    }
+
+    private static boolean full(CoreEntity.Surface surface, int column, int row, int step) {
+        for (int v = row; v < row + step; v++) {
+            for (int u = column; u < column + step; u++) {
+                if (u >= surface.width() || v >= surface.height() || !open(surface, u, v)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static void water(PoseStack.Pose pose, VertexConsumer consumer, CoreEntity.Surface surface,
+                              BlockPos origin, float time, float fade, int light) {
+        // A supergate is drawn in larger tiles where the opening fills them.
+        int step = surface.width() * surface.height() > 1024 ? 4 : 1;
+        for (int row = 0; row < surface.height(); row += step) {
+            for (int column = 0; column < surface.width(); column += step) {
+                if (step > 1 && full(surface, column, row, step)) {
+                    tile(pose, consumer, surface, origin, time, fade, light, column, row, step);
+                    continue;
+                }
+                for (int v = row; v < Math.min(row + step, surface.height()); v++) {
+                    for (int u = column; u < Math.min(column + step, surface.width()); u++) {
+                        if (open(surface, u, v)) {
+                            tile(pose, consumer, surface, origin, time, fade, light, u, v, 1);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static void tile(PoseStack.Pose pose, VertexConsumer consumer, CoreEntity.Surface surface,
+                             BlockPos origin, float time, float fade, int light, int column, int row, int size) {
+        Appearance look = surface.look();
+        Plane plane = Plane.values()[surface.plane()];
+        Vec normal = plane.vec(0, 0, 1);
+        int u = surface.uMin() + column;
+        int v = surface.vMin() + row;
+        // A swell: each corner gets its own brightness, shared with the neighbouring cells.
+        for (int side = 0; side < 2; side++) {
+            for (int i = 0; i < 4; i++) {
+                int corner = side == 0 ? i : 3 - i;
+                int du = corner == 1 || corner == 2 ? size : 0;
+                int dv = corner >= 2 ? size : 0;
+                float wave = (float) Math.sin(time * 0.08 * look.speed() + (u + du) * 0.9 + (v + dv) * 0.7)
+                        * look.ripples();
+                Vec at = plane.vec(u + du, v + dv, surface.w() + 0.5);
+                Vec facing = side == 0 ? normal : normal.scale(-1);
+                int alpha = (int) (Math.clamp(look.opacity() * 2.55F + 12 * wave, 0, 255) * fade);
+                consumer.addVertex(pose, (float) (at.x() - origin.getX()), (float) (at.y() - origin.getY()),
+                                (float) (at.z() - origin.getZ()))
+                        .setColor(shade(surface.color(), 1 + 0.15F * wave, alpha))
+                        .setUv(du == 0 ? 0 : 1, dv == 0 ? 0 : 1)
+                        .setOverlay(OverlayTexture.NO_OVERLAY)
+                        .setLight(light)
+                        .setNormal(pose, (float) facing.x(), (float) facing.y(), (float) facing.z());
             }
         }
     }

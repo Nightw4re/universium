@@ -1,5 +1,6 @@
 package com.universium.astraporta.connection;
 
+import com.universium.astraporta.gate.Appearance;
 import com.universium.astraporta.ui.GateControl;
 import com.universium.astraporta.AstraPorta;
 import com.universium.astraporta.Settings;
@@ -47,7 +48,7 @@ public final class Connections {
         NOT_YET
     }
 
-    private static final int LOAD_TIMEOUT = 200;
+    private static final int LOAD_TIMEOUT = 600;
     private static final int RECHECK = 10;
 
     private final MinecraftServer server;
@@ -164,9 +165,9 @@ public final class Connections {
             if (level != null && core.getBlockState().getValue(GateBlock.ACTIVE)) {
                 var scan = Gates.scan(level, core.getBlockPos());
                 if (scan.shape() != null) {
-                    scan.shape().blocks().forEach(pos -> active(level, Gates.block(pos), false));
+                    scan.shape().blocks().forEach(pos -> active(level, Gates.block(pos), false, null));
                 }
-                active(level, core.getBlockPos(), false);
+                active(level, core.getBlockPos(), false, null);
             }
             unlight(gate);
             core.surface(null);
@@ -231,7 +232,7 @@ public final class Connections {
             for (int i = session.typed; i < Math.min(typed, session.nodes.size()); i++) {
                 if (level.isLoaded(session.nodes.get(i))) {
                     origin.lit.add(session.nodes.get(i));
-                    active(level, session.nodes.get(i), true);
+                    active(level, session.nodes.get(i), true, origin.appearance);
                     origin.changed();
                 }
             }
@@ -489,11 +490,11 @@ public final class Connections {
         for (Pos pos : shape.blocks()) {
             BlockPos at = Gates.block(pos);
             gate.lit.add(at);
-            active(level, at, true);
+            active(level, at, true, gate.appearance);
         }
         gate.changed();
         if (level.getBlockEntity(gate.pos()) instanceof CoreEntity core) {
-            core.surface(CoreEntity.Surface.of(shape, gate.color));
+            core.surface(CoreEntity.Surface.of(shape, gate.color, gate.appearance));
         }
     }
 
@@ -507,7 +508,7 @@ public final class Connections {
             if (!level.isLoaded(pos)) {
                 return false;
             }
-            active(level, pos, false);
+            active(level, pos, false, null);
             return true;
         })) {
             gate.changed();
@@ -518,15 +519,20 @@ public final class Connections {
         }
     }
 
-    private static void active(ServerLevel level, BlockPos pos, boolean active) {
+    private static void active(ServerLevel level, BlockPos pos, boolean active, @Nullable Appearance look) {
         BlockState state = level.getBlockState(pos);
-        if (state.getBlock() instanceof GateBlock && state.getValue(GateBlock.ACTIVE) != active) {
-            level.setBlock(pos, state.setValue(GateBlock.ACTIVE, active), 2);
+        if (!(state.getBlock() instanceof GateBlock)) {
+            return;
+        }
+        int light = active && look != null ? look.light() : 0;
+        if (state.getValue(GateBlock.ACTIVE) != active || state.getValue(GateBlock.LIGHT) != light) {
+            level.setBlock(pos, state.setValue(GateBlock.ACTIVE, active).setValue(GateBlock.LIGHT, light), 2);
             // A comparator beside an interface reads this.
             level.updateNeighbourForOutputSignal(pos, state.getBlock());
-            if (level.getBlockEntity(pos) instanceof CamoEntity camo) {
-                camo.update();
-            }
+        }
+        if (level.getBlockEntity(pos) instanceof CamoEntity camo) {
+            camo.appearance(active && look != null && look.dressesBlocks() ? look : null);
+            camo.update();
         }
     }
 

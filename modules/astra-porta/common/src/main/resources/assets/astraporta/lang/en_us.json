@@ -111,5 +111,15 @@
   "astraporta.destination.buried_vault": "Notes on a vault below the old hills",
   "astraporta.destination.buried_vault.hint": "Its makers wrote the address on three separate pieces",
   "astraporta.destination.nether_station": "A station above the burning sea",
-  "astraporta.destination.nether_station.hint": "Bring enough energy to get back"
+  "astraporta.destination.nether_station.hint": "Bring enough energy to get back",
+  "astraporta.screen.look": "Look",
+  "astraporta.screen.back": "Back",
+  "astraporta.screen.look.opacity": "Opacity: %s",
+  "astraporta.screen.look.speed": "Speed: %s",
+  "astraporta.screen.look.ripples": "Ripples: %s",
+  "astraporta.screen.look.emissive": "Bright surface: %s",
+  "astraporta.screen.look.glow": "Glow: %s",
+  "astraporta.screen.look.light": "Light: %s",
+  "astraporta.screen.look.particles": "Particles: %s",
+  "astraporta.screen.look.tint": "Set block tint"
 }

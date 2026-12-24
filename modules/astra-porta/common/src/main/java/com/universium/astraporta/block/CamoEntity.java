@@ -1,5 +1,8 @@
 package com.universium.astraporta.block;
 
+import net.minecraft.nbt.CompoundTag;
+import java.util.Objects;
+import com.universium.astraporta.gate.Appearance;
 import java.util.function.Supplier;
 import com.universium.astraporta.gate.GateRecord;
 import com.universium.astraporta.Content;
@@ -15,6 +18,8 @@ import org.jspecify.annotations.Nullable;
 public class CamoEntity extends SyncedBlockEntity {
     private @Nullable BlockState inactive;
     private @Nullable BlockState active;
+    /** Set while the gate is connected and its blocks are dressed for it. */
+    private @Nullable Appearance appearance;
     private @Nullable GateRecord linked;
     private long linkedUntil = Long.MIN_VALUE;
 
@@ -33,6 +38,17 @@ public class CamoEntity extends SyncedBlockEntity {
             linkedUntil = now + 20;
         }
         return linked;
+    }
+
+    public @Nullable Appearance appearance() {
+        return appearance;
+    }
+
+    public void appearance(@Nullable Appearance value) {
+        if (!Objects.equals(appearance, value)) {
+            appearance = value;
+            update();
+        }
     }
 
     /** What the block looks like now, or null for its own look. */
@@ -71,6 +87,9 @@ public class CamoEntity extends SyncedBlockEntity {
         super.saveAdditional(output);
         output.storeNullable("inactive", BlockState.CODEC, inactive);
         output.storeNullable("active", BlockState.CODEC, active);
+        if (appearance != null) {
+            output.store("appearance", CompoundTag.CODEC, appearance.save());
+        }
     }
 
     @Override
@@ -78,6 +97,7 @@ public class CamoEntity extends SyncedBlockEntity {
         super.loadAdditional(input);
         inactive = input.read("inactive", BlockState.CODEC).orElse(null);
         active = input.read("active", BlockState.CODEC).orElse(null);
+        appearance = input.read("appearance", CompoundTag.CODEC).map(Appearance::load).orElse(null);
     }
 
     @Override
