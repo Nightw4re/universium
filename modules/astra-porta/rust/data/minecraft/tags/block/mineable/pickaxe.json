@@ -4,6 +4,7 @@
     "astraporta:portal_frame",
     "astraporta:portal_node",
     "astraporta:portal_core",
-    "astraporta:portal_interface"
+    "astraporta:portal_interface",
+    "astraporta:portal_controller"
   ]
 }

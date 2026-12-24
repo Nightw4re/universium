@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "QGQ",
+    "RFR",
+    "III"
+  ],
+  "key": {
+    "Q": "minecraft:quartz",
+    "G": "minecraft:glass_pane",
+    "R": "minecraft:redstone",
+    "F": "astraporta:portal_frame",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "astraporta:portal_controller",
+    "count": 1
+  }
+}

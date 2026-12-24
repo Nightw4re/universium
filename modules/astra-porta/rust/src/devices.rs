@@ -1,0 +1,275 @@
+//! The Core, the controller and the tablet: each opens the gate window, and every press is checked again here.
+
+use super::*;
+use crate::screen::{self, Action, Click, Entry, Source, View};
+
+const BOOK: &str = "astraporta_book";
+const KEYS: &str = "astraporta_keys";
+/// Names a tablet remembers at most.
+const PAGES: usize = 16;
+const OFF_HAND: u32 = 40;
+
+fn locked(state: &Mutex<State>) -> std::sync::MutexGuard<'_, State> {
+    state.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn player_of(host: &mut dyn ServerHost, who: u128) -> Option<PlayerRef> {
+    host.players().server_players().into_iter().find(|p| p.uuid() == who)
+}
+
+fn level_of(host: &dyn ServerHost, player: PlayerRef) -> Option<String> {
+    player.entity().level(host).map(|level| level.dimension_id().to_string())
+}
+
+pub(crate) fn say(host: &mut dyn ServerHost, player: PlayerRef, line: &str) {
+    if let Err(error) = player.action_bar(host, Text::literal(line)) {
+        warn(host, &format!("An answer was not sent: {error:?}"));
+    }
+}
+
+/// The slot of the hand that holds a tablet, and the tablet.
+fn tablet(host: &dyn ServerHost, player: PlayerRef) -> Option<(u32, ItemStack)> {
+    let item = named(host, "portal_tablet")?;
+    let main = player.selected_slot(host)? as u32;
+    let mut slots = player.inventory_slots(host)?;
+    slots.retain(|(slot, stack)| (*slot == main || *slot == OFF_HAND) && stack.item() == item);
+    slots.sort_by_key(|(slot, _)| *slot);
+    slots.into_iter().next()
+}
+
+fn remembered(stack: &ItemStack, key: &str) -> Vec<(String, String)> {
+    let Some(Tag::Compound(entries)) = custom(stack, key) else { return Vec::new() };
+    entries
+        .iter()
+        .filter_map(|(name, value)| match value {
+            Tag::String(value) => Some((name.to_string_lossy().to_string(), value.to_string_lossy().to_string())),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Changes what the tablet in hand remembers; false where it could not.
+fn remember(host: &mut dyn ServerHost, player: PlayerRef, key: &str, name: &str, value: Option<&str>) -> bool {
+    let Some((slot, mut stack)) = tablet(host, player) else { return false };
+    let mut entries: std::collections::BTreeMap<String, String> = remembered(&stack, key).into_iter().collect();
+    match value {
+        Some(value) if entries.len() < PAGES || entries.contains_key(name) => {
+            entries.insert(name.to_string(), value.to_string());
+        }
+        Some(_) => return false,
+        None => {
+            entries.remove(name);
+        }
+    }
+    let mut patch = stack.components().map(|c| c.as_nbt().clone()).unwrap_or_default();
+    let mut data = match patch.get(&"minecraft:custom_data".into()) {
+        Some(Tag::Compound(data)) => data.clone(),
+        _ => Compound::default(),
+    };
+    let entries = entries.into_iter().map(|(name, value)| (name.as_str().into(), Tag::String(value.as_str().into())));
+    data.insert(key.into(), Tag::Compound(entries.collect()));
+    patch.insert("minecraft:custom_data".into(), Tag::Compound(data));
+    if stack.set_components(patch).is_err() {
+        return false;
+    }
+    player.set_inventory_slot(host, slot, Some(stack)).is_ok()
+}
+
+/// Shows the window of the gate at that Core.
+pub(crate) fn show(
+    state: &Mutex<State>,
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    core: Pos,
+    source: Source,
+    message: String,
+) {
+    let who = player.uuid();
+    let Some(dimension) = level_of(host, player) else { return };
+    let carried = tablet(host, player);
+    let feet = player.entity().position(&*host).unwrap_or_default();
+    let view = {
+        let mut state = locked(state);
+        let State { gates, ticks, random, changed, .. } = &mut *state;
+        let game = Game::new(host, None);
+        // A Core that was never asked about gets its address now.
+        if game.cell(&dimension, core) == Cell::Core
+            && gates.register(&game, &dimension, core, |most| next_random(random, *ticks, most)).is_ok()
+        {
+            changed.insert(dimension.clone());
+        }
+        let others = match source {
+            Source::Tablet => gates.near(&dimension, feet, gates.settings.tablet_range, who),
+            _ => Vec::new(),
+        };
+        let status = gates.status(&dimension, core, *ticks);
+        gates.permitted(&dimension, core, Some(who), Permission::Operate).map(|gate| View {
+            address: gate.address.clone(),
+            core: [core.x, core.y, core.z],
+            message,
+            state: status,
+            energy: gate.energy.amount(),
+            capacity: gate.energy.capacity(),
+            upgrades: gate.upgrades.iter().map(|u| u.id().to_string()).collect(),
+            shield: gate.has_shield().then(|| (gate.shield_on, gate.shield.amount())),
+            open_to_all: gate.access.open,
+            others: others
+                .into_iter()
+                .filter(|(_, at)| *at != core)
+                .take(PAGES)
+                .map(|(address, at)| Entry { label: format!("Gate {address}"), address, core: [at.x, at.y, at.z] })
+                .collect(),
+            book: carried.map(|(_, stack)| remembered(&stack, BOOK)).unwrap_or_default(),
+        })
+    };
+    match view {
+        Ok(view) => {
+            let dialog = screen::dialog(&view, source);
+            if !player.show_dialog(host, &dialog) {
+                warn(host, "The gate window was not opened");
+            }
+        }
+        Err(refusal) => say(host, player, &format!("Refused: {refusal:?}")),
+    }
+}
+
+/// The gate a controller is paired with, as its block remembers it.
+fn paired(host: &mut dyn ServerHost, dimension: &str, at: [i32; 3]) -> Option<String> {
+    let level = host.level(dimension)?;
+    let entity = host.block_entity(level, at)?;
+    match entity.data(&*host)?.get(&"paired".into())? {
+        Tag::String(address) => Some(address.to_string_lossy().to_string()),
+        _ => None,
+    }
+}
+
+/// Opens the paired gate; sneaking pairs the next one in range.
+pub(crate) fn open_controller(state: &Mutex<State>, host: &mut dyn ServerHost, player: PlayerRef, at: [i32; 3]) {
+    let Some(dimension) = level_of(host, player) else { return };
+    let sneaking = player.entity().is_shift_key_down(&*host) == Some(true);
+    let held = paired(host, &dimension, at);
+    let centre = at.map(|c| f64::from(c) + 0.5);
+    let near = {
+        let state = locked(state);
+        state.gates.near(&dimension, centre, state.gates.settings.controller_range, player.uuid())
+    };
+    if near.is_empty() {
+        say(host, player, "No gate in range");
+        return;
+    }
+    let current = near.iter().position(|(address, _)| Some(address) == held.as_ref());
+    let chosen = match current {
+        Some(index) if !sneaking => &near[index],
+        _ => &near[current.map_or(0, |index| (index + 1) % near.len())],
+    };
+    let mut message = String::new();
+    if held.as_ref() != Some(&chosen.0) {
+        let data: Compound = [("paired".into(), Tag::String(chosen.0.as_str().into()))].into();
+        let Some(level) = host.level(&dimension) else { return };
+        let Some(entity) = host.block_entity(level, at) else { return };
+        if let Err(error) = entity.merge_data(host, data) {
+            warn(host, &format!("The controller was not paired: {error:?}"));
+            return;
+        }
+        message = format!("Paired with {}", chosen.0);
+    }
+    show(state, host, player, chosen.1, Source::Controller(at), message);
+}
+
+/// Opens the nearest gate the tablet reaches.
+pub(crate) fn open_tablet(state: &Mutex<State>, host: &mut dyn ServerHost, player: PlayerRef) {
+    let Some(dimension) = level_of(host, player) else { return };
+    let feet = player.entity().position(&*host).unwrap_or_default();
+    let near = {
+        let state = locked(state);
+        state.gates.near(&dimension, feet, state.gates.settings.tablet_range, player.uuid())
+    };
+    match near.first() {
+        Some((_, core)) => show(state, host, player, *core, Source::Tablet, String::new()),
+        None => say(host, player, "No gate in range"),
+    }
+}
+
+/// An access card used with a tablet in the other hand: the tablet learns the key.
+pub(crate) fn import(host: &mut dyn ServerHost, player: PlayerRef, card: &ItemStack) -> bool {
+    let (Some(address), Some(secret)) = (text(card, "astraporta_address"), text(card, "astraporta_secret")) else {
+        return false;
+    };
+    if !remember(host, player, KEYS, &address, Some(&secret)) {
+        return false;
+    }
+    say(host, player, "The tablet keeps the key");
+    true
+}
+
+impl AstraPorta {
+    /// A button of the window. The client writes what it sends, so reach and permission are asked again.
+    pub(crate) fn press(&self, host: &mut dyn ServerHost, who: u128, payload: &Tag) {
+        let Some(Click { core, source, action }) = screen::click(payload) else { return };
+        let Some(player) = player_of(host, who) else { return };
+        let Some(dimension) = level_of(host, player) else { return };
+        let core = Pos::new(core[0], core[1], core[2]);
+        let Some(feet) = player.entity().position(&*host) else { return };
+        let holds = tablet(host, player);
+        let held = match source {
+            Source::Controller(at) => paired(host, &dimension, at),
+            _ => None,
+        };
+        let reaches = {
+            let mut state = locked(&self.state);
+            let settings = state.gates.settings;
+            let address = state.gates.permitted(&dimension, core, Some(who), Permission::Operate).map(|g| g.address.clone());
+            let paired = address.is_ok_and(|address| held == Some(address));
+            screen::reaches(&settings, source, [core.x, core.y, core.z], feet, paired, holds.is_some())
+        };
+        if !reaches {
+            say(host, player, "Out of reach");
+            return;
+        }
+        let tickets = self.tickets.get().copied();
+        let message = match action {
+            Action::Save { name, address } => {
+                match (name.is_empty(), crate::rules::address::parse(&address)) {
+                    (false, Some(address)) if remember(host, player, BOOK, &name, Some(&address)) => {
+                        format!("Saved {name}")
+                    }
+                    _ => "A name and an address of seven characters are needed".into(),
+                }
+            }
+            Action::Forget(name) => {
+                remember(host, player, BOOK, &name, None);
+                format!("Forgot {name}")
+            }
+            Action::Refresh => String::new(),
+            action => {
+                // What a tablet knows is tried where nothing was typed.
+                let keys = holds.map(|(_, stack)| remembered(&stack, KEYS)).unwrap_or_default();
+                let mut state = locked(&self.state);
+                let State { gates, ticks, changed, .. } = &mut *state;
+                changed.insert(dimension.clone());
+                let actor = Some(who);
+                let mut game = Game::new(host, tickets);
+                let done = match action {
+                    Action::Dial(address) => gates
+                        .dial(&mut game, &dimension, core, &address, actor, *ticks)
+                        .map(|()| format!("Dialing {address}")),
+                    Action::Close => gates.close(&mut game, &dimension, core, actor).map(|()| "Closed".into()),
+                    Action::Unlock(typed) => {
+                        let secret = if typed.is_empty() {
+                            let to = gates.destination(&dimension, core);
+                            keys.iter().find(|(a, _)| Some(a) == to.as_ref()).map(|k| k.1.clone()).unwrap_or_default()
+                        } else {
+                            typed
+                        };
+                        gates.unlock(&dimension, core, &secret, who, *ticks).map(|()| "Unlocked".into())
+                    }
+                    Action::Shield => gates.toggle_shield(&dimension, core, actor),
+                    Action::Public => gates.toggle_open(&dimension, core, actor),
+                    Action::Save { .. } | Action::Forget(_) | Action::Refresh => Ok(String::new()),
+                };
+                done.unwrap_or_else(|refusal| format!("Refused: {refusal:?}"))
+            }
+        };
+        show(&self.state, host, player, core, source, message);
+    }
+}

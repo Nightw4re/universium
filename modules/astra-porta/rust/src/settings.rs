@@ -20,6 +20,9 @@ pub struct Settings {
     pub shield_capacity: i64,
     pub shield_upkeep: i64,
     pub shield_impact: i64,
+    /// From a controller to its Core, and from a player with a tablet to one.
+    pub controller_range: i32,
+    pub tablet_range: i32,
 }
 
 impl Default for Settings {
@@ -37,6 +40,8 @@ impl Default for Settings {
             shield_capacity: SHIELD_CAPACITY,
             shield_upkeep: SHIELD_UPKEEP,
             shield_impact: SHIELD_IMPACT,
+            controller_range: 16,
+            tablet_range: 32,
         }
     }
 }
@@ -72,6 +77,11 @@ upgradeSlots = 8
 capacity = 10000000
 maintenancePerSecond = 100000
 impactCost = 50000
+
+[wireless]
+# From a controller to its Core, and from a player with a tablet
+controllerRange = 16
+tabletRange = 32
 ";
 
 impl Settings {
@@ -106,6 +116,8 @@ impl Settings {
         let within = |min: i64, max: i64| (min..=max).contains(&value).then_some(value);
         let amount = || within(0, i64::MAX);
         match key {
+            "controllerRange" => self.controller_range = within(1, 512)? as _,
+            "tabletRange" => self.tablet_range = within(1, 512)? as _,
             "maxSpan" => self.limits.span = within(3, 512)? as _,
             "maxArea" => self.limits.area = within(1, 262_144)? as _,
             "maxBlocks" => self.limits.blocks = within(9, 16_384)? as _,

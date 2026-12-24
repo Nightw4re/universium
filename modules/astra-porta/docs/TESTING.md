@@ -135,4 +135,7 @@ the shared mods on `horizon:mod_list` and the server's `horizon:block_registry` 
 - [x] Reading a scroll and three fragments
 - [x] Walking from an overworld gate into the nether station
 - [x] Energy through an Interface, its comparator and redstone pulse, a key given on a card and put into a Core
+- [x] The window from a Core, a controller and a tablet: dial, refresh, close, pairing, saving and forgetting an
+      address, refusal from out of reach
 - [ ] Allowed players, unlocking a shield, taking an upgrade out
+- [ ] The window as a game client draws it

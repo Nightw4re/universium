@@ -737,6 +737,57 @@ impl Gates {
         Ok(())
     }
 
+    /// What the window says about the connection.
+    pub fn status(&self, dimension: &str, core: Pos, now: u64) -> String {
+        let Some(gate) = self.at(dimension, core) else { return "no gate".into() };
+        match self.connections.iter().find(|c| c.origin == gate || c.destination == gate) {
+            None => "idle".into(),
+            Some(c) if c.destination == gate => "a gate has dialed this one".into(),
+            Some(c) if !c.open => format!("dialing {}", self.gates[c.destination].address),
+            Some(c) => {
+                let seconds = c.link.ticks_left(now, self.settings.idle_ticks, self.settings.max_ticks) / 20;
+                format!("open to {}, {seconds} seconds left", self.gates[c.destination].address)
+            }
+        }
+    }
+
+    /// Where the connection this gate opened goes.
+    pub fn destination(&self, dimension: &str, core: Pos) -> Option<String> {
+        let gate = self.at(dimension, core)?;
+        let connection = self.connections.iter().find(|c| c.origin == gate)?;
+        Some(self.gates[connection.destination].address.clone())
+    }
+
+    /// The gates within that range that the player may operate, the nearest first.
+    pub fn near(&self, dimension: &str, from: Vec3, range: i32, player: u128) -> Vec<(String, Pos)> {
+        let distance = |core: Pos| {
+            [core.x, core.y, core.z].into_iter().zip(from).map(|(c, f)| (f - (f64::from(c) + 0.5)).powi(2)).sum::<f64>()
+        };
+        let mut near: Vec<&Gate> = self
+            .gates
+            .iter()
+            .filter(|g| !g.carried && !g.unbuilt && g.dimension == dimension)
+            .filter(|g| may(g, Some(player), Permission::Operate) && distance(g.core) <= f64::from(range).powi(2))
+            .collect();
+        near.sort_by(|a, b| distance(a.core).total_cmp(&distance(b.core)));
+        near.into_iter().map(|g| (g.address.clone(), g.core)).collect()
+    }
+
+    pub fn toggle_shield(&mut self, dimension: &str, core: Pos, actor: Actor) -> Result<String, Refusal> {
+        let gate = self.permitted(dimension, core, actor, Permission::Shield)?;
+        if !gate.shield_on && !gate.has_shield() {
+            return Err(Refusal::NoShieldModule);
+        }
+        gate.shield_on = !gate.shield_on;
+        Ok(format!("Shield on: {}", gate.shield_on))
+    }
+
+    pub fn toggle_open(&mut self, dimension: &str, core: Pos, actor: Actor) -> Result<String, Refusal> {
+        let gate = self.permitted(dimension, core, actor, Permission::Configure)?;
+        gate.access.open = !gate.access.open;
+        Ok(format!("Open to everyone: {}", gate.access.open))
+    }
+
     /// Whether that dimension has to be saved at once, since this was last asked.
     pub fn take_urgent(&mut self, dimension: &str) -> bool {
         self.urgent.remove(dimension)
@@ -1414,6 +1465,26 @@ mod tests {
         let mut again = Gates::default();
         again.load(HERE, &gates.save(HERE));
         assert_eq!(again.gates[0].cards.get(&b), Some(&secret));
+    }
+
+    #[test]
+    fn a_device_sees_the_gates_near_it_and_their_connection() {
+        let mut world = Fake::new();
+        let (mut gates, b) = two(&world);
+        let near = gates.near(HERE, [2.5, 1.0, 0.5], 32, OWNER);
+        assert_eq!(near.len(), 2);
+        assert!(near[0].1 == A, "the nearest first");
+        assert!(gates.near(HERE, [2.5, 1.0, 0.5], 5, OWNER).len() == 1);
+        assert_eq!(gates.near(HERE, [2.5, 1.0, 0.5], 32, OWNER + 1), [], "not a stranger's");
+        assert_eq!(gates.status(HERE, A, 0), "idle");
+        gates.gates[0].energy.set(CAPACITY);
+        gates.dial(&mut world, HERE, A, &b, Some(OWNER), 0).unwrap();
+        assert_eq!(gates.status(HERE, A, 0), format!("dialing {b}"));
+        gates.tick(&mut world, HERE, DIAL_TICKS);
+        assert!(gates.status(HERE, A, DIAL_TICKS).starts_with(&format!("open to {b}, ")));
+        assert_eq!(gates.destination(HERE, A), Some(b));
+        assert_eq!(gates.toggle_shield(HERE, A, Some(OWNER)), Err(Refusal::NoShieldModule));
+        assert_eq!(gates.toggle_open(HERE, A, Some(OWNER + 1)), Err(Refusal::Denied));
     }
 
     #[test]

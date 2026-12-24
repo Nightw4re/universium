@@ -3,10 +3,12 @@
 //! Gates are saved and their chunks held while connected; the Core stores energy that connections cost; gates have an
 //! owner, access keys, upgrades with capacitors, and a shield.
 
+mod devices;
 mod finds;
 mod gates;
 mod reserved;
 mod rules;
+mod screen;
 mod settings;
 mod upgrades;
 mod writings;
@@ -19,7 +21,7 @@ use mod_api::{
     AttachmentCodec, AttachmentError, AttachmentType, Compound, ModEnergyBuffer, Holder, LevelLoadEvent, Registrar, Tag, TicketController,
     Block, BlocksEvent, Command, HostBlockStates, CommandArgumentValue, CommandSource, Flow, Hooks, PlayerRef, RegisterCommandsEvent,
     RegistrationContext,
-    BlockPart, SetPlacedByEvent, BlockUpdateFlags, RightClickItemEvent, LevelTicksHost, LevelHost, NeighborChangedEvent, HasAnalogOutputEvent, AnalogOutputEvent, NeighbourUpdate, DataLoadContext, LootTableLoadEvent, Config, ConfigFile, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, RegisterConfigsEvent,
+    BlockPart, SetPlacedByEvent, BlockUpdateFlags, RightClickItemEvent, CustomClickActionEvent, UseWithoutItemEvent, LevelTicksHost, LevelHost, NeighborChangedEvent, HasAnalogOutputEvent, AnalogOutputEvent, NeighbourUpdate, DataLoadContext, LootTableLoadEvent, Config, ConfigFile, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, RegisterConfigsEvent,
     RunModCommandEvent, Identifier, Hand, InteractionResult, Item, ItemKey, ItemStack, ItemsEvent, UseItemOnBlockEvent, UsePhase, ServerHost, ServerTickEvent, ServerTickPhase, Text,
     EntityRef, HostSide, LevelTickPostEvent, PermissionLevel, ConsoleLevel,
 };
@@ -375,6 +377,21 @@ impl BlockPart for InterfacePart {
     }
 }
 
+/// The controller outside a gate.
+struct ControllerPart {
+    state: Arc<Mutex<State>>,
+}
+
+#[mod_api::horizon_part]
+impl BlockPart for ControllerPart {
+    fn use_without_item(&self, host: &mut dyn ServerHost, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
+        let click = event.click;
+        let player = host.players().server_players().into_iter().find(|p| p.uuid() == click.player)?;
+        devices::open_controller(&self.state, host, player, click.pos);
+        Some(InteractionResult::Success)
+    }
+}
+
 /// What happens to a Core block that is set down.
 struct CorePart {
     state: Arc<Mutex<State>>,
@@ -382,6 +399,14 @@ struct CorePart {
 
 #[mod_api::horizon_part]
 impl BlockPart for CorePart {
+    fn use_without_item(&self, host: &mut dyn ServerHost, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
+        let click = event.click;
+        let player = host.players().server_players().into_iter().find(|p| p.uuid() == click.player)?;
+        let core = Pos::new(click.pos[0], click.pos[1], click.pos[2]);
+        devices::show(&self.state, host, player, core, screen::Source::Core, String::new());
+        Some(InteractionResult::Success)
+    }
+
     fn set_placed_by(&self, host: &mut dyn ServerHost, event: &mut SetPlacedByEvent<'_>) {
         let dimension = event.level.dimension_id().to_string();
         let core = Pos::new(event.pos[0], event.pos[1], event.pos[2]);
@@ -590,6 +615,7 @@ impl Hooks for AstraPorta {
         for (id, _) in BLOCKS {
             event.blocks.push(Block::new(id, "minecraft:stone"));
         }
+        event.blocks.push(Block::new("astraporta:portal_controller", "minecraft:stone"));
     }
 
     fn loot_table_load(&self, _: &dyn DataLoadContext, event: &mut LootTableLoadEvent<'_>) {
@@ -611,6 +637,7 @@ impl Hooks for AstraPorta {
     fn items(&self, _: &RegistrationContext, event: &mut ItemsEvent<'_>) {
         // What the chests of ruins hold besides upgrades.
         event.items.push(Item::new("astraporta:access_card", "minecraft:paper"));
+        event.items.push(Item::new("astraporta:portal_tablet", "minecraft:paper"));
         for (writing, _) in WRITINGS {
             event.items.push(Item::new(format!("astraporta:{writing}"), "minecraft:paper"));
         }
@@ -683,6 +710,20 @@ impl Hooks for AstraPorta {
     fn right_click_item(&self, host: HostSide, event: &mut RightClickItemEvent<'_>) -> Flow {
         let HostSide::Server(host) = host else { return Flow::Continue };
         let click = event.click;
+        let held = |name: &str| named(host, name) == Some(click.stack.item());
+        let (is_tablet, is_card) = (held("portal_tablet"), held("access_card"));
+        if is_tablet || is_card {
+            let Some(player) = host.players().server_players().into_iter().find(|p| p.uuid() == click.player) else {
+                return Flow::Continue;
+            };
+            if is_tablet {
+                devices::open_tablet(&self.state, host, player);
+            } else if !devices::import(host, player, click.stack) {
+                return Flow::Continue;
+            }
+            *event.cancellation_result = InteractionResult::Success;
+            return Flow::Cancel;
+        }
         let found = WRITINGS.iter().find(|(name, _)| named(host, name) == Some(click.stack.item()));
         let Some(&(_, fragment)) = found else { return Flow::Continue };
         let Some(player) = host.players().server_players().into_iter().find(|p| p.uuid() == click.player) else {
@@ -694,6 +735,16 @@ impl Hooks for AstraPorta {
             Some(_) => {}
         }
         *event.cancellation_result = InteractionResult::Success;
+        Flow::Cancel
+    }
+
+    fn custom_click_action(&self, host: &mut dyn ServerHost, event: &mut CustomClickActionEvent<'_>) -> Flow {
+        if event.id != screen::CLICK {
+            return Flow::Continue;
+        }
+        if let Some(payload) = event.payload {
+            self.press(host, event.player, payload);
+        }
         Flow::Cancel
     }
 
@@ -714,6 +765,9 @@ impl Hooks for AstraPorta {
         registrar.block_energy(&interface, buffer);
         registrar.block_part(interface, InterfacePart { wires: self.wires.clone() });
         registrar.block_part(core, CorePart { state: self.state.clone() });
+        registrar.block_entity_type("controller").blocks(&["portal_controller"]).build();
+        let controller = registrar.block_key("astraporta:portal_controller");
+        registrar.block_part(controller, ControllerPart { state: self.state.clone() });
     }
 
     fn level_load(&self, host: &mut dyn ServerHost, event: &mut LevelLoadEvent<'_>) {

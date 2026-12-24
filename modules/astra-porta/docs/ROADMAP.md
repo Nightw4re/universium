@@ -103,7 +103,10 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
     by a scripted player
   - [x] Writings in vanilla chests, fishing and archaeology
   - [x] The Portal Interface (energy, a redstone pulse closing, a comparator) and access cards
-  - [ ] Controller, tablet, appearance, screen
+  - [x] One gate window from the Core, the controller and the tablet, as a dialog the game shows; its address book and
+        keys stay on the tablet
+  - [ ] Window: names of keys and allowed players, upgrades, colour and appearance, the gate log, scouting
+  - [ ] The look of gates and the portal surface
   - [ ] Destinations and ruins of a modpack on Horizon: the two destinations are in the code, not in data files
   - [x] A Core that is gone, however it was removed, leaves an item naming its gate, and the gate moves with it
     (§4.1)
