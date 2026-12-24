@@ -2,7 +2,9 @@
 //! side gives a world its ships, solid ground and orders, and takes back where the ships are and what
 //! happened. One unit is one block. Compiled into the Horizon mod and into the library Java loads.
 
+pub mod fill;
 pub mod modules;
+mod save;
 #[cfg(test)]
 mod tests;
 
@@ -86,6 +88,8 @@ struct Memory {
     shield: f64,
     cooldown: f64,
     charge: f64,
+    /// Whether the last tick gave it all the power it needs.
+    powered: bool,
 }
 
 /// What a ship is apart from where it is, so that it can move to another world as it is.
@@ -274,6 +278,81 @@ impl World {
         })
     }
 
+    /// Whether a module that holds air has the power to do it.
+    pub fn powered(&self, id: u32, module: u32) -> bool {
+        self.ships
+            .get(&id)
+            .and_then(|s| s.cargo.modules.get(&module))
+            .is_some_and(|(m, memory)| m.enabled && memory.powered)
+    }
+
+    /// The box around a ship as it is turned now, in the world: its least and its greatest corner.
+    pub fn bounds(&self, id: u32) -> Option<([f64; 3], [f64; 3])> {
+        let ship = self.ships.get(&id)?;
+        // From the blocks: the box of the voxel shape is rounded out to its chunks.
+        let (mut low, mut high) = (*ship.cargo.blocks.keys().next()?, *ship.cargo.blocks.keys().next()?);
+        for at in ship.cargo.blocks.keys() {
+            for i in 0..3 {
+                low[i] = low[i].min(at[i]);
+                high[i] = high[i].max(at[i]);
+            }
+        }
+        let pose = self.physics.bodies[ship.body].position();
+        let (mut min, mut max) = (Vector::splat(f64::MAX), Vector::splat(f64::MIN));
+        for corner in 0..8 {
+            let [x, y, z] = [0, 1, 2].map(|i| f64::from(if corner >> i & 1 == 0 { low[i] } else { high[i] + 1 }));
+            let at = *pose * Vector::new(x, y, z);
+            min = min.min(at);
+            max = max.max(at);
+        }
+        Some((min.into(), max.into()))
+    }
+
+    /// A ship as bytes: its blocks, its modules with what they keep, its energy and its pose.
+    pub fn save(&self, id: u32) -> Option<Vec<u8>> {
+        let pose = self.state(id)?.pose;
+        let cargo = &self.ships.get(&id)?.cargo;
+        let mut out = save::Writer::start();
+        pose.position.iter().chain(&pose.rotation).chain(&pose.velocity).chain(&pose.spin).for_each(|&v| out.f64(v));
+        out.f64(cargo.energy);
+        out.u32(cargo.blocks.len() as u32);
+        for (at, &mass) in &cargo.blocks {
+            at.iter().for_each(|&v| out.i32(v));
+            out.f64(mass);
+        }
+        out.u32(cargo.modules.len() as u32);
+        for (module, memory) in cargo.modules.values() {
+            out.module(module);
+            [memory.throttle, memory.shield, memory.cooldown, memory.charge].iter().for_each(|&v| out.f64(v));
+        }
+        Some(out.0)
+    }
+
+    /// Brings a saved ship back. False, and nothing changes, for bytes that are not a whole ship or
+    /// when the id is taken.
+    pub fn load(&mut self, id: u32, bytes: &[u8]) -> bool {
+        let read = || {
+            let mut from = save::Reader::start(bytes)?;
+            let pose = Pose6 { position: from.array()?, rotation: from.array()?, velocity: from.array()?, spin: from.array()? };
+            let mut cargo = Cargo { energy: from.f64()?, ..Cargo::default() };
+            for _ in 0..from.u32()? {
+                let at = [from.i32()?, from.i32()?, from.i32()?];
+                cargo.blocks.insert(at, from.f64()?.max(0.001));
+            }
+            for _ in 0..from.u32()? {
+                let module = from.module()?;
+                let [throttle, shield, cooldown, charge] = from.array()?;
+                let memory = Memory { throttle, shield, cooldown, charge, powered: false };
+                cargo.modules.insert(module.id, (module, memory));
+            }
+            from.done().then_some((cargo, pose))
+        };
+        match read() {
+            Some((cargo, pose)) => self.insert(id, cargo, pose),
+            None => false,
+        }
+    }
+
     /// The number of modules of all ships: a tick raises at most that many events.
     pub fn module_count(&self) -> usize {
         self.ships.values().map(|s| s.cargo.modules.len()).sum()
@@ -374,11 +453,12 @@ fn steer(
 
     // Who is fed first: lift, shields, engines, the drive, weapons; by id within a kind.
     let order = |kind: &Kind| match kind {
-        Kind::Lift { .. } => 0,
-        Kind::Shield { .. } => 1,
-        Kind::Engine { .. } => 2,
-        Kind::Drive { .. } => 3,
-        _ => 4,
+        Kind::Oxygen { .. } | Kind::Containment { .. } => 0,
+        Kind::Lift { .. } => 1,
+        Kind::Shield { .. } => 2,
+        Kind::Engine { .. } => 3,
+        Kind::Drive { .. } => 4,
+        _ => 5,
     };
     let mut ids: Vec<(u8, u32)> = cargo.modules.values().map(|(m, _)| (order(&m.kind), m.id)).collect();
     ids.sort_unstable();
@@ -446,6 +526,9 @@ fn steer(
                     body.apply_impulse_at_point(toward * -recoil, at, true);
                     happened(Event::Fire { module: id, position: (at + toward).into(), direction: toward.into() });
                 }
+            }
+            Kind::Oxygen { power, .. } | Kind::Containment { power, .. } => {
+                memory.powered = on && draw(&mut energy, power * TICK) >= 1.0 - 1e-9;
             }
             _ => {}
         }

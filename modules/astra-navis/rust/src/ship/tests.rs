@@ -318,3 +318,97 @@ fn a_ship_moves_to_another_world_as_it_is() {
     assert!(planet.tick().is_empty());
     assert!(planet.state(1).unwrap().pose.velocity[1] < -0.4);
 }
+
+#[test]
+fn a_saved_ship_comes_back_and_flies_the_same() {
+    let mut world = World::new(EARTH);
+    add_deck(&mut world, 1, [3.0, 50.0, -2.0]);
+    world.fit(1, Module::new(2, HELM, [0, 0, 1], Facing::South));
+    world.fit(1, Module::new(3, ENGINE, [1, 0, -1], Facing::South));
+    world.fit(1, Module::new(4, Kind::Shield { capacity: 50.0, recharge: 10.0, power: 5.0 }, [1, 0, 0], Facing::Up));
+    world.set_input(1, Input { forward: 1.0, ..Input::default() });
+    for _ in 0..20 {
+        world.tick();
+    }
+    let bytes = world.save(1).unwrap();
+    let mut other = World::new(EARTH);
+    assert!(other.load(1, &bytes));
+    assert_eq!(other.save(1).unwrap(), bytes);
+    other.set_input(1, Input { forward: 1.0, ..Input::default() });
+    for _ in 0..20 {
+        world.tick();
+        other.tick();
+    }
+    let (a, b) = (world.state(1).unwrap(), other.state(1).unwrap());
+    for i in 0..3 {
+        assert!((a.pose.position[i] - b.pose.position[i]).abs() < 0.05, "{a:?} {b:?}");
+    }
+    assert_eq!((a.energy, a.shield), (b.energy, b.shield));
+}
+
+#[test]
+fn a_broken_save_is_refused() {
+    let mut world = World::new(SPACE);
+    add_deck(&mut world, 1, [0.0; 3]);
+    let bytes = world.save(1).unwrap();
+    assert!(!world.load(1, &bytes), "the id is taken");
+    for cut in [0, 3, 8, bytes.len() - 1] {
+        assert!(!world.load(2, &bytes[..cut]), "{cut}");
+    }
+    let mut newer = bytes.clone();
+    newer[4] = 99;
+    assert!(!world.load(2, &newer));
+    let mut longer = bytes.clone();
+    longer.push(0);
+    assert!(!world.load(2, &longer));
+    assert!(world.state(2).is_none());
+}
+
+#[test]
+fn the_box_around_a_ship_follows_its_turning() {
+    let mut world = World::new(SPACE);
+    add_deck(&mut world, 1, [0.0; 3]);
+    let (min, max) = world.bounds(1).unwrap();
+    assert!((max[0] - min[0] - 3.0).abs() < 1e-6 && (max[1] - min[1] - 1.0).abs() < 1e-6, "{min:?} {max:?}");
+    let mut turned = Pose6::at([0.0; 3]);
+    let half = std::f64::consts::FRAC_PI_8;
+    turned.rotation = [0.0, half.sin(), 0.0, half.cos()];
+    world.set_pose(1, turned);
+    let (min, max) = world.bounds(1).unwrap();
+    assert!(max[0] - min[0] > 4.0, "{min:?} {max:?}");
+}
+
+#[test]
+fn air_holders_work_only_with_power() {
+    let mut world = World::new(SPACE);
+    add_deck(&mut world, 1, [0.0; 3]);
+    world.fit(1, Module::new(2, Kind::Oxygen { volume: 100.0, power: 20.0 }, [1, 0, 0], Facing::Up));
+    world.fit(1, Module::new(3, Kind::Containment { radius: 8.0, power: 1e9 }, [-1, 0, 0], Facing::Up));
+    world.tick();
+    assert!(world.powered(1, 2) && !world.powered(1, 3));
+    world.set_enabled(1, 1, false);
+    for _ in 0..1200 {
+        world.tick();
+    }
+    assert!(!world.powered(1, 2));
+}
+
+#[test]
+fn a_ship_is_the_blocks_that_touch_and_no_more_than_the_limit() {
+    let line = |p: [i32; 3]| p[1] == 0 && p[2] == 0 && (0..5).contains(&p[0]) || p == [9, 0, 0] || p == [5, 1, 0];
+    assert_eq!(fill::connected([0, 0, 0], 100, line).unwrap().len(), 5);
+    assert!(fill::connected([0, 0, 0], 4, line).is_none());
+    assert!(fill::connected([0, 5, 0], 100, line).is_none());
+}
+
+#[test]
+fn a_room_holds_air_until_it_has_a_hole() {
+    // A shell around 3 by 3 by 3 with the generator in its floor.
+    let inside = |p: [i32; 3]| p.iter().all(|v| (-1..=1).contains(v));
+    let shell = |p: [i32; 3]| !inside(p) && p.iter().all(|v| (-2..=2).contains(v));
+    let generator = [0, -2, 0];
+    let room = fill::sealed_room(generator, 100, |p| !shell(p) && p != generator);
+    assert_eq!(room.len(), 27);
+    let holed = fill::sealed_room(generator, 100, |p| (!shell(p) || p == [2, 0, 0]) && p != generator);
+    assert!(holed.is_empty());
+}

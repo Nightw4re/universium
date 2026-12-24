@@ -20,12 +20,24 @@ A kind is code; a variant of it is only numbers, so a second engine needs no new
 | Weapon | cooldown, energy, recoil | Raises a `Fire` event with a place and a direction, and pushes the ship back. |
 | Drive | charge, cooldown, power, max mass | The travel drive. Charges while asked to, then raises a `Travel` event, or `TooHeavy`. |
 
-Power goes first to the helm, then lift, shields, engines, the drive and weapons.
+| Oxygen | volume, power | Fills a sealed room with air (see below). |
+| Containment | radius, power | Holds air in a ball with no walls. |
+
+Power goes first to the helm, then the air holders, lift, shields, engines, the drive and weapons.
+
+## Blocks and air
+
+`fill` finds the blocks that make up a ship (those that touch by a face, up to a limit) and the air closed in around a
+generator. The game says which cells count; an empty answer means too large or leaking.
+
+## Saving
+
+`World::save` gives the blocks, the modules with what they keep, the energy and the pose as bytes with a version;
+`World::load` refuses anything else. Orders are not saved.
 
 ## Not done
 
 - Nothing calls it from Minecraft: no blocks, no assembly, no drawing, no standing on a ship.
 - Projectiles, the damage they do and where `Travel` leads are the game's part.
-- Module numbers are not read from data files yet.
-- A ship cannot be saved and restored.
+- Nothing reads module data files yet; `ModuleKind.of` turns one into a module.
 - Solid ground is boxes the game has to give it.

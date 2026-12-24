@@ -1,10 +1,71 @@
 package com.universium.astranavis.core;
 
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.ToDoubleFunction;
+
 /** The kinds of ship modules, numbered as in {@code rust/src/ship/modules.rs}. A variant is only numbers. */
 public sealed interface ModuleKind {
     int code();
 
     double[] parameters();
+
+    /**
+     * A module from its data: the name of the kind and its numbers by name. Refuses an unknown kind, a missing or an
+     * unknown number and a negative one, so that a mistake in a data file is told and not guessed at.
+     */
+    static ModuleKind of(String kind, Map<String, Double> numbers) {
+        Set<String> left = new HashSet<>(numbers.keySet());
+        ToDoubleFunction<String> get = name -> {
+            Double value = numbers.get(name);
+            if (value == null || !Double.isFinite(value) || value < 0) {
+                throw new IllegalArgumentException(kind + " needs a number of 0 or more called " + name);
+            }
+            left.remove(name);
+            return value;
+        };
+        ModuleKind made = switch (kind) {
+            case "power" -> new Power(get.applyAsDouble("output"), get.applyAsDouble("storage"));
+            case "helm" -> new Helm(get.applyAsDouble("turn"), get.applyAsDouble("level"), get.applyAsDouble("power"));
+            case "lift" -> new Lift(get.applyAsDouble("force"), get.applyAsDouble("power"));
+            case "engine" -> new Engine(get.applyAsDouble("thrust"), get.applyAsDouble("ramp"),
+                    get.applyAsDouble("power"));
+            case "shield" -> new Shield(get.applyAsDouble("capacity"), get.applyAsDouble("recharge"),
+                    get.applyAsDouble("power"));
+            case "weapon" -> new Weapon(get.applyAsDouble("cooldown"), get.applyAsDouble("energy"),
+                    get.applyAsDouble("recoil"));
+            case "drive" -> new Drive(get.applyAsDouble("charge"), get.applyAsDouble("cooldown"),
+                    get.applyAsDouble("power"), get.applyAsDouble("max_mass"));
+            case "oxygen" -> new Oxygen(get.applyAsDouble("volume"), get.applyAsDouble("power"));
+            case "containment" -> new Containment(get.applyAsDouble("radius"), get.applyAsDouble("power"));
+            default -> throw new IllegalArgumentException("Unknown kind of module: " + kind);
+        };
+        if (!left.isEmpty()) {
+            throw new IllegalArgumentException(kind + " has no " + left);
+        }
+        return made;
+    }
+
+    record Oxygen(double volume, double power) implements ModuleKind {
+        public int code() {
+            return 7;
+        }
+
+        public double[] parameters() {
+            return new double[]{volume, power};
+        }
+    }
+
+    record Containment(double radius, double power) implements ModuleKind {
+        public int code() {
+            return 8;
+        }
+
+        public double[] parameters() {
+            return new double[]{radius, power};
+        }
+    }
 
     record Power(double output, double storage) implements ModuleKind {
         public int code() {

@@ -58,6 +58,8 @@ dependencies {
     implementation "net.fabricmc.fabric-api:fabric-api:${target.fabricApi}"
 }
 
+apply from: new File(module, "native.gradle")
+
 base {
     archivesName = "astra-navis"
 }

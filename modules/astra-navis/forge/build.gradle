@@ -61,6 +61,8 @@ dependencies {
     annotationProcessor "net.minecraftforge:eventbus-validator:7.0.6"
 }
 
+apply from: new File(module, "native.gradle")
+
 base {
     archivesName = "astra-navis"
 }

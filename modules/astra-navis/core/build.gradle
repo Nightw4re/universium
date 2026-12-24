@@ -4,15 +4,8 @@ dependencies {
     testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
 
-// The physics is the Rust library in ../native. -PwithNative builds it with Cargo and runs the tests that call it.
-if (providers.gradleProperty("withNative").present) {
-    def crate = rootProject.file("native")
-    def cargoBuild = tasks.register("cargoBuild", Exec) {
-        commandLine "cargo", "build", "--release", "--manifest-path", new File(crate, "Cargo.toml")
-    }
-    tasks.named("test", Test) {
-        dependsOn cargoBuild
-        systemProperty "astranavis.native", new File(crate, "target/release/" + System.mapLibraryName("astranavis_native"))
-        jvmArgs "--enable-native-access=ALL-UNNAMED"
-    }
+apply from: rootProject.file("native.gradle")
+
+tasks.named("test", Test) {
+    jvmArgs "--enable-native-access=ALL-UNNAMED"
 }
