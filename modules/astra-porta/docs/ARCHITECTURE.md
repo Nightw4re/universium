@@ -7,7 +7,8 @@
 | `core/` | Rules in plain Java without Minecraft: geometry and passage, addresses, energy and costs, connection life and reservations, permissions and keys. Unit tests. |
 | `common/` | The mod against vanilla Minecraft: blocks, the gate registry (saved data), connections, chunk tickets, passage, device requests, items, reserved gates. Entry `AstraPorta.init(Platform)`. |
 | `neoforge/` | Registration, server configuration, energy capability, payloads, data loading, loot, screen and renderers. Compiles the sources of `core/` and `common/` into one jar. Game tests in `src/gametest`, not part of the jar. |
-| `rust/` | Horizon mod on `horizon-mod-api`, pinned to one game build; still empty. |
+| `rust/` | First slice of the Horizon mod, pinned to one game build: a port of the rules in `src/rules`, the gates in `src/gates.rs`, the game behind them in `src/lib.rs`. |
+| `scenarios/` | Cases of the rules that both the Java and the Rust tests read. |
 
 A Core block holds only the id of its gate; energy, keys and upgrades live in the server registry, and the item of a
 mined Core carries the id and a generation number, so that copies get nothing. Connections are never saved, so a restart

@@ -47,7 +47,7 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 ## Stage 3: control and security
 
 - [x] Portal Controller (§12.2)
-- [ ] Portal Interface (§12.3)
+- [x] Portal Interface (§12.3)
 - [x] Portal Tablet (§12.4)
 - [x] Address book (§12.4)
 - [x] Wireless control (§12)
@@ -63,7 +63,7 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 
 - [x] Block camouflage (§13.1)
 - [x] Inactive and active look (§13.2)
-- [ ] Colours, light effects, particles (§13.2)
+- [x] Colours, light effects, particles (§13.2)
 - [x] Dialing animation
 - [x] Water portal surface (§13.3)
 - [ ] Shield effects (§10.5)
@@ -77,22 +77,22 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 - [x] Address scrolls and journals (§6.2)
 - [x] Archaeology and fishing (§6.2)
 - [x] Address fragments (§6.3)
-- [ ] Data-driven puzzles (§6.3)
+- [x] Data-driven puzzles (§6.3)
 - [x] Destination Scanner (§14.1)
 
 ## Stage 6: advanced rendering and integrations
 
-- [ ] Portal Vision Module (§14.2)
+- [ ] Portal Vision (§14.2): written for 26.3, never run with the library that draws it
 - [ ] Optimised remote rendering (§14.2)
 - [ ] Shader compatibility (§14.2)
 - [x] AE2 integration (§12.5): the tablet linked to a Wireless Access Point; no terminal tab
-- [ ] Automation integrations (§12.3)
+- [x] Automation integrations (§12.3)
 - [ ] Ship system integration (§15)
-- [ ] Supergates (§3.2)
+- [x] Supergates (§3.2)
 
 ## Stage 7: additional platforms
 
 - [ ] Platform-independent specifications (§2)
-- [ ] Shared test scenarios (§19)
-- [ ] Horizon implementation
+- [x] Shared test scenarios (§19)
+- [ ] Horizon implementation: a first slice builds, not tried in a game
 - [ ] Sunrise implementation

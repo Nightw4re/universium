@@ -22,6 +22,14 @@ rendering run in an unattended client but have not been looked at by a person ye
 6. Use a full block on a frame block to borrow its look; glowstone dust in the other hand sets the look of the
    connected gate; sneaking with an empty hand restores it.
 
+7. Capacitors, efficiency, shield, wireless, security and automation upgrades go into the Core. The screen's *Look*
+   page sets water, tint, light and particles.
+8. Ruins with round and pointed gates stand in the Nether and the End; some writings hide their address in a puzzle.
+9. A pack keeps entity types out of gates with the entity type tag `astraporta:no_travel`; operators read server
+   figures with `/astraporta stats`.
+10. On 26.3 with Immersive Portals Reforged and NightLib installed, a gate set to *Seen from afar* is shown in the
+    opening of the gate that dials it. This has not been tried yet.
+
 ## To check in a game
 
 - The gate screen from the Core, the controller and the tablet; its layout at large GUI scales.
@@ -29,8 +37,6 @@ rendering run in an unattended client but have not been looked at by a person ye
 - Borrowed block looks, inactive and active, including biome-tinted blocks.
 - Dialing, passage, shield sparks and sounds as a player sees them, on a client connected to a server.
 - Ruined gates found while exploring new terrain.
-- A pack keeps entity types out of gates with the entity type tag `astraporta:no_travel`; operators read server
-  figures with `/astraporta stats`.
 - Linking the tablet in an AE2 Wireless Access Point by hand.
 
 ## Development checks
@@ -59,11 +65,11 @@ The last one opens the game, plays by itself in a new world and writes `SMOKE PA
 | --- | --- | --- |
 | Minecraft 26.3, NeoForge (primary) | `neoforge/` | first version |
 | Minecraft 26.4.1, NeoForge (secondary) | `neoforge/` | first version; NeoForge for it is in beta |
-| Horizon (Rust, later) | `rust/` | skeleton |
+| Horizon (Rust, later) | `rust/` | first slice, never run in a game |
 | Sunrise (Rust, later) | - | not identified yet |
 
 `core/` holds the rules in plain Java, `common/` the Minecraft code every mod loader shares. The mod id is `astraporta` everywhere; worlds save it, so it
-must not change once something is released. Java and Rust share no code, only behaviour, data formats and test cases.
+must not change once something is released. Java and Rust share no code, only behaviour, data formats and the cases in `scenarios/`.
 The project uses the [MIT license](LICENSE).
 
 ## Java

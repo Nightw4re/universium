@@ -24,6 +24,8 @@ times are server configuration.
 - A charged Shield Module can be removed; the gate keeps the shield energy for when a module returns.
 - Ender dragons and their parts do not pass through gates.
 - The chunk limit counts the whole area a ticket loads; the default of 2048 covers 16 connections of small gates.
+- The wireless, security and automation upgrades and the appearance settings have recipes, limits and defaults chosen here; the specification names none.
+- A destination is not seen through until its owner allows it (off by default).
 
 ## Verified
 
@@ -41,24 +43,23 @@ Checked against the specification on 2026-12-24. An unattended client run on 26.
 walks through the gate, reopens the world with a connection in it, compares the saved data and finds a naturally
 generated ruin. Nobody has looked at the result yet, and no client has been tried against a dedicated server.
 - Shield effects beyond sparks and a sound, and own sounds. A borrowed look does not merge with neighbouring blocks.
-- Reserved gates are a fixed list (two ship with the mod). One kind of ruin with a gate generates in the overworld;
-  there are no ruins in other dimensions, preconfigured upgrades in ruins, puzzles beyond address fragments, or rules
-  per dimension. Writings carry an address, without history or warnings (§6.2).
-- Upgrades (§4.2): there are no wireless communication, security or automation upgrades; those functions work without
-  one. There is no Portal Vision Module.
-- Look (§13.2, §13.3): the surface has a configurable colour only. Transparency, animation, ripples, block tint, light
-  level and particles are not configurable.
+- One kind of puzzle (a concealed address: reversed or shifted) besides address fragments; no rules per dimension.
 - Wrench tools of other mods with the Portal Controller (§12.2) were not examined.
 - What the eighth Node is for beyond lighting in turn (§5.1) is still open.
 - Test scenarios without an automated test are the unticked ones in [Testing](TESTING.md).
-- The Portal Interface offers energy, a comparator signal and a redstone input. There is no data interface.
 - A tab inside the AE2 Wireless Terminal (§12.5): no class for adding one was found in `appeng/api` of AE2 26.3.3.
   The compatible device the specification asks for instead is the Portal Tablet linked in a Wireless Access Point,
   compiled against AE2 26.3.3-alpha and 26.4.1-alpha and not tried with the Quantum Bridge.
-- Portal Vision (§14.2) and shader compatibility: not started. Rendering another place needs its own renderer.
-- Ship systems (§15): not started. No 26.3 release of a ship mod was found.
-- Supergates above the configured limits, Fabric and Forge, and the Rust port beyond its empty skeleton (§2): not
-  started.
+- Portal Vision (§14.2): for 26.3 with [Immersive Portals Reforged](https://github.com/nightsult/Immersive-Portals-Reforged)
+  0.1.0-alpha.1 (Apache-2.0; it needs NightLib, which declares All Rights Reserved, so neither is shipped with the
+  mod). Compiled against it and **never run with it**: the tests cover the water that stays without it. Only upright
+  gates between two dimensions are shown. No release of the library exists for 26.4.1. Shader compatibility was not
+  examined.
+- Ship systems (§15): not started; see below.
+- The Horizon mod (§2) has blocks, addresses, dialing by command and players passing through. It has no energy, items,
+  security, shields, saving of gates or chunk tickets, so a destination that is not loaded cannot be dialed and a
+  connection closes when its origin unloads. It was compiled, unit tested and packaged, never run in a game.
+- Fabric and Forge: not started.
 
 ## External mods and platforms, checked 2026-12-24
 
@@ -66,14 +67,18 @@ From web search results only; check the project page before relying on a version
 
 - [AE2](https://modrinth.com/mod/ae2): alpha releases for 26.3 and 26.4.1 on NeoForge.
 - [Immersive Portals Continued](https://www.curseforge.com/minecraft/mc-mods/ipc): lists 26.3 and 26.4.1 (beta).
+- Immersive Portals Reforged: NeoForge 26.3 in its Maven repository (0.1.0-alpha.1), no 26.4.1. Its flags let a portal
+  be visible only; that version has no interaction through portals.
+- Modrinth search on 2026-12-24 restricted to versions 26.3 and 26.4.1 found no release of Valkyrien Skies, Create
+  Aeronautics, Clockwork or Sable (queries `valkyrien`, `aeronautics`, `clockwork`, `sable`).
 - Ship mods: [Create Aeronautics](https://www.curseforge.com/minecraft/mc-mods/create-aeronautics) lists 1.21.1; an
   [unofficial Valkyrien Skies port](https://modrinth.com/mod/valkyrien-skies-unnof-port/changelog) reaches 26.2 and is
   archived.
 - Sunrise: no Minecraft platform of this name found.
 - Stargate Journey's handling of ungenerated destinations (§6.1) and wrench tools (§12.2) were not examined.
 - Horizon mod API (the SDK pinned in `rust/`): it has parts for blocks and block entities, energy capabilities,
-  menus, payloads, structures and chunk tickets, and entities can be teleported to another level. The Rust port is
-  therefore not blocked by the platform as far as this search went; it is not started.
+  menus, payloads, structures and chunk tickets, and entities can be teleported to another level. The port is not
+  blocked by the platform as far as this search went.
 
 ## Open questions
 
