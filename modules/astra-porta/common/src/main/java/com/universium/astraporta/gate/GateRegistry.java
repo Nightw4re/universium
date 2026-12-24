@@ -14,6 +14,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
@@ -21,7 +22,9 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 public final class GateRegistry extends SavedData {
     private static final SavedDataType<GateRegistry> TYPE = new SavedDataType<>(
             Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, "gates"), GateRegistry::new,
-            CompoundTag.CODEC.xmap(GateRegistry::load, GateRegistry::save));
+            CompoundTag.CODEC.xmap(GateRegistry::load, GateRegistry::save),
+            // There is nothing to convert yet; this fixer leaves unknown data as it is.
+            DataFixTypes.SAVED_DATA_COMMAND_STORAGE);
 
     private final Map<UUID, GateRecord> gates = new LinkedHashMap<>();
     private final Map<String, GateRecord> addresses = new HashMap<>();
