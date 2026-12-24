@@ -22,8 +22,11 @@ final class BlockMover {
     private BlockMover() {
     }
 
-    /** Everything is copied before anything is removed, so that a failure part way loses nothing. */
-    static void move(ServerLevel source, ServerLevel target, List<Move> moves) {
+    /**
+     * Everything is copied before anything is removed, so that a failure part way loses nothing. False, with the source
+     * untouched, when a block could not be put where it should go.
+     */
+    static boolean move(ServerLevel source, ServerLevel target, List<Move> moves) {
         CompoundTag[] contents = new CompoundTag[moves.size()];
         for (int i = 0; i < moves.size(); i++) {
             @Nullable BlockEntity entity = source.getBlockEntity(moves.get(i).from());
@@ -44,9 +47,17 @@ final class BlockMover {
                 entity.setChanged();
             }
         }
+        if (moves.stream().anyMatch(move -> target.getBlockState(move.to()) != move.state())) {
+            for (Move move : moves) {
+                target.removeBlockEntity(move.to());
+                target.setBlock(move.to(), Blocks.AIR.defaultBlockState(), QUIETLY);
+            }
+            return false;
+        }
         for (Move move : moves) {
             source.removeBlockEntity(move.from());
             source.setBlock(move.from(), Blocks.AIR.defaultBlockState(), QUIETLY);
         }
+        return true;
     }
 }

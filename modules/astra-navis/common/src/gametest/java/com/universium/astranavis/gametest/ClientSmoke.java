@@ -4,7 +4,6 @@ import com.universium.astranavis.AstraNavis;
 import com.universium.astranavis.Content;
 import com.universium.astranavis.client.ShipRenderer;
 import com.universium.astranavis.ship.ShipEntity;
-import com.universium.astranavis.ship.Shipyard;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -15,9 +14,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
@@ -42,6 +44,7 @@ public final class ClientSmoke {
     private BlockPos helm = BlockPos.ZERO;
     private int ship;
     private double startZ;
+    private double height;
     private double[] left = {0, 0, 0};
 
     /** To be run at the end of every client tick. */
@@ -110,6 +113,11 @@ public final class ClientSmoke {
                 message -> LOG.info("Screenshot: {}", message.getString()));
     }
 
+    /** Uses the ship the way a click on it does. */
+    private static void use(Minecraft minecraft, ShipEntity ship) {
+        minecraft.gameMode.interact(minecraft.player, ship, new EntityHitResult(ship), InteractionHand.MAIN_HAND);
+    }
+
     private static void look(Minecraft minecraft, float yaw, float pitch) {
         minecraft.player.setYRot(yaw);
         minecraft.player.setXRot(pitch);
@@ -172,31 +180,33 @@ public final class ClientSmoke {
             }
             case 3 -> {
                 picture(minecraft, "1-blocks");
-                onServer(minecraft, () -> {
-                    MinecraftServer server = minecraft.getSingleplayerServer();
-                    Shipyard.Result made = Shipyard.of(server).assemble(player(minecraft).level(), helm);
-                    check(made.done(), made.message().getString());
-                    ship = made.ship();
-                });
-                next(60);
+                // Within reach of the helm, as a player building it would be.
+                onServer(minecraft, () -> player(minecraft).teleportTo(helm.getX() + 0.5, helm.getY() + 1,
+                        helm.getZ() - 1.5));
+                next(30);
             }
             case 4 -> {
+                minecraft.gameMode.useItemOn(minecraft.player, InteractionHand.MAIN_HAND,
+                        new BlockHitResult(Vec3.atCenterOf(helm), Direction.NORTH, helm, false));
+                next(60);
+            }
+            case 5 -> {
                 ShipEntity entity = seen(minecraft);
-                check(entity != null, "the client sees the ship");
+                check(entity != null, "using the helm made a ship the client sees");
                 check(entity.parts().size() > 30, "it was told the blocks: " + entity.parts().size());
                 check(ShipRenderer.drawn > 0, "they were drawn");
-                picture(minecraft, "2-ship");
                 onServer(minecraft, () -> {
                     ServerPlayer player = player(minecraft);
                     player.getAbilities().flying = false;
                     player.onUpdateAbilities();
-                    check(player.startRiding(Shipyard.of(minecraft.getSingleplayerServer()).entity(ship)), "seated");
                 });
                 minecraft.player.getAbilities().flying = false;
+                picture(minecraft, "2-ship");
+                use(minecraft, entity);
                 next(40);
             }
-            case 5 -> {
-                check(minecraft.player.getVehicle() instanceof ShipEntity, "the client sits");
+            case 6 -> {
+                check(minecraft.player.getVehicle() instanceof ShipEntity, "using the ship seats the player");
                 look(minecraft, 0, 25);
                 startZ = minecraft.player.getZ();
                 picture(minecraft, "3-seated");
@@ -204,37 +214,47 @@ public final class ClientSmoke {
                 minecraft.options.keyLeft.setDown(true);
                 next(50);
             }
-            case 6 -> {
-                look(minecraft, minecraft.player.getVehicle() == null ? 0 : -30, 25);
+            case 7 -> {
+                look(minecraft, -30, 25);
                 picture(minecraft, "4-flying");
                 minecraft.options.keyUp.setDown(false);
                 minecraft.options.keyLeft.setDown(false);
                 check(minecraft.player.getZ() - startZ > 4, "flew on the client: " + (minecraft.player.getZ() - startZ));
+                height = minecraft.player.getY();
+                minecraft.options.keyJump.setDown(true);
+                next(40);
+            }
+            case 8 -> {
+                minecraft.options.keyJump.setDown(false);
+                check(minecraft.player.getY() - height > 1, "jump climbs: " + (minecraft.player.getY() - height));
+                height = minecraft.player.getY();
+                minecraft.options.keySprint.setDown(true);
+                next(60);
+            }
+            case 9 -> {
+                minecraft.options.keySprint.setDown(false);
+                check(height - minecraft.player.getY() > 1, "sprint descends: " + (height - minecraft.player.getY()));
                 next(160);
             }
-            case 7 -> {
+            case 10 -> {
                 ShipEntity entity = seen(minecraft);
                 left = new double[]{entity.getX(), entity.getY(), entity.getZ()};
                 minecraft.disconnectFromWorld(Component.literal("smoke"));
                 next(40);
             }
-            case 8 -> {
+            case 11 -> {
                 minecraft.createWorldOpenFlows().openWorld(world, () -> finish(minecraft, "FAILED: not reopened"));
                 next(100);
             }
-            case 9 -> {
+            case 12 -> {
                 var screen = minecraft.gui.screen();
                 if (screen != null && patience % 100 == 0) {
-                    LOG.info("Smoke: waiting at {} \"{}\"", screen.getClass().getSimpleName(), screen.getTitle().getString());
                     // A world with a dimension of a mod is called experimental, and opening it asks once.
                     for (var child : screen.children()) {
-                        if (child instanceof Button button) {
-                            LOG.info("Smoke: button {}", button.getMessage().getString());
-                            if (button.getMessage().getString().toLowerCase(java.util.Locale.ROOT).contains("know what i")
-                                    || button.getMessage().getString().equals("Proceed")) {
-                                button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
-                                return;
-                            }
+                        if (child instanceof Button button && button.getMessage().getString()
+                                .toLowerCase(java.util.Locale.ROOT).contains("know what i")) {
+                            button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+                            return;
                         }
                     }
                 }
@@ -243,7 +263,7 @@ public final class ClientSmoke {
                 }
                 next(60);
             }
-            case 10 -> {
+            case 13 -> {
                 ShipEntity entity = seen(minecraft);
                 check(entity != null && entity.parts().size() > 30, "the ship is there with its blocks after a restart");
                 check(entity.position().distanceToSqr(left[0], left[1], left[2]) < 4,
@@ -258,23 +278,29 @@ public final class ClientSmoke {
                 minecraft.player.getAbilities().flying = true;
                 next(60);
             }
-            case 11 -> {
+            case 14 -> {
                 look(minecraft, 40, 18);
                 next(20);
             }
-            case 12 -> {
+            case 15 -> {
                 picture(minecraft, "5-reopened");
-                onServer(minecraft, () -> {
-                    MinecraftServer server = minecraft.getSingleplayerServer();
-                    Shipyard yard = Shipyard.of(server);
-                    check(yard.ships().size() == 1, "one ship is saved: " + yard.ships());
-                    Shipyard.Result down = yard.disassemble(yard.ships().get(0));
-                    check(down.done(), down.message().getString());
-                });
+                onServer(minecraft, () -> player(minecraft).teleportTo(left[0], left[1] + 1, left[2] - 2));
+                next(30);
+            }
+            case 16 -> {
+                minecraft.options.keyShift.setDown(true);
+                next(10);
+            }
+            case 17 -> {
+                use(minecraft, seen(minecraft));
+                next(10);
+            }
+            case 18 -> {
+                minecraft.options.keyShift.setDown(false);
                 next(40);
             }
-            case 13 -> {
-                check(seen(minecraft) == null, "the ship is gone");
+            case 19 -> {
+                check(seen(minecraft) == null, "sneaking and using the ship set it down");
                 picture(minecraft, "6-set-down");
                 next(40);
             }
