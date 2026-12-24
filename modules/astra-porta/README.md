@@ -65,7 +65,7 @@ The last one opens the game, plays by itself in a new world and writes `SMOKE PA
 | --- | --- | --- |
 | Minecraft 26.3, NeoForge (primary) | `neoforge/` | first version |
 | Minecraft 26.4.1, NeoForge (secondary) | `neoforge/` | first version; NeoForge for it is in beta |
-| Horizon (Rust, later) | `rust/` | first slice; loads on a headless server, never played |
+| Horizon (Rust, later) | `rust/` | first slice; gates tried from a headless server's console, never with a player |
 | Sunrise (Rust, later) | - | not identified yet |
 
 `core/` holds the rules in plain Java, `common/` the Minecraft code every mod loader shares. The mod id is `astraporta` everywhere; worlds save it, so it

@@ -1,5 +1,5 @@
 //! Astra Porta for Horizon, a first slice: the construction blocks, gates with addresses, dialing by command and
-//! players passing through.
+//! players and entities passing through.
 //! Gates are saved and their chunks held while connected; the Core stores energy that connections cost; gates have an
 //! owner, access keys and a shield. No items pass yet.
 
@@ -14,8 +14,11 @@ use mod_api::{
     AttachmentCodec, AttachmentError, AttachmentType, Compound, ModEnergyBuffer, Holder, LevelLoadEvent, Registrar, Tag, TicketController,
     Block, BlocksEvent, Command, HostBlockStates, CommandArgumentValue, CommandSource, Flow, Hooks, PlayerRef, RegisterCommandsEvent,
     RegistrationContext,
-    RunModCommandEvent, ServerHost, ServerTickEvent, Text,
+    RunModCommandEvent, ServerHost, ServerTickEvent, ServerTickPhase, Text,
+    EntityRef, HostSide, LevelTickPostEvent, PermissionLevel, ConsoleLevel,
 };
+
+use std::collections::{HashMap, HashSet};
 
 use crate::gates::{Body, CAPACITY, DIAL_TICKS, Gates, INPUT, Refusal, World, visitor};
 use crate::rules::security::Permission;
@@ -39,6 +42,25 @@ const COMMANDS: [&str; 10] = [
     "astraporta status <core:block_pos>",
 ];
 
+/// What never travels: what hangs on a wall or only marks a place, and the dragon, which must not leave its fight.
+const STAYS: [&str; 10] = [
+    "minecraft:marker",
+    "minecraft:interaction",
+    "minecraft:text_display",
+    "minecraft:block_display",
+    "minecraft:item_display",
+    "minecraft:painting",
+    "minecraft:item_frame",
+    "minecraft:glow_item_frame",
+    "minecraft:leash_knot",
+    "minecraft:ender_dragon",
+];
+
+/// The game's console and log; the `log` crate of a native mod goes nowhere.
+fn warn(host: &dyn ServerHost, line: &str) {
+    let _ = host.messages().console_log("astraporta", ConsoleLevel::Warn, line);
+}
+
 /// For keys, which are secrets.
 fn secure_random(most: usize) -> usize {
     let mut bytes = [0; 8];
@@ -51,6 +73,8 @@ struct State {
     gates: Gates,
     ticks: u64,
     random: u64,
+    /// Dimensions whose gates a command changed since their level last saved them.
+    changed: HashSet<String>,
 }
 
 /// Addresses are public names, not secrets: a small generator seeded by the time of the asking is enough.
@@ -84,9 +108,15 @@ static SAVED: AttachmentType<String> = AttachmentType {
 struct Game<'a> {
     host: &'a mut dyn ServerHost,
     tickets: Option<TicketController>,
+    /// The entities of the last look around a gate, to move them by.
+    seen: HashMap<u128, EntityRef>,
 }
 
-impl Game<'_> {
+impl<'a> Game<'a> {
+    fn new(host: &'a mut dyn ServerHost, tickets: Option<TicketController>) -> Self {
+        Game { host, tickets, seen: HashMap::new() }
+    }
+
     /// What stands at a position, or none where nothing is loaded.
     fn block(&self, dimension: &str, pos: [i32; 3]) -> Option<Cell> {
         let level = self.host.level(dimension)?;
@@ -108,21 +138,45 @@ impl World for Game<'_> {
         self.block(dimension, [pos.x, pos.y, pos.z]).unwrap_or(Cell::Unloaded)
     }
 
-    fn players(&self, dimension: &str) -> Vec<Body> {
-        let players = self.host.players().server_players();
-        players
-            .into_iter()
-            .filter_map(|player| {
-                let entity = player.entity();
-                let level = entity.level(&*self.host)?;
-                if level.dimension_id() != dimension {
-                    return None;
-                }
-                let feet = entity.position(&*self.host)?;
-                // The size of a standing player; a smaller pose only finds more room than it needs.
-                Some(Body { id: player.uuid(), feet, width: 0.6, height: 1.8 })
-            })
-            .collect()
+    fn travellers(&mut self, dimension: &str, min: Vec3, max: Vec3) -> Vec<Body> {
+        self.seen.clear();
+        let online: HashSet<u128> = self.host.players().server_players().into_iter().map(|p| p.uuid()).collect();
+        let inside = |at: Vec3| (0..3).all(|i| at[i] >= min[i] && at[i] <= max[i]);
+        let mut bodies = Vec::new();
+        for id in &online {
+            let Some(player) = self.player(*id) else { continue };
+            let entity = player.entity();
+            let here = entity.level(&*self.host).is_some_and(|level| level.dimension_id() == dimension);
+            // A rider goes with what they ride.
+            if !here || entity.is_passenger(&*self.host) == Some(true) {
+                continue;
+            }
+            let Some(feet) = entity.position(&*self.host).filter(|feet| inside(*feet)) else { continue };
+            // The size of a standing player; a smaller pose only finds more room than it needs.
+            bodies.push(Body { id: *id, feet, width: 0.6, height: 1.8, velocity: [0.0; 3], player: true });
+        }
+        let Some(level) = self.host.level(dimension) else { return bodies };
+        for entity in level.entities_in(&*self.host, min, max).unwrap_or_default() {
+            if entity.is_passenger(&*self.host) == Some(true) || entity.is_alive(&*self.host) == Some(false) {
+                continue;
+            }
+            let Some(kind) = entity.kind(&*self.host) else { continue };
+            let kind = kind.id(&*self.host).to_string();
+            if STAYS.contains(&kind.as_str()) {
+                continue;
+            }
+            let Some(id) = entity.uuid(self.host).filter(|id| !online.contains(id)) else { continue };
+            let (Some(feet), Some([width, height])) = (entity.position(&*self.host), entity.dimensions(&*self.host))
+            else {
+                continue;
+            };
+            let velocity = entity.velocity(&*self.host).unwrap_or([0.0; 3]);
+            let riders = entity.indirect_passengers(&*self.host).unwrap_or_default();
+            let player = riders.into_iter().any(|r| r.uuid(self.host).is_some_and(|r| online.contains(&r)));
+            self.seen.insert(id, entity);
+            bodies.push(Body { id, feet, width, height, velocity, player });
+        }
+        bodies
     }
 
     fn free(&self, dimension: &str, feet: Vec3, width: f64, height: f64) -> bool {
@@ -155,24 +209,36 @@ impl World for Game<'_> {
         if let Some(entity) = entity {
             let data: Compound = [("energy".into(), Tag::Int(energy.clamp(0, CAPACITY) as i32))].into();
             if let Err(error) = entity.merge_data(self.host, data) {
-                log::error!("Energy of the Core at {core:?} was not written: {error:?}");
+                warn(self.host, &format!("Energy of the Core at {core:?} was not written: {error:?}"));
             }
         }
     }
 
     fn hold(&mut self, dimension: &str, chunk: [i32; 2], connection: u128, held: bool) {
-        let level = self.host.level(dimension);
-        let chunk = level.and_then(|level| self.host.chunk(level, chunk));
-        if let (Some(chunk), Some(tickets)) = (chunk, self.tickets) {
+        let Some(level) = self.host.level(dimension) else { return };
+        // A ticket goes on a chunk in memory, so one that is not there is read first; dialing does that once.
+        if held && self.host.chunk(level, chunk).is_none() && !level.load_chunk(self.host, chunk) {
+            warn(self.host, &format!("Chunk {chunk:?} of {dimension} was not loaded"));
+        }
+        if let (Some(chunk), Some(tickets)) = (self.host.chunk(level, chunk), self.tickets) {
             // Runtime only: a restart closes every connection and leaves nothing loaded.
             chunk.set_transient_forced(self.host, tickets, connection, held, false);
         }
     }
 
-    fn teleport(&mut self, player: u128, dimension: &str, feet: Vec3) {
-        if let Some(player) = self.player(player) {
-            player.entity().teleport_to_level(self.host, dimension, feet, None);
+    fn teleport(&mut self, id: u128, _: &str, dimension: &str, feet: Vec3, velocity: Vec3) -> bool {
+        if let Some(player) = self.player(id) {
+            return player.entity().teleport_to_level(self.host, dimension, feet, None);
         }
+        let Some(&entity) = self.seen.get(&id) else { return false };
+        let before = entity.velocity(&*self.host);
+        // The move keeps the motion as it is, so it is turned first.
+        entity.set_velocity(self.host, velocity);
+        let moved = entity.teleport_to_level(self.host, dimension, feet, None);
+        if let (false, Some(before)) = (moved, before) {
+            entity.set_velocity(self.host, before);
+        }
+        moved
     }
 }
 
@@ -218,16 +284,27 @@ impl Hooks for AstraPorta {
         if root != Some("astraporta") {
             return Flow::Continue;
         }
-        let CommandSource::Player { player, .. } = event.source else {
-            return Flow::Continue;
+        // Entities and command blocks running commands arrive as the console too, so only the console itself, at its
+        // own level, counts as the operator.
+        let player = match event.source {
+            CommandSource::Player { player, .. } => Some(*player),
+            CommandSource::Console { permission: PermissionLevel::Owners } if invocation.entity.is_none() => None,
+            _ => return Flow::Continue,
         };
         let Some(&CommandArgumentValue::BlockPos([x, y, z])) = invocation.argument("core") else {
             return Flow::Continue;
         };
-        let Some(level) = player.entity().level(&*host) else {
-            return Flow::Continue;
+        let dimension = match player {
+            Some(player) => match player.entity().level(&*host) {
+                Some(level) => level.dimension_id().to_string(),
+                None => return Flow::Continue,
+            },
+            None => match invocation.dimension.id(&*host) {
+                Some(name) => name,
+                None => return Flow::Continue,
+            },
         };
-        let dimension = level.dimension_id();
+        let dimension = dimension.as_str();
         let word = |name: &str| match invocation.argument(name) {
             Some(CommandArgumentValue::String(value)) => value.as_str(),
             _ => "",
@@ -235,11 +312,11 @@ impl Hooks for AstraPorta {
         let on = word("on") == "on";
         let core = Pos::new(x, y, z);
         let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let State { gates, ticks, random } = &mut *state;
-        *random = random.wrapping_add(player.uuid() as u64);
+        let State { gates, ticks, random, changed } = &mut *state;
+        let who = player.map(|player| player.uuid());
+        *random = random.wrapping_add(who.unwrap_or_default() as u64);
         let tickets = self.tickets.get().copied();
-        let mut game = Game { host, tickets };
-        let who = player.uuid();
+        let mut game = Game::new(host, tickets);
         let done: Result<String, Refusal> = match action.unwrap_or_default() {
             "address" => gates
                 .register(&game, dimension, core, who, |most| next_random(random, *ticks, most))
@@ -262,7 +339,7 @@ impl Hooks for AstraPorta {
                 }
                 _ => return Flow::Continue,
             },
-            "key" => gates.permitted(dimension, core, who, Permission::Keys).map(|gate| {
+            "key" if who.is_some() => gates.permitted(dimension, core, who, Permission::Keys).map(|gate| {
                 match gate.keys.create(word("name"), secure_random) {
                     Some(secret) => format!("Key {}: {secret}", word("name")),
                     None => "The gate has all the keys it can hold".into(),
@@ -271,7 +348,10 @@ impl Hooks for AstraPorta {
             "revoke" => gates.permitted(dimension, core, who, Permission::Keys).map(|gate| {
                 if gate.keys.revoke(word("name")) { "Revoked".into() } else { "No such key".into() }
             }),
-            "unlock" => gates.unlock(dimension, core, word("secret"), who, *ticks).map(|()| "Unlocked".into()),
+            "unlock" => match who {
+                Some(who) => gates.unlock(dimension, core, word("secret"), who, *ticks).map(|()| "Unlocked".into()),
+                None => return Flow::Continue,
+            },
             "shield" => gates.permitted(dimension, core, who, Permission::Shield).map(|gate| {
                 gate.shield_on = on;
                 format!("Shield on: {on}")
@@ -285,20 +365,33 @@ impl Hooks for AstraPorta {
             _ => return Flow::Continue,
         };
         let line = done.unwrap_or_else(|refusal| format!("Refused: {refusal:?}"));
-        // The player stands in the dimension of the gate, so this is the level whose gates may have changed.
-        let saved = gates.save(dimension);
-        if let Err(error) = SAVED.set(host, Holder::Level, saved) {
-            log::error!("Gates of {dimension} were not saved: {error:?}");
+        changed.insert(dimension.to_string());
+        // To the player's chat or the console, whichever asked.
+        if let Err(error) = host.commands().feedback(Text::literal(line)) {
+            warn(host, &format!("An answer was not sent: {error:?}"));
         }
-        // A player who has left gets no answer.
-        let _ = player.tell(host, Text::literal(line));
         Flow::Cancel
     }
 
-    fn server_tick(&self, host: &mut dyn ServerHost, _: &mut ServerTickEvent<'_>) {
+    fn server_tick(&self, _: &mut dyn ServerHost, event: &mut ServerTickEvent<'_>) {
+        // The hook fires at the start and at the end of a tick; a frozen world does not count.
+        if let ServerTickPhase::ServerTickStart { world_running: true } = event.phase {
+            self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner).ticks += 1;
+        }
+    }
+
+    /// Gates work in the tick of their own level: entities and saved data are reached only there.
+    fn level_tick_post(&self, host: HostSide, event: &mut LevelTickPostEvent) {
+        let HostSide::Server(host) = host else { return };
+        let dimension = event.level.dimension_id().to_string();
         let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        state.ticks += 1;
         let ticks = state.ticks;
-        state.gates.tick(&mut Game { host, tickets: self.tickets.get().copied() }, ticks);
+        state.gates.tick(&mut Game::new(host, self.tickets.get().copied()), &dimension, ticks);
+        if state.changed.remove(&dimension) {
+            let saved = state.gates.save(&dimension);
+            if let Err(error) = SAVED.set(host, Holder::Level, saved) {
+                warn(host, &format!("Gates of {dimension} were not saved: {error:?}"));
+            }
+        }
     }
 }

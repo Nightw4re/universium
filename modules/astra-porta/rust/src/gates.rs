@@ -29,21 +29,37 @@ pub const SHIELD_CAPACITY: i64 = 10_000_000;
 pub const SHIELD_UPKEEP: i64 = 100_000;
 pub const SHIELD_IMPACT: i64 = 50_000;
 
-/// A traveller: their feet, width and height.
+/// A traveller: a player or another entity.
 #[derive(Clone, Copy)]
 pub struct Body {
     pub id: u128,
     pub feet: Vec3,
     pub width: f64,
     pub height: f64,
+    /// Blocks a tick; a player's is known to their client alone and stays with them.
+    pub velocity: Vec3,
+    /// Whether it is, or carries, a player: only that lets the destination close the gate.
+    pub player: bool,
+}
+
+/// How far around an opening travellers are watched.
+const REACH: f64 = 4.0;
+
+/// Who asks: a player, or none for the server's console, which may do everything.
+pub type Actor = Option<u128>;
+
+fn may(gate: &Gate, actor: Actor, permission: Permission) -> bool {
+    actor.is_none_or(|player| gate.access.may(player, permission))
 }
 
 pub trait World {
     fn cell(&self, dimension: &str, pos: Pos) -> Cell;
-    fn players(&self, dimension: &str) -> Vec<Body>;
+    /// Whoever is in that box.
+    fn travellers(&mut self, dimension: &str, min: Vec3, max: Vec3) -> Vec<Body>;
     /// Whether a body of that size fits there.
     fn free(&self, dimension: &str, feet: Vec3, width: f64, height: f64) -> bool;
-    fn teleport(&mut self, player: u128, dimension: &str, feet: Vec3);
+    /// Sends a traveller of `from` on; false where the game would not move them.
+    fn teleport(&mut self, id: u128, from: &str, dimension: &str, feet: Vec3, velocity: Vec3) -> bool;
     /// Keeps a chunk loaded for one connection, or lets it go.
     fn hold(&mut self, dimension: &str, chunk: [i32; 2], connection: u128, held: bool);
     /// The energy in the Core there, none where it is not loaded.
@@ -68,6 +84,16 @@ fn give(world: &mut impl World, gate: &Gate, amount: i64) {
 }
 
 /// Where a dimension lies in the virtual universe; unknown ones share a place.
+/// The share of what a connection took that reaches its destination.
+fn arrive(world: &mut impl World, gates: &mut [Gate], connection: &Connection, amount: i64) {
+    if gates[connection.origin].dimension == gates[connection.destination].dimension {
+        give(world, &gates[connection.destination], amount);
+    } else {
+        let gate = &mut gates[connection.destination];
+        gate.pending = (gate.pending + amount).min(CAPACITY);
+    }
+}
+
 fn point(dimension: &str) -> Point<'static> {
     let at = match dimension {
         "minecraft:overworld" => [0.0, 0.0, 0.0],
@@ -106,6 +132,8 @@ pub struct Gate {
     pub shield_on: bool,
     /// Charged from the Core while the shield is on; not saved, so a restart empties it.
     pub shield: EnergyBuffer,
+    /// Energy that came from another dimension; its Core is written in the tick of its own level. Not saved.
+    pending: i64,
 }
 
 impl Gate {
@@ -118,6 +146,7 @@ impl Gate {
             keys: KeyRing::default(),
             shield_on: false,
             shield: EnergyBuffer::new(SHIELD_CAPACITY),
+            pending: 0,
         }
     }
 
@@ -227,7 +256,7 @@ impl Gates {
         world: &impl World,
         dimension: &str,
         core: Pos,
-        player: u128,
+        actor: Actor,
         random: impl FnMut(usize) -> usize,
     ) -> Result<String, Refusal> {
         let found = self.gates.iter().find(|g| g.dimension == dimension && g.core == core);
@@ -235,7 +264,7 @@ impl Gates {
             return Ok(gate.address.clone());
         }
         let mut gate = Gate::new(String::new(), dimension, core);
-        gate.access.owner = Some(player);
+        gate.access.owner = actor;
         shape(world, &gate).map_err(Refusal::NotAGate)?;
         gate.address = address::generate(random, |a| self.gates.iter().any(|g| g.address == a));
         let made = gate.address.clone();
@@ -250,7 +279,7 @@ impl Gates {
         dimension: &str,
         core: Pos,
         target: &str,
-        player: u128,
+        actor: Actor,
         now: u64,
     ) -> Result<(), Refusal> {
         let origin = self.gates.iter().position(|g| g.dimension == dimension && g.core == core);
@@ -262,7 +291,7 @@ impl Gates {
         }
         // The destination may not be loaded yet; it is looked at when the dialing is over.
         let opening = shape(world, &self.gates[origin]).map_err(Refusal::NotAGate)?;
-        if !self.gates[origin].access.may(player, Permission::Dial) {
+        if !may(&self.gates[origin], actor, Permission::Dial) {
             return Err(Refusal::Denied);
         }
         let cost = cost(&self.gates[origin], &self.gates[destination], opening.area());
@@ -318,17 +347,17 @@ impl Gates {
         &mut self,
         dimension: &str,
         core: Pos,
-        player: u128,
+        actor: Actor,
         permission: Permission,
     ) -> Result<&mut Gate, Refusal> {
         let index = self.at(dimension, core).ok_or(Refusal::NotAGate(Status::NoCore))?;
         let gate = &mut self.gates[index];
-        if gate.access.may(player, permission) { Ok(gate) } else { Err(Refusal::Denied) }
+        if may(gate, actor, permission) { Ok(gate) } else { Err(Refusal::Denied) }
     }
 
     /// Lets the travellers of the open connection from there through the shield of its destination.
     pub fn unlock(&mut self, dimension: &str, core: Pos, secret: &str, player: u128, now: u64) -> Result<(), Refusal> {
-        self.permitted(dimension, core, player, Permission::Operate)?;
+        self.permitted(dimension, core, Some(player), Permission::Operate)?;
         let origin = self.at(dimension, core);
         let index = self.connections.iter().position(|c| Some(c.origin) == origin).ok_or(Refusal::NotConnected)?;
         if !self.unlocks.allow(player, now) {
@@ -342,13 +371,13 @@ impl Gates {
     }
 
     /// Closes by hand. The destination may only once a player has come through.
-    pub fn close(&mut self, world: &mut impl World, dimension: &str, core: Pos, player: u128) -> Result<(), Refusal> {
-        self.permitted(dimension, core, player, Permission::Close)?;
+    pub fn close(&mut self, world: &mut impl World, dimension: &str, core: Pos, actor: Actor) -> Result<(), Refusal> {
+        self.permitted(dimension, core, actor, Permission::Close)?;
         let gate = self.at(dimension, core);
         let end = |c: &Connection| Some(c.origin) == gate || Some(c.destination) == gate;
         let index = self.connections.iter().position(end).ok_or(Refusal::NotConnected)?;
         let connection = &self.connections[index];
-        if Some(connection.destination) == gate && !connection.link.has_successful_player_transit() {
+        if actor.is_some() && Some(connection.destination) == gate && !connection.link.has_successful_player_transit() {
             return Err(Refusal::Denied);
         }
         self.drop_connection(index, world);
@@ -364,8 +393,8 @@ impl Gates {
     }
 
     /// Once a second: every shield that is on fills from its Core and pays for itself.
-    fn shields(&mut self, world: &mut impl World) {
-        for gate in self.gates.iter_mut().filter(|g| g.shield_on) {
+    fn shields(&mut self, world: &mut impl World, dimension: &str) {
+        for gate in self.gates.iter_mut().filter(|g| g.shield_on && g.dimension == dimension) {
             if world.cell(&gate.dimension, gate.core) != Cell::Core {
                 continue;
             }
@@ -383,14 +412,25 @@ impl Gates {
         self.connections.len()
     }
 
-    /// Carries players through the open gates and closes those whose time is over or whose construction broke.
-    pub fn tick(&mut self, world: &mut impl World, now: u64) -> Vec<CloseReason> {
+    /// Carries travellers through the open gates that start in that dimension, and closes those whose time is over or
+    /// whose construction broke.
+    pub fn tick(&mut self, world: &mut impl World, dimension: &str, now: u64) -> Vec<CloseReason> {
+        for gate in self.gates.iter_mut().filter(|g| g.pending > 0 && g.dimension == dimension) {
+            if world.cell(&gate.dimension, gate.core) == Cell::Core {
+                let amount = std::mem::take(&mut gate.pending);
+                give(world, gate, amount);
+            }
+        }
         if now % 20 == 0 {
-            self.shields(world);
+            self.shields(world, dimension);
         }
         let mut closed = Vec::new();
         let mut index = 0;
         while index < self.connections.len() {
+            if self.gates[self.connections[index].origin].dimension != dimension {
+                index += 1;
+                continue;
+            }
             match self.step(index, world, now) {
                 None => index += 1,
                 Some(reason) => {
@@ -414,7 +454,7 @@ impl Gates {
                     if !pay(world, &self.gates[connection.origin], connection.cost) {
                         return Some(CloseReason::NoEnergy);
                     }
-                    give(world, &self.gates[connection.destination], connection.cost / 100 * TRANSFER);
+                    arrive(world, &mut self.gates, connection, connection.cost / 100 * TRANSFER);
                     connection.open = true;
                     connection.link = Link::new(now);
                     connection.next_upkeep = now + 20;
@@ -433,7 +473,7 @@ impl Gates {
             if !pay(world, &self.gates[connection.origin], upkeep) {
                 return Some(CloseReason::NoEnergy);
             }
-            give(world, &self.gates[connection.destination], upkeep / 100 * TRANSFER);
+            arrive(world, &mut self.gates, connection, upkeep / 100 * TRANSFER);
             connection.next_upkeep = now + 20;
         }
         let origin = &self.gates[connection.origin];
@@ -442,27 +482,39 @@ impl Gates {
         let (Ok(from), Ok(to)) = (shape(world, origin), shape(world, destination)) else {
             return Some(CloseReason::Damaged);
         };
-        for body in world.players(&origin.dimension) {
+        let corner = |u: i32, v: i32, w: i32| passage::vec(from.plane, f64::from(u), f64::from(v), f64::from(w));
+        let low = corner(from.u_min, from.v_min, from.w);
+        let high = corner(from.u_min + from.width, from.v_min + from.height, from.w + 1);
+        let bodies = world.travellers(&origin.dimension, low.map(|c| c - REACH), high.map(|c| c + REACH));
+        // Only who was seen a tick ago has a path; one who left and came back starts anew.
+        let mut before_all = std::mem::take(&mut connection.seen);
+        for body in bodies {
             let middle = [body.feet[0], body.feet[1] + body.height / 2.0, body.feet[2]];
-            let Some(before) = connection.seen.insert(body.id, middle) else {
+            connection.seen.insert(body.id, middle);
+            let Some(before) = before_all.remove(&body.id) else {
                 continue;
             };
             let Some((sign, _)) = passage::crossing(&from, before, middle) else {
                 continue;
             };
-            let relative = passage::relative(&from, &Basis::of(from.plane, sign), body.feet, body.height);
+            if destination.shield_on && destination.shield.amount() > 0 && !connection.unlocked {
+                turned_away += 1;
+                continue;
+            }
+            let enter = Basis::of(from.plane, sign);
+            let relative = passage::relative(&from, &enter, body.feet, body.height);
             let free = |feet| world.free(&destination.dimension, feet, body.width, body.height);
             // Out of the other gate on the side that faces the same way, or the other one when that is walled up.
-            let feet = [sign, -sign]
-                .into_iter()
-                .find_map(|side| passage::exit(&to, side, relative, body.width, body.height, free));
-            let shielded = destination.shield_on && destination.shield.amount() > 0 && !connection.unlocked;
-            if shielded {
-                turned_away += 1;
-            } else if let Some(feet) = feet {
-                world.teleport(body.id, &destination.dimension, feet);
+            let exit = [sign, -sign].into_iter().find_map(|side| {
+                passage::exit(&to, side, relative, body.width, body.height, free).map(|feet| (feet, side))
+            });
+            let Some((feet, side)) = exit else {
+                continue;
+            };
+            let velocity = enter.carry(body.velocity, &Basis::of(to.plane, side));
+            if world.teleport(body.id, &origin.dimension, &destination.dimension, feet, velocity) {
                 connection.seen.remove(&body.id);
-                connection.link.transit(now, true);
+                connection.link.transit(now, body.player);
             }
         }
         let shield = &mut self.gates[connection.destination].shield;
@@ -480,6 +532,8 @@ mod tests {
         cells: HashMap<Pos, Cell>,
         player: Body,
         moved: Option<Vec3>,
+        velocity: Vec3,
+        gone: bool,
         held: std::collections::HashSet<[i32; 2]>,
         far_unloaded: bool,
         energy: HashMap<Pos, i64>,
@@ -501,8 +555,8 @@ mod tests {
                     }
                 }
             }
-            let player = Body { id: 7, feet: [2.5, 1.0, -1.0], width: 0.6, height: 1.8 };
-            Fake { cells, player, moved: None, held: Default::default(), far_unloaded: false, energy: [(A, CAPACITY), (B, 0)].into() }
+            let player = Body { id: 7, feet: [2.5, 1.0, -1.0], width: 0.6, height: 1.8, velocity: [0.0; 3], player: true };
+            Fake { cells, player, moved: None, velocity: [0.0; 3], gone: false, held: Default::default(), far_unloaded: false, energy: [(A, CAPACITY), (B, 0)].into() }
         }
     }
 
@@ -514,16 +568,18 @@ mod tests {
             self.cells.get(&pos).copied().unwrap_or(Cell::Empty)
         }
 
-        fn players(&self, _: &str) -> Vec<Body> {
-            vec![self.player]
+        fn travellers(&mut self, _: &str, _: Vec3, _: Vec3) -> Vec<Body> {
+            if self.gone { Vec::new() } else { vec![self.player] }
         }
 
         fn free(&self, _: &str, _: Vec3, _: f64, _: f64) -> bool {
             true
         }
 
-        fn teleport(&mut self, _: u128, _: &str, feet: Vec3) {
+        fn teleport(&mut self, _: u128, _: &str, _: &str, feet: Vec3, velocity: Vec3) -> bool {
             self.moved = Some(feet);
+            self.velocity = velocity;
+            true
         }
 
         fn energy(&self, _: &str, core: Pos) -> i64 {
@@ -557,8 +613,8 @@ mod tests {
             n += 1;
             n % most
         };
-        gates.register(world, HERE, A, OWNER, &mut random).unwrap();
-        let to = gates.register(world, HERE, B, OWNER, &mut random).unwrap();
+        gates.register(world, HERE, A, Some(OWNER), &mut random).unwrap();
+        let to = gates.register(world, HERE, B, Some(OWNER), &mut random).unwrap();
         (gates, to)
     }
 
@@ -566,13 +622,13 @@ mod tests {
     fn a_player_walks_from_one_gate_to_the_other() {
         let mut world = Fake::new();
         let (mut gates, to) = two(&world);
-        gates.dial(&mut world, "minecraft:overworld", A, &to, OWNER, 0).unwrap();
-        gates.tick(&mut world, DIAL_TICKS);
+        gates.dial(&mut world, "minecraft:overworld", A, &to, Some(OWNER), 0).unwrap();
+        gates.tick(&mut world, HERE, DIAL_TICKS);
         world.player.feet = [2.5, 1.0, 0.6];
-        gates.tick(&mut world, DIAL_TICKS + 1);
+        gates.tick(&mut world, HERE, DIAL_TICKS + 1);
         let feet = world.moved.expect("teleported");
         assert!((feet[0] - 22.5).abs() < 0.01 && feet[2] > 1.0, "{feet:?}");
-        assert_eq!(gates.tick(&mut world, DIAL_TICKS + 1 + IDLE_TICKS), [CloseReason::Idle]);
+        assert_eq!(gates.tick(&mut world, HERE, DIAL_TICKS + 1 + IDLE_TICKS), [CloseReason::Idle]);
         assert_eq!(gates.open(), 0);
     }
 
@@ -581,25 +637,25 @@ mod tests {
         let mut world = Fake::new();
         let (mut gates, to) = two(&world);
         world.far_unloaded = true;
-        gates.dial(&mut world, "minecraft:overworld", A, &to, OWNER, 0).unwrap();
+        gates.dial(&mut world, "minecraft:overworld", A, &to, Some(OWNER), 0).unwrap();
         assert!(world.held.contains(&[1, 0]) && world.held.contains(&[0, 0]));
-        assert_eq!(gates.tick(&mut world, DIAL_TICKS), []);
+        assert_eq!(gates.tick(&mut world, HERE, DIAL_TICKS), []);
         world.far_unloaded = false;
-        assert_eq!(gates.tick(&mut world, DIAL_TICKS + 100), []);
-        assert_eq!(gates.tick(&mut world, DIAL_TICKS + 100 + IDLE_TICKS), [CloseReason::Idle]);
+        assert_eq!(gates.tick(&mut world, HERE, DIAL_TICKS + 100), []);
+        assert_eq!(gates.tick(&mut world, HERE, DIAL_TICKS + 100 + IDLE_TICKS), [CloseReason::Idle]);
         assert!(world.held.is_empty());
         world.far_unloaded = true;
-        gates.dial(&mut world, "minecraft:overworld", A, &to, OWNER, 0).unwrap();
-        assert_eq!(gates.tick(&mut world, DIAL_TICKS + LOAD_TICKS), [CloseReason::Unavailable]);
+        gates.dial(&mut world, "minecraft:overworld", A, &to, Some(OWNER), 0).unwrap();
+        assert_eq!(gates.tick(&mut world, HERE, DIAL_TICKS + LOAD_TICKS), [CloseReason::Unavailable]);
         assert!(world.held.is_empty());
     }
 
     fn walk(gates: &mut Gates, world: &mut Fake, at: u64) {
         world.moved = None;
         world.player.feet = [2.5, 1.0, -1.0];
-        gates.tick(world, at);
+        gates.tick(world, HERE, at);
         world.player.feet = [2.5, 1.0, 0.6];
-        gates.tick(world, at + 1);
+        gates.tick(world, HERE, at + 1);
     }
 
     #[test]
@@ -607,32 +663,32 @@ mod tests {
         let mut world = Fake::new();
         let (mut gates, to) = two(&world);
         world.energy.insert(A, 0);
-        assert_eq!(gates.dial(&mut world, HERE, A, &to, OWNER, 0), Err(Refusal::NoEnergy));
+        assert_eq!(gates.dial(&mut world, HERE, A, &to, Some(OWNER), 0), Err(Refusal::NoEnergy));
         world.energy.insert(A, CAPACITY);
-        gates.dial(&mut world, HERE, A, &to, OWNER, 0).unwrap();
+        gates.dial(&mut world, HERE, A, &to, Some(OWNER), 0).unwrap();
         assert_eq!(world.energy[&A], CAPACITY, "charged only when it opens");
-        gates.tick(&mut world, DIAL_TICKS);
+        gates.tick(&mut world, HERE, DIAL_TICKS);
         let paid = CAPACITY - world.energy[&A];
         assert!(paid > 2_000_000 && world.energy[&B] == paid / 100 * TRANSFER, "{paid}");
-        gates.tick(&mut world, DIAL_TICKS + 20);
+        gates.tick(&mut world, HERE, DIAL_TICKS + 20);
         assert!(CAPACITY - world.energy[&A] > paid);
         world.energy.insert(A, 0);
-        assert_eq!(gates.tick(&mut world, DIAL_TICKS + 40), [CloseReason::NoEnergy]);
+        assert_eq!(gates.tick(&mut world, HERE, DIAL_TICKS + 40), [CloseReason::NoEnergy]);
     }
 
     #[test]
     fn strangers_are_kept_out_until_let_in() {
         let mut world = Fake::new();
         let (mut gates, to) = two(&world);
-        assert_eq!(gates.dial(&mut world, HERE, A, &to, OTHER, 0), Err(Refusal::Denied));
-        assert!(gates.permitted(HERE, A, OTHER, Permission::Configure).is_err());
-        gates.permitted(HERE, A, OWNER, Permission::Configure).unwrap().access.grant(OTHER, visitor());
-        assert!(gates.permitted(HERE, A, OTHER, Permission::Configure).is_err());
-        gates.dial(&mut world, HERE, A, &to, OTHER, 0).unwrap();
-        assert_eq!(gates.close(&mut world, HERE, B, OWNER), Err(Refusal::Denied), "nobody has come through");
-        gates.tick(&mut world, DIAL_TICKS);
+        assert_eq!(gates.dial(&mut world, HERE, A, &to, Some(OTHER), 0), Err(Refusal::Denied));
+        assert!(gates.permitted(HERE, A, Some(OTHER), Permission::Configure).is_err());
+        gates.permitted(HERE, A, Some(OWNER), Permission::Configure).unwrap().access.grant(OTHER, visitor());
+        assert!(gates.permitted(HERE, A, Some(OTHER), Permission::Configure).is_err());
+        gates.dial(&mut world, HERE, A, &to, Some(OTHER), 0).unwrap();
+        assert_eq!(gates.close(&mut world, HERE, B, Some(OWNER)), Err(Refusal::Denied), "nobody has come through");
+        gates.tick(&mut world, HERE, DIAL_TICKS);
         walk(&mut gates, &mut world, DIAL_TICKS + 1);
-        assert_eq!(gates.close(&mut world, HERE, B, OWNER), Ok(()));
+        assert_eq!(gates.close(&mut world, HERE, B, Some(OWNER)), Ok(()));
         assert!(gates.open() == 0 && world.held.is_empty());
     }
 
@@ -640,15 +696,15 @@ mod tests {
     fn a_shield_turns_travellers_away_until_a_key_is_given() {
         let mut world = Fake::new();
         let (mut gates, to) = two(&world);
-        let gate = gates.permitted(HERE, B, OWNER, Permission::Shield).unwrap();
+        let gate = gates.permitted(HERE, B, Some(OWNER), Permission::Shield).unwrap();
         gate.shield_on = true;
         let secret = gate.keys.create("friend", |most| most - 1).unwrap();
         world.energy.insert(B, CAPACITY);
-        gates.tick(&mut world, 20);
+        gates.tick(&mut world, HERE, 20);
         assert_eq!(gates.gates[1].shield.amount(), INPUT - SHIELD_UPKEEP);
-        gates.dial(&mut world, HERE, A, &to, OWNER, 20).unwrap();
+        gates.dial(&mut world, HERE, A, &to, Some(OWNER), 20).unwrap();
         let open = 20 + DIAL_TICKS;
-        gates.tick(&mut world, open);
+        gates.tick(&mut world, HERE, open);
         let charged = gates.gates[1].shield.amount();
         walk(&mut gates, &mut world, open + 1);
         assert_eq!(world.moved, None);
@@ -683,14 +739,73 @@ mod tests {
     fn nothing_passes_while_dialing_and_damage_closes() {
         let mut world = Fake::new();
         let (mut gates, to) = two(&world);
-        assert_eq!(gates.dial(&mut world, "minecraft:overworld", A, "0000000", OWNER, 0), Err(Refusal::UnknownAddress));
-        gates.dial(&mut world, "minecraft:overworld", A, &to, OWNER, 0).unwrap();
+        assert_eq!(gates.dial(&mut world, "minecraft:overworld", A, "0000000", Some(OWNER), 0), Err(Refusal::UnknownAddress));
+        gates.dial(&mut world, "minecraft:overworld", A, &to, Some(OWNER), 0).unwrap();
         world.energy.insert(B, CAPACITY);
-        assert_eq!(gates.dial(&mut world, "minecraft:overworld", B, &gates.gates[0].address.clone(), OWNER, 0), Err(Refusal::Busy));
+        assert_eq!(gates.dial(&mut world, "minecraft:overworld", B, &gates.gates[0].address.clone(), Some(OWNER), 0), Err(Refusal::Busy));
         world.player.feet = [2.5, 1.0, 0.6];
-        gates.tick(&mut world, 1);
+        gates.tick(&mut world, HERE, 1);
         assert_eq!(world.moved, None);
         world.cells.remove(&Pos::new(1, 4, 0));
-        assert_eq!(gates.tick(&mut world, DIAL_TICKS), [CloseReason::Damaged]);
+        assert_eq!(gates.tick(&mut world, HERE, DIAL_TICKS), [CloseReason::Damaged]);
+    }
+
+    #[test]
+    fn an_entity_travels_with_its_motion_but_is_no_player() {
+        let mut world = Fake::new();
+        let (mut gates, to) = two(&world);
+        world.player.player = false;
+        world.player.velocity = [0.0, 0.0, 0.5];
+        gates.dial(&mut world, HERE, A, &to, Some(OWNER), 0).unwrap();
+        gates.tick(&mut world, HERE, DIAL_TICKS);
+        world.player.feet = [2.5, 1.0, 0.6];
+        gates.tick(&mut world, HERE, DIAL_TICKS + 1);
+        assert!(world.moved.is_some());
+        assert!((world.velocity[2] - 0.5).abs() < 1e-9, "{:?}", world.velocity);
+        assert_eq!(gates.close(&mut world, HERE, B, Some(OWNER)), Err(Refusal::Denied));
+        assert_eq!(gates.close(&mut world, HERE, B, None), Ok(()));
+    }
+
+    #[test]
+    fn who_left_and_came_back_has_not_crossed() {
+        let mut world = Fake::new();
+        let (mut gates, to) = two(&world);
+        gates.dial(&mut world, HERE, A, &to, Some(OWNER), 0).unwrap();
+        gates.tick(&mut world, HERE, DIAL_TICKS);
+        world.gone = true;
+        gates.tick(&mut world, HERE, DIAL_TICKS + 1);
+        world.gone = false;
+        world.player.feet = [2.5, 1.0, 0.6];
+        gates.tick(&mut world, HERE, DIAL_TICKS + 2);
+        assert_eq!(world.moved, None);
+    }
+
+    #[test]
+    fn the_console_may_and_another_dimension_is_left_alone() {
+        let mut world = Fake::new();
+        let (mut gates, to) = two(&world);
+        assert_eq!(gates.dial(&mut world, HERE, A, &to, Some(OTHER), 0), Err(Refusal::Denied));
+        gates.dial(&mut world, HERE, A, &to, None, 0).unwrap();
+        assert_eq!(gates.tick(&mut world, "minecraft:the_nether", DIAL_TICKS + MAX_TICKS), []);
+        assert_eq!(gates.open(), 1);
+    }
+
+    #[test]
+    fn energy_for_another_dimension_waits_for_its_tick() {
+        const FAR: &str = "minecraft:the_nether";
+        let mut world = Fake::new();
+        let mut gates = Gates::default();
+        let mut n = 0;
+        let mut random = |most: usize| {
+            n += 1;
+            n % most
+        };
+        gates.register(&world, HERE, A, None, &mut random).unwrap();
+        let to = gates.register(&world, FAR, B, None, &mut random).unwrap();
+        gates.dial(&mut world, HERE, A, &to, None, 0).unwrap();
+        gates.tick(&mut world, HERE, DIAL_TICKS);
+        assert_eq!(world.energy[&B], 0);
+        gates.tick(&mut world, FAR, DIAL_TICKS);
+        assert!(world.energy[&B] > 0);
     }
 }

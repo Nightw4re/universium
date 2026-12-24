@@ -58,15 +58,19 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   gates between two dimensions are shown. No release of the library exists for 26.4.1. Shader compatibility was not
   examined.
 - Ship systems (§15): not started; see below.
-- The Horizon mod (§2) has blocks, addresses, players passing through, saved gates and chunk tickets, energy in the
-  Core with opening cost, upkeep and transfer, an owner, a list of allowed players, access keys and a shield. It is
-  operated by `/astraporta` commands: `address`, `dial`, `close`, `public`, `allow`, `key`, `revoke`, `unlock`,
-  `shield`, `status`. It lacks passage of items and other entities, upgrades and capacitors, appearance, writings,
-  ruins, a screen and devices. The gate logic is unit tested against a fake world; the code joining it to the game
-  (`lib.rs`) has no test. On a headless Horizon server (26.4.1, `fe2aeab`) the mod loaded, its blocks could be placed, the Core
-  had its block entity, the commands were listed, and the blocks survived a restart. No player has joined, so gates,
-  dialing, travel, energy and the saved gate list have not run in a game. After a restart the gates of a dimension are unknown
-  until it has opened, and shields start empty. Whoever first asks a gate's address becomes its owner.
+- The Horizon mod (§2) has blocks, addresses, players and entities passing through, saved gates and chunk tickets,
+  energy in the Core with opening cost, upkeep and transfer, an owner, a list of allowed players, access keys and a
+  shield. It is operated by `/astraporta` commands: `address`, `dial`, `close`, `public`, `allow`, `key`, `revoke`,
+  `unlock`, `shield`, `status`. It lacks upgrades and capacitors, appearance, writings, ruins, a screen and devices.
+- On Horizon the server console may operate any gate (`key` and `unlock` stay with players, so that no secret reaches
+  the log). A gate whose address the console asked first has no owner. Command blocks and entities cannot.
+- Checked on a headless Horizon server (26.4.1, `fe2aeab`), from the console: addresses, dialing, opening cost,
+  transfer within and between the overworld and the Nether, an item and an armor stand through a gate, an item into
+  the Nether, an unloaded destination loaded by dialing, a broken gate closing, and gates kept over a restart.
+  No player has joined, so player travel, ownership, allowed players, keys and the shield have not run in a game.
+- Horizon limits: the game cannot move some entities to another dimension (armor stands among them); riders travel
+  only with their vehicle; after a restart the gates of a dimension are unknown until it has opened; shields start
+  empty; energy on its way to another dimension is not saved.
 - Fabric and Forge: not started.
 
 ## External mods and platforms, checked 2026-12-24

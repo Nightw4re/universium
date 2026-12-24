@@ -40,7 +40,7 @@ fn w_of(plane: Plane, v: Vec3) -> f64 {
     }
 }
 
-fn vec(plane: Plane, u: f64, v: f64, w: f64) -> Vec3 {
+pub fn vec(plane: Plane, u: f64, v: f64, w: f64) -> Vec3 {
     match plane {
         Plane::Xy => [u, v, w],
         Plane::Xz => [u, w, v],
