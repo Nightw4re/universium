@@ -1,6 +1,7 @@
 package com.universium.astranavis.neoforge;
 
 import com.universium.astranavis.AstraNavis;
+import com.universium.astranavis.air.Breathing;
 import com.universium.astranavis.ship.ShipBlocks;
 import com.universium.astranavis.ship.ShipEntity;
 import com.universium.astranavis.ship.Shipyard;
@@ -29,8 +30,14 @@ public final class AstraNavisNeoForge {
                 PacketDistributor.sendToPlayer(player, new ShipBlocks(ship.getId(), ship.parts()));
             }
         });
-        NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> Shipyard.tick(event.getServer()));
+        NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> {
+            Shipyard.tick(event.getServer());
+            Breathing.tick(event.getServer());
+        });
         NeoForge.EVENT_BUS.addListener(ServerStoppingEvent.class, event -> Shipyard.stopping(event.getServer()));
-        NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> Shipyard.stopped(event.getServer()));
+        NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> {
+            Shipyard.stopped(event.getServer());
+            Breathing.stopped(event.getServer());
+        });
     }
 }

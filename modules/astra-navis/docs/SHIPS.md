@@ -48,10 +48,19 @@ What a block does comes from `data/<mod>/ship_module/<block>.json`, read when a 
 for each ship, and an entity at the helm shows it. The physics is given the blocks around each ship as boxes. A ship
 whose surroundings are not loaded rests where it is.
 
+## Air
+
+Which dimensions have no air is data: `data/<mod>/airless/*.json` with a list under `dimensions`; every other one has
+air, and the mod lists none of its own yet. An oxygen generator fills the sealed room around it, up to its volume; a
+containment shield holds a ball of air without walls, which is breathed under water too. On a ship they take the ship's
+power. Standing in the world they work while a reactor touches them. A player without air is warned, and after ten
+seconds is hurt.
+
 ## Not done
 
 - Minecraft is connected on NeoForge only, and nobody can walk on a ship that is not set down.
 - Words on signs and other things only a block entity draws are not drawn on a flying ship. Blocks of a flying ship do
   not tick and cannot be used.
-- Shields, weapons, the travel drive and the air holders are fitted into ships but nothing in the game comes of them.
+- Shields, weapons and the travel drive are fitted into ships but nothing in the game comes of them.
+- Only players run out of air. A door does not seal a room.
 - Projectiles, the damage they do and where `Travel` leads are the game's part.

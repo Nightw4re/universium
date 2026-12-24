@@ -22,5 +22,6 @@
   "astranavis.ship.moving": "The ship is moving too fast",
   "astranavis.ship.no_room": "No room at %s, %s, %s",
   "block.astranavis.gyroscope": "Gyroscope",
-  "block.astranavis.stabiliser": "Stabiliser"
+  "block.astranavis.stabiliser": "Stabiliser",
+  "astranavis.air.none": "No air to breathe"
 }
