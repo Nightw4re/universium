@@ -63,7 +63,9 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   operated by `/astraporta` commands: `address`, `dial`, `close`, `public`, `allow`, `key`, `revoke`, `unlock`,
   `shield`, `status`. It lacks passage of items and other entities, upgrades and capacitors, appearance, writings,
   ruins, a screen and devices. The gate logic is unit tested against a fake world; the code joining it to the game
-  (`lib.rs`) has no test, and the package has never run in a game. After a restart the gates of a dimension are unknown
+  (`lib.rs`) has no test. On a headless Horizon server (26.4.1, `fe2aeab`) the mod loaded, its blocks could be placed, the Core
+  had its block entity, the commands were listed, and the blocks survived a restart. No player has joined, so gates,
+  dialing, travel, energy and the saved gate list have not run in a game. After a restart the gates of a dimension are unknown
   until it has opened, and shields start empty. Whoever first asks a gate's address becomes its owner.
 - Fabric and Forge: not started.
 

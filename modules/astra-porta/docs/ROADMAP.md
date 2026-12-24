@@ -94,5 +94,5 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 
 - [ ] Platform-independent specifications (§2)
 - [x] Shared test scenarios (§19)
-- [ ] Horizon implementation: a first slice builds, not tried in a game
+- [ ] Horizon implementation: a first slice loads on a headless server, gates not tried with a player
 - [ ] Sunrise implementation
