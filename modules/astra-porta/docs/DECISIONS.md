@@ -56,9 +56,9 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   gates between two dimensions are shown. No release of the library exists for 26.4.1. Shader compatibility was not
   examined.
 - Ship systems (§15): not started; see below.
-- The Horizon mod (§2) has blocks, addresses, dialing by command and players passing through. It has no energy, items,
-  security, shields, saving of gates or chunk tickets, so a destination that is not loaded cannot be dialed and a
-  connection closes when its origin unloads. It was compiled, unit tested and packaged, never run in a game.
+- The Horizon mod (§2) has blocks, addresses, dialing by command, players passing through, saved gates and chunk
+  tickets while connected. It has no energy, items, security or shields. It was compiled, unit tested against a fake
+  world and packaged, never run in a game.
 - Fabric and Forge: not started.
 
 ## External mods and platforms, checked 2026-12-24

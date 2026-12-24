@@ -170,6 +170,7 @@ name = "mod-astra-porta"
 version = "0.1.0"
 dependencies = [
  "horizon-mod-api",
+ "log",
 ]
 
 [[package]]

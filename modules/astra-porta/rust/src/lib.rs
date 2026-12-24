@@ -1,14 +1,16 @@
 //! Astra Porta for Horizon, a first slice: the construction blocks, gates with addresses, dialing by command and
-//! players passing through. No energy, items, security or shields yet, and the gates are not saved.
+//! players passing through.
+//! Gates are saved and their chunks held while connected. No energy, items, security or shields yet.
 
 mod gates;
 mod rules;
 
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 use crate::rules::geometry::{Cell, Pos};
 use crate::rules::passage::Vec3;
 use mod_api::{
+    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, LevelLoadEvent, Registrar, Tag, TicketController,
     Block, BlocksEvent, Command, HostBlockStates, CommandArgumentValue, CommandSource, Flow, Hooks, PlayerRef, RegisterCommandsEvent,
     RegistrationContext,
     RunModCommandEvent, ServerHost, ServerTickEvent, Text,
@@ -38,10 +40,28 @@ fn next_random(seed: &mut u64, ticks: u64, most: usize) -> usize {
 #[derive(Default)]
 struct AstraPorta {
     state: Mutex<State>,
+    tickets: OnceLock<TicketController>,
 }
+
+/// The gates of a dimension, saved with its level.
+static SAVED: AttachmentType<String> = AttachmentType {
+    namespace: "astraporta",
+    name: "gates",
+    default: String::new,
+    codec: Some(AttachmentCodec {
+        encode: |text| Ok([("gates".into(), Tag::String(text.as_str().into()))].into()),
+        decode: |data: &Compound| match data.get(&"gates".into()) {
+            Some(Tag::String(text)) => text.to_string().map_err(|_| AttachmentError::Decode),
+            _ => Err(AttachmentError::Decode),
+        },
+    }),
+    copy_on_death: false,
+    sync: false,
+};
 
 struct Game<'a> {
     host: &'a mut dyn ServerHost,
+    tickets: Option<TicketController>,
 }
 
 impl Game<'_> {
@@ -95,6 +115,15 @@ impl World for Game<'_> {
         })
     }
 
+    fn hold(&mut self, dimension: &str, chunk: [i32; 2], connection: u128, held: bool) {
+        let level = self.host.level(dimension);
+        let chunk = level.and_then(|level| self.host.chunk(level, chunk));
+        if let (Some(chunk), Some(tickets)) = (chunk, self.tickets) {
+            // Runtime only: a restart closes every connection and leaves nothing loaded.
+            chunk.set_transient_forced(self.host, tickets, connection, held, false);
+        }
+    }
+
     fn teleport(&mut self, player: u128, dimension: &str, feet: Vec3) {
         if let Some(player) = self.player(player) {
             player.entity().teleport_to_level(self.host, dimension, feet, None);
@@ -107,6 +136,18 @@ impl Hooks for AstraPorta {
     fn blocks(&self, _: &RegistrationContext, event: &mut BlocksEvent<'_>) {
         for (id, _) in BLOCKS {
             event.blocks.push(Block::new(id, "minecraft:stone"));
+        }
+    }
+
+    fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
+        let _ = self.tickets.set(registrar.register_ticket_controller("gates", false));
+    }
+
+    fn level_load(&self, host: &mut dyn ServerHost, event: &mut LevelLoadEvent<'_>) {
+        let dimension = event.dimension.to_string();
+        if let Ok(text) = SAVED.get(host, Holder::Level) {
+            let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            state.gates.load(&dimension, &text);
         }
     }
 
@@ -134,18 +175,24 @@ impl Hooks for AstraPorta {
         let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let State { gates, ticks, random } = &mut *state;
         *random = random.wrapping_add(player.uuid() as u64);
+        let tickets = self.tickets.get().copied();
         let line = match invocation.argument("address") {
             Some(CommandArgumentValue::String(target)) => {
-                match gates.dial(&Game { host }, dimension, core, target, *ticks) {
+                match gates.dial(&mut Game { host, tickets }, dimension, core, target, *ticks) {
                     Ok(()) => format!("Dialing {target}: {} seconds", DIAL_TICKS / 20),
                     Err(refusal) => format!("Not dialed: {refusal:?}"),
                 }
             }
-            _ => match gates.register(&Game { host }, dimension, core, |most| next_random(random, *ticks, most)) {
+            _ => match gates.register(&Game { host, tickets }, dimension, core, |most| next_random(random, *ticks, most)) {
                 Ok(address) => format!("Address: {address}"),
                 Err(refusal) => format!("No gate: {refusal:?}"),
             },
         };
+        // The player stands in the dimension of the gate, so this is the level whose gates may have changed.
+        let saved = gates.save(dimension);
+        if let Err(error) = SAVED.set(host, Holder::Level, saved) {
+            log::error!("Gates of {dimension} were not saved: {error:?}");
+        }
         // A player who has left gets no answer.
         let _ = player.tell(host, Text::literal(line));
         Flow::Cancel
@@ -156,7 +203,7 @@ impl Hooks for AstraPorta {
         state.ticks += 1;
         let ticks = state.ticks;
         if state.gates.open() > 0 {
-            state.gates.tick(&mut Game { host }, ticks);
+            state.gates.tick(&mut Game { host, tickets: self.tickets.get().copied() }, ticks);
         }
     }
 }

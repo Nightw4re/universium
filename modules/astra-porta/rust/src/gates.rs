@@ -13,6 +13,10 @@ pub const LIMITS: Limits = Limits { span: 32, area: 1024, blocks: 256 };
 pub const DIAL_TICKS: u64 = address::LENGTH as u64 * 40;
 pub const IDLE_TICKS: u64 = 1200;
 pub const MAX_TICKS: u64 = 6000;
+/// How long the chunks of a destination may take to arrive.
+pub const LOAD_TICKS: u64 = 600;
+/// Chunks held around a Core, enough for the widest opening.
+const HOLD_RADIUS: i32 = 2;
 
 /// A traveller: their feet, width and height.
 #[derive(Clone, Copy)]
@@ -29,6 +33,17 @@ pub trait World {
     /// Whether a body of that size fits there.
     fn free(&self, dimension: &str, feet: Vec3, width: f64, height: f64) -> bool;
     fn teleport(&mut self, player: u128, dimension: &str, feet: Vec3);
+    /// Keeps a chunk loaded for one connection, or lets it go.
+    fn hold(&mut self, dimension: &str, chunk: [i32; 2], connection: u128, held: bool);
+}
+
+fn hold(world: &mut impl World, gate: &Gate, connection: u128, held: bool) {
+    for x in -HOLD_RADIUS..=HOLD_RADIUS {
+        for z in -HOLD_RADIUS..=HOLD_RADIUS {
+            let chunk = [(gate.core.x >> 4) + x, (gate.core.z >> 4) + z];
+            world.hold(&gate.dimension, chunk, connection, held);
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -51,6 +66,8 @@ struct Connection {
     destination: usize,
     link: Link,
     open_at: u64,
+    /// Whether the dialing is over and both ends were found whole.
+    open: bool,
     /// Where each player near the gate was a tick ago.
     seen: HashMap<u128, Vec3>,
 }
@@ -94,7 +111,7 @@ impl Gates {
     /// Starts dialing from the gate with its Core there.
     pub fn dial(
         &mut self,
-        world: &impl World,
+        world: &mut impl World,
         dimension: &str,
         core: Pos,
         target: &str,
@@ -107,9 +124,8 @@ impl Gates {
         if origin == destination {
             return Err(Refusal::OwnAddress);
         }
-        for end in [origin, destination] {
-            shape(world, &self.gates[end]).map_err(Refusal::NotAGate)?;
-        }
+        // The destination may not be loaded yet; it is looked at when the dialing is over.
+        shape(world, &self.gates[origin]).map_err(Refusal::NotAGate)?;
         let (from, to) = (origin as u128, destination as u128);
         if !self.reservations.dial(from) {
             return Err(Refusal::Busy);
@@ -118,14 +134,41 @@ impl Gates {
             self.reservations.release(from);
             return Err(Refusal::Busy);
         }
+        hold(world, &self.gates[origin], from, true);
+        hold(world, &self.gates[destination], from, true);
         self.connections.push(Connection {
             origin,
             destination,
             link: Link::new(now + DIAL_TICKS),
             open_at: now + DIAL_TICKS,
+            open: false,
             seen: HashMap::new(),
         });
         Ok(())
+    }
+
+    /// The gates of one dimension as text, one line each: address and Core position.
+    pub fn save(&self, dimension: &str) -> String {
+        let of_it = self.gates.iter().filter(|g| g.dimension == dimension);
+        of_it.map(|g| format!("{} {} {} {}\n", g.address, g.core.x, g.core.y, g.core.z)).collect()
+    }
+
+    /// Takes in what [`Gates::save`] wrote; a line that is not a gate, or one already known, is passed over.
+    pub fn load(&mut self, dimension: &str, text: &str) {
+        for line in text.lines() {
+            let parts: Vec<&str> = line.split(' ').collect();
+            let [name, x, y, z] = parts[..] else {
+                continue;
+            };
+            let (Some(address), Ok(x), Ok(y), Ok(z)) = (address::parse(name), x.parse(), y.parse(), z.parse()) else {
+                continue;
+            };
+            let core = Pos::new(x, y, z);
+            let known = |g: &Gate| g.address == address || (g.dimension == dimension && g.core == core);
+            if !self.gates.iter().any(known) {
+                self.gates.push(Gate { address, dimension: dimension.to_string(), core });
+            }
+        }
     }
 
     pub fn open(&self) -> usize {
@@ -141,7 +184,10 @@ impl Gates {
                 None => index += 1,
                 Some(reason) => {
                     let connection = self.connections.remove(index);
-                    self.reservations.release(connection.origin as u128);
+                    let id = connection.origin as u128;
+                    self.reservations.release(id);
+                    hold(world, &self.gates[connection.origin], id, false);
+                    hold(world, &self.gates[connection.destination], id, false);
                     closed.push(reason);
                 }
             }
@@ -153,6 +199,19 @@ impl Gates {
         let connection = &mut self.connections[index];
         if now < connection.open_at {
             return None;
+        }
+        if !connection.open {
+            let ends = [connection.origin, connection.destination];
+            match ends.map(|end| shape(world, &self.gates[end]).err()) {
+                [None, None] => {
+                    connection.open = true;
+                    connection.link = Link::new(now);
+                }
+                errors if errors.iter().flatten().all(|e| *e == Status::Unavailable) => {
+                    return (now >= connection.open_at + LOAD_TICKS).then_some(CloseReason::Unavailable);
+                }
+                _ => return Some(CloseReason::Damaged),
+            }
         }
         if let Some(reason) = connection.link.expired(now, IDLE_TICKS, MAX_TICKS) {
             return Some(reason);
@@ -194,6 +253,8 @@ mod tests {
         cells: HashMap<Pos, Cell>,
         player: Body,
         moved: Option<Vec3>,
+        held: std::collections::HashSet<[i32; 2]>,
+        far_unloaded: bool,
     }
 
     impl Fake {
@@ -213,12 +274,15 @@ mod tests {
                 }
             }
             let player = Body { id: 7, feet: [2.5, 1.0, -1.0], width: 0.6, height: 1.8 };
-            Fake { cells, player, moved: None }
+            Fake { cells, player, moved: None, held: Default::default(), far_unloaded: false }
         }
     }
 
     impl World for Fake {
         fn cell(&self, _: &str, pos: Pos) -> Cell {
+            if self.far_unloaded && pos.x >= 16 {
+                return Cell::Unloaded;
+            }
             self.cells.get(&pos).copied().unwrap_or(Cell::Empty)
         }
 
@@ -232,6 +296,14 @@ mod tests {
 
         fn teleport(&mut self, _: u128, _: &str, feet: Vec3) {
             self.moved = Some(feet);
+        }
+
+        fn hold(&mut self, _: &str, chunk: [i32; 2], _: u128, held: bool) {
+            if held {
+                self.held.insert(chunk);
+            } else {
+                self.held.remove(&chunk);
+            }
         }
     }
 
@@ -254,7 +326,7 @@ mod tests {
     fn a_player_walks_from_one_gate_to_the_other() {
         let mut world = Fake::new();
         let (mut gates, to) = two(&world);
-        gates.dial(&world, "minecraft:overworld", A, &to, 0).unwrap();
+        gates.dial(&mut world, "minecraft:overworld", A, &to, 0).unwrap();
         gates.tick(&mut world, DIAL_TICKS);
         world.player.feet = [2.5, 1.0, 0.6];
         gates.tick(&mut world, DIAL_TICKS + 1);
@@ -265,12 +337,41 @@ mod tests {
     }
 
     #[test]
+    fn an_unloaded_destination_is_held_and_waited_for() {
+        let mut world = Fake::new();
+        let (mut gates, to) = two(&world);
+        world.far_unloaded = true;
+        gates.dial(&mut world, "minecraft:overworld", A, &to, 0).unwrap();
+        assert!(world.held.contains(&[1, 0]) && world.held.contains(&[0, 0]));
+        assert_eq!(gates.tick(&mut world, DIAL_TICKS), []);
+        world.far_unloaded = false;
+        assert_eq!(gates.tick(&mut world, DIAL_TICKS + 100), []);
+        assert_eq!(gates.tick(&mut world, DIAL_TICKS + 100 + IDLE_TICKS), [CloseReason::Idle]);
+        assert!(world.held.is_empty());
+        world.far_unloaded = true;
+        gates.dial(&mut world, "minecraft:overworld", A, &to, 0).unwrap();
+        assert_eq!(gates.tick(&mut world, DIAL_TICKS + LOAD_TICKS), [CloseReason::Unavailable]);
+        assert!(world.held.is_empty());
+    }
+
+    #[test]
+    fn saved_gates_come_back() {
+        let world = Fake::new();
+        let (gates, _) = two(&world);
+        let mut again = Gates::default();
+        again.load("minecraft:overworld", &(gates.save("minecraft:overworld") + "nonsense\n"));
+        again.load("minecraft:overworld", &gates.save("minecraft:overworld"));
+        assert_eq!(again.gates, gates.gates);
+        assert_eq!(gates.save("minecraft:the_nether"), "");
+    }
+
+    #[test]
     fn nothing_passes_while_dialing_and_damage_closes() {
         let mut world = Fake::new();
         let (mut gates, to) = two(&world);
-        assert_eq!(gates.dial(&world, "minecraft:overworld", A, "0000000", 0), Err(Refusal::UnknownAddress));
-        gates.dial(&world, "minecraft:overworld", A, &to, 0).unwrap();
-        assert_eq!(gates.dial(&world, "minecraft:overworld", B, &gates.gates[0].address.clone(), 0), Err(Refusal::Busy));
+        assert_eq!(gates.dial(&mut world, "minecraft:overworld", A, "0000000", 0), Err(Refusal::UnknownAddress));
+        gates.dial(&mut world, "minecraft:overworld", A, &to, 0).unwrap();
+        assert_eq!(gates.dial(&mut world, "minecraft:overworld", B, &gates.gates[0].address.clone(), 0), Err(Refusal::Busy));
         world.player.feet = [2.5, 1.0, 0.6];
         gates.tick(&mut world, 1);
         assert_eq!(world.moved, None);
