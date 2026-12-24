@@ -74,6 +74,8 @@ pub trait World {
     fn build(&mut self, dimension: &str, blocks: &[(Pos, Built)]) -> bool;
     /// Tells the comparators at an Interface whether there is a connection now.
     fn refresh(&mut self, dimension: &str, pos: Pos, connected: bool);
+    /// Gives a gate's block its active look or takes it; false where the block could not be reached.
+    fn activate(&mut self, dimension: &str, pos: Pos, on: bool) -> bool;
 }
 
 /// The share of what a connection took that reaches its destination; what does not fit is lost.
@@ -137,6 +139,8 @@ pub struct Gate {
     pub unbuilt: bool,
     /// The Interfaces in its frame, looked at once a second.
     pub inlets: Vec<Pos>,
+    /// Loaded from a save, so its blocks may still look active.
+    pub stale: bool,
     /// The keys of other gates that its access cards gave it, by their addresses.
     pub cards: std::collections::BTreeMap<String, String>,
     pub access: Access,
@@ -159,6 +163,7 @@ impl Gate {
             definition: None,
             unbuilt: false,
             inlets: Vec::new(),
+            stale: false,
             cards: Default::default(),
             access: Access::default(),
             keys: KeyRing::default(),
@@ -341,6 +346,8 @@ struct Connection {
     next_upkeep: u64,
     /// Whether a key of the destination lets travellers through its shield.
     unlocked: bool,
+    /// Nodes and blocks of the origin and the destination, read once they are first shown.
+    shape: [Option<(Vec<Pos>, Vec<Pos>)>; 2],
 }
 
 pub struct Gates {
@@ -353,6 +360,8 @@ pub struct Gates {
     powered: HashSet<(String, Pos)>,
     /// The Interfaces that told their comparators of a connection.
     lit: HashSet<(String, Pos)>,
+    /// The blocks that have their active look.
+    shining: HashSet<(String, Pos)>,
     /// Dimensions whose gates hold something new to save.
     changed: HashSet<String>,
     /// Dimensions that must be saved at once: an item now stands for a gate, or a gate for an item.
@@ -371,6 +380,7 @@ impl Default for Gates {
             unlocks: RateLimit::new(5, 200),
             powered: HashSet::new(),
             lit: HashSet::new(),
+            shining: HashSet::new(),
             changed: HashSet::new(),
             urgent: HashSet::new(),
             unread: Vec::new(),
@@ -471,6 +481,7 @@ impl Gates {
             cost,
             next_upkeep: 0,
             unlocked: false,
+            shape: [None, None],
         });
         Ok(())
     }
@@ -487,7 +498,7 @@ impl Gates {
     pub fn load(&mut self, dimension: &str, text: &str) -> usize {
         let mut unread = 0;
         for line in text.lines().filter(|line| !line.is_empty()) {
-            let Some(gate) = Gate::parse(line, self.settings) else {
+            let Some(mut gate) = Gate::parse(line, self.settings) else {
                 let kept = (dimension.to_string(), line.to_string());
                 if !self.unread.contains(&kept) {
                     self.unread.push(kept);
@@ -495,6 +506,7 @@ impl Gates {
                 }
                 continue;
             };
+            gate.stale = true;
             let stands = |g: &Gate| !g.carried && !g.unbuilt;
             let here = |g: &Gate| stands(g) && stands(&gate) && g.dimension == dimension && g.core == gate.core;
             let known = |g: &Gate| g.address == gate.address || here(g);
@@ -725,6 +737,57 @@ impl Gates {
         }
     }
 
+    /// The look of the gates: the origin's nodes light one by one as it dials, both ends whole once they are open.
+    fn shine(&mut self, world: &mut impl World, dimension: &str, now: u64) {
+        let here = |pos: Pos| (dimension.to_string(), pos);
+        let mut wanted = HashSet::new();
+        for index in 0..self.connections.len() {
+            let connection = &self.connections[index];
+            let (open, open_at) = (connection.open, connection.open_at);
+            let ends = [connection.origin, connection.destination];
+            for (end, gate) in ends.into_iter().enumerate() {
+                let gate = &self.gates[gate];
+                if gate.dimension != dimension || (!open && end == 1) {
+                    continue;
+                }
+                if self.connections[index].shape[end].is_none() {
+                    let Ok(shape) = shape(world, gate) else { continue };
+                    let mut blocks = shape.blocks.clone();
+                    blocks.push(shape.core);
+                    self.connections[index].shape[end] = Some((shape.nodes.clone(), blocks));
+                }
+                let Some((nodes, blocks)) = &self.connections[index].shape[end] else { continue };
+                if open {
+                    wanted.extend(blocks.iter().map(|&pos| here(pos)));
+                } else {
+                    let left = open_at.saturating_sub(now);
+                    let typed = self.settings.dial_ticks().saturating_sub(left) / self.settings.ticks_per_character;
+                    wanted.extend(nodes.iter().take(typed as usize).map(|&pos| here(pos)));
+                }
+            }
+        }
+        // What a save left lit is put out with the rest, once its level can be read.
+        for gate in &mut self.gates {
+            if gate.stale && !gate.carried && !gate.unbuilt && gate.dimension == dimension {
+                if let Ok(shape) = shape(world, gate) {
+                    self.shining.extend(shape.blocks.iter().chain([&shape.core]).map(|&pos| here(pos)));
+                    gate.stale = false;
+                }
+            }
+        }
+        let off: Vec<_> = self.shining.iter().filter(|at| at.0 == dimension && !wanted.contains(*at)).cloned().collect();
+        for at in off {
+            if world.activate(dimension, at.1, false) {
+                self.shining.remove(&at);
+            }
+        }
+        for at in wanted {
+            if !self.shining.contains(&at) && world.activate(dimension, at.1, true) {
+                self.shining.insert(at);
+            }
+        }
+    }
+
     /// The gate takes the key an access card holds, to offer it to that destination.
     pub fn take_card(&mut self, dimension: &str, core: Pos, who: Actor, address: &str, secret: &str) -> Result<(), Refusal> {
         let gate = self.permitted(dimension, core, who, Permission::Configure)?;
@@ -856,6 +919,7 @@ impl Gates {
             }
         }
         self.light(world, dimension);
+        self.shine(world, dimension, now);
         closed
     }
 
@@ -964,6 +1028,7 @@ mod tests {
         held: std::collections::HashSet<[i32; 2]>,
         far_unloaded: bool,
         refreshed: u32,
+        active: HashSet<Pos>,
         energy: HashMap<Pos, i64>,
         popped: Vec<String>,
     }
@@ -985,7 +1050,7 @@ mod tests {
                 }
             }
             let player = Body { id: 7, feet: [2.5, 1.0, -1.0], width: 0.6, height: 1.8, velocity: [0.0; 3], player: true };
-            Fake { cells, player, moved: None, velocity: [0.0; 3], gone: false, held: Default::default(), far_unloaded: false, refreshed: 0, energy: HashMap::new(), popped: Vec::new() }
+            Fake { cells, player, moved: None, velocity: [0.0; 3], gone: false, held: Default::default(), far_unloaded: false, refreshed: 0, active: Default::default(), energy: HashMap::new(), popped: Vec::new() }
         }
     }
 
@@ -1035,6 +1100,10 @@ mod tests {
             true
         }
 
+        fn activate(&mut self, _: &str, pos: Pos, on: bool) -> bool {
+            if on { self.active.insert(pos) } else { self.active.remove(&pos) };
+            true
+        }
         fn refresh(&mut self, _: &str, _: Pos, _: bool) {
             self.refreshed += 1;
         }
@@ -1485,6 +1554,31 @@ mod tests {
         assert_eq!(gates.destination(HERE, A), Some(b));
         assert_eq!(gates.toggle_shield(HERE, A, Some(OWNER)), Err(Refusal::NoShieldModule));
         assert_eq!(gates.toggle_open(HERE, A, Some(OWNER + 1)), Err(Refusal::Denied));
+    }
+
+    #[test]
+    fn a_gate_lights_as_it_dials_and_goes_dark_after() {
+        let mut world = Fake::new();
+        let (mut gates, b) = two(&world);
+        gates.gates[0].energy.set(CAPACITY);
+        gates.dial(&mut world, HERE, A, &b, Some(OWNER), 0).unwrap();
+        gates.tick(&mut world, HERE, 0);
+        assert!(world.active.is_empty());
+        gates.tick(&mut world, HERE, gates.settings.ticks_per_character * 2);
+        assert_eq!(world.active.len(), 2, "two characters, two nodes");
+        gates.tick(&mut world, HERE, DIAL_TICKS);
+        let whole = world.active.len();
+        assert!(whole > 7 && world.active.contains(&A));
+        gates.close(&mut world, HERE, A, Some(OWNER)).unwrap();
+        gates.tick(&mut world, HERE, DIAL_TICKS + 1);
+        assert!(world.active.is_empty());
+
+        // A restart leaves blocks lit; loading the gate puts them out.
+        world.active.insert(A);
+        let mut again = Gates::default();
+        again.load(HERE, &gates.save(HERE));
+        again.tick(&mut world, HERE, 1);
+        assert!(world.active.is_empty());
     }
 
     #[test]

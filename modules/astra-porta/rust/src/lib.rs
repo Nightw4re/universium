@@ -21,7 +21,7 @@ use mod_api::{
     AttachmentCodec, AttachmentError, AttachmentType, Compound, ModEnergyBuffer, Holder, LevelLoadEvent, Registrar, Tag, TicketController,
     Block, BlocksEvent, Command, HostBlockStates, CommandArgumentValue, CommandSource, Flow, Hooks, PlayerRef, RegisterCommandsEvent,
     RegistrationContext,
-    BlockPart, SetPlacedByEvent, BlockUpdateFlags, RightClickItemEvent, CustomClickActionEvent, UseWithoutItemEvent, LevelTicksHost, LevelHost, NeighborChangedEvent, HasAnalogOutputEvent, AnalogOutputEvent, NeighbourUpdate, DataLoadContext, LootTableLoadEvent, Config, ConfigFile, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, RegisterConfigsEvent,
+    BlockPart, SetPlacedByEvent, BlockUpdateFlags, RightClickItemEvent, CustomClickActionEvent, BlockStateProperty, UseWithoutItemEvent, LevelTicksHost, LevelHost, NeighborChangedEvent, HasAnalogOutputEvent, AnalogOutputEvent, NeighbourUpdate, DataLoadContext, LootTableLoadEvent, Config, ConfigFile, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, RegisterConfigsEvent,
     RunModCommandEvent, Identifier, Hand, InteractionResult, Item, ItemKey, ItemStack, ItemsEvent, UseItemOnBlockEvent, UsePhase, ServerHost, ServerTickEvent, ServerTickPhase, Text,
     EntityRef, HostSide, LevelTickPostEvent, PermissionLevel, ConsoleLevel,
 };
@@ -296,6 +296,26 @@ impl World for Game<'_> {
             }
         }
         true
+    }
+
+    fn activate(&mut self, dimension: &str, pos: Pos, on: bool) -> bool {
+        let Some(level) = self.host.level(dimension) else { return false };
+        let at = [pos.x, pos.y, pos.z];
+        let Some(state) = level.block_state(&*self.host, at) else { return false };
+        // Anything that has no such look, air where a frame was, needs nothing.
+        let Ok(wanted) = state.with(&self.host.block_states(), "active", if on { "true" } else { "false" }) else {
+            return true;
+        };
+        if wanted == state {
+            return true;
+        }
+        match level.set_block(self.host, at, wanted, BlockUpdateFlags::CLIENTS) {
+            Ok(_) => true,
+            Err(error) => {
+                warn(self.host, &format!("The look of {pos:?} was not changed: {error:?}"));
+                false
+            }
+        }
     }
 
     fn refresh(&mut self, dimension: &str, pos: Pos, connected: bool) {
@@ -613,7 +633,10 @@ fn named(host: &dyn ServerHost, name: &str) -> Option<ItemKey> {
 impl Hooks for AstraPorta {
     fn blocks(&self, _: &RegistrationContext, event: &mut BlocksEvent<'_>) {
         for (id, _) in BLOCKS {
-            event.blocks.push(Block::new(id, "minecraft:stone"));
+            let mut block = Block::new(id, "minecraft:stone");
+            block.state_properties.insert("active".into(), BlockStateProperty::Boolean);
+            block.default_state.insert("active".into(), "false".into());
+            event.blocks.push(block);
         }
         event.blocks.push(Block::new("astraporta:portal_controller", "minecraft:stone"));
     }

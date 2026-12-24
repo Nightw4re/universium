@@ -1,7 +1,10 @@
 {
   "variants": {
-    "": {
+    "active=false": {
       "model": "astraporta:block/portal_interface"
+    },
+    "active=true": {
+      "model": "astraporta:block/portal_interface_active"
     }
   }
 }

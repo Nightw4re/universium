@@ -138,4 +138,5 @@ the shared mods on `horizon:mod_list` and the server's `horizon:block_registry` 
 - [x] The window from a Core, a controller and a tablet: dial, refresh, close, pairing, saving and forgetting an
       address, refusal from out of reach
 - [ ] Allowed players, unlocking a shield, taking an upgrade out
-- [ ] The window as a game client draws it
+- [x] Blocks light on connecting and go dark on closing and after a restart
+- [ ] The window and the lit blocks as a game client draws them

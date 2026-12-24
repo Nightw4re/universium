@@ -143,6 +143,6 @@ cargo horizon-mod build   # target/horizon-mod/astraporta.hmod
 The Horizon mod has the three gate blocks, the Interface, access cards, dialing and passage, owners, keys, the shield, and the capacitors, input,
 efficiency and shield upgrades. Ruins with writings are found in the world, and the two reserved destinations they tell of are built when first
 dialed. The server's costs, limits and capacities are in `config/astraporta-server.toml`. A mined Core keeps its address, energy and upgrades. An upgrade goes in by using its item on the Core and comes out with
-`/astraporta remove <core> <upgrade>`. Its gate window is the game's own dialog, opened from the Core, the controller or the tablet. Gates have no look of
-their own yet. It was tried
+`/astraporta remove <core> <upgrade>`. Its gate window is the game's own dialog, opened from the Core, the controller or the tablet. Connected gates light up;
+there is no portal surface or appearance setting yet. It was tried
 on a headless server with a scripted player, never with a game client.
