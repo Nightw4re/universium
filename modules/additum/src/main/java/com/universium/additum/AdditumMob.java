@@ -26,6 +26,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
@@ -74,6 +75,9 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
     private static final EntityDataAccessor<String> LOOK =
             SynchedEntityData.defineId(AdditumMob.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Boolean> BABY =
+            SynchedEntityData.defineId(AdditumMob.class, EntityDataSerializers.BOOLEAN);
+    /** So that a client knows a right click is the mob's, and does not use what is in hand. */
+    private static final EntityDataAccessor<Boolean> TRADES =
             SynchedEntityData.defineId(AdditumMob.class, EntityDataSerializers.BOOLEAN);
 
     private String definition = "";
@@ -132,11 +136,20 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
         return entityData.get(BABY);
     }
 
+    /** However it came: the egg, a command or a saved chunk, it is itself from the start. */
+    @Override
+    public void onAddedToLevel() {
+        super.onAddedToLevel();
+        MobDef def = level().isClientSide() ? null : def();
+        if (def != null && !applied) apply(def);
+    }
+
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(LOOK, "");
         builder.define(BABY, false);
+        builder.define(TRADES, false);
     }
 
     @Override
@@ -150,7 +163,9 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
     protected EntityDimensions getDefaultDimensions(Pose pose) {
         String look = entityData.get(LOOK);
         if (look.startsWith("entity:")) {
-            var type = BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.parse(look.substring(7)));
+            // Server data: a client must survive whatever it says.
+            Identifier id = Identifier.tryParse(look.substring(7));
+            var type = id == null ? Optional.<EntityType<?>>empty() : BuiltInRegistries.ENTITY_TYPE.getOptional(id);
             if (type.isPresent()) {
                 EntityDimensions size = type.get().getDimensions();
                 return entityData.get(BABY) ? size.scale(0.5f) : size;
@@ -168,6 +183,7 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
         MobDef.Look look = def.lookIn(phase);
         entityData.set(LOOK, look.entity != null ? "entity:" + look.entity : "block:" + look.block);
         entityData.set(BABY, look.baby);
+        entityData.set(TRADES, !def.trades.isEmpty());
         var values = def.attributesIn(phase);
         set(Attributes.MAX_HEALTH, values.getOrDefault("max_health", 20.0));
         set(Attributes.MOVEMENT_SPEED, values.getOrDefault("movement_speed", 0.25));
@@ -177,12 +193,13 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
         set(Attributes.FOLLOW_RANGE, values.getOrDefault("follow_range", 24.0));
         set(Attributes.KNOCKBACK_RESISTANCE, values.getOrDefault("knockback_resistance", 0.0));
         set(Attributes.SCALE, look.scale);
+        refreshDimensions();
         if (fresh) {
             setHealth(getMaxHealth());
             fresh = false;
         }
-        setCustomName(Component.translatableWithFallback("entity." + AdditumMod.ID + "." + def.id, def.title()));
-        think(def.aiIn(phase));
+        setCustomName(Mobs.name(def));
+        think(def.aiIn(phase), !def.abilitiesIn(phase).isEmpty());
         cooldowns = new int[def.abilitiesIn(phase).size()];
         var abilities = def.abilitiesIn(phase);
         for (int i = 0; i < cooldowns.length; i++) cooldowns[i] = (int) (abilities.get(i).every * 20);
@@ -198,7 +215,7 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
         if (instance != null) instance.setBaseValue(value);
     }
 
-    private void think(MobDef.Ai ai) {
+    private void think(MobDef.Ai ai, boolean able) {
         mind = ai;
         goalSelector.removeAllGoals(goal -> true);
         targetSelector.removeAllGoals(goal -> true);
@@ -227,7 +244,8 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
             goalSelector.addGoal(9, new RandomLookAroundGoal(this));
         }
 
-        if (ai.retaliate) targetSelector.addGoal(1, new Retaliate(this, ai.alert_allies));
+        // Turning on whoever hurt it is for one that can do something about it; others would only stop trading.
+        if (ai.retaliate && (able || !ai.attack.equals("none"))) targetSelector.addGoal(1, new Retaliate(this, ai.alert_allies));
         for (String target : ai.targets) {
             if (target.equals("players")) {
                 targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
@@ -459,7 +477,10 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
 
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
-        MobDef def = level().isClientSide() ? null : def();
+        if (level().isClientSide()) {
+            return entityData.get(TRADES) && isAlive() ? InteractionResult.SUCCESS : super.mobInteract(player, hand);
+        }
+        MobDef def = def();
         if (def == null || def.trades.isEmpty() || !isAlive() || getTarget() != null || customer != null) {
             return super.mobInteract(player, hand);
         }
@@ -522,6 +543,9 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
     @Override
     public void notifyTrade(MerchantOffer offer) {
         offer.increaseUses();
+        if (offer.getXp() > 0 && offer.shouldRewardExp() && level() instanceof ServerLevel server) {
+            ExperienceOrb.award(server, position().add(0, 0.5, 0), offer.getXp());
+        }
     }
 
     @Override

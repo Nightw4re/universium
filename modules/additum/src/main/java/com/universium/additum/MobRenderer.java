@@ -43,6 +43,9 @@ final class MobRenderer extends EntityRenderer<AdditumMob, MobRenderer.State> {
 
     private final Map<AdditumMob, Stand> stands = new WeakHashMap<>();
     private static int nextId = -1_000_000;
+    /** How often a creature was drawn, and how often its look could not be; read by the client smoke test. */
+    static int drawn;
+    static int failures;
 
     MobRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -63,7 +66,9 @@ final class MobRenderer extends EntityRenderer<AdditumMob, MobRenderer.State> {
         state.yaw = mob.getPreciseBodyRotation(partial);
         state.shadowRadius = mob.getBbWidth() * 0.7f;
         if (look.startsWith("block:")) {
-            Identifier name = Identifier.parse(look.substring(6));
+            // Server data: a client must survive whatever it says.
+            Identifier name = Identifier.tryParse(look.substring(6));
+            if (name == null) return;
             var item = BuiltInRegistries.BLOCK.getOptional(name).map(Block::asItem)
                     .orElseGet(() -> BuiltInRegistries.ITEM.getValue(name));
             state.item = new ItemStackRenderState();
@@ -81,6 +86,7 @@ final class MobRenderer extends EntityRenderer<AdditumMob, MobRenderer.State> {
                 inner.nameTag = null;
                 state.inner = inner;
             } catch (Throwable e) {
+                failures++;
                 LOG.warn("Additum: {} cannot be drawn", look, e);
                 stands.put(mob, new Stand(look, mob.shownAsBaby(), null));
             }
@@ -101,9 +107,11 @@ final class MobRenderer extends EntityRenderer<AdditumMob, MobRenderer.State> {
                 entity.setSilent(true);
                 if (mob.shownAsBaby() && entity instanceof Mob young) young.setBaby(true);
             } else {
+                failures++;
                 LOG.warn("Additum: no entity {} can be shown", look);
             }
         } catch (Throwable e) {
+            failures++;
             LOG.warn("Additum: {} cannot be created", look, e);
         }
         stands.put(mob, new Stand(look, mob.shownAsBaby(), entity));
@@ -151,6 +159,7 @@ final class MobRenderer extends EntityRenderer<AdditumMob, MobRenderer.State> {
             state.item.submit(pose, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
             pose.popPose();
         }
+        if (state.inner != null || state.item != null) drawn++;
         super.submit(state, pose, collector, camera);
     }
 }

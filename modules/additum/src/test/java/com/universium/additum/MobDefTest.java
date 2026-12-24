@@ -67,11 +67,16 @@ class MobDefTest {
     }
 
     @Test
-    void clientsAreNotToldAboutCreatures(@TempDir Path config) throws IOException {
+    void clientsAreToldOnlyNameAndLookOfACreature(@TempDir Path config) throws IOException {
         Files.createDirectories(config.resolve("entities"));
-        Files.writeString(config.resolve("entities/secret_boss.json"), "{\"id\": \"secret_boss\"}");
+        Files.copy(Path.of(System.getProperty("additum.examples"), "entities", "storm_warden.json"),
+                config.resolve("entities/storm_warden.json"));
         var offer = Mirror.offer(config);
-        assertFalse(offer.manifest().contains("secret_boss"), offer.manifest());
-        assertTrue(offer.files().isEmpty());
+        assertEquals(1, offer.files().size());
+        String sent = new String(offer.files().values().iterator().next(), java.nio.charset.StandardCharsets.UTF_8);
+        assertEquals(java.util.Set.of("id", "name", "look"),
+                com.google.gson.JsonParser.parseString(sent).getAsJsonObject().keySet());
+        assertFalse(sent.contains("abilities"));
+        assertDoesNotThrow(new Gson().fromJson(sent, MobDef.class)::validate);
     }
 }

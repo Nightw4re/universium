@@ -104,6 +104,11 @@ final class PackGenerator {
                 weapon(config, definitions, assets, data, budget, languages, weapon);
             }
         }
+        for (MobDef mob : definitions.mobs.values()) {
+            mob.name.forEach((language, text) -> languages
+                    .computeIfAbsent(language, key -> new JsonObject())
+                    .addProperty("entity." + MOD + "." + mob.id, text));
+        }
         for (var entry : languages.entrySet()) {
             write(assets, assets.resolve("lang/" + entry.getKey() + ".json"), entry.getValue().toString());
         }

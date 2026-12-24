@@ -82,7 +82,8 @@ whole; in a phase it replaces the one before.
 Editing a file changes the creatures already in the world after a restart. Removing a file leaves them standing,
 inert, until the file returns. A wrong id of an item, entity or effect stops the server with its name.
 
-Not yet: models from `.glb` files for creatures, the swing of an attacking arm, dialogue.
+Not yet: models from `.glb` files for creatures, the swing of an attacking arm, dialogue; see the
+[roadmap](docs/roadmap.md).
 
 ## Build and test
 
@@ -96,7 +97,8 @@ jar (compile only):
 The jar appears in `modules/additum/build/libs/`. The checks that need real models run when you add
 `-PadditumConfig=<config/additum folder>` (and `-PadditumPetConfig=<folder>` for the animated pet).
 
-The game tests run the creatures on a server: add `runGameTestServer` instead of `build`.
+The game tests run the creatures on a server: add `runGameTestServer` instead of `build`; `runClientSmoke` plays a muted client once and writes
+`SMOKE PASSED` or `FAILED` to its log. What is unfinished is in the [roadmap](docs/roadmap.md).
 
 `examples/config/` holds definitions; their `.glb` models and pictures are not in the repository, except the icons of
 the invisible "holy" set.

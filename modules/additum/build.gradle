@@ -73,6 +73,14 @@ neoForge {
         }
     }
     runs {
+        // Plays the client once by itself, muted, and writes SMOKE PASSED or FAILED to the log.
+        clientSmoke {
+            client()
+            sourceSet = sourceSets.gametest
+            gameDirectory = file("run/smoke")
+            systemProperty "additum.smoke", "true"
+            systemProperty "additum.examples", file("examples/config").absolutePath
+        }
         gameTestServer {
             type = "gameTestServer"
             sourceSet = sourceSets.gametest

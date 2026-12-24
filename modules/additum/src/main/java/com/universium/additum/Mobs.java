@@ -3,6 +3,7 @@ package com.universium.additum;
 import com.google.gson.Gson;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -11,6 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -81,8 +83,44 @@ final class Mobs {
         ItemStack stack = new ItemStack(egg.get());
         stack.set(AdditumMod.DEFINITION.get(), def.id);
         stack.set(DataComponents.ITEM_NAME, Component.translatableWithFallback(
-                "item." + AdditumMod.ID + ".mob_egg.of", "%s Spawn Egg", def.title()));
+                "item." + AdditumMod.ID + ".mob_egg.of", "%s Spawn Egg", name(def)));
         return stack;
+    }
+
+    /** The creature's name in the reader's language. */
+    static Component name(MobDef def) {
+        return Component.translatableWithFallback("entity." + AdditumMod.ID + "." + def.id, def.title());
+    }
+
+    /**
+     * Where a creature could stand in the column of {@code near}, or null. Under a ceiling the surface is the
+     * roof, so a floor close to the given height is looked for instead.
+     */
+    static BlockPos floor(ServerLevel level, MobDef def, BlockPos near, boolean ceiling) {
+        EntityDimensions size = size(def);
+        if (!ceiling) {
+            BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, near);
+            return fits(level, size, top) ? top : null;
+        }
+        // The nearest one first: at the given height, then one down, one up, two down...
+        for (int step = 0; step <= 16; step++) {
+            BlockPos at = near.above((step & 1) == 0 ? step / 2 : -(step + 1) / 2);
+            if (fits(level, size, at)) return at;
+        }
+        return null;
+    }
+
+    private static boolean fits(ServerLevel level, EntityDimensions size, BlockPos at) {
+        BlockPos below = at.below();
+        AABB box = size.makeBoundingBox(Vec3.atBottomCenterOf(at));
+        return level.getBlockState(below).isFaceSturdy(level, below, Direction.UP) && level.noCollision(box)
+                && !level.containsAnyLiquid(box);
+    }
+
+    private static EntityDimensions size(MobDef def) {
+        EntityDimensions size = def.look.entity == null ? EntityDimensions.scalable(1, 1)
+                : BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(def.look.entity)).getDimensions();
+        return size.scale(def.look.scale);
     }
 
     static int tradesRevision(MobDef def) {
@@ -192,13 +230,13 @@ final class Mobs {
                 BlockPos near = BlockPos.containing(player.getX() + Math.cos(angle) * distance, player.getY(),
                         player.getZ() + Math.sin(angle) * distance);
                 if (!level.isLoaded(near)) continue;
-                BlockPos at = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, near);
+                BlockPos at = floor(level, def, near, level.dimensionType().hasCeiling());
+                if (at == null) continue;
                 if (def.natural.dark && level.getMaxLocalRawBrightness(at) > 7) continue;
                 if (!def.natural.biomes.isEmpty() && level.getBiome(at).unwrapKey()
                         .map(key -> !def.natural.biomes.contains(key.identifier().toString())).orElse(true)) {
                     continue;
                 }
-                if (!level.getFluidState(at.below()).isEmpty()) continue;
                 int near64 = level.getEntitiesOfClass(AdditumMob.class, new AABB(at).inflate(64),
                         mob -> mob.definition().equals(def.id)).size();
                 if (near64 < def.natural.max_nearby) {

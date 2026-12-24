@@ -49,6 +49,8 @@ public final class MobGameTests {
         TESTS.put("summoned_helpers_are_capped", MobGameTests::summons);
         TESTS.put("a_mob_drops_what_its_file_says", MobGameTests::drops);
         TESTS.put("a_mob_without_its_file_is_kept", MobGameTests::orphan);
+        TESTS.put("a_hit_trader_still_trades_and_rewards", MobGameTests::hitTrader);
+        TESTS.put("natural_places_have_a_floor", MobGameTests::floors);
     }
 
     public MobGameTests(IEventBus modBus) {
@@ -68,7 +70,13 @@ public final class MobGameTests {
         });
     }
 
-    private static void define() {
+    static void defineCube() throws IOException {
+        add("""
+                {"id": "test_cube", "look": {"block": "minecraft:grass_block", "scale": 1.5}}
+                """);
+    }
+
+    static void define() {
         var mobs = Definitions.local().mobs;
         if (mobs.containsKey("storm_warden")) return;
         try (var files = Files.list(Path.of(System.getProperty("additum.examples"), "entities"))) {
@@ -95,6 +103,13 @@ public final class MobGameTests {
 
     private static AdditumMob spawn(GameTestHelper helper, String id, int x, int z) {
         define();
+        // The test area is tiny; what stands beside it must still tick.
+        for (int dx = -16; dx <= 16; dx += 16) {
+            for (int dz = -16; dz <= 16; dz += 16) {
+                BlockPos near = helper.absolutePos(new BlockPos(x + dx, 0, z + dz));
+                helper.getLevel().setChunkForced(near.getX() >> 4, near.getZ() >> 4, true);
+            }
+        }
         for (int dx = -3; dx <= 3; dx++) {
             for (int dz = -3; dz <= 3; dz++) helper.setBlock(new BlockPos(x + dx, 0, z + dz), Blocks.STONE);
         }
@@ -109,9 +124,8 @@ public final class MobGameTests {
         var mobs = Definitions.local().mobs;
         helper.assertTrue(mobs.containsKey("wandering_keeper") && mobs.containsKey("grave_brute"), "examples");
         AdditumMob mob = spawn(helper, "grave_brute", 2, 2);
-        helper.runAfterDelay(3, () -> {
-            helper.assertTrue(mob.look().equals("entity:minecraft:husk"), "look " + mob.look() + " ticks " + mob.tickCount
-                    + " removed " + mob.getRemovalReason() + " ai " + mob.isEffectiveAi() + " at " + mob.position() + " def " + mob.definition());
+        helper.runAfterDelay(10, () -> {
+            helper.assertTrue(mob.look().equals("entity:minecraft:husk"), "look " + mob.look());
             helper.assertTrue(mob.getHealth() == 40 && mob.getMaxHealth() == 40, "health " + mob.getHealth());
             helper.assertTrue(mob.getType() == Mobs.HOSTILE.get(), "the hostile type");
             helper.assertTrue(mob.getBbHeight() > 2.4f, "height " + mob.getBbHeight());
@@ -122,7 +136,7 @@ public final class MobGameTests {
 
     private static void trade(GameTestHelper helper) {
         AdditumMob keeper = spawn(helper, "wandering_keeper", 2, 2);
-        helper.runAfterDelay(3, () -> {
+        helper.runAfterDelay(10, () -> {
             var offers = keeper.getOffers();
             helper.assertTrue(offers.size() == 3, "offers " + offers.size());
             MerchantOffer buysFox = offers.get(1);
@@ -140,6 +154,8 @@ public final class MobGameTests {
     private static void hunts(GameTestHelper helper) {
         AdditumMob hunter = spawn(helper, "test_hunter", 2, 2);
         var pig = helper.spawn(EntityTypes.PIG, new BlockPos(4, 1, 2));
+        // It must not wander off the platform.
+        pig.setNoAi(true);
         helper.succeedWhen(() -> helper.assertTrue(pig.getHealth() < pig.getMaxHealth(),
                 "target " + hunter.getTarget()));
     }
@@ -147,11 +163,11 @@ public final class MobGameTests {
     private static void phases(GameTestHelper helper) {
         AdditumMob boss = spawn(helper, "storm_warden", 2, 2);
         var level = helper.getLevel();
-        helper.runAfterDelay(3, () -> {
+        helper.runAfterDelay(10, () -> {
             helper.assertTrue(boss.phase() == 0 && boss.getHealth() == 300, "start " + boss.getHealth());
             boss.hurtServer(level, level.damageSources().generic(), 250);
         });
-        helper.runAfterDelay(6, () -> {
+        helper.runAfterDelay(15, () -> {
             helper.assertTrue(boss.phase() == 2, "one blow crosses two phases, not " + boss.phase());
             helper.assertTrue(boss.look().equals("entity:minecraft:wither_skeleton"), "look " + boss.look());
             float health = boss.getHealth();
@@ -167,8 +183,8 @@ public final class MobGameTests {
     private static void saved(GameTestHelper helper) {
         AdditumMob boss = spawn(helper, "storm_warden", 2, 2);
         var level = helper.getLevel();
-        helper.runAfterDelay(3, () -> boss.hurtServer(level, level.damageSources().generic(), 120));
-        helper.runAfterDelay(6, () -> {
+        helper.runAfterDelay(10, () -> boss.hurtServer(level, level.damageSources().generic(), 120));
+        helper.runAfterDelay(15, () -> {
             var out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
             boss.saveWithoutId(out);
             float health = boss.getHealth();
@@ -186,8 +202,8 @@ public final class MobGameTests {
         AdditumMob boss = spawn(helper, "storm_warden", 2, 2);
         var level = helper.getLevel();
         Definitions.local().mobs.get("storm_warden").reset_after = 1;
-        helper.runAfterDelay(3, () -> boss.hurtServer(level, level.damageSources().generic(), 120));
-        helper.runAfterDelay(60, () -> {
+        helper.runAfterDelay(10, () -> boss.hurtServer(level, level.damageSources().generic(), 120));
+        helper.runAfterDelay(80, () -> {
             helper.assertTrue(boss.phase() == 0 && boss.getHealth() == 300,
                     "phase " + boss.phase() + " health " + boss.getHealth());
             boss.discard();
@@ -198,6 +214,8 @@ public final class MobGameTests {
     private static void summons(GameTestHelper helper) {
         AdditumMob caller = spawn(helper, "test_caller", 2, 2);
         var pig = helper.spawn(EntityTypes.PIG, new BlockPos(4, 1, 2));
+        // It must not wander off the platform.
+        pig.setNoAi(true);
         pig.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
         pig.setHealth(1000);
         helper.runAfterDelay(100, () -> {
@@ -212,8 +230,56 @@ public final class MobGameTests {
     private static void drops(GameTestHelper helper) {
         AdditumMob brute = spawn(helper, "grave_brute", 2, 2);
         var level = helper.getLevel();
-        helper.runAfterDelay(3, () -> brute.hurtServer(level, level.damageSources().genericKill(), Float.MAX_VALUE));
+        helper.runAfterDelay(10, () -> brute.hurtServer(level, level.damageSources().genericKill(), Float.MAX_VALUE));
         helper.succeedWhen(() -> helper.assertItemEntityPresent(Items.BONE, new BlockPos(2, 1, 2), 4));
+    }
+
+    private static void hitTrader(GameTestHelper helper) {
+        define();
+        try {
+            if (!Definitions.local().mobs.containsKey("test_farmer")) {
+                add("""
+                        {"id": "test_farmer", "look": {"entity": "minecraft:villager"}, "ai": {"wander": 0},
+                         "trades": [{"buy": {"item": "minecraft:emerald"}, "sell": {"item": "minecraft:bread"},
+                                     "uses": 1, "xp": 5}]}
+                        """);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        AdditumMob farmer = spawn(helper, "test_farmer", 2, 2);
+        var level = helper.getLevel();
+        // Not put into the world: a player far off would change what the other tests' mobs do.
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        helper.runAfterDelay(10, () -> farmer.hurtServer(level, level.damageSources().playerAttack(player), 2));
+        helper.runAfterDelay(40, () -> {
+            helper.assertTrue(farmer.getTarget() == null, "turned on " + farmer.getTarget());
+            MerchantOffer offer = farmer.getOffers().get(0);
+            farmer.notifyTrade(offer);
+            helper.assertTrue(offer.isOutOfStock(), "the stock is used up");
+            helper.assertTrue(!level.getEntitiesOfClass(net.minecraft.world.entity.ExperienceOrb.class,
+                    farmer.getBoundingBox().inflate(4)).isEmpty(), "experience");
+            farmer.discard();
+            helper.succeed();
+        });
+    }
+
+    private static void floors(GameTestHelper helper) {
+        define();
+        MobDef brute = Definitions.local().mobs.get("grave_brute");
+        var level = helper.getLevel();
+        for (int x = 0; x <= 4; x++) {
+            for (int z = 0; z <= 4; z++) {
+                helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+                helper.setBlock(new BlockPos(x, 6, z), Blocks.STONE);
+            }
+        }
+        BlockPos near = helper.absolutePos(new BlockPos(2, 3, 2));
+        BlockPos under = Mobs.floor(level, brute, near, true);
+        helper.assertTrue(under != null && under.getY() == near.getY() - 2, "under a ceiling " + under);
+        BlockPos open = Mobs.floor(level, brute, near, false);
+        helper.assertTrue(open != null && open.getY() > near.getY() + 3, "in the open " + open);
+        helper.succeed();
     }
 
     private static void orphan(GameTestHelper helper) {

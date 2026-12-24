@@ -37,7 +37,7 @@ final class Mirror {
     /** Every file the definitions in {@code config} need, with its location. */
     static Map<String, Path> files(Path config) throws IOException {
         Map<String, Path> files = new LinkedHashMap<>();
-        for (String folder : List.of("sets", "companions", "blocks", "weapons")) {
+        for (String folder : List.of("sets", "companions", "blocks", "weapons", "entities")) {
             if (!Files.isDirectory(config.resolve(folder))) continue;
             try (Stream<Path> stream = Files.list(config.resolve(folder))) {
                 for (Path file : stream.filter(p -> p.toString().endsWith(".json")).sorted().toList()) {
@@ -72,7 +72,7 @@ final class Mirror {
     static String manifest(Map<String, Path> files) throws IOException {
         JsonObject manifest = new JsonObject();
         for (var file : files.entrySet()) {
-            byte[] bytes = Files.readAllBytes(file.getValue());
+            byte[] bytes = shared(file.getKey(), file.getValue());
             JsonObject entry = new JsonObject();
             entry.addProperty("size", bytes.length);
             entry.addProperty("hash", hash(bytes));
@@ -87,11 +87,26 @@ final class Mirror {
         if (slash < 0) return -1;
         String name = path.substring(slash + 1);
         return switch (path.substring(0, slash)) {
-            case "sets", "companions", "blocks", "weapons" -> Guard.fileName(name, ".json") ? Guard.MAX_DEFINITION : -1;
+            case "sets", "companions", "blocks", "weapons", "entities" -> Guard.fileName(name, ".json") ? Guard.MAX_DEFINITION : -1;
             case "models" -> Guard.fileName(name, ".glb") ? GlbSanitizer.MAX_FILE : -1;
             case "icons" -> Guard.fileName(name, ".png") ? 1 << 20 : -1;
             default -> -1;
         };
+    }
+
+    /**
+     * What a player is sent of a file. Of a creature only its name and look: how it thinks, what it sells and drops
+     * and where it appears stay on the server.
+     */
+    private static byte[] shared(String path, Path file) throws IOException {
+        byte[] bytes = Files.readAllBytes(file);
+        if (!path.startsWith("entities/")) return bytes;
+        JsonObject whole = Guard.json(bytes, Guard.MAX_DEFINITION);
+        JsonObject told = new JsonObject();
+        for (String key : List.of("id", "name", "look")) {
+            if (whole.has(key)) told.add(key, whole.get(key));
+        }
+        return told.toString().getBytes(StandardCharsets.UTF_8);
     }
 
     record Offer(String manifest, Map<String, byte[]> files) {}
@@ -101,7 +116,7 @@ final class Mirror {
         Map<String, byte[]> contents = new LinkedHashMap<>();
         JsonObject manifest = new JsonObject();
         for (var file : files(config).entrySet()) {
-            byte[] bytes = Files.readAllBytes(file.getValue());
+            byte[] bytes = shared(file.getKey(), file.getValue());
             String hash = hash(bytes);
             JsonObject entry = new JsonObject();
             entry.addProperty("size", bytes.length);
@@ -217,7 +232,7 @@ final class Mirror {
                     for (Path path : stream.sorted(Comparator.reverseOrder()).toList()) Files.delete(path);
                 }
             }
-            for (String folder : List.of("sets", "companions", "blocks", "weapons", "models", "icons")) {
+            for (String folder : List.of("sets", "companions", "blocks", "weapons", "entities", "models", "icons")) {
                 Files.createDirectories(view.resolve(folder));
             }
             for (var entry : entries.entrySet()) {
