@@ -1,7 +1,13 @@
 package com.universium.astranavis.neoforge;
 
 import com.universium.astranavis.AstraNavis;
+import com.universium.astranavis.ship.ShipBlocks;
+import com.universium.astranavis.ship.ShipEntity;
 import com.universium.astranavis.ship.Shipyard;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
@@ -14,6 +20,15 @@ public final class AstraNavisNeoForge {
     public AstraNavisNeoForge(IEventBus modBus) {
         AstraNavis.init();
         Registration.register(modBus);
+        modBus.addListener(RegisterPayloadHandlersEvent.class, event -> event.registrar("1")
+                .playToClient(ShipBlocks.TYPE, ShipBlocks.CODEC));
+        NeoForge.EVENT_BUS.addListener(PlayerEvent.StartTracking.class, event -> {
+            if (event.getTarget() instanceof ShipEntity ship && event.getEntity() instanceof ServerPlayer player
+                    // Not to a connection without the mod, such as the pretend ones of game tests.
+                    && player.connection.hasChannel(ShipBlocks.TYPE)) {
+                PacketDistributor.sendToPlayer(player, new ShipBlocks(ship.getId(), ship.parts()));
+            }
+        });
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> Shipyard.tick(event.getServer()));
         NeoForge.EVENT_BUS.addListener(ServerStoppingEvent.class, event -> Shipyard.stopping(event.getServer()));
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> Shipyard.stopped(event.getServer()));

@@ -15,6 +15,9 @@
 | 2026-12-24 | Two ways to hold air: a generator fills a sealed room up to a limit, a containment shield holds a bubble without walls and takes more power. | Provisional. |
 | 2026-12-24 | Which dimensions have no breathable air is data, so that other mods' dimensions can be listed; an unlisted one is breathable. | Provisional. |
 
+| 2026-12-25 | Larger ships answer slower and take more energy; gyroscopes and sensors counter the first; generators are blocks of the ship. | Owner. |
+| 2026-12-25 | A gyroscope adds turning and levelling strength; a stabiliser brakes drift and spin that nobody ordered. Both draw power. | Provisional. |
+
 ## Open questions
 
 1. **How is a moving ship represented?** For example blocks kept in a hidden region and drawn where the ship is, or an
