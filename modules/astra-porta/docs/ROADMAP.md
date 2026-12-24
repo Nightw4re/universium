@@ -91,7 +91,8 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 - [ ] Shader compatibility (§14.2): deferred, needs a person looking at a game with shaders
 - [x] AE2 integration (§12.5): the tablet linked to a Wireless Access Point; no terminal tab
 - [x] Automation integrations (§12.3)
-- [ ] Ship system integration (§15): deferred until the owner decides
+- [x] Craft are measured by their real size when they pass (§15); riders tested with a minecart
+- [ ] Another mod's ship flies through a gate (§15): not yet run with any ship mod
 - [x] Supergates (§3.2)
 
 ## Stage 7: additional platforms

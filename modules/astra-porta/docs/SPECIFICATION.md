@@ -645,20 +645,18 @@ compatibility **[Unverified]**.
 
 The Portal Vision Module is not required to complete the basic portal system.
 
-## 15. Spaceships
+## 15. Spaceships and other craft
 
-The long-term goal is letting whole player-built spaceships pass through large enough gates. The base mod must not
-depend on a particular ship mod. Examine integration with Valkyrien Skies or other suitable ship physics systems
-**[Unverified]**.
+Astra Porta does not build ships or aircraft. It has to let the craft that other mods provide fly or sail through a
+gate that is large enough, as one object with its riders (the owner's clarification of 2026-12-24). No ship mod is a
+dependency.
 
-When a ship passes, these must be preserved: the whole construction, dimensions, blocks and their data, inventories,
-passengers, orientation and relevant physical properties.
+When a craft passes, its data, inventories, riders and orientation are preserved. It is not scaled; the whole of it
+has to fit the destination opening and the space behind it, it never passes in part, and an active energy shield
+stops all of it.
 
-A ship must not be scaled to the portal. Before teleporting, verify that the whole construction fits the destination
-opening and exit space. The transfer must be atomic, never part of a ship. An active energy shield must stop the whole
-ship.
-
-The exact options depend on the API of the ship system and need a technical prototype of their own.
+Craft that are entities go the way of other vehicles. A mod that keeps a ship as anything else than an entity is not
+covered. **[Unverified]** for every particular mod until it has been run.
 
 ## 16. Performance and multiplayer
 

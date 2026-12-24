@@ -107,13 +107,20 @@ final class Transit {
                                     Entity entity, Vec previous, Vec current, Passage.Crossing crossing, long now) {
         List<Entity> group = Stream.concat(Stream.of(entity),
                 java.util.stream.StreamSupport.stream(entity.getIndirectPassengers().spliterator(), false)).toList();
-        double width = group.stream().mapToDouble(Entity::getBbWidth).max().orElse(0);
-        double height = group.stream().mapToDouble(e -> e.getBoundingBox().maxY).max().orElse(0) - entity.getY();
+        // The box, not the nominal size: a craft of another mod may have a hull far larger than its type says. Riders
+        // count by their width alone, because they follow their vehicle only on its next tick.
+        AABB body = entity.getBoundingBox();
+        double half = Math.max(Math.max(body.maxX - entity.getX(), entity.getX() - body.minX),
+                Math.max(body.maxZ - entity.getZ(), entity.getZ() - body.minZ));
+        double width = Math.max(2 * half, group.stream().mapToDouble(Entity::getBbWidth).max().orElse(0));
+        double height = group.stream().mapToDouble(e -> e.getBoundingBox().maxY).max().orElse(0) - body.minY;
+        // How far the body reaches under the position, as a hull reaches under its helm.
+        double below = entity.getY() - body.minY;
         GateShape in = session.originShape;
         GateShape out = session.destinationShape;
         Passage.Basis enter = Passage.Basis.of(in.plane(), crossing.sign());
         Passage.Basis leave = Passage.Basis.of(out.plane(), destination.exitSide);
-        Vec feet = crossing.point().add(vec(entity.position()).add(current.scale(-1)));
+        Vec feet = crossing.point().add(vec(entity.position()).add(current.scale(-1))).add(new Vec(0, -below, 0));
         Optional<Vec> exit = Passage.exit(out, destination.exitSide, Passage.relative(in, enter, feet, height),
                 width, height, at -> {
                     AABB box = new AABB(at.x() - width / 2, at.y(), at.z() - width / 2,
@@ -130,7 +137,7 @@ final class Transit {
         float pitch = (float) -Math.toDegrees(Math.asin(Math.clamp(look.y(), -1, 1)));
         boolean real = group.stream()
                 .anyMatch(e -> e instanceof ServerPlayer player && AstraPorta.platform().isRealPlayer(player));
-        Entity arrived = entity.teleport(new TeleportTransition(to, vec3(exit.get()), vec3(velocity), yaw, pitch,
+        Entity arrived = entity.teleport(new TeleportTransition(to, vec3(exit.get().add(new Vec(0, below, 0))), vec3(velocity), yaw, pitch,
                 TeleportTransition.DO_NOTHING));
         if (arrived == null) {
             return false;

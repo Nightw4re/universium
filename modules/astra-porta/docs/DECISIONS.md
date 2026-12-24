@@ -132,6 +132,11 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   runs a hook of the mod; whether Horizon ticks levels in parallel has not been checked.
 - Horizon limits: the game cannot move some entities to another dimension (armor stands among them); riders travel
   only with their vehicle; after a restart the gates of a dimension are unknown until it has opened.
+- Craft of other mods (§15): the size of what passes is taken from its bounding box, not from the size of its type,
+  so that a hull larger than the type says has to fit. Two mods with ships as entities exist for 26.3:
+  [Shippy Ships](https://modrinth.com/mod/shippy-ships) and
+  [Sails and Airships](https://modrinth.com/mod/sails-and-airships). Neither has been run with Astra Porta. Sails and
+  Airships places blocks of its own around a ship, which may count as an obstacle in an opening; this is untested.
 - What is shipped of others: only Team Reborn Energy (MIT), inside the Fabric jar. AE2, Immersive Portals
   Reforged, NightLib, Architectury, Fabric API and the loaders are installed by the player, never shipped.
 - Fabric (26.3 and 26.4.1, loader 0.20.1): done, without the AE2 link (AE2 has no Fabric release).
