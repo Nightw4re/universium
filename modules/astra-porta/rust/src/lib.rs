@@ -358,8 +358,26 @@ impl World for Game<'_> {
         }
     }
 
-    fn surface(&mut self, dimension: &str, gate: &str, color: usize, plane: Plane, rectangles: &[(Pos, i32, i32)])
-        -> bool {
+    fn coat(&mut self, dimension: &str, gate: &str, tint: usize, glow: bool, blocks: &[Pos]) -> bool {
+        let glass = if tint == 0 { "white" } else { colors::COLORS[tint].0 };
+        // Full brightness is what makes a block look lit; a tint alone is lit as the sky is.
+        let block = if glow { 15 } else { 0 };
+        blocks.iter().all(|at| {
+            let summon = format!(
+                "execute in {dimension} run summon minecraft:block_display {}.0 {}.0 {}.0 {{Tags:[\"{SURFACE}\",\"{SURFACE}_{gate}\"],\
+                 block_state:{{Name:\"minecraft:{glass}_stained_glass\"}},brightness:{{sky:15,block:{block}}},\
+                 transformation:{{translation:[-0.002f,-0.002f,-0.002f],scale:[1.004f,1.004f,1.004f],\
+                 left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}}}",
+                at.x, at.y, at.z
+            );
+            self.host.commands().run_command(&summon)
+        })
+    }
+
+    fn surface(&mut self, dimension: &str, gate: &str, color: usize, emissive: bool, plane: Plane,
+        rectangles: &[(Pos, i32, i32)]) -> bool {
+        // Without the override a display is lit as the place it stands in.
+        let glowing = if emissive { "brightness:{sky:15,block:15}," } else { "" };
         let color = colors::COLORS[color].0;
         let tag = format!("{SURFACE}_{gate}");
         if rectangles.is_empty() {
@@ -375,7 +393,7 @@ impl World for Game<'_> {
             let summon = format!(
                 "execute in {dimension} run summon minecraft:block_display {}.0 {}.0 {}.0 {{Tags:[\"{SURFACE}\",\"{tag}\"],\
                  block_state:{{Name:\"astraporta:portal_surface\",Properties:{{axis:\"{axis}\",color:\"{color}\"}}}},\
-                 brightness:{{sky:15,block:15}},transformation:{{translation:[0f,0f,0f],scale:[{scale}],\
+                 {glowing}transformation:{{translation:[0f,0f,0f],scale:[{scale}],\
                  left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}}}",
                 at.x, at.y, at.z
             );

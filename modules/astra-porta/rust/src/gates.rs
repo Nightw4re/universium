@@ -68,8 +68,10 @@ pub trait World {
     /// Sends a traveller of `from` on; false where the game would not move them.
     fn teleport(&mut self, id: u128, from: &str, dimension: &str, feet: Vec3, velocity: Vec3) -> bool;
     /// Fills an opening with the portal surface, or takes it away when there are no rectangles.
-    fn surface(&mut self, dimension: &str, gate: &str, color: usize, plane: Plane, rectangles: &[(Pos, i32, i32)])
-        -> bool;
+    fn surface(&mut self, dimension: &str, gate: &str, color: usize, emissive: bool, plane: Plane,
+        rectangles: &[(Pos, i32, i32)]) -> bool;
+    /// Lays coloured glass over the lit blocks of a gate; taking its surface away takes this too.
+    fn coat(&mut self, dimension: &str, gate: &str, tint: usize, glow: bool, blocks: &[Pos]) -> bool;
     /// Shows a block over the one there, or nothing any more.
     fn wear(&mut self, dimension: &str, pos: Pos, block: Option<&str>) -> bool;
     /// What threatens a traveller around that Core.
@@ -167,6 +169,7 @@ pub struct Gate {
     pub definition: Option<String>,
     /// Whether its blocks are still to be built.
     pub unbuilt: bool,
+    pub look: Look,
     /// How many chunks around the Core a connection keeps loaded: enough to build a large destination.
     reach: i32,
     /// The Interfaces in its frame, looked at once a second.
@@ -206,6 +209,7 @@ impl Gate {
             carried: false,
             definition: None,
             unbuilt: false,
+            look: Look::default(),
             reach: HOLD_RADIUS,
             inlets: Vec::new(),
             stale: false,
@@ -300,7 +304,7 @@ impl Gate {
         let upgrades = list(self.upgrades.iter().map(|u| u.id().to_string()).collect());
         // The leading 2 is the form of the line; lines of the first form have no number.
         format!(
-            "2 {} {} {} {} {} {owner} {} {} {} {keys} {} {} {upgrades} {} {}{} {} {}:{}:{}:{}:{}\n",
+            "2 {} {} {} {} {} {owner} {} {} {} {keys} {} {} {upgrades} {} {}{} {} {}:{}:{}:{}:{}:{}:{}:{}:{}\n",
             self.dimension,
             self.address,
             self.core.x,
@@ -320,6 +324,10 @@ impl Gate {
             COLORS[self.color].0,
             self.shield_share,
             self.light,
+            u8::from(self.look.emissive),
+            self.look.tint,
+            u8::from(self.look.glow),
+            u8::from(self.look.particles),
         )
     }
 
@@ -389,6 +397,14 @@ impl Gate {
                 let (exit, color) = exit.split_once(':').unwrap_or((exit, ""));
                 let (color, share) = color.split_once(':').unwrap_or((color, "100"));
                 let (share, light) = share.split_once(':').unwrap_or((share, "10"));
+                let (light, look) = light.split_once(':').unwrap_or((light, ""));
+                let mut look = look.split(':');
+                gate.look = Look {
+                    emissive: look.next() != Some("0"),
+                    tint: look.next().and_then(|tint| tint.parse().ok()).filter(|&tint| tint < COLORS.len()).unwrap_or(0),
+                    glow: look.next() == Some("1"),
+                    particles: look.next() == Some("1"),
+                };
                 gate.light = light.parse().ok().filter(|light| LIGHTS.contains(light)).unwrap_or(10);
                 gate.shield_share = share.parse().unwrap_or(100).clamp(0, 100);
                 gate.entry_side = entry.parse().map_or(0, i32::signum);
@@ -429,6 +445,7 @@ pub enum Refusal {
 /// How long a tablet keeps a far gate loaded.
 const AWAKE_TICKS: u64 = 20 * 60;
 
+const PARTICLE_TICKS: u64 = 10;
 const SPARK: &str = "minecraft:electric_spark";
 /// How long one traveller's hit on a shield counts as the same.
 const IMPACT_PAUSE: u64 = 10;
@@ -473,6 +490,22 @@ impl Refusal {
 /// Nodes, blocks, and the plane and rectangles of the opening.
 type Shown = (Vec<Pos>, Vec<Pos>, (Plane, Vec<(Pos, i32, i32)>));
 
+/// How a connected gate looks besides its light level. A tint of zero is none, otherwise the dye colour of that
+/// number.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Look {
+    pub emissive: bool,
+    pub tint: usize,
+    pub glow: bool,
+    pub particles: bool,
+}
+
+impl Default for Look {
+    fn default() -> Self {
+        Look { emissive: true, tint: 0, glow: false, particles: false }
+    }
+}
+
 struct Connection {
     origin: usize,
     destination: usize,
@@ -512,7 +545,8 @@ pub struct Gates {
     /// Gates a tablet woke, and until when.
     awake: HashMap<(String, Pos), u64>,
     /// Dimension and address of the gates that show a surface, and in which colour.
-    surfaced: HashMap<(String, String), usize>,
+    /// The colour and look each open gate is shown with.
+    surfaced: HashMap<(String, String), (usize, Look)>,
     /// Dimensions whose gates hold something new to save.
     pub(crate) changed: HashSet<String>,
     /// Dimensions that must be saved at once: an item now stands for a gate, or a gate for an item.
@@ -990,7 +1024,17 @@ impl Gates {
                 }
                 let Some((nodes, blocks, rectangles)) = &self.connections[index].shape[end] else { continue };
                 if open {
-                    covered.insert((dimension.to_string(), gate.address.clone()), (gate.color, rectangles.clone()));
+                    let cover = ((gate.color, gate.look), rectangles.clone(), blocks.clone());
+                    covered.insert((dimension.to_string(), gate.address.clone()), cover);
+                    if gate.look.particles && now % PARTICLE_TICKS == 0 {
+                        // A few blocks at a time, so that a large frame stays cheap.
+                        for i in 0..blocks.len().min(8) {
+                            let block = blocks[(now / PARTICLE_TICKS) as usize * 5 % blocks.len()..].iter().chain(blocks).nth(i);
+                            let Some(&block) = block else { break };
+                            let [x, y, z] = middle(block);
+                            world.particles(dimension, "minecraft:portal", [x, y + 0.6, z], [0.3, 0.1, 0.3], 0.1, 2);
+                        }
+                    }
                     wanted.extend(blocks.iter().map(|&pos| (here(pos), gate.light)));
                 } else {
                     let left = open_at.saturating_sub(now);
@@ -1031,17 +1075,21 @@ impl Gates {
         let gone: Vec<_> = self
             .surfaced
             .iter()
-            .filter(|(at, color)| at.0 == dimension && covered.get(*at).is_none_or(|c| c.0 != **color))
+            .filter(|(at, shown)| at.0 == dimension && covered.get(*at).is_none_or(|c| c.0 != **shown))
             .map(|(at, _)| at.clone())
             .collect();
         for at in gone {
-            world.surface(dimension, &at.1, 0, Plane::Xy, &[]);
+            world.surface(dimension, &at.1, 0, true, Plane::Xy, &[]);
             self.surfaced.remove(&at);
         }
-        for (at, (color, (plane, rectangles))) in covered {
-            if !self.surfaced.contains_key(&at) && world.surface(dimension, &at.1, color, plane, &rectangles) {
-                self.surfaced.insert(at, color);
+        for (at, ((color, look), (plane, rectangles), blocks)) in covered {
+            if self.surfaced.contains_key(&at) || !world.surface(dimension, &at.1, color, look.emissive, plane, &rectangles) {
+                continue;
             }
+            if look.tint > 0 || look.glow {
+                world.coat(dimension, &at.1, look.tint, look.glow, &blocks);
+            }
+            self.surfaced.insert(at, (color, look));
         }
     }
 
@@ -1195,6 +1243,32 @@ impl Gates {
             self.gates[index].note(event);
             self.changed.insert(dimension.to_string());
         }
+    }
+
+    /// The next value of one setting of the look: emissive, tint, glow or particles.
+    pub fn turn_look(&mut self, dimension: &str, core: Pos, actor: Actor, setting: &str) -> Result<Msg, Refusal> {
+        let gate = self.permitted(dimension, core, actor, Permission::Configure)?;
+        let look = &mut gate.look;
+        let message = match setting {
+            "emissive" => {
+                look.emissive = !look.emissive;
+                words::EMISSIVE.with([yes(look.emissive)])
+            }
+            "glow" => {
+                look.glow = !look.glow;
+                words::GLOW.with([yes(look.glow)])
+            }
+            "particles" => {
+                look.particles = !look.particles;
+                words::PARTICLES.with([yes(look.particles)])
+            }
+            _ => {
+                look.tint = (look.tint + 1) % COLORS.len();
+                words::TINT.with([words::tint(look.tint)])
+            }
+        };
+        self.changed.insert(dimension.to_string());
+        Ok(message)
     }
 
     /// The next of the light levels.
@@ -1448,6 +1522,7 @@ mod tests {
         brightness: HashMap<Pos, u8>,
         worn: HashMap<Pos, String>,
         surfaces: HashMap<String, Vec<(Pos, i32, i32)>>,
+        coats: HashMap<String, (usize, bool, usize)>,
         color: usize,
         walled: bool,
         repelled: Option<(Vec3, Vec3)>,
@@ -1476,7 +1551,7 @@ mod tests {
                 }
             }
             let player = Body { id: 7, feet: [2.5, 1.0, -1.0], width: 0.6, height: 1.8, velocity: [0.0; 3], player: true };
-            Fake { cells, player, moved: None, velocity: [0.0; 3], gone: false, held: Default::default(), far_unloaded: false, refreshed: 0, brightness: HashMap::new(), worn: HashMap::new(), surfaces: HashMap::new(), color: 0, walled: false, repelled: None, told: Vec::new(), heard: Vec::new(), sparks: 0, active: Default::default(), energy: HashMap::new(), popped: Vec::new() }
+            Fake { cells, player, moved: None, velocity: [0.0; 3], gone: false, held: Default::default(), far_unloaded: false, refreshed: 0, brightness: HashMap::new(), worn: HashMap::new(), surfaces: HashMap::new(), coats: HashMap::new(), color: 0, walled: false, repelled: None, told: Vec::new(), heard: Vec::new(), sparks: 0, active: Default::default(), energy: HashMap::new(), popped: Vec::new() }
         }
     }
 
@@ -1496,7 +1571,16 @@ mod tests {
             !self.walled
         }
 
-        fn surface(&mut self, _: &str, gate: &str, color: usize, _: Plane, rectangles: &[(Pos, i32, i32)]) -> bool {
+        fn coat(&mut self, _: &str, gate: &str, tint: usize, glow: bool, blocks: &[Pos]) -> bool {
+            self.coats.insert(gate.to_string(), (tint, glow, blocks.len()));
+            true
+        }
+
+        fn surface(&mut self, _: &str, gate: &str, color: usize, _: bool, _: Plane, rectangles: &[(Pos, i32, i32)])
+            -> bool {
+            if rectangles.is_empty() {
+                self.coats.remove(gate);
+            }
             self.color = color;
             match rectangles {
                 [] => self.surfaces.remove(gate),
@@ -2089,6 +2173,31 @@ mod tests {
         assert!(gates.gates[0].insert(Upgrade::Automation));
         assert!(gates.automated(&world, HERE, A, beside));
         assert!(!gates.automated(&world, HERE, A, Pos::new(inlet.x, inlet.y, inlet.z + 2)));
+    }
+
+    #[test]
+    fn a_tinted_and_glowing_gate_is_coated_while_open_and_the_look_is_saved() {
+        let mut world = Fake::new();
+        let (mut gates, to) = two(&world);
+        gates.gates[0].energy.set(CAPACITY);
+        for setting in ["tint", "glow", "particles", "emissive"] {
+            gates.turn_look(HERE, A, Some(OWNER), setting).unwrap();
+        }
+        assert_eq!(gates.turn_look(HERE, A, Some(OWNER + 1), "tint"), Err(Refusal::Denied));
+        gates.dial(&mut world, HERE, A, &to, Some(OWNER), 0).unwrap();
+        for now in 1..=DIAL_TICKS + 20 {
+            gates.tick(&mut world, HERE, now);
+        }
+        assert_eq!(world.coats.len(), 1, "only the gate that asks for it");
+        assert_eq!(world.coats.values().next().map(|c| (c.0, c.1)), Some((1, true)));
+        assert!(world.sparks > 0, "particles");
+        let mut again = Gates::default();
+        again.load(HERE, &gates.save(HERE));
+        assert_eq!(again.gates[0].look, Look { emissive: false, tint: 1, glow: true, particles: true });
+        assert_eq!(again.gates[1].look, Look::default());
+        gates.close(&mut world, HERE, A, Some(OWNER)).unwrap();
+        gates.tick(&mut world, HERE, DIAL_TICKS + 21);
+        assert!(world.coats.is_empty() && world.surfaces.is_empty());
     }
 
     #[test]

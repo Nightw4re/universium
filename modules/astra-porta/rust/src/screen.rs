@@ -4,7 +4,7 @@
 use mod_api::{Compound, Tag};
 
 use crate::settings::Settings;
-use crate::words::{self, Msg, Word, raw};
+use crate::words::{self, Msg, Word, raw, yes};
 
 /// The id of every button of the window.
 pub const CLICK: &str = "astraporta:gate";
@@ -53,6 +53,7 @@ pub struct View {
     pub color: usize,
     pub shield_share: i64,
     pub light: u8,
+    pub look: crate::gates::Look,
     /// What the destination scanner sees, where it sees anything.
     pub dangers: Option<Vec<String>>,
     pub log: Vec<String>,
@@ -85,6 +86,7 @@ pub enum Action {
     Color,
     Share,
     Light,
+    Look(String),
     Remove(String),
     Save { name: String, address: String },
     Forget(String),
@@ -217,6 +219,13 @@ pub fn dialog(view: &View, source: Source) -> Compound {
         ]);
         actions.push(at(words::COLOR_BUTTON.with([crate::colors::word(view.color)]), "color", ""));
         actions.push(at(words::LIGHT_BUTTON.with([raw(view.light)]), "light", ""));
+        let look = view.look;
+        actions.extend([
+            at(words::EMISSIVE.with([yes(look.emissive)]), "look", "emissive"),
+            at(words::TINT.with([words::tint(look.tint)]), "look", "tint"),
+            at(words::GLOW.with([yes(look.glow)]), "look", "glow"),
+            at(words::PARTICLES.with([yes(look.particles)]), "look", "particles"),
+        ]);
         if view.shield.is_some() {
             actions.push(at(words::SHARE_BUTTON.with([raw(view.shield_share)]), "share", ""));
         }
@@ -312,6 +321,7 @@ pub fn click(payload: &Tag) -> Option<Click> {
         "color" => Action::Color,
         "share" => Action::Share,
         "light" => Action::Light,
+        "look" => Action::Look(argument),
         "remove" => Action::Remove(argument),
         "save" => Action::Save { name: word("name")?, address: word("address")?.to_ascii_uppercase() },
         "forget" => Action::Forget(argument),

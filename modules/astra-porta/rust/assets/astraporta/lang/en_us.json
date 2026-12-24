@@ -151,5 +151,9 @@
   "astraporta.window.button.light": "Light: %s",
   "item.astraporta.range_upgrade": "Range Upgrade",
   "item.astraporta.wireless_module": "Wireless Module",
-  "item.astraporta.automation_module": "Automation Module"
+  "item.astraporta.automation_module": "Automation Module",
+  "astraporta.message.emissive": "Glowing surface: %s",
+  "astraporta.message.glow": "Glowing blocks: %s",
+  "astraporta.message.particles": "Particles: %s",
+  "astraporta.message.tint": "Tint: %s"
 }

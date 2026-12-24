@@ -111,6 +111,10 @@ words! {
     COLOR_BUTTON = "astraporta.window.button.color", "Colour: %s";
     LIGHT_SET = "astraporta.message.light_set", "Light: %s";
     LIGHT_BUTTON = "astraporta.window.button.light", "Light: %s";
+    EMISSIVE = "astraporta.message.emissive", "Glowing surface: %s";
+    GLOW = "astraporta.message.glow", "Glowing blocks: %s";
+    PARTICLES = "astraporta.message.particles", "Particles: %s";
+    TINT = "astraporta.message.tint", "Tint: %s";
     SHARE_BUTTON = "astraporta.window.button.share", "Shield charge: %s%%";
     CLOSE_OTHERS = "astraporta.window.button.close_others", "Close to others";
     OPEN_ALL = "astraporta.window.button.open_all", "Open to everyone";
@@ -166,6 +170,11 @@ pub fn raw(value: impl ToString) -> Msg {
 
 pub fn yes(value: bool) -> Msg {
     if value { YES.msg() } else { NO.msg() }
+}
+
+/// The dye colour of a tint, or none.
+pub fn tint(tint: usize) -> Msg {
+    if tint == 0 { NONE.msg() } else { crate::colors::word(tint) }
 }
 
 pub fn upgrade(id: &str) -> Msg {
