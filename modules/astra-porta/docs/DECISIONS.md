@@ -40,6 +40,7 @@ Each has a suggestion; none is decided until the owner agrees.
 | 8 | What happens when a reserved gate's chunk generates before anyone dials, or its Core is mined? | The gate takes its reserved identity when generated; a mined Core keeps it and nothing regenerates. |
 | 9 | Which destinations get reserved? Structures of an endless world cannot all be reserved in advance. | A finite list defined by datapacks. |
 | 10 | Entering A from the back: is the horizontal position mirrored, and on which side of B does one come out? | Keep left and right as the traveller sees them; exit on B's preferred side (§9.3). |
+| 11 | Only destination chunks are required to be loaded (§9.5). When the last player leaves A, its chunks could unload while A still pays for the connection and shows the shield. | Hold tickets for the origin gate too while the connection is open, counted against the same limit. |
 
 Left open by the specification itself: the use of the eighth Node and longer addresses (§5.1), the distance algorithm
 (§8.3), costs and capacities (§8.2, §8.5), upgrade slots, recipes and tiers (§4.2), and removing capacitors from a

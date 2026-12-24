@@ -176,7 +176,7 @@ The Portal Core must support modular extension through internal slots. Expected 
 - automation and network interfaces.
 
 The number of slots, upgrade compatibility, recipes and technology tiers are part of the implementation design and
-balancing. **[Proposed]**
+balancing.
 
 ## 5. Address system
 
@@ -388,8 +388,8 @@ limits (see Decisions for the result).
 Portal Core and Portal Interfaces can receive energy from external sources. External extraction of stored energy is
 not allowed.
 
-Capacitors extend one shared internal storage. The exact rules for removing capacitors from a charged storage must
-prevent losing or duplicating energy. **[Proposed]**
+Capacitors extend one shared internal storage. The exact rules for removing capacitors from a charged storage are not
+settled, but they must prevent losing or duplicating energy.
 
 ## 9. Teleportation
 
