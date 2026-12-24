@@ -60,23 +60,28 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   gates between two dimensions are shown. No release of the library exists for 26.4.1. Shader compatibility was not
   examined.
 - Ship systems (§15): not started; see below.
-- The Horizon mod (§2) has blocks, addresses, players and entities passing through, saved gates and chunk tickets,
-  energy in the Core with opening cost, upkeep and transfer, an owner, a list of allowed players, access keys and a
-  shield. It is operated by `/astraporta` commands: `address`, `dial`, `close`, `public`, `allow`, `key`, `revoke`,
-  `unlock`, `shield`, `status`. It lacks upgrades and capacitors, appearance, writings, ruins, a screen and devices.
+- The Horizon mod (§2) has the Frame, Node and Core, addresses, players and entities passing through, saved gates
+  and chunk tickets, energy kept by the gate with capacitors and upgrades, opening cost, upkeep and transfer, a mined
+  Core that keeps its gate, an owner, a list of allowed players, access keys and a shield. It is operated by
+  `/astraporta` commands: `address`, `dial`, `close`, `public`, `allow`, `key`, `revoke`, `unlock`, `shield`,
+  `status`, `remove`, and by using an upgrade on the Core.
+- Still missing on Horizon, each with a hook the pinned SDK has by name (none tried yet): interface and controller
+  (blocks), card and tablet (items, `right_click_item`), writings (`loot_drops`, `container_loot_filled`), ruins
+  (structure data), appearance (`block_entity_submit`), screen (`menu_screen`, `open_menu`, payloads),
+  configuration (`setting`, `config_loading`).
 - On Horizon the server console may operate any gate (`key` and `unlock` stay with players, so that no secret reaches
   the log). A gate whose address the console asked first has no owner. Command blocks and entities cannot.
 - Checked on a headless Horizon server (26.4.1, `fe2aeab`), from the console: addresses, dialing, opening cost,
   transfer within and between the overworld and the Nether, an item and an armor stand through a gate, an item into
-  the Nether, an unloaded destination loaded by dialing, a broken gate closing, and gates kept over a restart.
+  the Nether, an unloaded destination loaded by dialing, a broken gate closing, and gates kept over a restart, energy taken over from a Core block, and a removed Core leaving its item.
+  Inserting an upgrade and setting a Core down need a player and have not run.
   No player has joined, so player travel, ownership, allowed players, keys and the shield have not run in a game.
 - On Horizon the level tick notices that a gate's Core is gone and leaves the item itself, so creative mode, the
   wrong tool and commands keep the gate, as on the Java loaders. A block drop hook would have missed them.
 - The Horizon mod holds one lock over its gates, also while it moves travellers and leaves items. None of those calls
   runs a hook of the mod; whether Horizon ticks levels in parallel has not been checked.
 - Horizon limits: the game cannot move some entities to another dimension (armor stands among them); riders travel
-  only with their vehicle; after a restart the gates of a dimension are unknown until it has opened; shields start
-  empty; energy on its way to another dimension is not saved.
+  only with their vehicle; after a restart the gates of a dimension are unknown until it has opened.
 - What is shipped of others: only Team Reborn Energy (MIT), inside the Fabric jar. AE2, Immersive Portals
   Reforged, NightLib, Architectury, Fabric API and the loaders are installed by the player, never shipped.
 - Fabric (26.3 and 26.4.1, loader 0.20.1): done, without the AE2 link and Portal Vision, which were written for
