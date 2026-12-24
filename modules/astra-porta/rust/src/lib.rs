@@ -15,11 +15,13 @@ use mod_api::{
     AttachmentCodec, AttachmentError, AttachmentType, Compound, ModEnergyBuffer, Holder, LevelLoadEvent, Registrar, Tag, TicketController,
     Block, BlocksEvent, Command, HostBlockStates, CommandArgumentValue, CommandSource, Flow, Hooks, PlayerRef, RegisterCommandsEvent,
     RegistrationContext,
+    BlockDropsEvent, BlockKey, BlockPart, ItemDrop, LevelDimension, LevelHost, SetPlacedByEvent,
     RunModCommandEvent, Identifier, Hand, InteractionResult, Item, ItemKey, ItemStack, ItemsEvent, UseItemOnBlockEvent, UsePhase, ServerHost, ServerTickEvent, ServerTickPhase, Text,
     EntityRef, HostSide, LevelTickPostEvent, PermissionLevel, ConsoleLevel,
 };
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use crate::gates::{Body, DIAL_TICKS, Gates, Refusal, World, visitor};
 use crate::rules::security::Permission;
@@ -117,7 +119,10 @@ fn next_random(seed: &mut u64, ticks: u64, most: usize) -> usize {
 
 #[derive(Default)]
 struct AstraPorta {
-    state: Mutex<State>,
+    state: Arc<Mutex<State>>,
+    /// The Core block and its item, for the hooks that cannot look them up themselves.
+    core: OnceLock<BlockKey>,
+    core_item: OnceLock<ItemKey>,
     tickets: OnceLock<TicketController>,
 }
 
@@ -272,6 +277,30 @@ impl World for Game<'_> {
     }
 }
 
+/// What happens to a Core block that is set down.
+struct CorePart {
+    state: Arc<Mutex<State>>,
+}
+
+#[mod_api::horizon_part]
+impl BlockPart for CorePart {
+    fn set_placed_by(&self, host: &mut dyn ServerHost, event: &mut SetPlacedByEvent<'_>) {
+        let dimension = event.level.dimension_id().to_string();
+        let core = Pos::new(event.pos[0], event.pos[1], event.pos[2]);
+        let address = event.stack.and_then(|stack| {
+            let Tag::Compound(data) = stack.components()?.as_nbt().get(&"minecraft:custom_data".into())? else {
+                return None;
+            };
+            match data.get(&"astraporta".into())? {
+                Tag::String(address) => Some(address.to_string_lossy().to_string()),
+                _ => None,
+            }
+        });
+        let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        state.gates.place(&mut Game::new(host, None), &dimension, core, address.as_deref());
+    }
+}
+
 #[mod_api::horizon_mod]
 impl Hooks for AstraPorta {
     fn blocks(&self, _: &RegistrationContext, event: &mut BlocksEvent<'_>) {
@@ -284,6 +313,34 @@ impl Hooks for AstraPorta {
         for upgrade in Upgrade::ALL {
             event.items.push(Item::new(format!("astraporta:{}", upgrade.id()), "minecraft:paper"));
         }
+    }
+
+    /// A mined Core drops as an item that names its gate.
+    fn block_drops(&self, _: &dyn LevelHost, event: &mut BlockDropsEvent<'_>) -> Flow {
+        if self.core.get() != Some(&event.state.block()) {
+            return Flow::Continue;
+        }
+        let Some(&item) = self.core_item.get() else { return Flow::Continue };
+        let dimension = match event.dimension {
+            LevelDimension::Overworld => "minecraft:overworld".to_string(),
+            LevelDimension::Nether => "minecraft:the_nether".to_string(),
+            LevelDimension::End => "minecraft:the_end".to_string(),
+            LevelDimension::Custom(key) => key.to_string(),
+        };
+        let at = [event.pos.x, event.pos.y, event.pos.z];
+        let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let address = state.gates.pick_up(&dimension, Pos::new(at[0], at[1], at[2]));
+        drop(state);
+        let mut stack = ItemStack::of(item);
+        if let Some(address) = address {
+            let gate: Compound = [("astraporta".into(), Tag::String(address.as_str().into()))].into();
+            let patch: Compound = [("minecraft:custom_data".into(), Tag::Compound(gate))].into();
+            // Refused only for a patch that contradicts the stack; this one cannot.
+            let _ = stack.set_components(patch);
+        }
+        event.drops.clear();
+        event.drops.push(ItemDrop::new(stack, at.map(|v| f64::from(v) + 0.5), [0.0, 0.2, 0.0], 10));
+        Flow::Continue
     }
 
     /// An upgrade used on a Core goes into its gate.
@@ -347,6 +404,7 @@ impl Hooks for AstraPorta {
         let _ = self.tickets.set(registrar.register_ticket_controller("gates", false));
         registrar.block_entity_type("core").blocks(&["portal_core"]).build();
         let core = registrar.block_key("astraporta:portal_core");
+        let _ = self.core.set(core);
         let buffer = ModEnergyBuffer {
             // An inlet only: the gate takes it over every tick and holds far more than a block can.
             capacity: INLET,
@@ -356,9 +414,13 @@ impl Hooks for AstraPorta {
             extract_faces: [false; 6],
         };
         registrar.block_energy(&core, buffer);
+        registrar.block_part(core, CorePart { state: self.state.clone() });
     }
 
     fn level_load(&self, host: &mut dyn ServerHost, event: &mut LevelLoadEvent<'_>) {
+        if let Some(item) = Identifier::parse("astraporta:portal_core").ok().and_then(|id| host.item_key(&id)) {
+            let _ = self.core_item.set(item);
+        }
         let dimension = event.dimension.to_string();
         if let Ok(text) = SAVED.get(host, Holder::Level) {
             let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);

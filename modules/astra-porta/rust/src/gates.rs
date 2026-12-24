@@ -122,6 +122,8 @@ pub struct Gate {
     pub address: String,
     pub dimension: String,
     pub core: Pos,
+    /// Whether its Core was mined and travels as an item; then it stands nowhere.
+    pub carried: bool,
     pub access: Access,
     pub keys: KeyRing,
     pub shield_on: bool,
@@ -137,6 +139,7 @@ impl Gate {
             address,
             dimension: dimension.to_string(),
             core,
+            carried: false,
             access: Access::default(),
             keys: KeyRing::default(),
             shield_on: false,
@@ -219,7 +222,7 @@ impl Gate {
         let upgrades = list(self.upgrades.iter().map(|u| u.id().to_string()).collect());
         // The leading 2 is the form of the line; lines of the first form have no number.
         format!(
-            "2 {} {} {} {} {} {owner} {} {} {} {keys} {} {} {upgrades}\n",
+            "2 {} {} {} {} {} {owner} {} {} {} {keys} {} {} {upgrades} {}\n",
             self.dimension,
             self.address,
             self.core.x,
@@ -230,6 +233,7 @@ impl Gate {
             list(members),
             self.energy.amount(),
             self.shield.amount(),
+            u8::from(self.carried),
         )
     }
 
@@ -239,7 +243,7 @@ impl Gate {
         if second {
             parts.remove(0);
         }
-        if parts.len() != if second { 13 } else { 10 } {
+        if parts.len() != if second { 14 } else { 10 } {
             return None;
         }
         let [dimension, name, x, y, z, owner, open, shield, members, keys] = parts[..10] else {
@@ -257,6 +261,7 @@ impl Gate {
             gate.keys.restore(name, secret);
         }
         if second {
+            gate.carried = parts[13] == "1";
             gate.upgrades = parts[12].split(',').filter_map(Upgrade::by_id).collect();
             let energy: i64 = parts[10].parse().ok()?;
             let charge: i64 = parts[11].parse().ok()?;
@@ -343,8 +348,7 @@ impl Gates {
         actor: Actor,
         random: impl FnMut(usize) -> usize,
     ) -> Result<String, Refusal> {
-        let found = self.gates.iter().find(|g| g.dimension == dimension && g.core == core);
-        if let Some(gate) = found {
+        if let Some(gate) = self.at(dimension, core).map(|i| &self.gates[i]) {
             return Ok(gate.address.clone());
         }
         let mut gate = Gate::new(String::new(), dimension, core);
@@ -366,10 +370,11 @@ impl Gates {
         actor: Actor,
         now: u64,
     ) -> Result<(), Refusal> {
-        let origin = self.gates.iter().position(|g| g.dimension == dimension && g.core == core);
+        let origin = self.at(dimension, core);
         let origin = origin.ok_or(Refusal::NotAGate(Status::NoCore))?;
         let target = address::parse(target).ok_or(Refusal::UnknownAddress)?;
-        let destination = self.gates.iter().position(|g| g.address == target).ok_or(Refusal::UnknownAddress)?;
+        let destination =
+            self.gates.iter().position(|g| g.address == target && !g.carried).ok_or(Refusal::UnknownAddress)?;
         if origin == destination {
             return Err(Refusal::OwnAddress);
         }
@@ -415,7 +420,8 @@ impl Gates {
     /// passed over.
     pub fn load(&mut self, dimension: &str, text: &str) {
         for gate in text.lines().filter_map(Gate::parse) {
-            let known = |g: &Gate| g.address == gate.address || (g.dimension == dimension && g.core == gate.core);
+            let here = |g: &Gate| !g.carried && !gate.carried && g.dimension == dimension && g.core == gate.core;
+            let known = |g: &Gate| g.address == gate.address || here(g);
             if gate.dimension == dimension && !self.gates.iter().any(known) {
                 self.gates.push(gate);
             }
@@ -423,7 +429,34 @@ impl Gates {
     }
 
     fn at(&self, dimension: &str, core: Pos) -> Option<usize> {
-        self.gates.iter().position(|g| g.dimension == dimension && g.core == core)
+        self.gates.iter().position(|g| !g.carried && g.dimension == dimension && g.core == core)
+    }
+
+    /// The Core there was mined: its gate travels with it from now on, and its connection ends with the next tick.
+    pub fn pick_up(&mut self, dimension: &str, core: Pos) -> Option<String> {
+        let index = self.at(dimension, core)?;
+        self.gates[index].carried = true;
+        self.changed.insert(dimension.to_string());
+        Some(self.gates[index].address.clone())
+    }
+
+    /// A Core was set down there, carrying the address of a mined one or nothing. Whatever stood on record at the
+    /// place is gone by now.
+    pub fn place(&mut self, world: &mut impl World, dimension: &str, core: Pos, address: Option<&str>) {
+        self.pick_up(dimension, core);
+        // A copy of the item of a gate that stands somewhere gives a new gate.
+        let carried = |g: &Gate| g.carried && Some(g.address.as_str()) == address;
+        let Some(index) = self.gates.iter().position(carried) else { return };
+        let ends = |c: &Connection| c.origin == index || c.destination == index;
+        while let Some(connection) = self.connections.iter().position(ends) {
+            self.drop_connection(connection, world);
+        }
+        let gate = &mut self.gates[index];
+        self.changed.insert(gate.dimension.clone());
+        self.changed.insert(dimension.to_string());
+        gate.dimension = dimension.to_string();
+        gate.core = core;
+        gate.carried = false;
     }
 
     /// The gate there, when the player may do that with it.
@@ -478,7 +511,7 @@ impl Gates {
 
     /// Once a second: every shield that is on fills from its gate and pays for itself.
     fn shields(&mut self, world: &mut impl World, dimension: &str) {
-        for gate in self.gates.iter_mut().filter(|g| g.shield_on && g.has_shield() && g.dimension == dimension) {
+        for gate in self.gates.iter_mut().filter(|g| g.shield_on && g.has_shield() && !g.carried && g.dimension == dimension) {
             if world.cell(&gate.dimension, gate.core) != Cell::Core {
                 continue;
             }
@@ -499,7 +532,7 @@ impl Gates {
 
     /// Moves what cables brought into the Core blocks of that dimension into its gates.
     fn intake(&mut self, world: &mut impl World, dimension: &str) {
-        for gate in self.gates.iter_mut().filter(|g| g.dimension == dimension) {
+        for gate in self.gates.iter_mut().filter(|g| !g.carried && g.dimension == dimension) {
             let room = gate.energy.capacity().saturating_sub(gate.energy.amount()).min(gate.input());
             if room <= 0 || world.cell(&gate.dimension, gate.core) != Cell::Core {
                 continue;
@@ -544,6 +577,9 @@ impl Gates {
 
     fn step(&mut self, index: usize, world: &mut impl World, now: u64) -> Option<CloseReason> {
         let connection = &mut self.connections[index];
+        if self.gates[connection.origin].carried || self.gates[connection.destination].carried {
+            return Some(CloseReason::Damaged);
+        }
         if now < connection.open_at {
             return None;
         }
@@ -944,6 +980,31 @@ mod tests {
         gates.dial(&mut world, HERE, A, &to, None, 0).unwrap();
         assert_eq!(gates.tick(&mut world, "minecraft:the_nether", DIAL_TICKS + MAX_TICKS), []);
         assert_eq!(gates.open(), 1);
+    }
+
+    #[test]
+    fn a_mined_core_takes_its_gate_along() {
+        let mut world = Fake::new();
+        let (mut gates, to) = two(&world);
+        gates.gates[1].energy.set(5);
+        gates.dial(&mut world, HERE, A, &to, Some(OWNER), 0).unwrap();
+        assert_eq!(gates.pick_up(HERE, B).as_ref(), Some(&to));
+        assert_eq!(gates.tick(&mut world, HERE, 1), [CloseReason::Damaged]);
+        assert!(world.held.is_empty());
+        assert_eq!(gates.dial(&mut world, HERE, A, &to, Some(OWNER), 2), Err(Refusal::UnknownAddress));
+        let mut again = Gates::default();
+        again.load(HERE, &gates.save(HERE));
+        assert!(again.gates[1].carried);
+        const FAR: &str = "minecraft:the_nether";
+        again.place(&mut world, FAR, A, Some(&to));
+        let moved = &again.gates[1];
+        assert_eq!((moved.dimension.as_str(), moved.core, moved.carried, moved.energy.amount()), (FAR, A, false, 5));
+        assert!(again.take_changed(HERE) && again.take_changed(FAR));
+        // Set down where a gate is still on record, a new Core takes nothing over from it.
+        again.place(&mut world, FAR, A, None);
+        assert!(again.gates[1].carried);
+        let new = again.register(&world, FAR, A, Some(OTHER), |_| 1).unwrap();
+        assert_ne!(new, to);
     }
 
     #[test]

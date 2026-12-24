@@ -98,7 +98,8 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
   - [x] Blocks, dialing, passage, owners, keys, saving
   - [x] Energy kept by the gate, capacitors and the input, efficiency and shield upgrades
   - [ ] Interface and controller, card and tablet, writings, ruins, appearance, screen, configuration
-  - [ ] A Core that is mined keeps its identity (§4.1)
+  - [x] A mined Core drops as an item naming its gate, and the gate moves with it (§4.1); setting one down needs a
+    player and was not run. Broken in creative mode it drops nothing and the gate is lost, as most blocks are
 - [ ] Sunrise implementation
 - [x] Fabric, 26.3 and 26.4.1
 - [x] Forge, 26.3 and 26.4.1

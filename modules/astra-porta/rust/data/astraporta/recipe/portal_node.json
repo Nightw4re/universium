@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GRG",
+    "RFR",
+    "GRG"
+  ],
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "R": "minecraft:redstone",
+    "F": "astraporta:portal_frame"
+  },
+  "result": {
+    "id": "astraporta:portal_node",
+    "count": 2
+  }
+}
