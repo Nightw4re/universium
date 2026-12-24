@@ -110,9 +110,13 @@ pub(crate) fn show(
             _ => Vec::new(),
         };
         let status = gates.status(&dimension, core, *ticks);
+        let dangers = gates.scout(&game, &dimension, core, Some(who)).map(|d| d.into_iter().map(String::from).collect());
         let keeper = gates.permitted(&dimension, core, Some(who), Permission::Keys).is_ok();
         let configures = gates.permitted(&dimension, core, Some(who), Permission::Configure).is_ok();
         gates.permitted(&dimension, core, Some(who), Permission::Operate).map(|gate| View {
+            shield_share: gate.shield_share,
+            dangers,
+            log: if keeper { gate.log.clone() } else { Vec::new() },
             settings: settings && configures,
             entry_side: gate.entry_side,
             exit_side: gate.exit_side,
@@ -152,7 +156,7 @@ pub(crate) fn show(
                 warn(host, "The gate window was not opened");
             }
         }
-        Err(refusal) => say(host, player, &format!("Refused: {refusal:?}")),
+        Err(refusal) => say(host, player, refusal.words()),
     }
 }
 
@@ -356,6 +360,7 @@ impl AstraPorta {
                         gates.set_member(&dimension, core, actor, guest, false).map(|()| "Denied".into())
                     }
                     Action::EntrySide => gates.turn_entry(&dimension, core, actor),
+                    Action::Share => gates.turn_share(&dimension, core, actor),
                     Action::Color => gates.turn_color(&dimension, core, actor),
                     Action::ExitSide => gates.turn_exit(&dimension, core, actor),
                     Action::Revoke(name) => gates.permitted(&dimension, core, actor, Permission::Keys).map(|gate| {
@@ -377,7 +382,13 @@ impl AstraPorta {
                     | Action::NewKey(_)
                     | Action::Remove(_) => Ok(String::new()),
                 };
-                done.unwrap_or_else(|refusal| format!("Refused: {refusal:?}"))
+                done.unwrap_or_else(|refusal| {
+                    if refusal == Refusal::Denied {
+                        let name = player.name(game.host()).unwrap_or_default();
+                        gates.note(&dimension, core, format!("refused: {name}"));
+                    }
+                    refusal.words().to_string()
+                })
             }
         };
         show(&self.state, host, player, core, source, message, settings);
@@ -405,7 +416,7 @@ impl AstraPorta {
                 }
             }
             Ok(None) => "The gate has all the keys it can hold".into(),
-            Err(refusal) => format!("Refused: {refusal:?}"),
+            Err(refusal) => refusal.words().to_string(),
         }
     }
 }

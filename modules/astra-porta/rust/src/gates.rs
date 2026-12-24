@@ -71,6 +71,8 @@ pub trait World {
         -> bool;
     /// Shows a block over the one there, or nothing any more.
     fn wear(&mut self, dimension: &str, pos: Pos, block: Option<&str>) -> bool;
+    /// What threatens a traveller around that Core.
+    fn dangers(&self, dimension: &str, core: Pos) -> Vec<&'static str>;
     /// Puts a traveller back where they were and throws them that way.
     fn repel(&mut self, id: u128, dimension: &str, feet: Vec3, velocity: Vec3);
     fn tell(&mut self, id: u128, line: &str);
@@ -166,6 +168,10 @@ pub struct Gate {
     pub exit_side: i32,
     /// Of its portal surface, a place in `COLORS`.
     pub color: usize,
+    /// Percent of the gate's input that may go into the shield each second.
+    pub shield_share: i64,
+    /// What happened lately, kept where there is a security module.
+    pub log: Vec<String>,
 }
 
 impl Gate {
@@ -190,6 +196,8 @@ impl Gate {
             entry_side: 0,
             exit_side: 1,
             color: 0,
+            shield_share: 100,
+            log: Vec::new(),
         }
     }
 
@@ -234,7 +242,7 @@ impl Gate {
 
     /// False when the Core has no room for it.
     pub fn insert(&mut self, upgrade: Upgrade) -> bool {
-        let once = upgrade == Upgrade::ShieldModule;
+        let once = matches!(upgrade, Upgrade::ShieldModule | Upgrade::Scanner | Upgrade::Security);
         if self.upgrades.len() >= self.settings.slots || once && self.upgrades.contains(&upgrade) {
             return false;
         }
@@ -268,7 +276,7 @@ impl Gate {
         let upgrades = list(self.upgrades.iter().map(|u| u.id().to_string()).collect());
         // The leading 2 is the form of the line; lines of the first form have no number.
         format!(
-            "2 {} {} {} {} {} {owner} {} {} {} {keys} {} {} {upgrades} {} {}{} {} {}:{}:{}\n",
+            "2 {} {} {} {} {} {owner} {} {} {} {keys} {} {} {upgrades} {} {}{} {} {}:{}:{}:{}\n",
             self.dimension,
             self.address,
             self.core.x,
@@ -286,7 +294,18 @@ impl Gate {
             self.entry_side,
             self.exit_side,
             COLORS[self.color].0,
+            self.shield_share,
         )
+    }
+
+    pub fn note(&mut self, event: String) {
+        if !self.upgrades.contains(&Upgrade::Security) {
+            return;
+        }
+        self.log.push(event);
+        if self.log.len() > 16 {
+            self.log.remove(0);
+        }
     }
 
     fn parse(line: &str, settings: Settings) -> Option<Gate> {
@@ -325,6 +344,8 @@ impl Gate {
             }
             if let Some((entry, exit)) = parts.get(16).and_then(|sides| sides.split_once(':')) {
                 let (exit, color) = exit.split_once(':').unwrap_or((exit, ""));
+                let (color, share) = color.split_once(':').unwrap_or((color, "100"));
+                gate.shield_share = share.parse().unwrap_or(100).clamp(0, 100);
                 gate.entry_side = entry.parse().map_or(0, i32::signum);
                 gate.exit_side = if exit == "-1" { -1 } else { 1 };
                 gate.color = colors::index(color);
@@ -358,6 +379,25 @@ pub enum Refusal {
     WrongKey,
     TooOften,
     NoShieldModule,
+}
+
+impl Refusal {
+    /// What a player is told.
+    pub fn words(&self) -> &'static str {
+        match self {
+            Refusal::NotAGate(Status::Obstructed) => "Something blocks the opening",
+            Refusal::NotAGate(_) => "This is not a complete gate",
+            Refusal::UnknownAddress => "No gate has that address",
+            Refusal::OwnAddress => "That is this gate's own address",
+            Refusal::Busy => "That gate is busy",
+            Refusal::Denied => "You are not allowed to do that",
+            Refusal::NoEnergy => "Not enough energy",
+            Refusal::NotConnected => "The gate is not connected",
+            Refusal::WrongKey => "The key is wrong",
+            Refusal::TooOften => "Too many attempts, wait a moment",
+            Refusal::NoShieldModule => "There is no shield module",
+        }
+    }
 }
 
 /// Nodes, blocks, and the plane and rectangles of the opening.
@@ -526,15 +566,28 @@ impl Gates {
     pub fn save(&self, dimension: &str) -> String {
         let known = self.gates.iter().filter(|g| g.dimension == dimension).map(Gate::line);
         let unread = self.unread.iter().filter(|(d, _)| d == dimension).map(|(_, line)| format!("{line}\n"));
-        known.chain(unread).chain([self.wardrobe.save(dimension)]).collect()
+        let logs = self.gates.iter().filter(|g| g.dimension == dimension).flat_map(|g| {
+            g.log.iter().map(|event| format!("log {} {event}\n", g.address))
+        });
+        known.chain(unread).chain(logs).chain([self.wardrobe.save(dimension)]).collect()
     }
 
     /// Takes in what [`Gates::save`] wrote, passing over gates already known. Says how many lines it could not
     /// read; those are kept.
     pub fn load(&mut self, dimension: &str, text: &str) -> usize {
         let mut unread = 0;
+        let first = self.gates.len();
         for line in text.lines().filter(|line| !line.is_empty()) {
             if self.wardrobe.load(dimension, line) {
+                continue;
+            }
+            // Written after the gates they belong to.
+            if let Some((address, event)) = line.strip_prefix("log ").and_then(|l| l.split_once(' ')) {
+                // Only to gates this call added, so that a second load does not double their logs.
+                if let Some(gate) = self.gates[first..].iter_mut().find(|g| g.address == address) {
+                    gate.log.push(event.to_string());
+                    gate.log.truncate(16);
+                }
                 continue;
             }
             let Some(mut gate) = Gate::parse(line, self.settings) else {
@@ -627,12 +680,17 @@ impl Gates {
         if !self.unlocks.allow(player, now) {
             return Err(Refusal::TooOften);
         }
-        if !{
+        let right = {
             let origin = &self.gates[self.connections[index].origin];
             let destination = &self.gates[self.connections[index].destination];
             let card = || origin.cards.get(&destination.address).map_or("", String::as_str);
             destination.keys.matches(if secret.is_empty() { card() } else { secret })
-        } {
+        };
+        let from = self.gates[self.connections[index].origin].address.clone();
+        let destination = &mut self.gates[self.connections[index].destination];
+        destination.note(format!("{} key from {from}", if right { "accepted" } else { "wrong" }));
+        self.changed.insert(destination.dimension.clone());
+        if !right {
             return Err(Refusal::WrongKey);
         }
         self.connections[index].unlocked = true;
@@ -667,7 +725,7 @@ impl Gates {
             if world.cell(&gate.dimension, gate.core) != Cell::Core {
                 continue;
             }
-            let room = (gate.shield.capacity() - gate.shield.amount()).min(gate.input());
+            let room = (gate.shield.capacity() - gate.shield.amount()).min(gate.input() / 100 * gate.shield_share);
             let charge = room.min(gate.energy.amount()).max(0);
             if charge > 0 && gate.energy.take(charge) {
                 gate.shield.add(charge);
@@ -938,6 +996,34 @@ impl Gates {
         Ok("Exit side changed".into())
     }
 
+    /// What the destination scanner sees beyond an open connection; none without the upgrade or the right to use it.
+    pub fn scout(&self, world: &impl World, dimension: &str, core: Pos, actor: Actor) -> Option<Vec<&'static str>> {
+        let index = self.at(dimension, core)?;
+        let gate = &self.gates[index];
+        if !gate.upgrades.contains(&Upgrade::Scanner) || !may(gate, actor, Permission::Scout) {
+            return None;
+        }
+        let connection = self.connections.iter().find(|c| c.origin == index && c.open)?;
+        let destination = &self.gates[connection.destination];
+        Some(world.dangers(&destination.dimension, destination.core))
+    }
+
+    /// Twenty percent more of the input for the shield, and after all of it none.
+    pub fn turn_share(&mut self, dimension: &str, core: Pos, actor: Actor) -> Result<String, Refusal> {
+        let gate = self.permitted(dimension, core, actor, Permission::Shield)?;
+        gate.shield_share = (gate.shield_share + 20) % 120;
+        let share = gate.shield_share;
+        self.changed.insert(dimension.to_string());
+        Ok(format!("Shield charge: {share}% of the input"))
+    }
+
+    pub fn note(&mut self, dimension: &str, core: Pos, event: String) {
+        if let Some(index) = self.at(dimension, core) {
+            self.gates[index].note(event);
+            self.changed.insert(dimension.to_string());
+        }
+    }
+
     pub fn turn_color(&mut self, dimension: &str, core: Pos, actor: Actor) -> Result<String, Refusal> {
         let gate = self.permitted(dimension, core, actor, Permission::Configure)?;
         gate.color = (gate.color + 1) % COLORS.len();
@@ -1041,6 +1127,8 @@ impl Gates {
             let ends = [connection.origin, connection.destination];
             match ends.map(|end| shape(world, &self.gates[end]).err()) {
                 [None, None] => {
+                    let from = self.gates[connection.origin].address.clone();
+                    self.gates[connection.destination].note(format!("connection from {from}"));
                     if !pay(&mut self.gates[connection.origin], &mut self.changed, connection.cost) {
                         return Some(CloseReason::NoEnergy);
                     }
@@ -1209,6 +1297,10 @@ mod tests {
                 None => self.worn.remove(&pos),
             };
             true
+        }
+
+        fn dangers(&self, _: &str, _: Pos) -> Vec<&'static str> {
+            vec!["lava"]
         }
 
         fn repel(&mut self, _: u128, _: &str, feet: Vec3, velocity: Vec3) {
@@ -1497,6 +1589,30 @@ mod tests {
         world.cells.remove(&A);
         again.tick(&mut world, HERE, 10);
         assert!(world.worn.is_empty() && !again.save(HERE).contains("camo"));
+    }
+
+    #[test]
+    fn the_scanner_and_the_security_module_tell_what_happens() {
+        let mut world = Fake::new();
+        let (mut gates, to) = two(&world);
+        gates.gates[0].energy.set(CAPACITY);
+        assert!(gates.gates[0].insert(Upgrade::Scanner) && !gates.gates[0].insert(Upgrade::Scanner));
+        assert!(gates.gates[1].insert(Upgrade::Security));
+        assert_eq!(gates.scout(&world, HERE, A, Some(OWNER)), None, "not connected");
+        gates.dial(&mut world, HERE, A, &to, Some(OWNER), 0).unwrap();
+        gates.tick(&mut world, HERE, DIAL_TICKS);
+        assert_eq!(gates.scout(&world, HERE, A, Some(OWNER)), Some(vec!["lava"]));
+        assert_eq!(gates.scout(&world, HERE, A, Some(OWNER + 1)), None);
+        assert_eq!(gates.unlock(HERE, A, "wrong", OWNER, DIAL_TICKS), Err(Refusal::WrongKey));
+        let from = gates.gates[0].address.clone();
+        assert_eq!(gates.gates[1].log, [format!("connection from {from}"), format!("wrong key from {from}")]);
+        assert!(gates.gates[0].log.is_empty(), "no security module there");
+        assert_eq!(gates.turn_share(HERE, A, Some(OWNER)), Ok("Shield charge: 0% of the input".into()));
+        let mut again = Gates::default();
+        again.load(HERE, &gates.save(HERE));
+        again.load(HERE, &gates.save(HERE));
+        assert_eq!(again.gates[1].log, gates.gates[1].log);
+        assert_eq!(again.gates[0].shield_share, 0);
     }
 
     #[test]

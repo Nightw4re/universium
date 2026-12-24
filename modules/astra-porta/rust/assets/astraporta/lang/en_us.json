@@ -33,5 +33,7 @@
   "item.astraporta.access_card": "Portal Access Card",
   "astraporta.card.imported": "Key imported",
   "block.astraporta.portal_controller": "Portal Controller",
-  "item.astraporta.portal_tablet": "Portal Tablet"
+  "item.astraporta.portal_tablet": "Portal Tablet",
+  "item.astraporta.destination_scanner": "Destination Scanner",
+  "item.astraporta.security_module": "Security Module"
 }

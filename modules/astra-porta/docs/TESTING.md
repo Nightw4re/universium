@@ -144,4 +144,6 @@ the shared mods on `horizon:mod_list` and the server's `horizon:block_registry` 
 - [ ] Passage with a changed entry or exit side, and a second player who was allowed
 - [x] A surface appears in both openings, goes on closing and is gone after a restart, while another display stays
 - [x] Camouflage at rest and while connected, kept over a restart, taken off again, the block itself unchanged
+- [x] Destination Scanner and Security Module put in by the owner; the scanner line and the shield share in the window
+- [ ] The gate log and a scanner reporting an actual danger on a server (unit tests only)
 - [ ] The window, the lit blocks, the camouflage and the portal surface as a game client draws them

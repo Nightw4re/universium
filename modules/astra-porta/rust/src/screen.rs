@@ -46,6 +46,10 @@ pub struct View {
     pub entry_side: i32,
     pub exit_side: i32,
     pub color: String,
+    pub shield_share: i64,
+    /// What the destination scanner sees, where it sees anything.
+    pub dangers: Option<Vec<String>>,
+    pub log: Vec<String>,
     /// Name to show and player id of everyone allowed.
     pub members: Vec<(String, String)>,
     /// Names of the keys, for whoever may see them.
@@ -73,6 +77,7 @@ pub enum Action {
     EntrySide,
     ExitSide,
     Color,
+    Share,
     Remove(String),
     Save { name: String, address: String },
     Forget(String),
@@ -141,6 +146,11 @@ pub fn dialog(view: &View, source: Source) -> Compound {
     let upgrades = if view.upgrades.is_empty() { "none".to_string() } else { view.upgrades.join(", ") };
     lines.push(format!("Upgrades: {upgrades}"));
 
+    if let Some(dangers) = &view.dangers {
+        let seen = if dangers.is_empty() { "nothing".to_string() } else { dangers.join(", ") };
+        lines.push(format!("Scanner: {seen}"));
+    }
+
     let core = view.core;
     let page = view.settings;
     let at = |label: &str, verb: &str, argument: &str| button(label, core, source, page, verb, argument);
@@ -157,6 +167,10 @@ pub fn dialog(view: &View, source: Source) -> Compound {
         inputs.extend([field("key", "Name of a key"), field("player", "Name of a player")]);
         actions.extend([at("Back", "page", ""), at("Change entry side", "entry", ""), at("Change exit side", "exit", "")]);
         actions.push(at(&format!("Colour: {}", view.color), "color", ""));
+        if view.shield.is_some() {
+            actions.push(at(&format!("Shield charge: {}%", view.shield_share), "share", ""));
+        }
+        lines.extend(view.log.iter().map(|event| format!("Log: {event}")));
         actions.push(at(if view.open_to_all { "Close to others" } else { "Open to everyone" }, "public", ""));
         actions.extend([at("Allow player", "allow", ""), at("Deny player", "deny", ""), at("New key", "key", "")]);
         actions.extend(view.members.iter().map(|(name, id)| at(&format!("Deny {name}"), "deny_id", id)));
@@ -239,6 +253,7 @@ pub fn click(payload: &Tag) -> Option<Click> {
         "entry" => Action::EntrySide,
         "exit" => Action::ExitSide,
         "color" => Action::Color,
+        "share" => Action::Share,
         "remove" => Action::Remove(argument),
         "save" => Action::Save { name: word("name")?, address: word("address")?.to_ascii_uppercase() },
         "forget" => Action::Forget(argument),

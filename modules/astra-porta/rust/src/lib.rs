@@ -23,7 +23,7 @@ use mod_api::{
     AttachmentCodec, AttachmentError, AttachmentType, Compound, ModEnergyBuffer, Holder, LevelLoadEvent, Registrar, Tag, TicketController,
     Block, BlocksEvent, Command, HostBlockStates, CommandArgumentValue, CommandSource, Flow, Hooks, PlayerRef, RegisterCommandsEvent,
     RegistrationContext,
-    BlockPart, SetPlacedByEvent, BlockUpdateFlags, RightClickItemEvent, CustomClickActionEvent, StateCollision, RegisterBlockTintSourcesEvent, BlockTintSource, TintLayer, BlockMetadata, BlockState, EntityJoinLevelEvent, BlockStateProperty, UseWithoutItemEvent, LevelTicksHost, LevelHost, NeighborChangedEvent, HasAnalogOutputEvent, AnalogOutputEvent, NeighbourUpdate, DataLoadContext, LootTableLoadEvent, Config, ConfigFile, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, RegisterConfigsEvent,
+    BlockPart, SetPlacedByEvent, BlockUpdateFlags, RightClickItemEvent, CustomClickActionEvent, MobCategory, StateCollision, RegisterBlockTintSourcesEvent, BlockTintSource, TintLayer, BlockMetadata, BlockState, EntityJoinLevelEvent, BlockStateProperty, UseWithoutItemEvent, LevelTicksHost, LevelHost, NeighborChangedEvent, HasAnalogOutputEvent, AnalogOutputEvent, NeighbourUpdate, DataLoadContext, LootTableLoadEvent, Config, ConfigFile, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, RegisterConfigsEvent,
     RunModCommandEvent, Identifier, Hand, InteractionResult, Item, ItemKey, ItemStack, ItemsEvent, UseItemOnBlockEvent, UsePhase, ServerHost, ServerTickEvent, ServerTickPhase, Text,
     EntityRef, HostSide, LevelTickPostEvent, PermissionLevel, ConsoleLevel,
 };
@@ -166,6 +166,10 @@ struct Game<'a> {
 }
 
 impl<'a> Game<'a> {
+    fn host(&self) -> &dyn ServerHost {
+        &*self.host
+    }
+
     fn new(host: &'a mut dyn ServerHost, tickets: Option<TicketController>) -> Self {
         Game { host, tickets, seen: HashMap::new(), wires: None }
     }
@@ -380,6 +384,42 @@ impl World for Game<'_> {
         self.host.commands().run_command(&summon)
     }
 
+    fn dangers(&self, dimension: &str, core: Pos) -> Vec<&'static str> {
+        /// As on the Java loaders: this far to the sides and up, and this far down for ground.
+        const AROUND: i32 = 6;
+        const DEPTH: i32 = 8;
+        let Some(level) = self.host.level(dimension) else { return vec!["unknown"] };
+        if level.block_state(&*self.host, [core.x, core.y, core.z]).is_none() {
+            return vec!["unknown"];
+        }
+        let states = self.host.block_states();
+        let (mut lava, mut water, mut fire, mut ground) = (false, false, false, false);
+        for x in core.x - AROUND..=core.x + AROUND {
+            for y in core.y - DEPTH..=core.y + AROUND {
+                for z in core.z - AROUND..=core.z + AROUND {
+                    let Some(state) = level.block_state(&*self.host, [x, y, z]) else { continue };
+                    match BlockMetadata::name(&states, state.block()) {
+                        Ok("minecraft:lava") => lava = true,
+                        Ok("minecraft:water") => water = true,
+                        Ok("minecraft:fire" | "minecraft:soul_fire") => fire = true,
+                        _ => ground |= y <= core.y && states.is_solid_render(state) == Some(true),
+                    }
+                }
+            }
+        }
+        let reach = f64::from(2 * AROUND);
+        let at = [core.x, core.y, core.z].map(f64::from);
+        let hostiles = level
+            .entities_in(&*self.host, at.map(|c| c - reach), at.map(|c| c + reach))
+            .unwrap_or_default()
+            .into_iter()
+            .any(|e| e.classification(&*self.host) == Some(MobCategory::Monster));
+        [(lava, "lava"), (water, "water"), (fire, "fire"), (!ground, "fall"), (hostiles, "hostiles")]
+            .into_iter()
+            .filter_map(|(seen, name)| seen.then_some(name))
+            .collect()
+    }
+
     fn repel(&mut self, id: u128, dimension: &str, feet: Vec3, velocity: Vec3) {
         if let Some(player) = self.player(id) {
             if player.entity().teleport_to_level(self.host, dimension, feet, None) {
@@ -569,7 +609,7 @@ impl AstraPorta {
         match removed {
             Ok(true) if self.hand_out(host, dimension, core, who, upgrade) => format!("Removed: {}", upgrade.id()),
             Ok(_) => "It is not there, or what is stored would not fit without it".into(),
-            Err(refusal) => format!("Refused: {refusal:?}"),
+            Err(refusal) => refusal.words().to_string(),
         }
     }
 
@@ -595,7 +635,7 @@ impl AstraPorta {
         };
         let line = match taken {
             Ok(()) => Text::translate("astraporta.card.imported", Vec::new()),
-            Err(refusal) => Text::literal(format!("Refused: {refusal:?}")),
+            Err(refusal) => Text::literal(refusal.words()),
         };
         if let Err(error) = player.action_bar(host, line) {
             warn(host, &format!("An answer was not sent: {error:?}"));
@@ -863,7 +903,7 @@ impl Hooks for AstraPorta {
                 format!("Inserted: {}", upgrade.id())
             }
             Ok(false) => "The Core has no room for it".into(),
-            Err(refusal) => format!("Refused: {refusal:?}"),
+            Err(refusal) => refusal.words().to_string(),
         };
         if let Err(error) = player.action_bar(host, Text::literal(line)) {
             warn(host, &format!("An answer was not sent: {error:?}"));
@@ -1100,7 +1140,7 @@ impl Hooks for AstraPorta {
             }),
             _ => return Flow::Continue,
         };
-        let line = done.unwrap_or_else(|refusal| format!("Refused: {refusal:?}"));
+        let line = done.unwrap_or_else(|refusal| refusal.words().to_string());
         changed.insert(dimension.to_string());
         drop(state);
         if let (Some(player), Some((address, secret))) = (player, card)

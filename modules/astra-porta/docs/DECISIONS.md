@@ -65,7 +65,7 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   Core that keeps its gate, an owner, a list of allowed players, access keys and a shield. It is operated by
   `/astraporta` commands: `address`, `dial`, `close`, `public`, `allow`, `key`, `revoke`, `unlock`, `shield`,
   `status`, `remove`, and by using an upgrade on the Core.
-- Still missing on Horizon: appearance settings (light level, tint), scouting, the gate log, ships.
+- Still missing on Horizon: appearance settings (light level, tint), ships.
 - On Horizon camouflage is a `block_display` of the borrowed block, a hair larger than the construction block,
   saved with the gates. As on the Java loaders any full block in the main hand lends its look, glowstone dust in the
   other hand makes it the connected look, and sneaking with empty hands takes it off. A display inside its own block
