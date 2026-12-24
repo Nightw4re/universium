@@ -9,6 +9,7 @@ use crate::rules::energy::{EnergyBuffer, Point};
 use crate::rules::geometry::{Cell, GateShape, Pos, Status, scan};
 use crate::rules::passage::{self, Basis, Vec3};
 use crate::rules::security::{Access, KeyRing, Permission, RateLimit};
+use crate::reserved::{Built, Definition};
 use crate::settings::Settings;
 use crate::upgrades::Upgrade;
 
@@ -69,6 +70,8 @@ pub trait World {
     fn drain(&mut self, dimension: &str, core: Pos, most: i64) -> i64;
     /// Leaves the item of a Core that is gone, naming its gate, where it stood.
     fn pop_core(&mut self, dimension: &str, core: Pos, address: &str);
+    /// Puts those blocks into the level; false, with nothing placed, where not all of it is loaded.
+    fn build(&mut self, dimension: &str, blocks: &[(Pos, Built)]) -> bool;
 }
 
 /// The share of what a connection took that reaches its destination; what does not fit is lost.
@@ -126,6 +129,10 @@ pub struct Gate {
     settings: Settings,
     /// Whether its Core was mined and travels as an item; then it stands nowhere.
     pub carried: bool,
+    /// The reserved destination it is or was.
+    pub definition: Option<&'static str>,
+    /// Whether its blocks are still to be built.
+    pub unbuilt: bool,
     pub access: Access,
     pub keys: KeyRing,
     pub shield_on: bool,
@@ -143,6 +150,8 @@ impl Gate {
             core,
             settings: Settings::default(),
             carried: false,
+            definition: None,
+            unbuilt: false,
             access: Access::default(),
             keys: KeyRing::default(),
             shield_on: false,
@@ -227,7 +236,7 @@ impl Gate {
         let upgrades = list(self.upgrades.iter().map(|u| u.id().to_string()).collect());
         // The leading 2 is the form of the line; lines of the first form have no number.
         format!(
-            "2 {} {} {} {} {} {owner} {} {} {} {keys} {} {} {upgrades} {}\n",
+            "2 {} {} {} {} {} {owner} {} {} {} {keys} {} {} {upgrades} {} {}{}\n",
             self.dimension,
             self.address,
             self.core.x,
@@ -239,6 +248,8 @@ impl Gate {
             self.energy.amount(),
             self.shield.amount(),
             u8::from(self.carried),
+            if self.unbuilt { "?" } else { "" },
+            self.definition.unwrap_or("-"),
         )
     }
 
@@ -249,7 +260,7 @@ impl Gate {
             parts.remove(0);
         }
         // The second form got its last field, whether the Core is carried, after it was first written.
-        if !(if second { parts.len() == 13 || parts.len() == 14 } else { parts.len() == 10 }) {
+        if !(if second { (13..=15).contains(&parts.len()) } else { parts.len() == 10 }) {
             return None;
         }
         let [dimension, name, x, y, z, owner, open, shield, members, keys] = parts[..10] else {
@@ -270,6 +281,9 @@ impl Gate {
         }
         if second {
             gate.carried = parts.get(13) == Some(&"1");
+            let reserved = parts.get(14).copied().unwrap_or("-");
+            gate.definition = Definition::by_id(reserved.trim_start_matches('?')).map(|d| d.id);
+            gate.unbuilt = gate.definition.is_some() && reserved.starts_with('?');
             gate.upgrades = parts[12].split(',').filter_map(Upgrade::by_id).collect();
             let energy: i64 = parts[10].parse().ok()?;
             let charge: i64 = parts[11].parse().ok()?;
@@ -463,7 +477,8 @@ impl Gates {
                 }
                 continue;
             };
-            let here = |g: &Gate| !g.carried && !gate.carried && g.dimension == dimension && g.core == gate.core;
+            let stands = |g: &Gate| !g.carried && !g.unbuilt;
+            let here = |g: &Gate| stands(g) && stands(&gate) && g.dimension == dimension && g.core == gate.core;
             let known = |g: &Gate| g.address == gate.address || here(g);
             if gate.dimension == dimension && !self.gates.iter().any(known) {
                 self.gates.push(gate);
@@ -473,7 +488,7 @@ impl Gates {
     }
 
     fn at(&self, dimension: &str, core: Pos) -> Option<usize> {
-        self.gates.iter().position(|g| !g.carried && g.dimension == dimension && g.core == core)
+        self.gates.iter().position(|g| !g.carried && !g.unbuilt && g.dimension == dimension && g.core == core)
     }
 
     /// The Core of that gate is gone, however it went: its gate travels with the item from now on, and its
@@ -574,7 +589,7 @@ impl Gates {
 
     /// Once a second: every shield that is on fills from its gate and pays for itself.
     fn shields(&mut self, world: &mut impl World, dimension: &str) {
-        for gate in self.gates.iter_mut().filter(|g| g.shield_on && g.has_shield() && !g.carried && g.dimension == dimension) {
+        for gate in self.gates.iter_mut().filter(|g| g.shield_on && g.has_shield() && !g.carried && !g.unbuilt && g.dimension == dimension) {
             if world.cell(&gate.dimension, gate.core) != Cell::Core {
                 continue;
             }
@@ -593,6 +608,42 @@ impl Gates {
         self.changed.remove(dimension)
     }
 
+    /// The address of a reserved destination, given on first asking.
+    pub fn reserve(&mut self, id: &str, random: impl FnMut(usize) -> usize) -> Option<String> {
+        let definition = Definition::by_id(id)?;
+        if let Some(gate) = self.gates.iter().find(|g| g.definition == Some(definition.id)) {
+            return Some(gate.address.clone());
+        }
+        let made = address::generate(random, |a| self.gates.iter().any(|g| g.address == a));
+        let mut gate = self.made(made.clone(), definition.dimension, definition.core());
+        gate.definition = Some(definition.id);
+        gate.unbuilt = true;
+        gate.access.open = true;
+        for &upgrade in definition.upgrades {
+            gate.insert(upgrade);
+        }
+        gate.energy.add(definition.energy);
+        self.urgent.insert(definition.dimension.to_string());
+        self.gates.push(gate);
+        Some(made)
+    }
+
+    /// Builds the reserved destinations of that dimension that are being dialed: the game lets only a level's own
+    /// tick put blocks into it.
+    fn build(&mut self, world: &mut impl World, dimension: &str) {
+        for connection in &self.connections {
+            let gate = &mut self.gates[connection.destination];
+            if !gate.unbuilt || gate.dimension != dimension {
+                continue;
+            }
+            let Some(definition) = gate.definition.and_then(Definition::by_id) else { continue };
+            if world.build(dimension, &definition.blocks()) {
+                gate.unbuilt = false;
+                self.urgent.insert(dimension.to_string());
+            }
+        }
+    }
+
     /// Whether that dimension has to be saved at once, since this was last asked.
     pub fn take_urgent(&mut self, dimension: &str) -> bool {
         self.urgent.remove(dimension)
@@ -603,7 +654,7 @@ impl Gates {
     fn intake(&mut self, world: &mut impl World, dimension: &str) {
         for index in 0..self.gates.len() {
             let gate = &self.gates[index];
-            if gate.carried || gate.dimension != dimension {
+            if gate.carried || gate.unbuilt || gate.dimension != dimension {
                 continue;
             }
             match world.cell(&gate.dimension, gate.core) {
@@ -634,6 +685,7 @@ impl Gates {
     /// whose construction broke.
     pub fn tick(&mut self, world: &mut impl World, dimension: &str, now: u64) -> Vec<CloseReason> {
         self.intake(world, dimension);
+        self.build(world, dimension);
         if now % 20 == 0 {
             self.shields(world, dimension);
         }
@@ -664,6 +716,10 @@ impl Gates {
             return None;
         }
         if !connection.open {
+            // Its own level builds it.
+            if self.gates[connection.destination].unbuilt {
+                return (now >= connection.open_at + LOAD_TICKS).then_some(CloseReason::Unavailable);
+            }
             let ends = [connection.origin, connection.destination];
             match ends.map(|end| shape(world, &self.gates[end]).err()) {
                 [None, None] => {
@@ -807,6 +863,23 @@ mod tests {
             let taken = most.min(*buffer);
             *buffer -= taken;
             taken
+        }
+
+        fn build(&mut self, _: &str, blocks: &[(Pos, Built)]) -> bool {
+            if self.far_unloaded {
+                return false;
+            }
+            for &(pos, built) in blocks {
+                let cell = match built {
+                    Built::Core => Cell::Core,
+                    Built::Node => Cell::Node,
+                    Built::Frame => Cell::Frame,
+                    Built::Air => Cell::Empty,
+                    Built::Bricks => Cell::Foreign,
+                };
+                self.cells.insert(pos, cell);
+            }
+            true
         }
 
         fn pop_core(&mut self, _: &str, _: Pos, address: &str) {
@@ -1153,6 +1226,47 @@ mod tests {
         gates.tick(&mut world, HERE, 1);
         gates.place(&mut world, HERE, A, Some(&address), Some(OTHER), |_| 1);
         assert!(gates.permitted(HERE, A, Some(OTHER), Permission::Configure).is_ok());
+    }
+
+    #[test]
+    fn a_reserved_destination_is_built_when_first_dialed() {
+        let mut world = Fake::new();
+        let (mut gates, _) = two(&world);
+        let vault = gates.reserve("buried_vault", |_| 1).unwrap();
+        assert_eq!(gates.reserve("buried_vault", |_| 2), Some(vault.clone()), "one address");
+        assert_eq!(gates.reserve("nowhere", |_| 1), None);
+        let core = Definition::by_id("buried_vault").unwrap().core();
+        gates.tick(&mut world, HERE, 1);
+        assert!(world.popped.is_empty(), "not built yet is not gone");
+        let mut again = Gates::default();
+        again.load(HERE, &gates.save(HERE));
+        assert!(again.gates[2].unbuilt && again.gates[2].definition == Some("buried_vault"));
+        gates.gates[0].energy.set(CAPACITY);
+        gates.dial(&mut world, HERE, A, &vault, Some(OWNER), 1).unwrap();
+        gates.tick(&mut world, HERE, 2);
+        assert_eq!(gates.tick(&mut world, HERE, 1 + DIAL_TICKS), []);
+        let built = &gates.gates[2];
+        assert!(!built.unbuilt && built.energy.amount() > 60_000_000 && built.upgrades == [Upgrade::CapacitorAdvanced]);
+        assert_eq!(world.cells[&core], Cell::Core);
+        assert!(shape(&world, built).is_ok(), "the drawing is a gate");
+        gates.tick(&mut world, HERE, 3 + DIAL_TICKS);
+        assert!(world.popped.is_empty());
+    }
+
+    #[test]
+    fn a_destination_in_another_dimension_is_built_by_its_own_level() {
+        const FAR: &str = "minecraft:the_nether";
+        let mut world = Fake::new();
+        let (mut gates, _) = two(&world);
+        let station = gates.reserve("nether_station", |_| 2).unwrap();
+        gates.gates[0].energy.set(CAPACITY);
+        gates.dial(&mut world, HERE, A, &station, Some(OWNER), 0).unwrap();
+        assert_eq!(gates.tick(&mut world, HERE, DIAL_TICKS), []);
+        assert!(gates.gates[2].unbuilt);
+        gates.tick(&mut world, FAR, DIAL_TICKS);
+        assert!(!gates.gates[2].unbuilt);
+        assert_eq!(gates.tick(&mut world, HERE, DIAL_TICKS + 1), []);
+        assert!(gates.gates[2].energy.amount() > 30_000_000, "open, and the share arrived");
     }
 
     #[test]

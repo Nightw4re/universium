@@ -4,9 +4,11 @@
 //! owner, access keys, upgrades with capacitors, and a shield.
 
 mod gates;
+mod reserved;
 mod rules;
 mod settings;
 mod upgrades;
+mod writings;
 
 use std::sync::{Mutex, OnceLock};
 
@@ -16,7 +18,7 @@ use mod_api::{
     AttachmentCodec, AttachmentError, AttachmentType, Compound, ModEnergyBuffer, Holder, LevelLoadEvent, Registrar, Tag, TicketController,
     Block, BlocksEvent, Command, HostBlockStates, CommandArgumentValue, CommandSource, Flow, Hooks, PlayerRef, RegisterCommandsEvent,
     RegistrationContext,
-    BlockPart, SetPlacedByEvent, Config, ConfigFile, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, RegisterConfigsEvent,
+    BlockPart, SetPlacedByEvent, BlockUpdateFlags, RightClickItemEvent, Config, ConfigFile, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, RegisterConfigsEvent,
     RunModCommandEvent, Identifier, Hand, InteractionResult, Item, ItemKey, ItemStack, ItemsEvent, UseItemOnBlockEvent, UsePhase, ServerHost, ServerTickEvent, ServerTickPhase, Text,
     EntityRef, HostSide, LevelTickPostEvent, PermissionLevel, ConsoleLevel,
 };
@@ -27,6 +29,8 @@ use std::sync::Arc;
 use crate::gates::{Body, Gates, Refusal, World, visitor};
 use crate::rules::security::Permission;
 use crate::upgrades::Upgrade;
+use crate::reserved::Built;
+use crate::writings::{Part, WRITINGS};
 use crate::settings::{DEFAULT_TEXT, Settings};
 
 /// What a Core block takes from cables before its gate takes it over, enough for any input upgrades.
@@ -38,7 +42,7 @@ const BLOCKS: [(&str, Cell); 3] = [
     ("astraporta:portal_core", Cell::Core),
 ];
 
-const COMMANDS: [&str; 11] = [
+const COMMANDS: [&str; 12] = [
     "astraporta address <core:block_pos>",
     "astraporta dial <core:block_pos> <address:word>",
     "astraporta close <core:block_pos>",
@@ -50,6 +54,7 @@ const COMMANDS: [&str; 11] = [
     "astraporta shield <core:block_pos> <on:word>",
     "astraporta status <core:block_pos>",
     "astraporta remove <core:block_pos> <upgrade:word>",
+    "astraporta reserve <destination:word>",
 ];
 
 /// What never travels: what hangs on a wall or only marks a place, and the dragon, which must not leave its fight.
@@ -258,6 +263,33 @@ impl World for Game<'_> {
         pop(self.host, dimension, core, stack);
     }
 
+    fn build(&mut self, dimension: &str, blocks: &[(Pos, Built)]) -> bool {
+        let Some(level) = self.host.level(dimension) else { return false };
+        if blocks.iter().any(|(p, _)| level.block_state(&*self.host, [p.x, p.y, p.z]).is_none()) {
+            return false;
+        }
+        for &(pos, built) in blocks {
+            let name = match built {
+                Built::Core => "astraporta:portal_core",
+                Built::Node => "astraporta:portal_node",
+                Built::Frame => "astraporta:portal_frame",
+                Built::Air => "minecraft:air",
+                Built::Bricks => "minecraft:stone_bricks",
+            };
+            let key = self.host.block_key(name);
+            let state = key.and_then(|key| self.host.block_states().states_of(key)).and_then(|all| all.iter().next());
+            let Some(state) = state else {
+                warn(self.host, &format!("No block {name} to build a destination with"));
+                return false;
+            };
+            if let Err(error) = level.set_block(self.host, [pos.x, pos.y, pos.z], state, BlockUpdateFlags::CLIENTS) {
+                warn(self.host, &format!("A destination was not built at {pos:?}: {error:?}"));
+                return false;
+            }
+        }
+        true
+    }
+
     fn hold(&mut self, dimension: &str, chunk: [i32; 2], connection: u128, held: bool) {
         let Some(level) = self.host.level(dimension) else { return };
         // A ticket goes on a chunk in memory, so one that is not there is read first; dialing does that once.
@@ -327,6 +359,125 @@ impl AstraPorta {
     }
 }
 
+impl AstraPorta {
+    fn write(&self, host: &mut dyn ServerHost, player: PlayerRef, hand: Hand, stack: &ItemStack, fragment: bool) {
+        let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let State { gates, ticks, random, .. } = &mut *state;
+        *random = random.wrapping_add(player.uuid() as u64);
+        let mut roll = |most| next_random(random, *ticks, most);
+        let definition = writings::choose(fragment, &mut roll);
+        let Some(address) = gates.reserve(definition.id, &mut roll) else { return };
+        let part = fragment.then(|| writings::part(definition, &address, &mut roll));
+        drop(state);
+
+        let key = |end: &str| Text::translate(format!("astraporta.destination.{}{end}", definition.id), Vec::new());
+        let mut lines = vec![key(""), key(".history")];
+        let mut data: Vec<(&str, Tag)> = vec![("astraporta_definition", Tag::String(definition.id.into()))];
+        match part {
+            Some((part, count)) => {
+                let shown = [(part.index + 1).to_string(), count.to_string(), part.text.clone()];
+                lines.push(Text::translate("astraporta.writing.fragment", shown.map(Text::literal).to_vec()));
+                data.push(("astraporta_index", Tag::Int(part.index as i32)));
+                data.push(("astraporta_count", Tag::Int(count as i32)));
+                data.push(("astraporta_text", Tag::String(part.text.as_str().into())));
+            }
+            None => {
+                let shown = crate::rules::address::conceal(&address, definition.puzzle);
+                lines.push(Text::translate("astraporta.item.address", vec![Text::literal(shown)]));
+            }
+        }
+        lines.push(Text::translate(definition.hint, Vec::new()));
+        lines.push(key(".warning"));
+
+        let data: Compound = data.into_iter().map(|(name, value)| (name.into(), value)).collect();
+        // Each one of a pile says something of its own: one is written, the rest stay as they were.
+        let mut written = stack.clone();
+        if written.set_count(1).is_err() {
+            return;
+        }
+        let mut patch = written.components().map(|c| c.as_nbt().clone()).unwrap_or_default();
+        patch.insert("minecraft:custom_data".into(), Tag::Compound(data));
+        if written.set_components(patch).is_err() || written.set_display(&*host, None, &lines).is_err() {
+            warn(host, "A writing could not be written");
+            return;
+        }
+        let held = match hand {
+            Hand::Off => Some(40),
+            _ => player.selected_slot(&*host).map(|slot| slot as u32),
+        };
+        let Some(held) = held else { return };
+        let mut slot = held;
+        if stack.count() > 1 {
+            let used: HashSet<u32> =
+                player.inventory_slots(&*host).unwrap_or_default().into_iter().map(|(slot, _)| slot).collect();
+            match (0..36).find(|slot| !used.contains(slot)) {
+                Some(free) => {
+                    if player.set_inventory_slot(host, held, stack.clone().shrink(1)).is_err() {
+                        return;
+                    }
+                    slot = free;
+                }
+                // With no room to set one aside, the pile says the same.
+                None => {
+                    if written.set_count(stack.count()).is_err() {
+                        return;
+                    }
+                }
+            }
+        }
+        if let Err(refusal) = player.set_inventory_slot(host, slot, Some(written)) {
+            warn(host, &format!("A writing was not given: {refusal:?}"));
+        }
+    }
+}
+
+/// Tells the address when the player carries all its parts.
+fn combine(host: &mut dyn ServerHost, player: PlayerRef, item: ItemKey, definition: &str) {
+    let mut count = 0;
+    let parts: Vec<Part> = player
+        .inventory_slots(&*host)
+        .unwrap_or_default()
+        .iter()
+        .filter(|(_, s)| s.item() == item && text(s, "astraporta_definition").as_deref() == Some(definition))
+        .filter_map(|(_, s)| {
+            count = number(s, "astraporta_count")?;
+            Some(Part { index: number(s, "astraporta_index")?, text: text(s, "astraporta_text")? })
+        })
+        .collect();
+    let line = match writings::join(&parts, count) {
+        Some(address) => Text::translate("astraporta.writing.complete", vec![Text::literal(address)]),
+        None => Text::translate("astraporta.writing.missing", Vec::new()),
+    };
+    if let Err(error) = player.tell(host, line) {
+        warn(host, &format!("An answer was not sent: {error:?}"));
+    }
+}
+
+fn custom<'a>(stack: &'a ItemStack, key: &str) -> Option<&'a Tag> {
+    match stack.components()?.as_nbt().get(&"minecraft:custom_data".into())? {
+        Tag::Compound(data) => data.get(&key.into()),
+        _ => None,
+    }
+}
+
+fn text(stack: &ItemStack, key: &str) -> Option<String> {
+    match custom(stack, key)? {
+        Tag::String(value) => Some(value.to_string_lossy().to_string()),
+        _ => None,
+    }
+}
+
+fn number(stack: &ItemStack, key: &str) -> Option<usize> {
+    match custom(stack, key)? {
+        Tag::Int(value) => usize::try_from(*value).ok(),
+        _ => None,
+    }
+}
+
+fn named(host: &dyn ServerHost, name: &str) -> Option<ItemKey> {
+    host.item_key(&Identifier::parse(&format!("astraporta:{name}")).ok()?)
+}
+
 #[mod_api::horizon_mod]
 impl Hooks for AstraPorta {
     fn blocks(&self, _: &RegistrationContext, event: &mut BlocksEvent<'_>) {
@@ -348,8 +499,8 @@ impl Hooks for AstraPorta {
     }
 
     fn items(&self, _: &RegistrationContext, event: &mut ItemsEvent<'_>) {
-        // What the chests of ruins hold besides upgrades. Reading them is not there yet.
-        for writing in ["address_fragment", "address_scroll", "expedition_journal", "data_crystal"] {
+        // What the chests of ruins hold besides upgrades.
+        for (writing, _) in WRITINGS {
             event.items.push(Item::new(format!("astraporta:{writing}"), "minecraft:paper"));
         }
         for upgrade in Upgrade::ALL {
@@ -414,6 +565,24 @@ impl Hooks for AstraPorta {
         Flow::Cancel
     }
 
+    /// Reading a writing: the first time writes a destination into it, later a fragment looks for its other parts.
+    fn right_click_item(&self, host: HostSide, event: &mut RightClickItemEvent<'_>) -> Flow {
+        let HostSide::Server(host) = host else { return Flow::Continue };
+        let click = event.click;
+        let found = WRITINGS.iter().find(|(name, _)| named(host, name) == Some(click.stack.item()));
+        let Some(&(_, fragment)) = found else { return Flow::Continue };
+        let Some(player) = host.players().server_players().into_iter().find(|p| p.uuid() == click.player) else {
+            return Flow::Continue;
+        };
+        match text(click.stack, "astraporta_definition") {
+            None => self.write(host, player, click.hand, click.stack, fragment),
+            Some(definition) if fragment => combine(host, player, click.stack.item(), &definition),
+            Some(_) => {}
+        }
+        *event.cancellation_result = InteractionResult::Success;
+        Flow::Cancel
+    }
+
     fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
         let _ = self.tickets.set(registrar.register_ticket_controller("gates", false));
         registrar.block_entity_type("core").blocks(&["portal_core"]).build();
@@ -464,6 +633,24 @@ impl Hooks for AstraPorta {
             CommandSource::Console { permission: PermissionLevel::Owners } if invocation.entity.is_none() => None,
             _ => return Flow::Continue,
         };
+        // For whoever runs the server: the address of a reserved destination, without a writing.
+        if action == Some("reserve") {
+            let Some(CommandArgumentValue::String(id)) = invocation.argument("destination") else {
+                return Flow::Continue;
+            };
+            if player.is_some() {
+                return Flow::Continue;
+            }
+            let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let State { gates, ticks, random, .. } = &mut *state;
+            let made = gates.reserve(id, |most| next_random(random, *ticks, most));
+            drop(state);
+            let line = made.map_or("No such destination".to_string(), |address| format!("Address: {address}"));
+            if let Err(error) = host.commands().feedback(Text::literal(line)) {
+                warn(host, &format!("An answer was not sent: {error:?}"));
+            }
+            return Flow::Cancel;
+        }
         let Some(&CommandArgumentValue::BlockPos([x, y, z])) = invocation.argument("core") else {
             return Flow::Continue;
         };

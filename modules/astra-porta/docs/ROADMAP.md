@@ -99,7 +99,10 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
   - [x] Energy kept by the gate, capacitors and the input, efficiency and shield upgrades
   - [x] Server configuration, `config/astraporta-server.toml`, with the names of the Java loaders
   - [x] Ruins in the three vanilla dimensions with their chests, the structures of the Java loaders
-  - [ ] Interface and controller, card and tablet, reading writings, reserved gates, appearance, screen
+  - [x] The two reserved destinations, built when first dialed, and the writings that tell of them; reading a
+    writing needs a player and was not run
+  - [ ] Interface and controller, card and tablet, writings outside ruins, appearance, screen
+  - [ ] Destinations and ruins of a modpack on Horizon: the two destinations are in the code, not in data files
   - [x] A Core that is gone, however it was removed, leaves an item naming its gate, and the gate moves with it
     (§4.1); setting one down needs a player and was not run
 - [ ] Sunrise implementation

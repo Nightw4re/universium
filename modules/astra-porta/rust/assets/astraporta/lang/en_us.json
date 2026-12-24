@@ -14,5 +14,19 @@
   "item.astraporta.address_fragment": "Address Fragment",
   "item.astraporta.address_scroll": "Ancient Address Scroll",
   "item.astraporta.expedition_journal": "Lost Expedition Journal",
-  "item.astraporta.data_crystal": "Ancient Data Crystal"
+  "item.astraporta.data_crystal": "Ancient Data Crystal",
+  "astraporta.item.address": "Address %s",
+  "astraporta.writing.illegible": "Illegible",
+  "astraporta.writing.fragment": "Part %s of %s: %s",
+  "astraporta.writing.complete": "The full address is %s",
+  "astraporta.writing.missing": "Parts are still missing",
+  "astraporta.destination.buried_vault": "Notes on a vault below the old hills",
+  "astraporta.destination.buried_vault.hint": "Its makers wrote the address on three separate pieces",
+  "astraporta.destination.nether_station": "A station above the burning sea",
+  "astraporta.destination.nether_station.hint": "Bring enough energy to get back",
+  "astraporta.destination.buried_vault.history": "Sealed when the hills were young",
+  "astraporta.destination.buried_vault.warning": "Warning: nothing powers the way back",
+  "astraporta.destination.nether_station.history": "Built by those who mined the burning sea",
+  "astraporta.destination.nether_station.warning": "Warning: mind your step",
+  "astraporta.destination.nether_station.riddle": "Read it the way an echo returns. Bring enough energy to get back"
 }

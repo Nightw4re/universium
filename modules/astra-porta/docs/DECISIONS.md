@@ -66,8 +66,11 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   `/astraporta` commands: `address`, `dial`, `close`, `public`, `allow`, `key`, `revoke`, `unlock`, `shield`,
   `status`, `remove`, and by using an upgrade on the Core.
 - Still missing on Horizon, each with a hook the pinned SDK has by name (none tried yet): interface and controller
-  (blocks), card and tablet (items, `right_click_item`), reading writings and finds outside ruins (`right_click_item`,
-  `loot_drops`), reserved gates, appearance (`block_entity_submit`), screen (`menu_screen`, `open_menu`, payloads).
+  (blocks), card and tablet (items, `right_click_item`), finds outside ruins (`loot_drops`), appearance (`block_entity_submit`), screen (`menu_screen`, `open_menu`, payloads).
+- On Horizon a level's blocks can be written only during its own tick, so a reserved destination is built by the
+  tick of its dimension while it is being dialed.
+- On Horizon the two reserved destinations are constants of the code; `/astraporta reserve <destination>`, for the
+  server console only, gives their address without a writing.
 - On Horizon the server console may operate any gate (`key` and `unlock` stay with players, so that no secret reaches
   the log). A gate nobody set down, from a ruin or a command, has no owner: anyone may use it, and whoever mines its Core and
   sets it down owns it, as on the Java loaders. Command blocks and entities cannot.
