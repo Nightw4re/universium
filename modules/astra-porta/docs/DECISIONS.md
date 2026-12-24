@@ -45,7 +45,8 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
 - Shield effects beyond sparks and a sound, and own sounds. A borrowed look does not merge with neighbouring blocks.
 - One kind of puzzle (a concealed address: reversed or shifted) besides address fragments; no rules per dimension.
 - Wrench tools of other mods with the Portal Controller (§12.2) were not examined.
-- The Portal Interface offers energy, a comparator signal and a redstone input. There is no data interface.
+- The Portal Interface offers energy, a comparator signal, a redstone input and a data interface for other mods
+  (`PortalControl`: status; dial and close with the automation upgrade). No adapter for a particular automation mod.
 - What the eighth Node is for beyond lighting in turn (§5.1) is still open.
 - Test scenarios without an automated test are the unticked ones in [Testing](TESTING.md).
 - A tab inside the AE2 Wireless Terminal (§12.5): no class for adding one was found in `appeng/api` of AE2 26.3.3.
