@@ -10,6 +10,8 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.InterpolationHandler;
+import net.minecraft.world.entity.LinearInterpolationHandler;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
@@ -18,6 +20,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Quaternionfc;
 import org.joml.Vector3f;
+import java.util.List;
 
 /**
  * What players see and use of a flying ship: it stands where the helm is. The ship itself belongs to the
@@ -31,10 +34,43 @@ public class ShipEntity extends Entity {
     /** Where the pilot sits, from the middle of the floor of the helm: behind it. */
     private static final Vector3f SEAT = new Vector3f(0.0F, 0.0F, -1.0F);
 
+    /** On the server the blocks as they were put together; on a client the ones it was told. */
+    private List<ShipBlocks.Part> parts = List.of();
+    private final Quaternionf turned = new Quaternionf();
+    private final Quaternionf turnedBefore = new Quaternionf();
+
     public ShipEntity(EntityType<? extends ShipEntity> type, Level level) {
         super(type, level);
         noPhysics = true;
         setNoGravity(true);
+    }
+
+    public List<ShipBlocks.Part> parts() {
+        return parts;
+    }
+
+    public void parts(List<ShipBlocks.Part> parts) {
+        this.parts = List.copyOf(parts);
+    }
+
+    /** The turning between the last tick and this one, for drawing on a client. */
+    public Quaternionf rotation(float partial) {
+        return turnedBefore.slerp(turned, partial, new Quaternionf());
+    }
+
+    @Override
+    protected InterpolationHandler createInterpolationHandler() {
+        return LinearInterpolationHandler.create(this, 3);
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (level().isClientSide()) {
+            interpolationHandler.interpolate();
+            turnedBefore.set(turned);
+            turned.set(rotation());
+        }
     }
 
     public int ship() {

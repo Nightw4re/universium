@@ -14,6 +14,10 @@ A draft from the owner's description. Details and numbers are not decided yet.
    dimensions, also those of other mods, and under water. A kind of shield can hold the breathable air.
 8. This is part of the mod and depends on no space mod. Compatibility with Ad Astra or Stellaris may follow if they
    reach these Minecraft versions.
+9. These are spaceships. Modules such as a gyroscope and sensors stabilise a ship and make it easy to control.
+10. The larger a ship, the slower it answers, unless more or better control modules make up for it.
+11. The larger a ship, the more energy it takes to move it or hold it up. A ship is a structure, so it can carry its own
+    generators.
 
 ## Inspiration
 

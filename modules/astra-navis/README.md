@@ -4,8 +4,18 @@ A Minecraft mod about player-built flying ships that can also travel through spa
 idea from Valkyrien Skies and similar mods, with its own code, assets and mechanics. It is part of the Universium
 monorepo, beside [Astra Porta](../astra-porta/README.md), and does not depend on it.
 
-**Status:** nothing is playable. The [ship physics and modules](docs/SHIPS.md) work and are tested outside the game;
-they are not connected to Minecraft yet, so the mod adds no blocks.
+**Status:** early. On NeoForge a ship can be built, put together, flown and set down again; see
+[ships](docs/SHIPS.md) for what is missing. On Fabric and Forge the mod compiles but adds nothing yet, and on Horizon
+only the physics is there.
+
+## Flying a ship
+
+1. Build from any blocks, apart from the ground: everything that touches the helm face to face is the ship, up to 4096
+   blocks. The front of the ship is where you look when you place the helm. A ship needs a reactor, lift blocks to hang
+   in the air and engines; an engine pushes the way you look when you place it.
+2. Use the helm to put the ship together, then use the ship where the helm is to sit down at it.
+3. Forward and back drive the engines, left and right turn, jump climbs, sprint descends. Sneak gets you up.
+4. Sneak and use the helm to set the ship down as blocks, turned to the nearest quarter.
 
 ## Platforms
 

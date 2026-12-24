@@ -9,6 +9,7 @@ sourceSets {
     main {
         java.srcDirs(rootProject.astraNavisSources(core, "main", "java"))
         java.srcDirs(rootProject.astraNavisSources(common, "main", "java"))
+        java.srcDirs(rootProject.astraNavisSources(projectDir, "main", "java"))
         resources.srcDirs(rootProject.astraNavisSources(common, "main", "resources"))
     }
 }
@@ -44,6 +45,13 @@ neoForge {
         }
         server {
             server()
+        }
+        // Plays the client once by itself and writes SMOKE PASSED or FAILED to the log.
+        clientSmoke {
+            client()
+            sourceSet = sourceSets.gametest
+            systemProperty "astranavis.smoke", "true"
+            jvmArgument "--enable-native-access=ALL-UNNAMED"
         }
         gameTestServer {
             type = "gameTestServer"

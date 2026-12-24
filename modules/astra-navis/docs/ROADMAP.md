@@ -11,6 +11,7 @@ The order is a proposal.
 - [ ] Cargo
 - [ ] Space and travel between planets
 - [ ] Oxygen: sealed rooms, containment shields, dimensions without air, under water
+- [ ] Gyroscopes and stabilisation; handling and energy that depend on the size of a ship
 - [ ] Shields
 - [ ] Weapons
 - [ ] Game tests and a client smoke test on every loader

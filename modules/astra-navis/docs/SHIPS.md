@@ -35,9 +35,17 @@ generator. The game says which cells count; an empty answer means too large or l
 `World::save` gives the blocks, the modules with what they keep, the energy and the pose as bytes with a version;
 `World::load` refuses anything else. Orders are not saved.
 
+## In Minecraft
+
+What a block does comes from `data/<mod>/ship_module/<block>.json`, read when a ship is put together. Blocks in the tag
+`astranavis:not_ship` stay behind. While a ship flies its blocks wait in the `astranavis:shipyard` dimension, one plot
+for each ship, and an entity at the helm shows it. The physics is given the blocks around each ship as boxes. A ship
+whose surroundings are not loaded rests where it is.
+
 ## Not done
 
-- Nothing calls it from Minecraft: no blocks, no assembly, no drawing, no standing on a ship.
+- Minecraft is connected on NeoForge only, and nobody can walk on a ship that is not set down.
+- Words on signs and other things only a block entity draws are not drawn on a flying ship. Blocks of a flying ship do
+  not tick and cannot be used.
+- Shields, weapons, the travel drive and the air holders are fitted into ships but nothing in the game comes of them.
 - Projectiles, the damage they do and where `Travel` leads are the game's part.
-- Nothing reads module data files yet; `ModuleKind.of` turns one into a module.
-- Solid ground is boxes the game has to give it.

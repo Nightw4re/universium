@@ -293,6 +293,12 @@ public final class Shipyard {
     private ShipEntity spawn(ServerLevel level, ShipRecords.Ship ship, ShipWorld.State state) {
         ShipEntity entity = new ShipEntity(Content.ship.get(), level);
         entity.ship(ship.id);
+        // Read from the shipyard, so that they are right after a restart too.
+        ServerLevel shipyard = server.getLevel(Content.SHIPYARD);
+        BlockPos plot = plot(ship.id);
+        entity.parts(ship.cells.stream()
+                .map(cell -> new ShipBlocks.Part(cell, shipyard.getBlockState(plot.offset(cell))))
+                .toList());
         place(entity, state.pose());
         level.addFreshEntity(entity);
         return entity;
