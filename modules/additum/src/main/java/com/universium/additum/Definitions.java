@@ -26,7 +26,7 @@ import net.minecraft.world.item.Rarity;
 public final class Definitions {
     /** Names the generic registrations already use. */
     private static final List<String> RESERVED =
-            List.of("helmet", "chestplate", "leggings", "boots", "companion", "block", "bow", "placed");
+            List.of("helmet", "chestplate", "leggings", "boots", "companion", "block", "bow", "placed", "mob_egg");
     private static final int MAX_DEFINITIONS = 128;
 
     /** One item. {@code kind} is an armor slot, "companion", "block" or "bow". */
@@ -55,6 +55,8 @@ public final class Definitions {
 
     public final List<Companion> companions;
     public final List<ArmorSet> sets;
+    /** The creatures; only the server's own are ever used. */
+    public final Map<String, MobDef> mobs = new LinkedHashMap<>();
     public final Map<String, Def> byName = new LinkedHashMap<>();
     /** Width, height and depth of every placeable model, in model units. */
     final Map<String, float[]> sizes = new LinkedHashMap<>();
@@ -155,6 +157,14 @@ public final class Definitions {
         for (WeaponDef weapon : weapons) {
             weapon.validate();
             definitions.add(weapon.id, "bow", weapon, null);
+        }
+        // Not part of the revision, which restamps items; a creature is not one.
+        for (byte[] file : files(config, "entities", new ArrayList<>())) {
+            MobDef mob = parse(file, MobDef.class);
+            mob.validate();
+            Guard.require(!definitions.byName.containsKey(mob.id) && definitions.mobs.put(mob.id, mob) == null,
+                    "the name \"" + mob.id + "\" is used twice");
+            Guard.require(definitions.mobs.size() <= MAX_DEFINITIONS, "more than " + MAX_DEFINITIONS + " mobs");
         }
         PackGenerator.generate(config, definitions, blocks, data);
         return definitions;

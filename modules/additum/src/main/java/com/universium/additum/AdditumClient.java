@@ -28,6 +28,10 @@ public final class AdditumClient {
         modBus.addListener(SyncClient::register);
         modBus.addListener(RegisterSpecialModelRendererEvent.class, event -> event.register(
                 Identifier.fromNamespaceAndPath(AdditumMod.ID, "glb"), BowRenderer.Unbaked.MAP_CODEC));
+        modBus.addListener(EntityRenderersEvent.RegisterRenderers.class, event -> {
+            event.registerEntityRenderer(Mobs.FRIENDLY.get(), MobRenderer::new);
+            event.registerEntityRenderer(Mobs.HOSTILE.get(), MobRenderer::new);
+        });
         NeoForge.EVENT_BUS.addListener(AdditumClient::zoomWhileDrawing);
         NeoForge.EVENT_BUS.addListener(AdditumClient::oneHandWhileDrawing);
         modBus.addListener(AbilityKeys::register);

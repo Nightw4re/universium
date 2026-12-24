@@ -55,11 +55,30 @@ testing {
     }
 }
 
+// Game tests: a source set of its own, never part of the jar.
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+}
+
 neoForge {
     version = "26.3.0.119"
+    addModdingDependenciesTo(sourceSets.gametest)
     mods {
         additum {
             sourceSet sourceSets.main
+            sourceSet sourceSets.gametest
+        }
+    }
+    runs {
+        gameTestServer {
+            type = "gameTestServer"
+            sourceSet = sourceSets.gametest
+            gameDirectory = file("run/gametest")
+            systemProperty "neoforge.enabledGameTestNamespaces", "additum"
+            systemProperty "additum.examples", file("examples/config").absolutePath
         }
     }
     unitTest {
@@ -69,6 +88,8 @@ neoForge {
 }
 
 tasks.named("test", Test).configure {
+    inputs.dir("examples/config/entities")
+    systemProperty "additum.examples", file("examples/config").absolutePath
     // Optional folders with a complete config, models included, for the checks that need real assets.
     ["additumConfig", "additumPetConfig"].each { name ->
         def folder = providers.gradleProperty(name)

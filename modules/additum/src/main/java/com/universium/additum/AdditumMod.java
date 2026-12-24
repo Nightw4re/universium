@@ -91,6 +91,7 @@ public final class AdditumMod {
                     for (String name : definitions.byName.keySet()) {
                         output.accept(Stamp.stack(definitions, name, parameters.holders()));
                     }
+                    for (MobDef mob : definitions.mobs.values()) output.accept(Mobs.egg(mob));
                 })
                 .build());
     }
@@ -124,6 +125,7 @@ public final class AdditumMod {
         COMPONENTS.register(modBus);
         BLOCKS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
+        Mobs.register(modBus, ITEMS);
         ITEMS.register(modBus);
         TABS.register(modBus);
 

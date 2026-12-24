@@ -1,6 +1,6 @@
 # Additum
 
-NeoForge 26.3 mod (MIT). Adds armor sets, companions and placeable blocks with `.glb` models from JSON files.
+NeoForge 26.3 mod (MIT). Adds armor sets, companions, placeable blocks and creatures with `.glb` models from JSON files.
 MCglTF 26.3-2.5.4 on the client is optional: without it .glb models are not drawn. Server and clients need the mod; only the server needs the definitions.
 
 The mod ships no models or items of its own: a server adds them, and players receive them when they
@@ -49,6 +49,41 @@ into the world on an armor stand, an item frame or another mod's pedestal.
 Everything else can be set down as a block if it has `place`, whether it has a model of its own or looks like
 an entity or block of the game. The shipped pets and orbs use `"place": {"keys": "alt"}`.
 
+## Creatures (mobs and bosses)
+
+`config/additum/entities/<name>.json` makes a creature: friendly or hostile, with its own behaviour, trades, abilities
+and phases. Nothing ships by default. Three to copy are in `examples/config/entities/`: a trader, a hostile brute and a
+boss with three phases. Get one with its spawn egg (creative tab, or
+`/give @p additum:mob_egg[additum:definition="storm_warden"]`) or with
+`/summon additum:hostile_mob ~ ~ ~ {definition:"storm_warden"}` (`additum:mob` for a friendly one).
+The files stay on the server: players are told only what a creature looks like.
+
+| Field | Meaning | Default |
+|---|---|---|
+| `id`, `name` | definition name and names by language | required, the id |
+| `hostile` | a monster: gone on peaceful, golems attack it | `false` |
+| `look` | `entity` or `block` of the game or of another mod, `scale`, `baby` | required |
+| `attributes` | `max_health` (up to 1024), `movement_speed`, `attack_damage`, `attack_knockback`, `armor`, `follow_range`, `knockback_resistance` | a villager-sized mob |
+| `ai` | see below | a hostile one hunts players, a friendly one wanders |
+| `abilities` | `area`, `shoot`, `dash`, `effect`, `summon`, `heal`; used on its target every `every` seconds within `range` | none |
+| `phases` | each starts at `below` (part of full health) and may change `look`, `attributes`, `ai`, `abilities`, and have `invulnerable` seconds, a `message` and a `sound` | none |
+| `trades`, `restock` | `buy`, `buy2`, `sell` as `{"item" or "definition", "count"}`, `uses`, `xp`; seconds to restock | none, 1200 |
+| `drops`, `xp` | `item` or `definition`, `min`, `max`, `chance` | none, 5 |
+| `boss_bar` | its colour | no bar |
+| `reset_after` | seconds without a target before it heals, returns home and starts over | 0, never |
+| `persistent`, `fire_immune` | | `true`, `false` |
+| `natural` | appears by itself near players: `biomes`, `chance` per player every 10 s, `max_nearby`, `dark` | only eggs and commands |
+
+`ai`: `attack` (`none`, `melee`, `ranged`), `targets` and `flee` (`"players"`, `"monsters"` for targets, or entity ids),
+`retaliate`, `alert_allies`, `follows` (an item), `wander` (0 stays put), `stay_within` (blocks around where it first
+stood), `look_at_players`, `swim`, `panic`, `attack_speed`, `shot_every`. An `ai` replaces the usual behaviour as a
+whole; in a phase it replaces the one before.
+
+Editing a file changes the creatures already in the world after a restart. Removing a file leaves them standing,
+inert, until the file returns. A wrong id of an item, entity or effect stops the server with its name.
+
+Not yet: models from `.glb` files for creatures, the swing of an attacking arm, dialogue.
+
 ## Build and test
 
 A Gradle build of its own, run with the repository's wrapper from the repository root. It needs JDK 25 and the MCglTF
@@ -60,6 +95,8 @@ jar (compile only):
 
 The jar appears in `modules/additum/build/libs/`. The checks that need real models run when you add
 `-PadditumConfig=<config/additum folder>` (and `-PadditumPetConfig=<folder>` for the animated pet).
+
+The game tests run the creatures on a server: add `runGameTestServer` instead of `build`.
 
 `examples/config/` holds definitions; their `.glb` models and pictures are not in the repository, except the icons of
 the invisible "holy" set.

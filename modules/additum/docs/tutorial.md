@@ -318,3 +318,21 @@ names, flattens what reaches past the model's origin and shows that side on the 
 - Both halves look the same: leave it off for a model with details on one side only, such as a bag or a text.
 - A reflected half follows the same joints as the original. On an animated or worn model mirror `z` (front and
   back), not `x`, where left and right limbs move differently.
+
+## A creature of your own
+
+Save this as `config/additum/entities/farmer_joe.json` on the server and restart it:
+
+```json
+{
+  "id": "farmer_joe",
+  "name": {"en_us": "Farmer Joe"},
+  "look": {"entity": "minecraft:villager"},
+  "ai": {"stay_within": 8},
+  "trades": [{"buy": {"item": "minecraft:emerald"}, "sell": {"item": "minecraft:bread", "count": 6}}]
+}
+```
+
+Then `/give @p additum:mob_egg[additum:definition="farmer_joe"]`, place it and right click him. Make him an enemy with
+`"hostile": true` and remove `ai`. All fields are in the [README](../README.md#creatures-mobs-and-bosses), and
+`examples/config/entities/` shows a boss with phases.
