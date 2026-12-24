@@ -185,7 +185,8 @@ The Portal Core must support modular extension through internal slots. Expected 
 - Destination Scanner,
 - Portal Vision Module,
 - security and authentication modules,
-- automation and network interfaces.
+- automation and network interfaces,
+- Memory Module.
 
 The number of slots, upgrade compatibility, recipes and technology tiers are part of the implementation design and
 balancing.
@@ -547,13 +548,20 @@ server.
 
 ### 12.1 Portal Core
 
-Must allow complete basic control with no external device.
+The Portal Core (the gate's core) is for configuration only: modules in slots, their settings, appearance, access and
+diagnostics. It does not dial. (Changed by the owner on 2026-12-24; it used to offer complete basic control.) Its
+screen looks like an inventory into which modules are moved.
 
-### 12.2 Portal Controller
+### 12.2 Dialing Console
 
-An optional static control block. It may stand outside the gate's construction and talk wirelessly to a nearby Portal
-Core. **[Proposed]** default range 16 blocks. Supports pairing with a particular gate. Check compatibility with wrench
-tools of other mods **[Unverified]**.
+The block that was called Portal Controller. It stands apart from the gate, up to 16 blocks from its Core, paired with
+a particular gate. It is a public and deliberately simple control: enter an address, dial, close, see the progress.
+It saves no addresses and does not control the shield. Permissions of the gate still apply.
+
+With a **Memory Module** in the Core the console also shows the last destinations dialed (**[Proposed]** 3,
+configurable) for quick dialing. Everyone who can use the console sees them.
+
+Check compatibility with wrench tools of other mods **[Unverified]**.
 
 ### 12.3 Portal Interface
 
@@ -563,7 +571,8 @@ Portal Core and shared storages.
 
 ### 12.4 Portal Tablet
 
-A portable personal device for wireless control of nearby gates. It must allow to:
+A portable personal device for wireless control of nearby gates. The advanced functions, the address book and the
+shield among them, are here (or in a further interface), not in the Dialing Console. It must allow to:
 
 - search for available gates nearby,
 - choose one of several,
