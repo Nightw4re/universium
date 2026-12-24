@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "astranavis:block/oxygen_generator"
+    },
+    "facing=south": {
+      "model": "astranavis:block/oxygen_generator",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "astranavis:block/oxygen_generator",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "astranavis:block/oxygen_generator",
+      "y": 90
+    },
+    "facing=up": {
+      "model": "astranavis:block/oxygen_generator",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "astranavis:block/oxygen_generator",
+      "x": 90
+    }
+  }
+}

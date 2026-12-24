@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "astranavis:block/helm"
+    },
+    "facing=south": {
+      "model": "astranavis:block/helm",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "astranavis:block/helm",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "astranavis:block/helm",
+      "y": 90
+    },
+    "facing=up": {
+      "model": "astranavis:block/helm",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "astranavis:block/helm",
+      "x": 90
+    }
+  }
+}

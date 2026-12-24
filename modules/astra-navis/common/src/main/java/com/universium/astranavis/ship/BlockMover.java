@@ -1,0 +1,52 @@
+package com.universium.astranavis.ship;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.Nullable;
+
+import java.util.List;
+
+/** Takes blocks from one place to another with what is in them, without drops or neighbours reacting. */
+final class BlockMover {
+    private static final int QUIETLY = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS
+            | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS | Block.UPDATE_SKIP_ON_PLACE;
+
+    record Move(BlockPos from, BlockPos to, BlockState state) {
+    }
+
+    private BlockMover() {
+    }
+
+    /** Everything is copied before anything is removed, so that a failure part way loses nothing. */
+    static void move(ServerLevel source, ServerLevel target, List<Move> moves) {
+        CompoundTag[] contents = new CompoundTag[moves.size()];
+        for (int i = 0; i < moves.size(); i++) {
+            @Nullable BlockEntity entity = source.getBlockEntity(moves.get(i).from());
+            if (entity != null) {
+                contents[i] = entity.saveWithFullMetadata(source.registryAccess());
+            }
+        }
+        for (int i = 0; i < moves.size(); i++) {
+            Move move = moves.get(i);
+            target.setBlock(move.to(), move.state(), QUIETLY);
+            if (contents[i] != null) {
+                BlockEntity entity = BlockEntity.loadStatic(move.to(), move.state(), contents[i],
+                        target.registryAccess());
+                if (entity == null) {
+                    throw new IllegalStateException("Could not move the contents of " + move.state());
+                }
+                target.setBlockEntity(entity);
+                entity.setChanged();
+            }
+        }
+        for (Move move : moves) {
+            source.removeBlockEntity(move.from());
+            source.setBlock(move.from(), Blocks.AIR.defaultBlockState(), QUIETLY);
+        }
+    }
+}

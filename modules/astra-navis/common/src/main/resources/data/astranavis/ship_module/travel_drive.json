@@ -1,0 +1,7 @@
+{
+  "kind": "drive",
+  "charge": 5,
+  "cooldown": 30,
+  "power": 50,
+  "max_mass": 500
+}

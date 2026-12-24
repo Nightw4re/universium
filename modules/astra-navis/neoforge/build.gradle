@@ -13,6 +13,15 @@ sourceSets {
     }
 }
 
+// Game tests build and fly ships in a running server; they are not part of the jar.
+def gametest = sourceSets.create("gametest") {
+    java.setSrcDirs(rootProject.astraNavisSources(common, name, "java") + rootProject.astraNavisSources(projectDir, name, "java"))
+    // The game test server leaves out the dimensions of data packs, so the resources add the shipyard to its preset.
+    resources.setSrcDirs(rootProject.astraNavisSources(common, name, "resources"))
+    compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+}
+
 apply from: rootProject.file("native.gradle")
 
 base {
@@ -21,9 +30,12 @@ base {
 
 neoForge {
     version = target.neoForge
+    addModdingDependenciesTo(sourceSets.gametest)
     mods {
         astranavis {
             sourceSet sourceSets.main
+            // For the development runs only; the jar holds main alone.
+            sourceSet sourceSets.gametest
         }
     }
     runs {
@@ -32,6 +44,12 @@ neoForge {
         }
         server {
             server()
+        }
+        gameTestServer {
+            type = "gameTestServer"
+            sourceSet = sourceSets.gametest
+            systemProperty "neoforge.enabledGameTestNamespaces", "astranavis"
+            jvmArgument "--enable-native-access=ALL-UNNAMED"
         }
     }
 }

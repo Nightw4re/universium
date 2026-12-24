@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "astranavis:block/travel_drive",
+    "side": "astranavis:block/hull",
+    "top": "astranavis:block/hull"
+  }
+}

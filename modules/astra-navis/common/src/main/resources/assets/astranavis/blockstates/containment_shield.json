@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "astranavis:block/containment_shield"
+    },
+    "facing=south": {
+      "model": "astranavis:block/containment_shield",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "astranavis:block/containment_shield",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "astranavis:block/containment_shield",
+      "y": 90
+    },
+    "facing=up": {
+      "model": "astranavis:block/containment_shield",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "astranavis:block/containment_shield",
+      "x": 90
+    }
+  }
+}

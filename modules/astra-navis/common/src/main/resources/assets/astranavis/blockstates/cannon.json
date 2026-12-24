@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "astranavis:block/cannon"
+    },
+    "facing=south": {
+      "model": "astranavis:block/cannon",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "astranavis:block/cannon",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "astranavis:block/cannon",
+      "y": 90
+    },
+    "facing=up": {
+      "model": "astranavis:block/cannon",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "astranavis:block/cannon",
+      "x": 90
+    }
+  }
+}
