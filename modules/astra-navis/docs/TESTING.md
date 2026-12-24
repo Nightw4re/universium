@@ -9,5 +9,5 @@
   running server. That server leaves out the dimensions of data packs, so the test resources add the shipyard to its
   preset.
 - `gradlew -p modules/astra-navis :neoforge:runClientSmoke` plays a muted client once: it builds a ship, sits down,
-  flies, leaves the world and opens it again, takes screenshots into `neoforge/run/screenshots` and writes
+  flies, walks the deck of the moving ship, leaves the world and opens it again, takes screenshots into `neoforge/run/screenshots` and writes
   `SMOKE PASSED` or `SMOKE FAILED` to the log.

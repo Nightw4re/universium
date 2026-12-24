@@ -17,10 +17,16 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaterniond;
 import org.joml.Quaternionf;
+import org.joml.Vector3d;
 import org.joml.Quaternionfc;
 import org.joml.Vector3f;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * What players see and use of a flying ship: it stands where the helm is. The ship itself belongs to the
@@ -36,7 +42,10 @@ public class ShipEntity extends Entity {
 
     /** On the server the blocks as they were put together; on a client the ones it was told. */
     private List<ShipBlocks.Part> parts = List.of();
+    private Map<BlockPos, BlockState> blocks = Map.of();
     private final Quaternionf turned = new Quaternionf();
+    /** The ticks left to reach the turning last told, as the position takes them. */
+    private int turning;
     private final Quaternionf turnedBefore = new Quaternionf();
 
     public ShipEntity(EntityType<? extends ShipEntity> type, Level level) {
@@ -51,6 +60,7 @@ public class ShipEntity extends Entity {
 
     public void parts(List<ShipBlocks.Part> parts) {
         this.parts = List.copyOf(parts);
+        this.blocks = parts.stream().collect(Collectors.toUnmodifiableMap(ShipBlocks.Part::at, ShipBlocks.Part::state));
     }
 
     /** The turning between the last tick and this one, for drawing on a client. */
@@ -69,8 +79,57 @@ public class ShipEntity extends Entity {
         if (level().isClientSide()) {
             interpolationHandler.interpolate();
             turnedBefore.set(turned);
-            turned.set(rotation());
+            if (turning > 0) {
+                turned.slerp(rotation(), 1.0F / turning--);
+            }
         }
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
+        super.onSyncedDataUpdated(accessor);
+        if (accessor == ROTATION && level() != null && level().isClientSide()) {
+            turning = 3;
+        }
+    }
+
+    /** The turning this side draws, seats and collides with: the latest on a server, smoothed on a client. */
+    public Quaternionf turning() {
+        return level().isClientSide() ? new Quaternionf(turned) : new Quaternionf(rotation());
+    }
+
+    /** A point of the world in the grid of the ship's blocks. */
+    public Vec3 toShip(Vec3 point, Vec3 origin, Quaternionf turn) {
+        Vector3d local = new Quaterniond(turn).normalize().conjugate()
+                .transform(new Vector3d(point.x - origin.x, point.y - origin.y, point.z - origin.z));
+        return new Vec3(local.x + 0.5, local.y, local.z + 0.5);
+    }
+
+    /** A point of the grid of the ship's blocks in the world. */
+    public Vec3 toWorld(Vec3 local, Vec3 origin, Quaternionf turn) {
+        Vector3d out = new Quaterniond(turn).normalize()
+                .transform(new Vector3d(local.x - 0.5, local.y, local.z - 0.5));
+        return origin.add(out.x, out.y, out.z);
+    }
+
+    public Vec3 toShip(Vec3 point) {
+        return toShip(point, position(), turning());
+    }
+
+    /** Whether a point of the grid is on a ship: at most a jump above one of its blocks. */
+    public boolean over(Vec3 local) {
+        BlockPos at = BlockPos.containing(local);
+        for (int down = 0; down <= 3; down++) {
+            if (blocks().containsKey(at.below(down))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The blocks by where they are in the grid. */
+    public Map<BlockPos, BlockState> blocks() {
+        return blocks;
     }
 
     public int ship() {
@@ -126,7 +185,7 @@ public class ShipEntity extends Entity {
 
     @Override
     protected void positionRider(Entity passenger, Entity.MoveFunction move) {
-        Vector3f seat = rotation().transform(new Vector3f(SEAT));
+        Vector3f seat = turning().transform(new Vector3f(SEAT));
         move.accept(passenger, getX() + seat.x, getY() + seat.y, getZ() + seat.z);
     }
 
