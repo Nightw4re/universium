@@ -20,5 +20,7 @@
   "astranavis.ship.not_here": "This ship cannot be set down now",
   "astranavis.ship.tilted": "The ship is tilted too far",
   "astranavis.ship.moving": "The ship is moving too fast",
-  "astranavis.ship.no_room": "No room at %s, %s, %s"
+  "astranavis.ship.no_room": "No room at %s, %s, %s",
+  "block.astranavis.gyroscope": "Gyroscope",
+  "block.astranavis.stabiliser": "Stabiliser"
 }

@@ -82,6 +82,7 @@ cargo test
 | [Specification](docs/SPECIFICATION.md) | What the mod has to do. |
 | [Architecture](docs/ARCHITECTURE.md) | How the code is laid out. |
 | [Ships](docs/SHIPS.md) | Ship physics and modules. |
+| [Large ships](docs/LARGE-SHIPS.md) | What flying cities need. |
 | [Roadmap](docs/ROADMAP.md) | Stages of work. |
 | [Testing](docs/TESTING.md) | What is checked and how. |
 | [Decisions and open questions](docs/DECISIONS.md) | What was decided and what is still open. |

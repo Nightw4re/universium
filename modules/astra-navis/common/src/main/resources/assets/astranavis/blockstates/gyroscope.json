@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "astranavis:block/gyroscope"
+    },
+    "facing=south": {
+      "model": "astranavis:block/gyroscope",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "astranavis:block/gyroscope",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "astranavis:block/gyroscope",
+      "y": 90
+    },
+    "facing=up": {
+      "model": "astranavis:block/gyroscope",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "astranavis:block/gyroscope",
+      "x": 90
+    }
+  }
+}

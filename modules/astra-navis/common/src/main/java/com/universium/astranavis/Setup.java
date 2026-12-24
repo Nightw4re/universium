@@ -49,6 +49,8 @@ public final class Setup {
         block("travel_drive", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         block("oxygen_generator", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         block("containment_shield", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
+        block("gyroscope", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
+        block("stabiliser", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         Content.ship = registrar.add(Registries.ENTITY_TYPE, "ship",
                 key -> EntityType.Builder.<ShipEntity>of(ShipEntity::new, MobCategory.MISC)
                         .sized(1.0F, 1.0F).noSummon().clientTrackingRange(16).updateInterval(1).build(key));
