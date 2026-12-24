@@ -17,6 +17,8 @@ only the physics is there.
 3. Forward and back drive the engines, left and right turn, jump climbs, sprint descends. Sneak gets you up.
 4. Sneak and use the helm to set the ship down as blocks, turned to the nearest quarter.
 
+Off the helm you can stand and walk on the ship while it flies.
+
 ## Platforms
 
 | Platform | Folder |

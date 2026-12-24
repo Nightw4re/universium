@@ -79,6 +79,8 @@ public final class Shipyard {
     /** The air holders of the ships that are awake. */
     private final Map<Integer, List<Holder>> holders = new HashMap<>();
     private int ticks;
+    /** Orders for ships nobody sits at, such as from a test. */
+    private final Map<Integer, ShipWorld.Input> helm = new HashMap<>();
 
     private Shipyard(MinecraftServer server) {
         this.server = server;
@@ -136,6 +138,11 @@ public final class Shipyard {
 
     public ShipEntity entity(int id) {
         return awake.get(id);
+    }
+
+    /** Steers a ship while nobody sits at its helm, until given {@link ShipWorld.Input#NONE}. */
+    public void steer(int id, ShipWorld.Input orders) {
+        helm.put(id, orders);
     }
 
     private static BlockPos plot(int id) {
@@ -520,7 +527,8 @@ public final class Shipyard {
             ground(entry.getKey(), space);
             awake.forEach((id, entity) -> {
                 if (record(id).dimension == entry.getKey()) {
-                    space.world.setInput(id, orders(entity));
+                    space.world.setInput(id, entity.getFirstPassenger() instanceof ServerPlayer
+                            ? orders(entity) : helm.getOrDefault(id, ShipWorld.Input.NONE));
                 }
             });
             space.world.tick();
@@ -531,6 +539,14 @@ public final class Shipyard {
             // pilot has to get there for them to start.
             entity.getPassengers().forEach(entity::positionRider);
         });
+        // Standing on a ship looks like floating to the server, which does not know its blocks.
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            awake.forEach((id, entity) -> {
+                if (entity.level() == player.level() && entity.over(entity.toShip(player.position()))) {
+                    player.connection.resetFlyingTicks();
+                }
+            });
+        }
         if (ticks % 20 == 0) {
             remember();
         }

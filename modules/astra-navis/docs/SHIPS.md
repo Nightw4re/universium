@@ -58,7 +58,9 @@ seconds is hurt.
 
 ## Not done
 
-- Minecraft is connected on NeoForge only, and nobody can walk on a ship that is not set down.
+- Minecraft is connected on NeoForge only.
+- Walking on a flying ship is for players only; other entities fall through it. It takes the deck to be about level.
+  Multiplayer and a dedicated server's check against flying have not been tried.
 - Words on signs and other things only a block entity draws are not drawn on a flying ship. Blocks of a flying ship do
   not tick and cannot be used.
 - Shields, weapons and the travel drive are fitted into ships but nothing in the game comes of them.
