@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "astranavis:block/lift"
+    },
+    "facing=south": {
+      "model": "astranavis:block/lift",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "astranavis:block/lift",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "astranavis:block/lift",
+      "y": 90
+    },
+    "facing=up": {
+      "model": "astranavis:block/lift",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "astranavis:block/lift",
+      "x": 90
+    }
+  }
+}

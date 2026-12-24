@@ -1,0 +1,6 @@
+{
+  "kind": "shield",
+  "capacity": 100,
+  "recharge": 5,
+  "power": 10
+}

@@ -1,0 +1,445 @@
+package com.universium.astranavis.ship;
+
+import com.universium.astranavis.Content;
+import com.universium.astranavis.block.HelmBlock;
+import com.universium.astranavis.block.ModuleBlock;
+import com.universium.astranavis.core.ModuleKind;
+import com.universium.astranavis.core.ShipWorld;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.joml.Quaterniond;
+import org.joml.Quaternionf;
+import org.joml.Vector3d;
+
+/**
+ * All ships of a server. A flying ship has its blocks in a plot of the shipyard dimension and its body in the physics
+ * of the dimension it flies in. Used from the server thread only.
+ */
+public final class Shipyard {
+    /** The most blocks in one ship. */
+    public static final int MOST_BLOCKS = 4096;
+    private static final double GRAVITY = 9.81;
+    private static final double DRAG = 0.5;
+    private static final int PLOT = 1024;
+    private static final int PLOT_HEIGHT = 128;
+    /** How far around a ship the ground has to be loaded for it to move. */
+    private static final int MARGIN = 8;
+
+    private static final Map<MinecraftServer, Shipyard> OPEN = new HashMap<>();
+
+    /** What came of putting a ship together or setting it down. */
+    public record Result(boolean done, int ship, Component message) {
+        private static Result refused(String why, Object... with) {
+            return new Result(false, 0, Component.translatable("astranavis.ship." + why, with));
+        }
+    }
+
+    /** The physics of one dimension. */
+    private static final class Space {
+        final ShipWorld world;
+        /** The blocks of the ground the physics knows about. */
+        LongSet ground = new LongOpenHashSet();
+
+        Space(ShipWorld world) {
+            this.world = world;
+        }
+    }
+
+    private final MinecraftServer server;
+    private final ShipRecords records;
+    private final Map<ResourceKey<Level>, Space> spaces = new HashMap<>();
+    /** The ships whose body is in the physics now, with their entity. */
+    private final Map<Integer, ShipEntity> awake = new HashMap<>();
+    private int ticks;
+
+    private Shipyard(MinecraftServer server) {
+        this.server = server;
+        this.records = server.overworld().getDataStorage().computeIfAbsent(ShipRecords.TYPE);
+    }
+
+    public static Shipyard of(MinecraftServer server) {
+        return OPEN.computeIfAbsent(server, Shipyard::new);
+    }
+
+    /** Called by the loader after every server tick. */
+    public static void tick(MinecraftServer server) {
+        of(server).tick();
+    }
+
+    /** Called by the loader before the world is saved for the last time. */
+    public static void stopping(MinecraftServer server) {
+        Shipyard yard = OPEN.get(server);
+        if (yard != null) {
+            yard.remember();
+        }
+    }
+
+    /** Called by the loader when the server is gone. */
+    public static void stopped(MinecraftServer server) {
+        Shipyard yard = OPEN.remove(server);
+        if (yard != null) {
+            yard.spaces.values().forEach(space -> space.world.close());
+        }
+    }
+
+    private Space space(ResourceKey<Level> dimension) {
+        return spaces.computeIfAbsent(dimension,
+                key -> new Space(new ShipWorld(ShipWorld.Library.bundled(), GRAVITY, DRAG)));
+    }
+
+    private ShipRecords.Ship record(int id) {
+        for (ShipRecords.Ship ship : records.ships) {
+            if (ship.id == id) {
+                return ship;
+            }
+        }
+        return null;
+    }
+
+    public List<Integer> ships() {
+        return records.ships.stream().map(ship -> ship.id).toList();
+    }
+
+    /** Where a ship is and how it moves, or null when it is not moving now. */
+    public ShipWorld.State state(int id) {
+        ShipRecords.Ship ship = record(id);
+        return ship != null && awake.containsKey(id) ? space(ship.dimension).world.state(id) : null;
+    }
+
+    public ShipEntity entity(int id) {
+        return awake.get(id);
+    }
+
+    private static BlockPos plot(int id) {
+        return new BlockPos(id * PLOT, PLOT_HEIGHT, 0);
+    }
+
+    private static boolean belongs(BlockState state) {
+        return !state.isAir() && !(state.getBlock() instanceof LiquidBlock) && !state.is(Content.NOT_SHIP);
+    }
+
+    /** Puts the blocks connected to the helm at {@code helm} together into a ship. */
+    public Result assemble(ServerLevel level, BlockPos helm) {
+        BlockState helmState = level.getBlockState(helm);
+        if (level.dimension() == Content.SHIPYARD || !(helmState.getBlock() instanceof HelmBlock)) {
+            return Result.refused("no_helm");
+        }
+        ServerLevel shipyard = server.getLevel(Content.SHIPYARD);
+        if (shipyard == null) {
+            return Result.refused("no_shipyard");
+        }
+        boolean[] unloaded = {false};
+        List<ShipWorld.Cell> found = ShipWorld.Library.bundled().connected(helm.getX(), helm.getY(), helm.getZ(),
+                MOST_BLOCKS, (x, y, z) -> {
+                    BlockPos pos = new BlockPos(x, y, z);
+                    if (level.isOutsideBuildHeight(pos)) {
+                        return false;
+                    }
+                    if (!level.isLoaded(pos)) {
+                        unloaded[0] = true;
+                        return false;
+                    }
+                    return belongs(level.getBlockState(pos));
+                });
+        if (unloaded[0]) {
+            return Result.refused("unloaded");
+        }
+        if (found.isEmpty()) {
+            return Result.refused("too_large", MOST_BLOCKS);
+        }
+        Direction front = helmState.getValue(ModuleBlock.FACING);
+        // Within the ship the front is south; this is the turn from the ship to the world.
+        Rotation out = turn(front);
+        Rotation in = inverse(out);
+        int id = records.next;
+        BlockPos plot = plot(id);
+        List<BlockPos> cells = new ArrayList<>();
+        List<BlockMover.Move> moves = new ArrayList<>();
+        int helms = 0;
+        for (ShipWorld.Cell cell : found) {
+            BlockPos from = new BlockPos(cell.x(), cell.y(), cell.z());
+            BlockState state = level.getBlockState(from);
+            if (state.getBlock() instanceof HelmBlock) {
+                helms++;
+            }
+            BlockPos local = from.subtract(helm).rotate(in);
+            cells.add(local);
+            moves.add(new BlockMover.Move(from, plot.offset(local), state.rotate(in)));
+        }
+        if (helms > 1) {
+            return Result.refused("two_helms");
+        }
+        var modules = ModuleData.read(server);
+        records.next++;
+        BlockMover.move(level, shipyard, moves);
+
+        Space space = space(level.dimension());
+        double half = Math.toRadians(yaw(out)) / 2;
+        Quaterniond rotation = new Quaterniond(0, Math.sin(half), 0, Math.cos(half));
+        Vector3d middle = rotation.transform(new Vector3d(0.5, 0.5, 0.5));
+        space.world.addShip(id, helm.getX() + 0.5, helm.getY() + 0.5, helm.getZ() + 0.5);
+        int module = 1;
+        for (int i = 0; i < cells.size(); i++) {
+            BlockPos at = cells.get(i);
+            BlockState state = moves.get(i).state();
+            space.world.setBlock(id, at.getX(), at.getY(), at.getZ(), 1.0);
+            ModuleKind kind = modules.get(BuiltInRegistries.BLOCK.getKey(state.getBlock()));
+            if (kind != null) {
+                Direction facing = state.hasProperty(ModuleBlock.FACING) ? state.getValue(ModuleBlock.FACING)
+                        : Direction.UP;
+                space.world.fit(id, module++, kind, at.getX(), at.getY(), at.getZ(), facing.get3DDataValue());
+            }
+        }
+        space.world.rebuild(id);
+        space.world.setPose(id, new ShipWorld.Pose(helm.getX() + 0.5 - middle.x, helm.getY() + 0.5 - middle.y,
+                helm.getZ() + 0.5 - middle.z, 0, rotation.y, 0, rotation.w, 0, 0, 0, 0, 0, 0));
+        ShipRecords.Ship ship = new ShipRecords.Ship(id, level.dimension(), cells, space.world.save(id));
+        records.ships.add(ship);
+        records.setDirty();
+        awake.put(id, spawn(level, ship, space.world.state(id)));
+        return new Result(true, id, Component.translatable("astranavis.ship.assembled", cells.size()));
+    }
+
+    /** Sets a ship down as blocks, turned to the nearest quarter. Nothing changes when there is no room. */
+    public Result disassemble(int id) {
+        ShipRecords.Ship ship = record(id);
+        ShipWorld.State state = state(id);
+        ServerLevel shipyard = server.getLevel(Content.SHIPYARD);
+        if (ship == null || state == null || shipyard == null) {
+            return Result.refused("not_here");
+        }
+        ServerLevel level = server.getLevel(ship.dimension);
+        ShipWorld.Pose pose = state.pose();
+        Quaterniond rotation = new Quaterniond(pose.qx(), pose.qy(), pose.qz(), pose.qw());
+        if (rotation.transform(new Vector3d(0, 1, 0)).y < 0.9) {
+            return Result.refused("tilted");
+        }
+        if (pose.vx() * pose.vx() + pose.vy() * pose.vy() + pose.vz() * pose.vz() > 4) {
+            return Result.refused("moving");
+        }
+        Vector3d ahead = rotation.transform(new Vector3d(0, 0, 1));
+        Rotation out = turn(Direction.getApproximateNearest(ahead.x, 0, ahead.z));
+        Vector3d middle = rotation.transform(new Vector3d(0.5, 0.5, 0.5)).add(pose.x(), pose.y(), pose.z());
+        BlockPos helm = BlockPos.containing(middle.x, middle.y, middle.z);
+        BlockPos plot = plot(id);
+        List<BlockMover.Move> moves = new ArrayList<>();
+        for (BlockPos local : ship.cells) {
+            BlockPos to = helm.offset(local.rotate(out));
+            if (level.isOutsideBuildHeight(to) || !level.isLoaded(to) || !level.getBlockState(to).canBeReplaced()) {
+                return Result.refused("no_room", to.getX(), to.getY(), to.getZ());
+            }
+            BlockPos from = plot.offset(local);
+            moves.add(new BlockMover.Move(from, to, shipyard.getBlockState(from).rotate(out)));
+        }
+        BlockMover.move(shipyard, level, moves);
+        space(ship.dimension).world.removeShip(id);
+        ShipEntity entity = awake.remove(id);
+        if (entity != null) {
+            entity.discard();
+        }
+        records.ships.remove(ship);
+        records.setDirty();
+        return new Result(true, id, Component.translatable("astranavis.ship.disassembled", moves.size()));
+    }
+
+    private static Rotation turn(Direction front) {
+        return switch (front) {
+            case WEST -> Rotation.CLOCKWISE_90;
+            case NORTH -> Rotation.CLOCKWISE_180;
+            case EAST -> Rotation.COUNTERCLOCKWISE_90;
+            default -> Rotation.NONE;
+        };
+    }
+
+    private static Rotation inverse(Rotation rotation) {
+        return switch (rotation) {
+            case CLOCKWISE_90 -> Rotation.COUNTERCLOCKWISE_90;
+            case COUNTERCLOCKWISE_90 -> Rotation.CLOCKWISE_90;
+            default -> rotation;
+        };
+    }
+
+    /** The angle about the upward axis, from south towards east. */
+    private static double yaw(Rotation rotation) {
+        return switch (rotation) {
+            case NONE -> 0;
+            case COUNTERCLOCKWISE_90 -> 90;
+            case CLOCKWISE_180 -> 180;
+            case CLOCKWISE_90 -> -90;
+        };
+    }
+
+    private ShipEntity spawn(ServerLevel level, ShipRecords.Ship ship, ShipWorld.State state) {
+        ShipEntity entity = new ShipEntity(Content.ship.get(), level);
+        entity.ship(ship.id);
+        place(entity, state.pose());
+        level.addFreshEntity(entity);
+        return entity;
+    }
+
+    /** The entity stands in the middle of the floor of the helm. */
+    private static void place(ShipEntity entity, ShipWorld.Pose pose) {
+        Quaterniond rotation = new Quaterniond(pose.qx(), pose.qy(), pose.qz(), pose.qw());
+        Vector3d at = rotation.transform(new Vector3d(0.5, 0.0, 0.5)).add(pose.x(), pose.y(), pose.z());
+        entity.setPos(at.x, at.y, at.z);
+        entity.rotation(new Quaternionf(rotation));
+    }
+
+    /** Keeps the latest state of the ships in what is saved. */
+    private void remember() {
+        for (ShipRecords.Ship ship : records.ships) {
+            if (awake.containsKey(ship.id)) {
+                ship.state = space(ship.dimension).world.save(ship.id);
+                records.setDirty();
+            }
+        }
+    }
+
+    private static boolean loaded(ServerLevel level, double minX, double minZ, double maxX, double maxZ) {
+        for (int x = Mth.floor(minX - MARGIN) >> 4; x <= Mth.floor(maxX + MARGIN) >> 4; x++) {
+            for (int z = Mth.floor(minZ - MARGIN) >> 4; z <= Mth.floor(maxZ + MARGIN) >> 4; z++) {
+                if (!level.hasChunk(x, z)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** Wakes the ships whose surroundings are loaded and puts the others to rest, where they stay. */
+    private void wake() {
+        for (ShipRecords.Ship ship : records.ships) {
+            ServerLevel level = server.getLevel(ship.dimension);
+            if (level == null) {
+                continue;
+            }
+            Space space = space(ship.dimension);
+            boolean is = awake.containsKey(ship.id);
+            if (!is) {
+                if (!space.world.load(ship.id, ship.state)) {
+                    continue;
+                }
+                var box = space.world.bounds(ship.id).orElse(null);
+                if (box == null || !loaded(level, box.minX(), box.minZ(), box.maxX(), box.maxZ())) {
+                    space.world.removeShip(ship.id);
+                    continue;
+                }
+                awake.put(ship.id, spawn(level, ship, space.world.state(ship.id)));
+                continue;
+            }
+            var box = space.world.bounds(ship.id).orElseThrow();
+            if (!loaded(level, box.minX(), box.minZ(), box.maxX(), box.maxZ())) {
+                ship.state = space.world.save(ship.id);
+                records.setDirty();
+                space.world.removeShip(ship.id);
+                ShipEntity entity = awake.remove(ship.id);
+                entity.discard();
+            } else if (awake.get(ship.id).isRemoved()) {
+                awake.put(ship.id, spawn(level, ship, space.world.state(ship.id)));
+            }
+        }
+    }
+
+    /** Gives the physics the blocks ships could hit this tick. */
+    private void ground(ResourceKey<Level> dimension, Space space) {
+        ServerLevel level = server.getLevel(dimension);
+        LongSet near = new LongOpenHashSet();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (ShipRecords.Ship ship : records.ships) {
+            if (ship.dimension != dimension || !awake.containsKey(ship.id)) {
+                continue;
+            }
+            var box = space.world.bounds(ship.id).orElseThrow();
+            var motion = space.world.state(ship.id).pose();
+            int reach = 1 + Mth.ceil(Math.max(Math.abs(motion.vx()), Math.max(Math.abs(motion.vy()),
+                    Math.abs(motion.vz()))) / 20);
+            for (int x = Mth.floor(box.minX()) - reach; x <= Mth.floor(box.maxX()) + reach; x++) {
+                for (int y = Mth.floor(box.minY()) - reach; y <= Mth.floor(box.maxY()) + reach; y++) {
+                    for (int z = Mth.floor(box.minZ()) - reach; z <= Mth.floor(box.maxZ()) + reach; z++) {
+                        pos.set(x, y, z);
+                        BlockState state = level.getBlockState(pos);
+                        if (state.isAir()) {
+                            continue;
+                        }
+                        VoxelShape shape = state.getCollisionShape(level, pos);
+                        if (shape.isEmpty()) {
+                            continue;
+                        }
+                        long key = pos.asLong();
+                        near.add(key);
+                        // Set each tick, so that a block changed in place gets its new shape.
+                        AABB solid = shape.bounds();
+                        space.world.addTerrain(key, x + solid.minX, y + solid.minY, z + solid.minZ,
+                                x + solid.maxX, y + solid.maxY, z + solid.maxZ);
+                    }
+                }
+            }
+        }
+        for (long key : space.ground) {
+            if (!near.contains(key)) {
+                space.world.removeTerrain(key);
+            }
+        }
+        space.ground = near;
+    }
+
+    /** The orders of whoever sits at the helm: forward and back, turn left and right, jump up, sprint down. */
+    private static ShipWorld.Input orders(ShipEntity entity) {
+        Entity rider = entity.getFirstPassenger();
+        if (!(rider instanceof ServerPlayer pilot)) {
+            return ShipWorld.Input.NONE;
+        }
+        Input keys = pilot.getLastClientInput();
+        return new ShipWorld.Input((keys.forward() ? 1 : 0) - (keys.backward() ? 1 : 0), 0,
+                (keys.jump() ? 1 : 0) - (keys.sprint() ? 1 : 0), (keys.left() ? 1 : 0) - (keys.right() ? 1 : 0),
+                false, false);
+    }
+
+    private void tick() {
+        if (records.ships.isEmpty()) {
+            return;
+        }
+        ticks++;
+        wake();
+        for (Map.Entry<ResourceKey<Level>, Space> entry : spaces.entrySet()) {
+            Space space = entry.getValue();
+            ground(entry.getKey(), space);
+            awake.forEach((id, entity) -> {
+                if (record(id).dimension == entry.getKey()) {
+                    space.world.setInput(id, orders(entity));
+                }
+            });
+            space.world.tick();
+        }
+        awake.forEach((id, entity) -> {
+            place(entity, space(record(id).dimension).world.state(id).pose());
+            // Now, and not when the entity ticks: a fast ship may stand where entities do not tick yet, and the
+            // pilot has to get there for them to start.
+            entity.getPassengers().forEach(entity::positionRider);
+        });
+        if (ticks % 20 == 0) {
+            remember();
+        }
+    }
+}
