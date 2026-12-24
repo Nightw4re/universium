@@ -90,7 +90,8 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 - [x] Control as changed on 2026-12-24 (§12), rules in Java and Rust: the Core only configures, the Dialing Console
       only dials and closes, the tablet operates; Memory Module
 - [x] New screens on the Java loaders: Core modules as an inventory, console keypad, tablet; looks not checked
-- [ ] Core modules as an inventory on Horizon: its dialogs split the same way but take modules out with buttons
+- [x] Core modules as a window on Horizon: tried with a scripted player on a server; looks not checked
+- [ ] On Horizon, open a Core whose gate is not complete, as the Java loaders do
 - [x] A Dialing Console stands in every generated gate structure; ruins generated earlier have none
 - [x] Portal Vision Module (§14.2): the looking gate needs it; a gate that has one too can refuse to be seen
 - [ ] Portal Vision Module on Horizon: left out while Horizon cannot draw another dimension
@@ -116,8 +117,7 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
     by a scripted player
   - [x] Writings in vanilla chests, fishing and archaeology
   - [x] The Portal Interface (energy, a redstone pulse closing, a comparator) and access cards
-  - [x] One gate window from the Core, the controller and the tablet, as a dialog the game shows; its address book and
-        keys stay on the tablet
+  - [x] Gate windows from the Core, the console and the tablet; the address book and keys stay on the tablet
   - [x] A settings page: keys, allowing players, entry and exit side, taking upgrades out
   - [x] A raised shield and a walled-up exit push travellers back
   - [x] Window: shield share, colour, the gate log, Destination Scanner, refusals in plain words

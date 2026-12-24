@@ -78,6 +78,9 @@ words! {
     ENTRY_EXIT = "astraporta.window.entry_exit", "Entry: %s, exit: %s";
     BOTH = "astraporta.window.both", "both";
     FRONT = "astraporta.window.front", "front";
+    MODULES_BUTTON = "astraporta.window.button.modules", "Modules";
+    SLOT_SETTINGS = "astraporta.window.slot.settings", "Settings and state";
+    SLOT_CLOSED = "astraporta.window.slot.closed", "No slot";
     BACK_SIDE = "astraporta.window.back_side", "back";
     MEMBERS = "astraporta.window.members", "Allowed players: %s";
     LOG_LINE = "astraporta.window.log", "Log: %s";
@@ -125,7 +128,6 @@ words! {
     NEW_KEY = "astraporta.window.button.new_key", "New key";
     DENY_NAMED = "astraporta.window.button.deny_named", "Deny %s";
     REVOKE_NAMED = "astraporta.window.button.revoke", "Revoke %s";
-    REMOVE_NAMED = "astraporta.window.button.remove", "Remove %s";
     DIAL = "astraporta.window.button.dial", "Dial";
     CLOSE = "astraporta.window.button.close", "Close";
     UNLOCK = "astraporta.window.button.unlock", "Unlock shield";

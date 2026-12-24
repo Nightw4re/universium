@@ -146,7 +146,7 @@ impl Settings {
             "upkeepSeconds" => self.costs.upkeep_seconds = within(1, 100_000)?,
             "baseCapacity" => self.capacity = amount()?,
             "baseInput" => self.input = amount()?,
-            "upgradeSlots" => self.slots = within(0, 64)? as usize,
+            "upgradeSlots" => self.slots = within(0, 18)? as usize,
             "capacity" => self.shield_capacity = amount()?,
             "maintenancePerSecond" => self.shield_upkeep = amount()?,
             "impactCost" => self.shield_impact = amount()?,

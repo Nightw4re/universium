@@ -1,6 +1,7 @@
 //! The Core, the console and the tablet: each opens the gate window, and every press is checked again here.
 
 use super::*;
+use crate::inventory::{self, Press, Shown};
 use crate::screen::{self, Action, Click, Entry, Source, View};
 use crate::words::{self, Msg, raw};
 
@@ -342,6 +343,10 @@ impl AstraPorta {
         if !screen::may(source, &action) {
             return;
         }
+        if action == Action::Modules {
+            open_modules(&self.state, host, player, core);
+            return;
+        }
         let tickets = self.tickets.get().copied();
         let message = match action {
             Action::Save { name, address } => {
@@ -358,10 +363,6 @@ impl AstraPorta {
             }
             Action::Refresh => Msg::default(),
             Action::NewKey(name) => self.new_key(host, player, &dimension, core, &name),
-            Action::Remove(id) => match Upgrade::by_id(&id) {
-                Some(upgrade) => self.take_out(host, &dimension, core, Some(who), upgrade),
-                None => return,
-            },
             action => {
                 let guest = match &action {
                     Action::Allow(name) | Action::Deny(name) => host
@@ -420,7 +421,7 @@ impl AstraPorta {
                     | Action::Forget(_)
                     | Action::Refresh
                     | Action::NewKey(_)
-                    | Action::Remove(_) => Ok(Msg::default()),
+                    | Action::Modules => Ok(Msg::default()),
                 };
                 done.unwrap_or_else(|refusal| {
                     if refusal == Refusal::Denied {
@@ -457,6 +458,224 @@ impl AstraPorta {
             }
             Ok(None) => words::KEYS_FULL.msg(),
             Err(refusal) => refusal.words(),
+        }
+    }
+}
+
+/// A module window a player has open.
+pub(crate) struct Window {
+    pub window: i32,
+    dimension: String,
+    core: Pos,
+    address: String,
+    shown: Shown,
+}
+
+/// A stack of a game item under a name of ours.
+fn labelled(host: &dyn ServerHost, item: &str, name: Text) -> Option<ItemStack> {
+    let mut stack = ItemStack::of(host.item_key(&Identifier::parse(item).ok()?)?);
+    stack.set_display(host, Some(&name), &[]).ok()?;
+    Some(stack)
+}
+
+fn module_stack(host: &dyn ServerHost, upgrade: Upgrade) -> Option<ItemStack> {
+    item_key(host, upgrade).map(ItemStack::of)
+}
+
+/// The slots of the window: the modules, a mark where the Core has no slot, and the way to the other settings.
+fn window_items(host: &dyn ServerHost, shown: &Shown, open: usize) -> Vec<Option<ItemStack>> {
+    let closed = labelled(host, "minecraft:gray_stained_glass_pane", words::SLOT_CLOSED.msg().text());
+    let border = labelled(host, "minecraft:black_stained_glass_pane", Text::literal(" "));
+    let settings = labelled(host, "minecraft:comparator", words::SLOT_SETTINGS.msg().text());
+    (0..inventory::SIZE)
+        .map(|slot| match shown.get(slot) {
+            Some(Some(upgrade)) => module_stack(host, *upgrade),
+            Some(None) if slot < open => None,
+            Some(None) => closed.clone(),
+            None if slot == inventory::SETTINGS_AT => settings.clone(),
+            None => border.clone(),
+        })
+        .collect()
+}
+
+/// Opens the modules of a Core as a chest window.
+pub(crate) fn open_modules(state: &Mutex<State>, host: &mut dyn ServerHost, player: PlayerRef, core: Pos) {
+    let who = player.uuid();
+    let Some(dimension) = level_of(host, player) else { return };
+    let gate = {
+        let mut state = locked(state);
+        let State { gates, ticks, random, changed, .. } = &mut *state;
+        let game = Game::new(host, None);
+        // A Core that was never asked about gets its address now.
+        if game.cell(&dimension, core) == Cell::Core
+            && gates.register(&game, &dimension, core, |most| next_random(random, *ticks, most)).is_ok()
+        {
+            changed.insert(dimension.clone());
+        }
+        let open = gates.settings.slots.min(inventory::MODULES);
+        gates.permitted(&dimension, core, Some(who), Permission::Operate)
+            .map(|gate| (gate.address.clone(), inventory::arrange(&[None; inventory::MODULES], &gate.upgrades), open))
+    };
+    let (address, shown, open) = match gate {
+        Ok(gate) => gate,
+        Err(refusal) => return say(host, player, refusal.words()),
+    };
+    let items = window_items(host, &shown, open);
+    // Not under the lock: opening closes what the player had open, which tells this mod.
+    let title = words::TITLE.with([raw(&address)]).text();
+    match host.open_menu(who, inventory::ROWS, title, items, MenuReplace::CloseFirst) {
+        Ok(Some(window)) => {
+            locked(state).windows.insert(who, Window { window, dimension, core, address, shown });
+        }
+        Ok(None) => {}
+        Err(error) => warn(host, &format!("The modules were not shown: {error:?}")),
+    }
+}
+
+/// Whether the window may stay: the same gate still stands there and its player may still use it from where they are.
+fn stays(state: &Mutex<State>, host: &mut dyn ServerHost, player: PlayerRef, window: &Window) -> bool {
+    let Some(feet) = player.entity().position(&*host) else { return false };
+    let there = level_of(host, player).is_some_and(|level| level == window.dimension)
+        && Game::new(host, None).cell(&window.dimension, window.core) == Cell::Core;
+    let core = [window.core.x, window.core.y, window.core.z];
+    let mut state = locked(state);
+    let settings = state.gates.settings;
+    there
+        && screen::reaches(&settings, Source::Core, core, feet, false, false)
+        && state.gates.permitted(&window.dimension, window.core, Some(player.uuid()), Permission::Operate)
+            .is_ok_and(|gate| gate.address == window.address)
+}
+
+fn close(state: &Mutex<State>, host: &mut dyn ServerHost, who: u128) {
+    locked(state).windows.remove(&who);
+    host.close_menu(who);
+}
+
+/// Sends the window anew, which also undoes what the client guessed a click would do.
+fn refill(state: &Mutex<State>, host: &mut dyn ServerHost, who: u128, only_if_changed: bool) {
+    let (window, shown, open, changed) = {
+        let mut state = locked(state);
+        let State { gates, windows, .. } = &mut *state;
+        let Some(window) = windows.get_mut(&who) else { return };
+        let open = gates.settings.slots.min(inventory::MODULES);
+        let Ok(gate) = gates.permitted(&window.dimension, window.core, Some(who), Permission::Operate) else { return };
+        let shown = inventory::arrange(&window.shown, &gate.upgrades);
+        let changed = shown != window.shown;
+        window.shown = shown;
+        (window.window, shown, open, changed)
+    };
+    if only_if_changed && !changed {
+        return;
+    }
+    let items = window_items(host, &shown, open);
+    if let Err(error) = host.menu_set_items(who, window, items) {
+        warn(host, &format!("The modules were not shown anew: {error:?}"));
+    }
+}
+
+/// Once in a while for the windows of a level: the gate may be gone, out of reach or changed by another.
+pub(crate) fn watch(state: &Mutex<State>, host: &mut dyn ServerHost, dimension: &str) {
+    let open: Vec<(u128, Window)> = locked(state)
+        .windows
+        .iter()
+        .filter(|(_, w)| w.dimension == dimension)
+        .map(|(who, w)| (*who, w.copy()))
+        .collect();
+    for (who, window) in open {
+        match player_of(host, who) {
+            Some(player) if stays(state, host, player, &window) => refill(state, host, who, true),
+            _ => close(state, host, who),
+        }
+    }
+}
+
+impl Window {
+    fn copy(&self) -> Window {
+        Window { dimension: self.dimension.clone(), address: self.address.clone(), ..*self }
+    }
+}
+
+impl AstraPorta {
+    pub(crate) fn module_click(&self, host: &mut dyn ServerHost, who: u128, id: i32, slot: i32, mode: i32) {
+        let Some(window) = locked(&self.state).windows.get(&who).filter(|w| w.window == id).map(Window::copy) else {
+            return;
+        };
+        let Some(player) = player_of(host, who) else { return };
+        if !stays(&self.state, host, player, &window) {
+            return close(&self.state, host, who);
+        }
+        let message = match inventory::press(slot, mode) {
+            Press::Take(at) => window.shown[at].map(|upgrade| self.module_out(host, player, &window, upgrade)),
+            Press::Put(at) => self.module_in(host, player, &window, at),
+            Press::Settings => {
+                close(&self.state, host, who);
+                let tickets = self.tickets.get().copied();
+                show(&self.state, host, player, window.core, Source::Core, Msg::default(), "", tickets);
+                return;
+            }
+            Press::Nothing => None,
+        };
+        if let Some(message) = message {
+            say(host, player, message);
+        }
+        refill(&self.state, host, who, false);
+    }
+
+    /// Into the player's inventory, or onto the Core where that is full.
+    fn module_out(&self, host: &mut dyn ServerHost, player: PlayerRef, window: &Window, upgrade: Upgrade) -> Msg {
+        let used: Vec<u32> =
+            player.inventory_slots(&*host).unwrap_or_default().into_iter().map(|(slot, _)| slot).collect();
+        let free = (0..36).find(|slot| !used.contains(slot));
+        let (who, dimension, core) = (Some(player.uuid()), window.dimension.as_str(), window.core);
+        let Some((free, stack)) = free.zip(module_stack(host, upgrade)) else {
+            return self.take_out(host, dimension, core, who, upgrade);
+        };
+        let removed = {
+            let mut state = locked(&self.state);
+            let State { gates, changed, .. } = &mut *state;
+            changed.insert(dimension.to_string());
+            gates.permitted(dimension, core, who, Permission::Configure).map(|gate| gate.remove(upgrade))
+        };
+        match removed {
+            Ok(true) => match player.set_inventory_slot(host, free, Some(stack)) {
+                Ok(()) => words::REMOVED.with([words::upgrade(upgrade.id())]),
+                Err(_) => {
+                    if let Ok(gate) = locked(&self.state).gates.permitted(dimension, core, who, Permission::Configure) {
+                        gate.insert(upgrade);
+                    }
+                    words::NOT_REMOVED.msg()
+                }
+            },
+            Ok(false) => words::NOT_REMOVED.msg(),
+            Err(refusal) => refusal.words(),
+        }
+    }
+
+    /// The module in that slot of the window goes into the gate; nothing for what is no module.
+    fn module_in(&self, host: &mut dyn ServerHost, player: PlayerRef, window: &Window, at: usize) -> Option<Msg> {
+        let menu = host.menu(player.uuid(), window.window)?;
+        let Some(MenuSlotBacking::Player(slot)) = menu.slot_backing(&*host, at) else { return None };
+        let slot = u32::try_from(slot).ok()?;
+        let stack = player.inventory_slots(&*host)?.into_iter().find(|(s, _)| *s == slot)?.1;
+        let upgrade = Upgrade::ALL.into_iter().find(|u| item_key(host, *u) == Some(stack.item()))?;
+        let (who, dimension, core) = (Some(player.uuid()), window.dimension.as_str(), window.core);
+        let taken = {
+            let mut state = locked(&self.state);
+            let State { gates, changed, .. } = &mut *state;
+            changed.insert(dimension.to_string());
+            gates.permitted(dimension, core, who, Permission::Configure).map(|gate| gate.insert(upgrade))
+        };
+        match taken {
+            Ok(true) => {
+                if player.set_inventory_slot(host, slot, stack.clone().shrink(1)).is_err()
+                    && let Ok(gate) = locked(&self.state).gates.permitted(dimension, core, who, Permission::Configure)
+                {
+                    gate.remove(upgrade);
+                }
+                None
+            }
+            Ok(false) => Some(words::NO_SLOT.msg()),
+            Err(refusal) => Some(refusal.words()),
         }
     }
 }

@@ -8,6 +8,7 @@ mod colors;
 mod devices;
 mod finds;
 mod gates;
+mod inventory;
 mod reserved;
 mod rules;
 mod screen;
@@ -25,6 +26,7 @@ use mod_api::{
     PayloadId, StandaloneModelsEvent, SubmitCustomGeometryEvent,
 };
 use mod_api::{DatapackField, DatapackFieldKind, DatapackRegistrySync, DatapackValue};
+use mod_api::{MenuClickedEvent, MenuClosedEvent, MenuReplace, MenuSlotBacking};
 use words::{Msg, raw, yes};
 use std::sync::{Mutex, OnceLock};
 
@@ -163,6 +165,8 @@ struct State {
     random: u64,
     /// Dimensions whose gates a command changed since their level last saved them.
     changed: HashSet<String>,
+    /// The module windows the players have open.
+    windows: HashMap<u128, devices::Window>,
 }
 
 /// Addresses are public names, not secrets: a small generator seeded by the time of the asking is enough.
@@ -694,7 +698,7 @@ impl BlockPart for CorePart {
         }
         let player = host.players().server_players().into_iter().find(|p| p.uuid() == click.player)?;
         let core = Pos::new(click.pos[0], click.pos[1], click.pos[2]);
-        devices::show(&self.state, host, player, core, screen::Source::Core, words::Msg::default(), "", None);
+        devices::open_modules(&self.state, host, player, core);
         Some(InteractionResult::Success)
     }
 
@@ -1191,6 +1195,17 @@ impl Hooks for AstraPorta {
         Flow::Cancel
     }
 
+    fn menu_clicked(&self, host: &mut dyn ServerHost, event: &mut MenuClickedEvent) {
+        self.module_click(host, event.uuid, event.window, event.slot, event.mode);
+    }
+
+    fn menu_closed(&self, _: &mut dyn ServerHost, event: &mut MenuClosedEvent) {
+        let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if state.windows.get(&event.uuid).is_some_and(|w| w.window == event.window) {
+            state.windows.remove(&event.uuid);
+        }
+    }
+
     fn custom_click_action(&self, host: &mut dyn ServerHost, event: &mut CustomClickActionEvent<'_>) -> Flow {
         if event.id != screen::CLICK {
             return Flow::Continue;
@@ -1481,6 +1496,7 @@ impl Hooks for AstraPorta {
         let State { gates, random, .. } = &mut *state;
         gates.reserve_all(&dimension, |most| next_random(random, ticks, most));
         state.gates.tick(&mut game, &dimension, ticks);
+        let watched = ticks % 10 == 0 && !state.windows.is_empty();
         // Told at once of a change, and once a second for those who joined or arrived since.
         let sheets = state.gates.sheets(&dimension);
         let mut told = self.told.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -1510,6 +1526,11 @@ impl Hooks for AstraPorta {
             if let Err(error) = SAVED.set(host, Holder::Level, saved) {
                 warn(host, &format!("Gates of {dimension} were not saved: {error:?}"));
             }
+        }
+        drop(told);
+        drop(state);
+        if watched {
+            devices::watch(&self.state, host, &dimension);
         }
     }
 }

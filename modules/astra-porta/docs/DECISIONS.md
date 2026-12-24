@@ -165,9 +165,12 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
 - A console is public. It is told nothing of its gate but the connection and, with a Memory Module, the last
   destinations (three, `recentDestinations`). Only who may configure the paired gate can pair it to another.
 - On the Java loaders the Core's modules are an inventory: one module per slot, taken and put by hand or shift-click,
-  no dragging of stacks over slots. Horizon shows the same rules in server dialogs, with a button to take a module
-  out; an inventory window there needs a much larger part of its SDK. A module is put in by using it on the Core on
-  every platform.
+  no dragging of stacks over slots. On Horizon they are the game's chest window, which needs no client
+  code: its clicks move nothing by themselves, so a click on a module takes it out and a click on a module in the
+  inventory puts it in; nothing is carried on the cursor. A module keeps its slot while the window is open. The other
+  settings are a dialog behind a button of that window. Horizon opens a Core only when its gate is complete or was
+  known before; the Java loaders open any Core. A module is put in by using it on the Core on every platform.
+- A Core has at most 18 upgrade slots (`upgradeSlots`), what the window holds.
 
 ## External mods and platforms, checked 2026-12-24
 

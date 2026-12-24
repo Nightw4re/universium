@@ -84,9 +84,10 @@ pub enum Action {
     ExitSide,
     Color,
     Share,
+    /// Back to the window of the modules.
+    Modules,
     Light,
     Look(String),
-    Remove(String),
     Save { name: String, address: String },
     Forget(String),
     Refresh,
@@ -99,7 +100,7 @@ pub fn may(source: Source, action: &Action) -> bool {
         Source::Core => matches!(
             action,
             Share | Public | EntrySide | ExitSide | Color | Light | Look(_) | NewKey(_) | Revoke(_) | Allow(_)
-                | Deny(_) | DenyId(_) | Remove(_) | Refresh
+                | Deny(_) | DenyId(_) | Modules | Refresh
         ),
         Source::Console(_) => matches!(action, Dial(_) | Close | Refresh),
         Source::Tablet => matches!(action, Dial(_) | Close | Unlock(_) | Shield | Save { .. } | Forget(_) | Refresh),
@@ -225,6 +226,7 @@ pub fn dialog(view: &View, source: Source) -> Compound {
         lines.push(words::ENTRY_EXIT.with([entry.msg(), exit.msg()]));
         lines.push(words::MEMBERS.with([raw(view.members.len())]));
         inputs.extend([field("key", words::KEY_FIELD), field("player", words::PLAYER_FIELD)]);
+        actions.push(at(words::MODULES_BUTTON.msg(), "modules", ""));
         actions.extend([
             at(words::CHANGE_ENTRY.msg(), "entry", ""),
             at(words::CHANGE_EXIT.msg(), "exit", ""),
@@ -254,7 +256,6 @@ pub fn dialog(view: &View, source: Source) -> Compound {
         ]);
         actions.extend(view.members.iter().map(|(name, id)| at(words::DENY_NAMED.with([raw(name)]), "deny_id", id)));
         actions.extend(view.keys.iter().map(|name| at(words::REVOKE_NAMED.with([raw(name)]), "revoke", name)));
-        actions.extend(view.upgrades.iter().map(|id| at(words::REMOVE_NAMED.with([words::upgrade(id)]), "remove", id)));
         actions.push(at(words::REFRESH.msg(), "refresh", ""));
     } else {
         inputs.push(field("address", words::ADDRESS_FIELD));
@@ -339,7 +340,7 @@ pub fn click(payload: &Tag) -> Option<Click> {
         "share" => Action::Share,
         "light" => Action::Light,
         "look" => Action::Look(argument),
-        "remove" => Action::Remove(argument),
+        "modules" => Action::Modules,
         "save" => Action::Save { name: word("name")?, address: word("address")?.to_ascii_uppercase() },
         "forget" => Action::Forget(argument),
         "refresh" => Action::Refresh,
@@ -443,7 +444,6 @@ mod tests {
         let third = View { members: vec![("Alex".into(), "7".into())], ..view.clone() };
         assert_eq!(click(&pressed(&third, Source::Core, "Deny Alex", &[])).unwrap().action, Action::DenyId(7));
         assert_eq!(on_it("Allow player", &[("player", "Alex")]).action, Action::Allow("Alex".into()));
-        assert_eq!(on_it("Remove capacitor_basic", &[]).action, Action::Remove("capacitor_basic".into()));
         assert_eq!(on_it("Change exit side", &[]).action, Action::ExitSide);
         let console = Source::Console([4, 5, 6]);
         assert_eq!(click(&pressed(&view, console, "Close", &[])).unwrap().source, console);
