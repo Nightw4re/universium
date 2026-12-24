@@ -54,7 +54,8 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   compiled against AE2 26.3.3-alpha and 26.4.1-alpha and not tried with the Quantum Bridge.
 - Portal Vision (§14.2): for 26.3 with [Immersive Portals Reforged](https://github.com/nightsult/Immersive-Portals-Reforged)
   0.1.0-alpha.1 (Apache-2.0; it needs NightLib, which declares All Rights Reserved, so neither is shipped with the
-  mod). Compiled against it and **never run with it**: the tests cover the water that stays without it. Only upright
+  mod; NightLib also needs Architectury). Run with it on 26.3 (`-PwithIpr`): the server tests see the two faces of
+  a view appear and go, and the client draws them without errors. How it looks has not been checked. Only upright
   gates between two dimensions are shown. No release of the library exists for 26.4.1. Shader compatibility was not
   examined.
 - Ship systems (§15): not started; see below.
@@ -86,7 +87,9 @@ From web search results only; check the project page before relying on a version
 - Ship mods: [Create Aeronautics](https://www.curseforge.com/minecraft/mc-mods/create-aeronautics) lists 1.21.1; an
   [unofficial Valkyrien Skies port](https://modrinth.com/mod/valkyrien-skies-unnof-port/changelog) reaches 26.2 and is
   archived.
-- Sunrise: no Minecraft platform of this name found.
+- Sunrise is a fork of Horizon (github.com/sunrise-org/sunrise). Horizon is the Rust target; Sunrise is a later one,
+  to be kept in mind but not implemented now. Its FAQ says native Rust mods work; the Astra Porta mod has not been
+  tried on it.
 - Stargate Journey's handling of ungenerated destinations (§6.1) and wrench tools (§12.2) were not examined.
 - Horizon mod API (the SDK pinned in `rust/`): it has parts for blocks and block entities, energy capabilities,
   menus, payloads, structures and chunk tickets, and entities can be teleported to another level. The port is not

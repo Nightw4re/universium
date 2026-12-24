@@ -82,7 +82,7 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 
 ## Stage 6: advanced rendering and integrations
 
-- [ ] Portal Vision (§14.2): written for 26.3, never run with the library that draws it
+- [x] Portal Vision (§14.2) on NeoForge 26.3: created, drawn and removed in automated tests; looks not checked
 - [ ] Optimised remote rendering (§14.2)
 - [ ] Shader compatibility (§14.2)
 - [x] AE2 integration (§12.5): the tablet linked to a Wireless Access Point; no terminal tab

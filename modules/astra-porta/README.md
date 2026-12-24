@@ -27,8 +27,8 @@ rendering run in an unattended client but have not been looked at by a person ye
 8. Ruins with round and pointed gates stand in the Nether and the End; some writings hide their address in a puzzle.
 9. A pack keeps entity types out of gates with the entity type tag `astraporta:no_travel`; operators read server
    figures with `/astraporta stats`.
-10. On 26.3 with Immersive Portals Reforged and NightLib installed, a gate set to *Seen from afar* is shown in the
-    opening of the gate that dials it. This has not been tried yet.
+10. On 26.3 with Immersive Portals Reforged, NightLib and Architectury installed, a gate set to *Seen from afar* is shown in the
+    opening of the gate that dials it. Tried only by the automated tests; nobody has looked at it yet.
 
 ## To check in a game
 
@@ -47,6 +47,7 @@ Run from the repository root; add `-PminecraftVersion=26.4.1` for the other vers
 gradlew.bat -p modules/astra-porta build :neoforge:runGameTestServer
 gradlew.bat -p modules/astra-porta :neoforge:runGameTestServer -PwithAe2
 gradlew.bat -p modules/astra-porta :neoforge:runClientSmoke
+gradlew.bat -p modules/astra-porta :neoforge:runClientSmoke -PwithIpr
 ```
 
 The last one opens the game, plays by itself in a new world and writes `SMOKE PASSED` or `SMOKE FAILED` to the log.
@@ -66,7 +67,7 @@ The last one opens the game, plays by itself in a new world and writes `SMOKE PA
 | Minecraft 26.3, NeoForge (primary) | `neoforge/` | first version |
 | Minecraft 26.4.1, NeoForge (secondary) | `neoforge/` | first version; NeoForge for it is in beta |
 | Horizon (Rust, later) | `rust/` | first slice; gates tried from a headless server's console, never with a player |
-| Sunrise (Rust, later) | - | not identified yet |
+| Sunrise (Rust, a Horizon fork, later) | - | kept in mind, not implemented |
 
 `core/` holds the rules in plain Java, `common/` the Minecraft code every mod loader shares. The mod id is `astraporta` everywhere; worlds save it, so it
 must not change once something is released. Java and Rust share no code, only behaviour, data formats and the cases in `scenarios/`.

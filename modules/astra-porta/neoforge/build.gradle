@@ -45,6 +45,10 @@ repositories {
         url = "https://nightsult.github.io/NightLib/maven"
         content { includeModule "net.night", "NightLib-neoforge-26.3" }
     }
+    maven {
+        url = "https://maven.architectury.dev/"
+        content { includeModule "dev.architectury", "architectury-neoforge" }
+    }
 }
 dependencies {
     if (vision) {
@@ -53,6 +57,9 @@ dependencies {
         }
         if (providers.gradleProperty("withIpr").present) {
             runtimeOnly("net.night:ipreforged-neoforge-26.3:0.1.0-alpha.1") {
+                transitive = false
+            }
+            runtimeOnly("dev.architectury:architectury-neoforge:22.1.7") {
                 transitive = false
             }
             runtimeOnly("net.night:NightLib-neoforge-26.3:1.3.0") {
