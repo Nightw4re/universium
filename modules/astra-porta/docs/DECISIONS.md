@@ -37,36 +37,27 @@ lookup type (kept in `common/src/minecraft/<version>/`), and some sound constant
 
 ## Not done yet
 
-- Screens and rendering have only been compiled; see the README for what to check in a game.
-- No dialing animation, shield effects beyond sparks and a sound, or own sounds. The camouflage is drawn over the
-  whole block and does not merge with neighbouring blocks.
-- Reserved gates are a fixed list of places (two ship with the mod). Gates inside generated structures (§6), puzzles
-  beyond address fragments, and regeneration rules per dimension are not implemented.
-- Portal Vision (§14.2), AE2 (§12.5), ship systems (§15), Supergates above the configured limits, Fabric or Forge,
-  and everything beyond the empty Horizon skeleton (§2) are not started.
+- Screens and rendering compile and the client starts, but nothing has been looked at in a game.
+- Shield effects beyond sparks and a sound, and own sounds. A borrowed look does not merge with neighbouring blocks.
+- Reserved gates are a fixed list (two ship with the mod). One kind of ruin with a gate generates in the overworld;
+  there are no ruins in other dimensions, puzzles beyond address fragments, or rules per dimension.
+- The Portal Interface offers energy, a comparator signal and a redstone input. There is no data interface.
+- AE2 integration (§12.5): AE2 has alpha releases for 26.3 and 26.4.1, so it is possible; not started. The Portal
+  Tablet covers the same functions meanwhile.
+- Portal Vision (§14.2) and shader compatibility: not started. Rendering another place needs its own renderer.
+- Ship systems (§15): not started. No 26.3 release of a ship mod was found.
+- Supergates above the configured limits, Fabric and Forge, and the Rust port beyond its empty skeleton (§2): not
+  started.
 
-## Not verified
+## External mods and platforms, checked 2026-12-24
 
-- Sunrise: nothing seen so far identifies this platform.
-- Stargate Journey's handling of ungenerated destinations (§6.1), AE2 (§12.5), wrench tools (§12.2), Immersive Portals
-  and shaders (§14.2), ship mods (§15).
-- What the Horizon mod API allows: custom blocks with data, rendering and teleportation.
+From web search results only; check the project page before relying on a version.
 
-## Open questions
-
-Each has a suggestion; none is decided until the owner agrees.
-
-| # | Question | Suggestion |
-| --- | --- | --- |
-| 1 | After unlocking with a key, does the shield stay off for later connections? | Off until the connection ends, then back to what the owner set. |
-| 2 | Is energy charged when dialing fails? | No, charge only when the connection opens. |
-| 3 | Should the Transfer Rate be limited? | 0 to 100 %; above 100 % would create energy. |
-| 4 | A return trip needs as much as the way there. An empty gate gets only the transferred share, so upkeep must add up to the activation cost, and its capacity must hold it. | Treat both as balancing rules and test them. |
-| 5 | What happens when a reserved gate's chunk generates before anyone dials, or its Core is mined? | The gate takes its reserved identity when generated; a mined Core keeps it and nothing regenerates. |
-| 6 | Which destinations get reserved? Structures of an endless world cannot all be reserved in advance. | A finite list defined by datapacks. |
-| 7 | Entering A from the back: is the horizontal position mirrored, and on which side of B does one come out? | Keep left and right as the traveller sees them; exit on B's preferred side (§9.3). |
-| 8 | Only destination chunks are required to be loaded (§9.5). When the last player leaves A, its chunks could unload while A still pays for the connection and shows the shield. | Hold tickets for the origin gate too while the connection is open, counted against the same limit. |
-
-Left open by the specification itself: the use of the eighth Node and longer addresses (§5.1), the distance algorithm
-(§8.3), costs and capacities (§8.2, §8.5), upgrade slots, recipes and tiers (§4.2), and removing capacitors from a
-charged storage (§8.5).
+- [AE2](https://modrinth.com/mod/ae2): alpha releases for 26.3 and 26.4.1 on NeoForge.
+- [Immersive Portals Continued](https://www.curseforge.com/minecraft/mc-mods/ipc): lists 26.3 and 26.4.1 (beta).
+- Ship mods: [Create Aeronautics](https://www.curseforge.com/minecraft/mc-mods/create-aeronautics) lists 1.21.1; an
+  [unofficial Valkyrien Skies port](https://modrinth.com/mod/valkyrien-skies-unnof-port/changelog) reaches 26.2 and is
+  archived.
+- Sunrise: no Minecraft platform of this name found.
+- Stargate Journey's handling of ungenerated destinations (§6.1) and wrench tools (§12.2) were not examined.
+- What the Horizon mod API allows was not examined.

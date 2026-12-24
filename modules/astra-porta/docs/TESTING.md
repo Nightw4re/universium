@@ -27,7 +27,7 @@ Every change of behaviour comes with a test. A box is ticked when an automated t
 - [x] Wrong number of Portal Nodes
 - [x] Obstacles
 - [x] Limits exceeded
-- [ ] Damage to an active construction
+- [x] Damage to an active construction
 - [x] Corner blocks are ignored
 
 ## Identity
@@ -43,12 +43,12 @@ Every change of behaviour comes with a test. A box is ticked when an automated t
 ## Energy
 
 - [x] Activation cost
-- [ ] Running cost
+- [x] Running cost
 - [x] Transfer of 50 %
 - [ ] Changed Transfer Rate
-- [ ] Full destination storage
+- [x] Full destination storage
 - [x] Empty destination gate
-- [ ] Origin gate running out
+- [x] Origin gate running out
 - [x] Separate shield storage
 - [x] No external extraction
 - [ ] Large energy values
@@ -92,7 +92,7 @@ Every change of behaviour comes with a test. A box is ticked when an automated t
 - [ ] Running cost
 - [x] Impact cost
 - [ ] Repelling different kinds of entities
-- [ ] Shield energy running out
+- [x] Shield energy running out
 - [x] Valid security key
 - [x] Invalid key
 - [x] Revoked key
@@ -106,7 +106,7 @@ Every change of behaviour comes with a test. A box is ticked when an automated t
 - [ ] Generation failure
 - [x] Taking over a reserved address
 - [x] No regeneration of a destroyed gate
-- [ ] Addresses from loot tables
+- [x] Addresses from loot tables
 - [x] Completing address fragments
 
 ## Performance

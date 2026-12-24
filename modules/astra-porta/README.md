@@ -15,7 +15,9 @@ rendering compile but have not been looked at in a game yet. See the [Roadmap](d
 3. Use the Core to open its screen, enter the 7-character address of another gate and dial. The connection goes one
    way, from the dialing gate to the destination.
 4. A Portal Controller near the gate, or a Portal Tablet, controls it from a distance.
-5. Use a full block on a frame block to borrow its look; glowstone dust in the other hand sets the look of the
+5. Addresses are found on scrolls, journals, crystals and fragments in chests, by fishing and by archaeology.
+   Rare ruins in the overworld hold a complete gate and a chest.
+6. Use a full block on a frame block to borrow its look; glowstone dust in the other hand sets the look of the
    connected gate; sneaking with an empty hand restores it.
 
 ## To check in a game

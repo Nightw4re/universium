@@ -64,19 +64,19 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 - [ ] Block camouflage (§13.1)
 - [ ] Inactive and active look (§13.2)
 - [ ] Colours, light effects, particles (§13.2)
-- [ ] Dialing animation
+- [x] Dialing animation
 - [ ] Water portal surface (§13.3)
 - [ ] Shield effects (§10.5)
 - [ ] Own or license-compatible sounds
 
 ## Stage 5: world generation and exploration
 
-- [ ] Pregenerated gates (§6)
+- [x] Pregenerated gates (§6)
 - [x] Reserved destinations (§6.1)
 - [x] Generating unvisited worlds (§6.1)
-- [ ] Address scrolls and journals (§6.2)
-- [ ] Archaeology and fishing (§6.2)
-- [ ] Address fragments (§6.3)
+- [x] Address scrolls and journals (§6.2)
+- [x] Archaeology and fishing (§6.2)
+- [x] Address fragments (§6.3)
 - [ ] Data-driven puzzles (§6.3)
 - [ ] Destination Scanner (§14.1)
 

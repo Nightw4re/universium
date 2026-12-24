@@ -1,0 +1,50 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "astraporta:address_scroll",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "astraporta:expedition_journal",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "astraporta:data_crystal",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "rolls": 3,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "astraporta:address_fragment",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "astraporta:capacitor_basic",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:iron_ingot",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:redstone",
+          "weight": 4
+        }
+      ]
+    }
+  ]
+}

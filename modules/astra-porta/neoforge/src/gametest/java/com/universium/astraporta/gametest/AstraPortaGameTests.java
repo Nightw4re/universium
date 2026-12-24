@@ -1,5 +1,9 @@
 package com.universium.astraporta.gametest;
 
+import com.universium.astraporta.item.ItemData;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.LootParams;
@@ -104,6 +108,7 @@ public final class AstraPortaGameTests {
         test("brushing_finds_fragments", 100, AstraPortaGameTests::brushing);
         test("everything_can_be_made_or_mined", 100, AstraPortaGameTests::recipes);
         test(SHIPPED, 400, AstraPortaGameTests::shipped);
+        test("ruined_gate_structure_is_complete", 100, AstraPortaGameTests::ruins);
     }
 
     private static void test(String name, int ticks, Consumer<GameTestHelper> body) {
@@ -907,6 +912,38 @@ public final class AstraPortaGameTests {
             var scan = Gates.scan(level, record.pos());
             check(helper, scan.ok(), definition.id() + " is a gate: " + scan.status());
         }
+        // Reading a found scroll names one of them.
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack scroll = new ItemStack(BuiltInRegistries.ITEM.getValue(
+                Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, "address_scroll")));
+        player.setItemInHand(InteractionHand.MAIN_HAND, scroll);
+        scroll.getItem().use(overworld, player, InteractionHand.MAIN_HAND);
+        String address = ItemData.read(player.getItemInHand(InteractionHand.MAIN_HAND)).getStringOr("address", "");
+        check(helper, registry.byAddress(address) != null
+                && !registry.byAddress(address).definition.isEmpty(), "a real address: " + address);
+        overworld.getServer().getPlayerList().remove(player);
+        helper.succeed();
+    }
+
+    private static void ruins(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Identifier id = Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, "ruined_gate");
+        check(helper, level.registryAccess().lookupOrThrow(Registries.STRUCTURE).containsKey(id), "a structure");
+        check(helper, level.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET)
+                .containsKey(Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, "ruined_gates")), "placed");
+        var template = level.getStructureTemplateManager().get(id).orElseThrow();
+        BlockPos at = helper.absolutePos(new BlockPos(0, 2, 0));
+        template.placeInWorld(level, at, at, new StructurePlaceSettings(), level.getRandom(), 2);
+        BlockPos core = at.offset(4, 0, 3);
+        check(helper, level.getBlockState(core).is(Content.core.get()), "a Core");
+        check(helper, Gates.scan(level, core).ok(), "a complete gate: " + Gates.scan(level, core).status());
+        var chest = (RandomizableContainerBlockEntity) level.getBlockEntity(at.offset(1, 1, 1));
+        check(helper, chest.getLootTable() != null, "a chest with finds");
+        chest.unpackLootTable(null);
+        check(helper, !chest.isEmpty(), "the table gives something");
+        // Found as it stands, it becomes a gate anyone may use.
+        check(helper, gate(level, core).access.may(java.util.UUID.randomUUID(),
+                com.universium.astraporta.core.security.Access.Permission.DIAL), "open to the finder");
         helper.succeed();
     }
 
