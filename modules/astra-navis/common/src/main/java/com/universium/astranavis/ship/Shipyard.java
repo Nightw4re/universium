@@ -191,6 +191,11 @@ public final class Shipyard {
                 helms++;
             }
             BlockPos local = from.subtract(helm).rotate(in);
+            // A plot reaches this far; further out a block would be lost or land in the next ship's plot.
+            if (local.getY() < -PLOT_HEIGHT || local.getY() >= PLOT_HEIGHT || Math.abs(local.getX()) >= PLOT / 2
+                    || Math.abs(local.getZ()) >= PLOT / 2) {
+                return Result.refused("too_far", PLOT_HEIGHT - 1);
+            }
             cells.add(local);
             moves.add(new BlockMover.Move(from, plot.offset(local), state.rotate(in)));
         }
@@ -199,7 +204,10 @@ public final class Shipyard {
         }
         var modules = ModuleData.read(server);
         records.next++;
-        BlockMover.move(level, shipyard, moves);
+        records.setDirty();
+        if (!BlockMover.move(level, shipyard, moves)) {
+            return Result.refused("not_moved");
+        }
 
         Space space = space(level.dimension());
         double half = Math.toRadians(yaw(out)) / 2;
@@ -259,7 +267,9 @@ public final class Shipyard {
             BlockPos from = plot.offset(local);
             moves.add(new BlockMover.Move(from, to, shipyard.getBlockState(from).rotate(out)));
         }
-        BlockMover.move(shipyard, level, moves);
+        if (!BlockMover.move(shipyard, level, moves)) {
+            return Result.refused("not_moved");
+        }
         // Moved blocks are not told that they were placed; the air holders need their ticks.
         for (BlockMover.Move move : moves) {
             if (move.state().getBlock() instanceof AirBlock) {
@@ -416,6 +426,10 @@ public final class Shipyard {
             Space space = space(ship.dimension);
             boolean is = awake.containsKey(ship.id);
             if (!is) {
+                // Reading a ship back to see where it is costs; once a second is soon enough.
+                if (ticks % 20 != 1) {
+                    continue;
+                }
                 if (!space.world.load(ship.id, ship.state)) {
                     continue;
                 }

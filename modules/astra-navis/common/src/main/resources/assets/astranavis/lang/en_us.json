@@ -20,6 +20,8 @@
   "astranavis.ship.not_here": "This ship cannot be set down now",
   "astranavis.ship.tilted": "The ship is tilted too far",
   "astranavis.ship.moving": "The ship is moving too fast",
+  "astranavis.ship.too_far": "A ship reaches at most %s blocks above and below its helm",
+  "astranavis.ship.not_moved": "The blocks could not be moved",
   "astranavis.ship.no_room": "No room at %s, %s, %s",
   "block.astranavis.gyroscope": "Gyroscope",
   "block.astranavis.stabiliser": "Stabiliser",

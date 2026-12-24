@@ -59,6 +59,8 @@ public final class AstraNavisGameTests {
         BODIES.put("what_cannot_be_a_ship_is_left_alone", AstraNavisGameTests::refused);
         BODIES.put("air_is_held_by_rooms_and_shields", AstraNavisGameTests::air);
         BODIES.put("a_ship_keeps_its_air", AstraNavisGameTests::shipAir);
+        BODIES.put("a_tall_ship_is_refused_whole", AstraNavisGameTests::tall);
+        BODIES.put("a_ship_lands_and_rests", AstraNavisGameTests::lands);
     }
 
     private AstraNavisGameTests() {
@@ -334,5 +336,73 @@ public final class AstraNavisGameTests {
                 })
                 .thenSucceed();
     }
-}
 
+    private static void tall(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 50, 0)), Direction.SOUTH);
+        for (int y = 1; y <= 135; y++) {
+            level.setBlock(helm.above(y), Blocks.OAK_PLANKS.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+        Shipyard.Result made = Shipyard.of(level.getServer()).assemble(level, helm);
+        check(helper, !made.done(), "too tall for a plot");
+        check(helper, level.getBlockState(helm.above(135)).is(Blocks.OAK_PLANKS), "the top is still there");
+        check(helper, level.getBlockState(helm).is(block("helm")), "and the helm");
+        for (int y = 1; y <= 135; y++) {
+            level.setBlock(helm.above(y), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+        helper.succeed();
+    }
+
+    @SuppressWarnings("removal")
+    private static void lands(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        // A floor to land on, a few blocks under the ship.
+        BlockPos floor = helper.absolutePos(new BlockPos(0, 60, 0));
+        for (int x = -5; x <= 5; x++) {
+            for (int z = -6; z <= 6; z++) {
+                level.setBlock(floor.offset(x, 0, z), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+        }
+        BlockPos helm = build(level, floor.above(6), Direction.SOUTH);
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = yard.assemble(level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        ShipEntity ship = yard.entity(made.ship());
+        ServerPlayer pilot = helper.makeMockServerPlayerInLevel();
+        pilot.teleportTo(helm.getX() + 0.5, helm.getY(), helm.getZ() - 0.5);
+        check(helper, pilot.startRiding(ship), "the pilot sits");
+        helper.onEachTick(() -> {
+            if (!pilot.isRemoved()) {
+                level.getChunkSource().move(pilot);
+            }
+        });
+        // The deck is one below the helm, so the helm comes to rest two above the floor.
+        double rest = floor.getY() + 2;
+        double[] height = new double[2];
+        helper.startSequence()
+                .thenExecute(() -> pilot.setLastClientInput(
+                        new Input(false, false, false, false, false, false, true)))
+                .thenIdle(100)
+                .thenExecute(() -> {
+                    check(helper, Math.abs(ship.getY() - rest) < 0.15, "it came down to the floor: " + ship.getY());
+                    height[0] = height[1] = ship.getY();
+                    helper.onEachTick(() -> {
+                        height[0] = Math.min(height[0], ship.getY());
+                        height[1] = Math.max(height[1], ship.getY());
+                    });
+                })
+                .thenIdle(100)
+                .thenExecute(() -> {
+                    check(helper, height[1] - height[0] < 0.05, "it rests still: " + height[0] + " to " + height[1]);
+                    pilot.setLastClientInput(Input.EMPTY);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    pilot.stopRiding();
+                    Shipyard.Result down = yard.disassemble(made.ship());
+                    check(helper, down.done(), "set down: " + down.message().getString() + " " + ship.getY());
+                    pilot.discard();
+                })
+                .thenSucceed();
+    }
+}
