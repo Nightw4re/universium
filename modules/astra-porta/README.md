@@ -4,7 +4,7 @@ A standalone technology mod for Minecraft: configurable interdimensional gates, 
 automation and security. It is inspired by the idea of star gates, with its own code, assets and mechanics, and does
 not depend on Stargate Journey. It is made primarily for the Universum modpack and has to work in any other pack.
 
-**Status:** playable first version on NeoForge and Fabric. Gate logic is covered by tests in a running server; screens and
+**Status:** playable first version on NeoForge, Fabric and Forge. Gate logic is covered by tests in a running server; screens and
 rendering run in an unattended client but have not been looked at by a person yet. See the [Roadmap](docs/ROADMAP.md) for what is missing.
 
 ## Playing
@@ -50,6 +50,8 @@ gradlew.bat -p modules/astra-porta :neoforge:runClientSmoke
 gradlew.bat -p modules/astra-porta :neoforge:runClientSmoke -PwithIpr
 modules\astra-porta\fabric\gradlew.bat -p modules/astra-porta/fabric build runGameTestServer
 modules\astra-porta\fabric\gradlew.bat -p modules/astra-porta/fabric runClientSmoke
+modules\astra-porta\forge\gradlew.bat -p modules/astra-porta/forge runGameTestServer
+modules\astra-porta\forge\gradlew.bat -p modules/astra-porta/forge runClientSmoke
 ```
 
 The client smoke test opens the game, muted, plays by itself in a new world and writes `SMOKE PASSED` or `SMOKE FAILED` to the log.
@@ -69,6 +71,7 @@ The client smoke test opens the game, muted, plays by itself in a new world and 
 | Minecraft 26.3, NeoForge (primary) | `neoforge/` | first version |
 | Minecraft 26.4.1, NeoForge (secondary) | `neoforge/` | first version; NeoForge for it is in beta |
 | Minecraft 26.3 and 26.4.1, Fabric | `fabric/` | same game tests and client smoke test; no AE2 link, no view through gates |
+| Minecraft 26.3 and 26.4.1, Forge | `forge/` | same game tests and client smoke test; no AE2 link, no view through gates |
 | Horizon (Rust, later) | `rust/` | first slice; gates tried from a headless server's console, never with a player |
 | Sunrise (Rust, a Horizon fork, later) | - | kept in mind, not implemented |
 
@@ -98,6 +101,13 @@ The versions are listed in `build.gradle`. Where an API differs between them, pu
 `fabric/` is a build of its own with its own Gradle wrapper, because Fabric Loom needs a newer Gradle than the root.
 It needs Fabric API; cables power gates through Team Reborn Energy (MIT), which is shipped inside the jar. Settings
 are in `config/astraporta.properties`, read when a server starts. The jar is in `fabric/build/mc<version>/libs/`.
+
+### Forge
+
+`forge/` is a build of its own too. Its launcher runs on Java 8, which the Gradle toolchain resolver downloads when
+none is installed. Forge energy is counted in `int`: a gate that holds more reports the largest `int`, one less while
+it still has room. Settings are in the server configuration of the world. The jar is in
+`forge/build/mc<version>/libs/`; the tests build into `build/mc<version>-test/`, so they never reach that jar.
 
 ### Adding a mod loader
 

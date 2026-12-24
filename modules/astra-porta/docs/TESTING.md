@@ -14,8 +14,8 @@ Every change of behaviour comes with a test. A box is ticked when an automated t
 
 - [x] The mod loads on NeoForge 26.3 and 26.4.1
 - [x] Rules in `core/`: unit tests
-- [x] Gates built and used in a running server: the same 55 game tests on NeoForge and Fabric, 26.3 and 26.4.1
-- [x] Screens, drawing, a player passing and a restart: client smoke test on NeoForge and Fabric, 26.3 and 26.4.1
+- [x] Gates built and used in a running server: the same 55 game tests on NeoForge, Fabric and Forge, 26.3 and 26.4.1
+- [x] Screens, drawing, a player passing and a restart: client smoke test on NeoForge, Fabric and Forge, 26.3 and 26.4.1
 
 ## Geometry
 

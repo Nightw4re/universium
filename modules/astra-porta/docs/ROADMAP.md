@@ -97,4 +97,4 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 - [ ] Horizon implementation: a first slice; gates tried from the console of a headless server, not with a player
 - [ ] Sunrise implementation
 - [x] Fabric, 26.3 and 26.4.1
-- [ ] Forge, 26.3 and 26.4.1
+- [x] Forge, 26.3 and 26.4.1

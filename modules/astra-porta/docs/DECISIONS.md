@@ -74,7 +74,11 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   only with their vehicle; after a restart the gates of a dimension are unknown until it has opened; shields start
   empty; energy on its way to another dimension is not saved.
 - Fabric (26.3 and 26.4.1, loader 0.20.1): done, without the AE2 link and Portal Vision, which were written for
-  NeoForge. Forge: not started yet.
+  NeoForge.
+- Forge (26.3 with 66.1.13, 26.4.1 with 68.0.2): done, with the same two things missing. Forge 26 has no event
+  that adds tests from code, so the tests are written out as a data pack; no class for fake players, so a player
+  who is not on the server's list counts as one; and on 26.4.1 no renderer event, so renderers go into the client
+  registry.
 - Test server pitfalls: it runs ticks unthrottled, so test gates keep their surroundings loaded; its batches run in
   no fixed order, so a test must not rely on an earlier one; Fabric reuses the world unless it is deleted.
 

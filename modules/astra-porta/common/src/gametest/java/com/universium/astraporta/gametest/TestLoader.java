@@ -40,4 +40,9 @@ public interface TestLoader {
     default String describeAe2(ServerLevel level, BlockPos accessPoint) {
         return "no AE2 on this loader";
     }
+
+    /** The largest amount of energy the interface of the loader can report. */
+    default long mostRead() {
+        return Long.MAX_VALUE;
+    }
 }

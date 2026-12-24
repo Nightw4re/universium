@@ -8,6 +8,7 @@
 | `common/` | The mod against vanilla Minecraft: blocks, the gate registry (saved data), connections, chunk tickets, passage, device requests, items, registration, settings, data-pack readers, reserved gates, screen and renderers; the game tests and the client smoke test in `src/gametest`. Entry `AstraPorta.init(Platform)`. |
 | `neoforge/` | Registrar, configuration file, energy capability, payloads, events. Compiles the sources of `core/` and `common/` into one jar. |
 | `fabric/` | The same for Fabric; a Gradle build of its own. |
+| `forge/` | The same for Forge; a Gradle build of its own. |
 | `rust/` | First slice of the Horizon mod, pinned to one game build: a port of the rules in `src/rules`, the gates in `src/gates.rs`, the game behind them in `src/lib.rs`. |
 | `scenarios/` | Cases of the rules that both the Java and the Rust tests read. |
 

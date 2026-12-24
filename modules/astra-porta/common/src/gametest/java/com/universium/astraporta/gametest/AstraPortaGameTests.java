@@ -1379,7 +1379,9 @@ public final class AstraPortaGameTests {
         from.energy.add(3_500_000_000_000L);
         check(helper, from.energy.amount() == 3_500_000_000_000L, "beyond int: " + from.energy.amount());
         TestLoader.Energy port = loader.energy(level, from.pos());
-        check(helper, port.amount() == 3_500_000_000_000L, "and read as long");
+        long read = port.amount();
+        check(helper, read <= loader.mostRead() && read >= Math.min(3_500_000_000_000L, loader.mostRead() - 1),
+                "and read as far as the loader can: " + read);
         check(helper, !from.remove(Upgrade.CAPACITOR_SINGULAR) && from.energy.amount() == 3_500_000_000_000L,
                 "a capacitor the energy needs stays");
         check(helper, from.energy.amount() <= from.energy.capacity(), "it still fits");
