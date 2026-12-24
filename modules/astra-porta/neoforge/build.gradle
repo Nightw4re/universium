@@ -2,10 +2,12 @@ apply plugin: "net.neoforged.moddev"
 
 def target = rootProject.astraPortaTarget
 def common = project(":common").projectDir
+def core = project(":core").projectDir
 
 // The shared code is compiled into the mod, against the NeoForge version of Minecraft.
 sourceSets {
     main {
+        java.srcDirs(rootProject.astraPortaSources(core, "main", "java"))
         java.srcDirs(rootProject.astraPortaSources(common, "main", "java"))
         resources.srcDirs(rootProject.astraPortaSources(common, "main", "resources"))
     }

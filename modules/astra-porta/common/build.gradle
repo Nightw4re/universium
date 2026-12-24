@@ -5,3 +5,7 @@ apply plugin: "net.neoforged.moddev"
 neoForge {
     neoFormVersion = rootProject.astraPortaTarget.neoForm
 }
+
+dependencies {
+    implementation project(":core")
+}
