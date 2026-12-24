@@ -423,7 +423,7 @@ impl BlockPart for CorePart {
         let click = event.click;
         let player = host.players().server_players().into_iter().find(|p| p.uuid() == click.player)?;
         let core = Pos::new(click.pos[0], click.pos[1], click.pos[2]);
-        devices::show(&self.state, host, player, core, screen::Source::Core, String::new());
+        devices::show(&self.state, host, player, core, screen::Source::Core, String::new(), false);
         Some(InteractionResult::Success)
     }
 
@@ -449,6 +449,33 @@ impl BlockPart for CorePart {
 }
 
 impl AstraPorta {
+    /// Drops a removed upgrade above its Core; back into the gate rather than gone.
+    fn hand_out(&self, host: &mut dyn ServerHost, dimension: &str, core: Pos, who: gates::Actor, upgrade: Upgrade) -> bool {
+        let left = item_key(host, upgrade)
+            .is_some_and(|item| pop(host, dimension, Pos::new(core.x, core.y + 1, core.z), ItemStack::of(item)));
+        if !left {
+            let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            if let Ok(gate) = state.gates.permitted(dimension, core, who, Permission::Configure) {
+                gate.insert(upgrade);
+            }
+        }
+        left
+    }
+
+    fn take_out(&self, host: &mut dyn ServerHost, dimension: &str, core: Pos, who: gates::Actor, upgrade: Upgrade) -> String {
+        let removed = {
+            let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let State { gates, changed, .. } = &mut *state;
+            changed.insert(dimension.to_string());
+            gates.permitted(dimension, core, who, Permission::Configure).map(|gate| gate.remove(upgrade))
+        };
+        match removed {
+            Ok(true) if self.hand_out(host, dimension, core, who, upgrade) => format!("Removed: {}", upgrade.id()),
+            Ok(_) => "It is not there, or what is stored would not fit without it".into(),
+            Err(refusal) => format!("Refused: {refusal:?}"),
+        }
+    }
+
     /// An access card used on a Core leaves its key there, for the gate to offer.
     fn use_card(&self, host: &mut dyn ServerHost, who: u128, at: [i32; 3], stack: &ItemStack) -> Flow {
         let Some(player) = host.players().server_players().into_iter().find(|p| p.uuid() == who) else {
@@ -950,16 +977,7 @@ impl Hooks for AstraPorta {
             warn(host, "A new key was told, but no card was given: there is no room for one");
         }
         if let Some(upgrade) = removed {
-            let left = item_key(host, upgrade).is_some_and(|item| {
-                pop(host, dimension, Pos::new(core.x, core.y + 1, core.z), ItemStack::of(item))
-            });
-            // Back into the gate rather than gone.
-            if !left {
-                let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-                if let Ok(gate) = state.gates.permitted(dimension, core, who, Permission::Configure) {
-                    gate.insert(upgrade);
-                }
-            }
+            self.hand_out(host, dimension, core, who, upgrade);
         }
         // To the player's chat or the console, whichever asked.
         if let Err(error) = host.commands().feedback(Text::literal(line)) {

@@ -83,6 +83,7 @@ pub(crate) fn show(
     core: Pos,
     source: Source,
     message: String,
+    settings: bool,
 ) {
     let who = player.uuid();
     let Some(dimension) = level_of(host, player) else { return };
@@ -103,7 +104,14 @@ pub(crate) fn show(
             _ => Vec::new(),
         };
         let status = gates.status(&dimension, core, *ticks);
+        let keeper = gates.permitted(&dimension, core, Some(who), Permission::Keys).is_ok();
+        let configures = gates.permitted(&dimension, core, Some(who), Permission::Configure).is_ok();
         gates.permitted(&dimension, core, Some(who), Permission::Operate).map(|gate| View {
+            settings: settings && configures,
+            entry_side: gate.entry_side,
+            exit_side: gate.exit_side,
+            members: gate.access.members().count(),
+            keys: if keeper { gate.keys.entries().map(|(name, _)| name.to_string()).collect() } else { Vec::new() },
             address: gate.address.clone(),
             core: [core.x, core.y, core.z],
             message,
@@ -173,7 +181,7 @@ pub(crate) fn open_controller(state: &Mutex<State>, host: &mut dyn ServerHost, p
         }
         message = format!("Paired with {}", chosen.0);
     }
-    show(state, host, player, chosen.1, Source::Controller(at), message);
+    show(state, host, player, chosen.1, Source::Controller(at), message, false);
 }
 
 /// Opens the nearest gate the tablet reaches.
@@ -185,7 +193,7 @@ pub(crate) fn open_tablet(state: &Mutex<State>, host: &mut dyn ServerHost, playe
         state.gates.near(&dimension, feet, state.gates.settings.tablet_range, player.uuid())
     };
     match near.first() {
-        Some((_, core)) => show(state, host, player, *core, Source::Tablet, String::new()),
+        Some((_, core)) => show(state, host, player, *core, Source::Tablet, String::new(), false),
         None => say(host, player, "No gate in range"),
     }
 }
@@ -205,7 +213,7 @@ pub(crate) fn import(host: &mut dyn ServerHost, player: PlayerRef, card: &ItemSt
 impl AstraPorta {
     /// A button of the window. The client writes what it sends, so reach and permission are asked again.
     pub(crate) fn press(&self, host: &mut dyn ServerHost, who: u128, payload: &Tag) {
-        let Some(Click { core, source, action }) = screen::click(payload) else { return };
+        let Some(Click { core, source, mut settings, action }) = screen::click(payload) else { return };
         let Some(player) = player_of(host, who) else { return };
         let Some(dimension) = level_of(host, player) else { return };
         let core = Pos::new(core[0], core[1], core[2]);
@@ -241,7 +249,25 @@ impl AstraPorta {
                 format!("Forgot {name}")
             }
             Action::Refresh => String::new(),
+            Action::Page(second) => {
+                settings = second;
+                String::new()
+            }
+            Action::NewKey(name) => self.new_key(host, player, &dimension, core, &name),
+            Action::Remove(id) => match Upgrade::by_id(&id) {
+                Some(upgrade) => self.take_out(host, &dimension, core, Some(who), upgrade),
+                None => return,
+            },
             action => {
+                let guest = match &action {
+                    Action::Allow(name) | Action::Deny(name) => host
+                        .players()
+                        .server_players()
+                        .into_iter()
+                        .find(|p| p.name(&*host).is_some_and(|n| n.eq_ignore_ascii_case(name)))
+                        .map(|p| p.uuid()),
+                    _ => None,
+                };
                 // What a tablet knows is tried where nothing was typed.
                 let keys = holds.map(|(_, stack)| remembered(&stack, KEYS)).unwrap_or_default();
                 let mut state = locked(&self.state);
@@ -265,11 +291,56 @@ impl AstraPorta {
                     }
                     Action::Shield => gates.toggle_shield(&dimension, core, actor),
                     Action::Public => gates.toggle_open(&dimension, core, actor),
-                    Action::Save { .. } | Action::Forget(_) | Action::Refresh => Ok(String::new()),
+                    Action::EntrySide => gates.turn_entry(&dimension, core, actor),
+                    Action::ExitSide => gates.turn_exit(&dimension, core, actor),
+                    Action::Revoke(name) => gates.permitted(&dimension, core, actor, Permission::Keys).map(|gate| {
+                        if gate.keys.revoke(&name) { "Revoked".into() } else { "No such key".into() }
+                    }),
+                    ref change @ (Action::Allow(_) | Action::Deny(_)) => match guest {
+                        Some(guest) => {
+                            let on = matches!(change, Action::Allow(_));
+                            gates
+                                .set_member(&dimension, core, actor, guest, on)
+                                .map(|()| if on { "Allowed".into() } else { "Denied".into() })
+                        }
+                        None => Ok("No such player here".into()),
+                    },
+                    Action::Save { .. }
+                    | Action::Forget(_)
+                    | Action::Refresh
+                    | Action::Page(_)
+                    | Action::NewKey(_)
+                    | Action::Remove(_) => Ok(String::new()),
                 };
                 done.unwrap_or_else(|refusal| format!("Refused: {refusal:?}"))
             }
         };
-        show(&self.state, host, player, core, source, message);
+        show(&self.state, host, player, core, source, message, settings);
+    }
+
+    /// A new key of the gate, told once and put on a card.
+    fn new_key(&self, host: &mut dyn ServerHost, player: PlayerRef, dimension: &str, core: Pos, name: &str) -> String {
+        if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+            return "A key is named with letters, digits, - and _".into();
+        }
+        let made = {
+            let mut state = locked(&self.state);
+            let State { gates, changed, .. } = &mut *state;
+            changed.insert(dimension.to_string());
+            gates
+                .permitted(dimension, core, Some(player.uuid()), Permission::Keys)
+                .map(|gate| gate.keys.create(name, secure_random).map(|secret| (gate.address.clone(), secret)))
+        };
+        match made {
+            Ok(Some((address, secret))) => {
+                if give_card(host, player, &address, &secret) {
+                    format!("Key {name} is on a new card: {secret}")
+                } else {
+                    format!("Key {name}: {secret}")
+                }
+            }
+            Ok(None) => "The gate has all the keys it can hold".into(),
+            Err(refusal) => format!("Refused: {refusal:?}"),
+        }
     }
 }

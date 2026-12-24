@@ -84,6 +84,9 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
 - On Horizon the gate window is a dialog the server writes (`show_dialog`) and reads back (`custom_click_action`),
   so it needs no client code. It does not refresh by itself; a Refresh button does. Every press carries the gate and
   the device it came from, and the server asks reach and permission again.
+- On Horizon travellers now come out on the gate's configured side, the front by default, as on the Java loaders,
+  and no longer on the side they happened to enter from. A player is allowed or denied by name while they are on the
+  server.
 - Checked the same way with a scripted player: setting a Core down, inserting an upgrade, carrying a mined Core to
   another place with its address and upgrade, reading a scroll from a pile, three fragments giving the vault's
   address, and walking through a gate from the overworld into the nether station. Not run with a player: allowed

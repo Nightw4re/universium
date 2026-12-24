@@ -105,7 +105,8 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
   - [x] The Portal Interface (energy, a redstone pulse closing, a comparator) and access cards
   - [x] One gate window from the Core, the controller and the tablet, as a dialog the game shows; its address book and
         keys stay on the tablet
-  - [ ] Window: names of keys and allowed players, upgrades, colour and appearance, the gate log, scouting
+  - [x] A settings page: keys, allowing players, entry and exit side, taking upgrades out
+  - [ ] Window: shield share, colour and appearance, the gate log, scouting
   - [x] Blocks take their active look: nodes one by one while dialing, both gates once open
   - [ ] Appearance settings, camouflage, the portal surface
   - [ ] Destinations and ruins of a modpack on Horizon: the two destinations are in the code, not in data files

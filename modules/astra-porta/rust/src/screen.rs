@@ -41,6 +41,13 @@ pub struct View {
     /// Whether the shield is on and what it has, where there is one.
     pub shield: Option<(bool, i64)>,
     pub open_to_all: bool,
+    /// The second page, with what changes the gate.
+    pub settings: bool,
+    pub entry_side: i32,
+    pub exit_side: i32,
+    pub members: usize,
+    /// Names of the keys, for whoever may see them.
+    pub keys: Vec<String>,
     /// Gates near a tablet, this one left out.
     pub others: Vec<Entry>,
     /// Name and address the tablet remembers.
@@ -54,6 +61,14 @@ pub enum Action {
     Unlock(String),
     Shield,
     Public,
+    Page(bool),
+    NewKey(String),
+    Revoke(String),
+    Allow(String),
+    Deny(String),
+    EntrySide,
+    ExitSide,
+    Remove(String),
     Save { name: String, address: String },
     Forget(String),
     Refresh,
@@ -64,6 +79,7 @@ pub enum Action {
 pub struct Click {
     pub core: [i32; 3],
     pub source: Source,
+    pub settings: bool,
     pub action: Action,
 }
 
@@ -75,7 +91,7 @@ fn string(value: impl AsRef<str>) -> Tag {
     Tag::String(value.as_ref().into())
 }
 
-fn button(label: &str, core: [i32; 3], source: Source, verb: &str, argument: &str) -> Tag {
+fn button(label: &str, core: [i32; 3], source: Source, settings: bool, verb: &str, argument: &str) -> Tag {
     let (kind, at) = match source {
         Source::Core => ("core", [0; 3]),
         Source::Controller(at) => ("controller", at),
@@ -91,6 +107,7 @@ fn button(label: &str, core: [i32; 3], source: Source, verb: &str, argument: &st
         ("sz", Tag::Int(at[2])),
         ("do", string(verb)),
         ("arg", string(argument)),
+        ("page", string(if settings { "settings" } else { "" })),
     ]);
     let action = compound([("type", string("minecraft:dynamic/custom")), ("id", string(CLICK)), ("additions", additions)]);
     compound([("label", string(label)), ("action", action)])
@@ -120,15 +137,33 @@ pub fn dialog(view: &View, source: Source) -> Compound {
     lines.push(format!("Upgrades: {upgrades}"));
 
     let core = view.core;
-    let at = |label: &str, verb: &str, argument: &str| button(label, core, source, verb, argument);
-    let mut inputs = vec![field("address", "Address"), field("secret", "Access key")];
-    let mut actions = vec![at("Dial", "dial", ""), at("Close", "close", ""), at("Unlock shield", "unlock", "")];
-    if let Some((on, _)) = view.shield {
-        actions.push(at(if on { "Shield off" } else { "Shield on" }, "shield", ""));
+    let page = view.settings;
+    let at = |label: &str, verb: &str, argument: &str| button(label, core, source, page, verb, argument);
+    let mut inputs = Vec::new();
+    let mut actions = Vec::new();
+    if view.settings {
+        let entry = match view.entry_side {
+            0 => "both",
+            1 => "front",
+            _ => "back",
+        };
+        lines.push(format!("Entry: {entry}, exit: {}", if view.exit_side > 0 { "front" } else { "back" }));
+        lines.push(format!("Allowed players: {}", view.members));
+        inputs.extend([field("key", "Name of a key"), field("player", "Name of a player")]);
+        actions.extend([at("Back", "page", ""), at("Change entry side", "entry", ""), at("Change exit side", "exit", "")]);
+        actions.push(at(if view.open_to_all { "Close to others" } else { "Open to everyone" }, "public", ""));
+        actions.extend([at("Allow player", "allow", ""), at("Deny player", "deny", ""), at("New key", "key", "")]);
+        actions.extend(view.keys.iter().map(|name| at(&format!("Revoke {name}"), "revoke", name)));
+        actions.extend(view.upgrades.iter().map(|id| at(&format!("Remove {id}"), "remove", id)));
+    } else {
+        inputs.extend([field("address", "Address"), field("secret", "Access key")]);
+        actions.extend([at("Dial", "dial", ""), at("Close", "close", ""), at("Unlock shield", "unlock", "")]);
+        if let Some((on, _)) = view.shield {
+            actions.push(at(if on { "Shield off" } else { "Shield on" }, "shield", ""));
+        }
+        actions.extend([at("Settings", "page", "settings"), at("Refresh", "refresh", "")]);
     }
-    actions.push(at(if view.open_to_all { "Close to others" } else { "Open to everyone" }, "public", ""));
-    actions.push(at("Refresh", "refresh", ""));
-    if source == Source::Tablet {
+    if source == Source::Tablet && !view.settings {
         inputs.push(field("name", "Name in the address book"));
         actions.push(at("Save address", "save", ""));
         for (name, address) in &view.book {
@@ -136,7 +171,7 @@ pub fn dialog(view: &View, source: Source) -> Compound {
             actions.push(at(&format!("Forget {name}"), "forget", name));
         }
         for other in &view.others {
-            actions.push(button(&other.label, other.core, source, "refresh", ""));
+            actions.push(button(&other.label, other.core, source, false, "refresh", ""));
         }
     }
 
@@ -186,12 +221,21 @@ pub fn click(payload: &Tag) -> Option<Click> {
         "unlock" => Action::Unlock(word("secret")?),
         "shield" => Action::Shield,
         "public" => Action::Public,
+        "page" => Action::Page(argument == "settings"),
+        "key" => Action::NewKey(word("key")?),
+        "revoke" => Action::Revoke(argument),
+        "allow" => Action::Allow(word("player")?),
+        "deny" => Action::Deny(word("player")?),
+        "entry" => Action::EntrySide,
+        "exit" => Action::ExitSide,
+        "remove" => Action::Remove(argument),
         "save" => Action::Save { name: word("name")?, address: word("address")?.to_ascii_uppercase() },
         "forget" => Action::Forget(argument),
         "refresh" => Action::Refresh,
         _ => return None,
     };
-    Some(Click { core, source, action })
+    let settings = word("page")? == "settings";
+    Some(Click { core, source, settings, action })
 }
 
 fn within(feet: [f64; 3], block: [i32; 3], range: f64) -> bool {
@@ -253,6 +297,14 @@ mod tests {
         assert_eq!(read("Shield on", &[]).action, Action::Shield);
         assert_eq!(read("Forget Home", &[]).action, Action::Forget("Home".into()));
         assert_eq!(read("Gate XYZ", &[]).core, [30, 100, 0]);
+        assert_eq!(read("Settings", &[]).action, Action::Page(true));
+        let second = View { settings: true, keys: vec!["friend".into()], upgrades: vec!["capacitor_basic".into()], ..view.clone() };
+        let on_it = |label, typed: &[(&str, &str)]| click(&pressed(&second, Source::Core, label, typed)).unwrap();
+        assert_eq!(on_it("New key", &[("key", "guest")]).action, Action::NewKey("guest".into()));
+        assert_eq!(on_it("Revoke friend", &[]).action, Action::Revoke("friend".into()));
+        assert_eq!(on_it("Allow player", &[("player", "Alex")]).action, Action::Allow("Alex".into()));
+        assert_eq!(on_it("Remove capacitor_basic", &[]).action, Action::Remove("capacitor_basic".into()));
+        assert!(on_it("Change exit side", &[]).settings);
         let controller = Source::Controller([4, 5, 6]);
         assert_eq!(click(&pressed(&view, controller, "Close", &[])).unwrap().source, controller);
         let long = "a".repeat(TYPED + 1);

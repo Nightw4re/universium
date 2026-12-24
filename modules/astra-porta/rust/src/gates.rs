@@ -150,6 +150,10 @@ pub struct Gate {
     pub upgrades: Vec<Upgrade>,
     /// Charged from the gate's energy while the shield is on.
     pub shield: EnergyBuffer,
+    /// The side travellers may enter from, 1 or -1, or 0 for both.
+    pub entry_side: i32,
+    /// The side travellers come out on.
+    pub exit_side: i32,
 }
 
 impl Gate {
@@ -171,6 +175,8 @@ impl Gate {
             energy: EnergyBuffer::new(Settings::default().capacity),
             upgrades: Vec::new(),
             shield: EnergyBuffer::new(0),
+            entry_side: 0,
+            exit_side: 1,
         }
     }
 
@@ -249,7 +255,7 @@ impl Gate {
         let upgrades = list(self.upgrades.iter().map(|u| u.id().to_string()).collect());
         // The leading 2 is the form of the line; lines of the first form have no number.
         format!(
-            "2 {} {} {} {} {} {owner} {} {} {} {keys} {} {} {upgrades} {} {}{} {}\n",
+            "2 {} {} {} {} {} {owner} {} {} {} {keys} {} {} {upgrades} {} {}{} {} {}:{}\n",
             self.dimension,
             self.address,
             self.core.x,
@@ -264,6 +270,8 @@ impl Gate {
             if self.unbuilt { "?" } else { "" },
             self.definition.unwrap_or("-"),
             list(self.cards.iter().map(|(address, secret)| format!("{address}={secret}")).collect()),
+            self.entry_side,
+            self.exit_side,
         )
     }
 
@@ -274,7 +282,7 @@ impl Gate {
             parts.remove(0);
         }
         // The second form got its last field, whether the Core is carried, after it was first written.
-        if !(if second { (13..=16).contains(&parts.len()) } else { parts.len() == 10 }) {
+        if !(if second { (13..=17).contains(&parts.len()) } else { parts.len() == 10 }) {
             return None;
         }
         let [dimension, name, x, y, z, owner, open, shield, members, keys] = parts[..10] else {
@@ -300,6 +308,10 @@ impl Gate {
             gate.unbuilt = gate.definition.is_some() && reserved.starts_with('?');
             for (address, secret) in parts.get(15).copied().unwrap_or("-").split(',').filter_map(|c| c.split_once('=')) {
                 gate.cards.insert(address.to_string(), secret.to_string());
+            }
+            if let Some((entry, exit)) = parts.get(16).and_then(|sides| sides.split_once(':')) {
+                gate.entry_side = entry.parse().map_or(0, i32::signum);
+                gate.exit_side = if exit == "-1" { -1 } else { 1 };
             }
             gate.upgrades = parts[12].split(',').filter_map(Upgrade::by_id).collect();
             let energy: i64 = parts[10].parse().ok()?;
@@ -851,6 +863,30 @@ impl Gates {
         Ok(format!("Open to everyone: {}", gate.access.open))
     }
 
+    /// Both sides, then only the front, then only the back.
+    pub fn turn_entry(&mut self, dimension: &str, core: Pos, actor: Actor) -> Result<String, Refusal> {
+        let gate = self.permitted(dimension, core, actor, Permission::Configure)?;
+        gate.entry_side = match gate.entry_side {
+            0 => 1,
+            1 => -1,
+            _ => 0,
+        };
+        Ok("Entry side changed".into())
+    }
+
+    pub fn turn_exit(&mut self, dimension: &str, core: Pos, actor: Actor) -> Result<String, Refusal> {
+        let gate = self.permitted(dimension, core, actor, Permission::Configure)?;
+        gate.exit_side = -gate.exit_side;
+        Ok("Exit side changed".into())
+    }
+
+    /// Lets that player use the gate, or no longer.
+    pub fn set_member(&mut self, dimension: &str, core: Pos, actor: Actor, guest: u128, on: bool) -> Result<(), Refusal> {
+        let gate = self.permitted(dimension, core, actor, Permission::Configure)?;
+        gate.access.grant(guest, if on { visitor() } else { Default::default() });
+        Ok(())
+    }
+
     /// Whether that dimension has to be saved at once, since this was last asked.
     pub fn take_urgent(&mut self, dimension: &str) -> bool {
         self.urgent.remove(dimension)
@@ -985,6 +1021,9 @@ impl Gates {
             let Some((sign, _)) = passage::crossing(&from, before, middle) else {
                 continue;
             };
+            if origin.entry_side != 0 && origin.entry_side != sign {
+                continue;
+            }
             if destination.shield_on && destination.shield.amount() > 0 && !connection.unlocked {
                 turned_away += 1;
                 continue;
@@ -992,11 +1031,8 @@ impl Gates {
             let enter = Basis::of(from.plane, sign);
             let relative = passage::relative(&from, &enter, body.feet, body.height);
             let free = |feet| world.free(&destination.dimension, feet, body.width, body.height);
-            // Out of the other gate on the side that faces the same way, or the other one when that is walled up.
-            let exit = [sign, -sign].into_iter().find_map(|side| {
-                passage::exit(&to, side, relative, body.width, body.height, free).map(|feet| (feet, side))
-            });
-            let Some((feet, side)) = exit else {
+            let side = destination.exit_side;
+            let Some(feet) = passage::exit(&to, side, relative, body.width, body.height, free) else {
                 continue;
             };
             let velocity = enter.carry(body.velocity, &Basis::of(to.plane, side));
@@ -1579,6 +1615,21 @@ mod tests {
         again.load(HERE, &gates.save(HERE));
         again.tick(&mut world, HERE, 1);
         assert!(world.active.is_empty());
+    }
+
+    #[test]
+    fn the_sides_and_members_of_a_gate_are_kept() {
+        let world = Fake::new();
+        let (mut gates, _) = two(&world);
+        gates.turn_entry(HERE, A, Some(OWNER)).unwrap();
+        gates.turn_exit(HERE, A, Some(OWNER)).unwrap();
+        assert_eq!(gates.turn_exit(HERE, A, Some(OWNER + 1)), Err(Refusal::Denied));
+        gates.set_member(HERE, A, Some(OWNER), OWNER + 1, true).unwrap();
+        let mut again = Gates::default();
+        again.load(HERE, &gates.save(HERE));
+        let gate = &again.gates[0];
+        assert_eq!((gate.entry_side, gate.exit_side), (1, -1));
+        assert_eq!(gate.access.members().collect::<Vec<_>>(), [OWNER + 1]);
     }
 
     #[test]

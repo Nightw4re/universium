@@ -139,4 +139,6 @@ the shared mods on `horizon:mod_list` and the server's `horizon:block_registry` 
       address, refusal from out of reach
 - [ ] Allowed players, unlocking a shield, taking an upgrade out
 - [x] Blocks light on connecting and go dark on closing and after a restart
+- [x] The settings page: a new key on a card, revoking it, entry side, allowing a player, taking an upgrade out
+- [ ] Passage with a changed entry or exit side, and a second player who was allowed
 - [ ] The window and the lit blocks as a game client draws them
