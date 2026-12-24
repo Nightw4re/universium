@@ -45,6 +45,7 @@ pub struct View {
     pub settings: bool,
     pub entry_side: i32,
     pub exit_side: i32,
+    pub color: String,
     /// Name to show and player id of everyone allowed.
     pub members: Vec<(String, String)>,
     /// Names of the keys, for whoever may see them.
@@ -71,6 +72,7 @@ pub enum Action {
     DenyId(u128),
     EntrySide,
     ExitSide,
+    Color,
     Remove(String),
     Save { name: String, address: String },
     Forget(String),
@@ -154,6 +156,7 @@ pub fn dialog(view: &View, source: Source) -> Compound {
         lines.push(format!("Allowed players: {}", view.members.len()));
         inputs.extend([field("key", "Name of a key"), field("player", "Name of a player")]);
         actions.extend([at("Back", "page", ""), at("Change entry side", "entry", ""), at("Change exit side", "exit", "")]);
+        actions.push(at(&format!("Colour: {}", view.color), "color", ""));
         actions.push(at(if view.open_to_all { "Close to others" } else { "Open to everyone" }, "public", ""));
         actions.extend([at("Allow player", "allow", ""), at("Deny player", "deny", ""), at("New key", "key", "")]);
         actions.extend(view.members.iter().map(|(name, id)| at(&format!("Deny {name}"), "deny_id", id)));
@@ -235,6 +238,7 @@ pub fn click(payload: &Tag) -> Option<Click> {
         "deny_id" => Action::DenyId(argument.parse().ok()?),
         "entry" => Action::EntrySide,
         "exit" => Action::ExitSide,
+        "color" => Action::Color,
         "remove" => Action::Remove(argument),
         "save" => Action::Save { name: word("name")?, address: word("address")?.to_ascii_uppercase() },
         "forget" => Action::Forget(argument),

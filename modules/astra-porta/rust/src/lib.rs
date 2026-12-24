@@ -3,6 +3,7 @@
 //! Gates are saved and their chunks held while connected; the Core stores energy that connections cost; gates have an
 //! owner, access keys, upgrades with capacitors, and a shield.
 
+mod colors;
 mod devices;
 mod finds;
 mod gates;
@@ -21,7 +22,7 @@ use mod_api::{
     AttachmentCodec, AttachmentError, AttachmentType, Compound, ModEnergyBuffer, Holder, LevelLoadEvent, Registrar, Tag, TicketController,
     Block, BlocksEvent, Command, HostBlockStates, CommandArgumentValue, CommandSource, Flow, Hooks, PlayerRef, RegisterCommandsEvent,
     RegistrationContext,
-    BlockPart, SetPlacedByEvent, BlockUpdateFlags, RightClickItemEvent, CustomClickActionEvent, EntityJoinLevelEvent, BlockStateProperty, UseWithoutItemEvent, LevelTicksHost, LevelHost, NeighborChangedEvent, HasAnalogOutputEvent, AnalogOutputEvent, NeighbourUpdate, DataLoadContext, LootTableLoadEvent, Config, ConfigFile, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, RegisterConfigsEvent,
+    BlockPart, SetPlacedByEvent, BlockUpdateFlags, RightClickItemEvent, CustomClickActionEvent, RegisterBlockTintSourcesEvent, BlockTintSource, TintLayer, BlockMetadata, BlockState, EntityJoinLevelEvent, BlockStateProperty, UseWithoutItemEvent, LevelTicksHost, LevelHost, NeighborChangedEvent, HasAnalogOutputEvent, AnalogOutputEvent, NeighbourUpdate, DataLoadContext, LootTableLoadEvent, Config, ConfigFile, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, RegisterConfigsEvent,
     RunModCommandEvent, Identifier, Hand, InteractionResult, Item, ItemKey, ItemStack, ItemsEvent, UseItemOnBlockEvent, UsePhase, ServerHost, ServerTickEvent, ServerTickPhase, Text,
     EntityRef, HostSide, LevelTickPostEvent, PermissionLevel, ConsoleLevel,
 };
@@ -336,28 +337,25 @@ impl World for Game<'_> {
         }
     }
 
-    fn surface(&mut self, dimension: &str, gate: &str, plane: Plane, rectangles: &[(Pos, i32, i32)]) -> bool {
+    fn surface(&mut self, dimension: &str, gate: &str, color: usize, plane: Plane, rectangles: &[(Pos, i32, i32)])
+        -> bool {
+        let color = colors::COLORS[color].0;
         let tag = format!("{SURFACE}_{gate}");
         if rectangles.is_empty() {
             let kill = format!("execute in {dimension} run kill @e[type=minecraft:block_display,tag={tag}]");
             return self.host.commands().run_command(&kill);
         }
         rectangles.iter().all(|&(at, width, height)| {
-            // The portal block's slab stands in its x-y or z-y plane; lying down it is turned about x.
-            let (axis, turn, lift) = match plane {
-                Plane::Xy => ("x", "0f,0f,0f,1f", 0.0),
-                Plane::Yz => ("z", "0f,0f,0f,1f", 0.0),
-                Plane::Xz => ("x", "0.7071068f,0f,0f,0.7071068f", 1.0),
-            };
-            let scale = match plane {
-                Plane::Yz => format!("1f,{height}f,{width}f"),
-                _ => format!("{width}f,{height}f,1f"),
+            let (axis, scale) = match plane {
+                Plane::Xy => ("x", format!("{width}f,{height}f,1f")),
+                Plane::Yz => ("z", format!("1f,{height}f,{width}f")),
+                Plane::Xz => ("y", format!("{width}f,1f,{height}f")),
             };
             let summon = format!(
                 "execute in {dimension} run summon minecraft:block_display {}.0 {}.0 {}.0 {{Tags:[\"{SURFACE}\",\"{tag}\"],\
-                 block_state:{{Name:\"minecraft:nether_portal\",Properties:{{axis:\"{axis}\"}}}},\
-                 brightness:{{sky:15,block:15}},transformation:{{translation:[0f,{lift}f,0f],scale:[{scale}],\
-                 left_rotation:[{turn}],right_rotation:[0f,0f,0f,1f]}}}}",
+                 block_state:{{Name:\"astraporta:portal_surface\",Properties:{{axis:\"{axis}\",color:\"{color}\"}}}},\
+                 brightness:{{sky:15,block:15}},transformation:{{translation:[0f,0f,0f],scale:[{scale}],\
+                 left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}}}",
                 at.x, at.y, at.z
             );
             self.host.commands().run_command(&summon)
@@ -443,6 +441,15 @@ impl BlockPart for InterfacePart {
         let pos = Pos::new(event.pos.x, event.pos.y, event.pos.z);
         let wires = self.wires.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         event.output = if wires.lit.contains(&(event.dimension.key().to_string(), pos)) { 15 } else { 0 };
+    }
+}
+
+/// The colour of a surface, which the water texture leaves to the client.
+struct Dyed;
+
+impl BlockTintSource for Dyed {
+    fn color(&self, state: &BlockState, metadata: &dyn BlockMetadata) -> u32 {
+        colors::COLORS[colors::index(state.property(metadata, "color").ok().flatten().unwrap_or("water"))].1
     }
 }
 
@@ -715,6 +722,19 @@ impl Hooks for AstraPorta {
             event.blocks.push(block);
         }
         event.blocks.push(Block::new("astraporta:portal_controller", "minecraft:stone"));
+        // Never placed: the display entities of an open gate show it.
+        let mut surface = Block::new("astraporta:portal_surface", "minecraft:glass");
+        surface.item = false;
+        let values = |names: &[&str]| BlockStateProperty::Enum { values: names.iter().map(|n| n.to_string()).collect() };
+        surface.state_properties.insert("axis".into(), values(&["x", "y", "z"]));
+        surface.state_properties.insert("color".into(), values(&colors::COLORS.map(|c| c.0)));
+        surface.default_state.insert("axis".into(), "x".into());
+        surface.default_state.insert("color".into(), "water".into());
+        event.blocks.push(surface);
+    }
+
+    fn register_block_tint_sources(&self, _: &RegistrationContext, event: &mut RegisterBlockTintSourcesEvent<'_>) {
+        event.sources.register(vec![TintLayer::Source(Arc::new(Dyed))], vec!["astraporta:portal_surface".into()]);
     }
 
     fn loot_table_load(&self, _: &dyn DataLoadContext, event: &mut LootTableLoadEvent<'_>) {

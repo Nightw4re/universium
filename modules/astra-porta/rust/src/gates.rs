@@ -6,6 +6,7 @@ use std::collections::{HashMap, HashSet};
 use crate::rules::address;
 use crate::rules::connection::{CloseReason, Link, Reservations};
 use crate::rules::energy::{EnergyBuffer, Point};
+use crate::colors::{self, COLORS};
 use crate::rules::geometry::{Cell, GateShape, Plane, Pos, Status, scan};
 use crate::rules::passage::{self, Basis, Vec3};
 use crate::rules::security::{Access, KeyRing, Permission, RateLimit};
@@ -65,7 +66,8 @@ pub trait World {
     /// Sends a traveller of `from` on; false where the game would not move them.
     fn teleport(&mut self, id: u128, from: &str, dimension: &str, feet: Vec3, velocity: Vec3) -> bool;
     /// Fills an opening with the portal surface, or takes it away when there are no rectangles.
-    fn surface(&mut self, dimension: &str, gate: &str, plane: Plane, rectangles: &[(Pos, i32, i32)]) -> bool;
+    fn surface(&mut self, dimension: &str, gate: &str, color: usize, plane: Plane, rectangles: &[(Pos, i32, i32)])
+        -> bool;
     /// Puts a traveller back where they were and throws them that way.
     fn repel(&mut self, id: u128, dimension: &str, feet: Vec3, velocity: Vec3);
     fn tell(&mut self, id: u128, line: &str);
@@ -159,6 +161,8 @@ pub struct Gate {
     pub entry_side: i32,
     /// The side travellers come out on.
     pub exit_side: i32,
+    /// Of its portal surface, a place in `COLORS`.
+    pub color: usize,
 }
 
 impl Gate {
@@ -182,6 +186,7 @@ impl Gate {
             shield: EnergyBuffer::new(0),
             entry_side: 0,
             exit_side: 1,
+            color: 0,
         }
     }
 
@@ -260,7 +265,7 @@ impl Gate {
         let upgrades = list(self.upgrades.iter().map(|u| u.id().to_string()).collect());
         // The leading 2 is the form of the line; lines of the first form have no number.
         format!(
-            "2 {} {} {} {} {} {owner} {} {} {} {keys} {} {} {upgrades} {} {}{} {} {}:{}\n",
+            "2 {} {} {} {} {} {owner} {} {} {} {keys} {} {} {upgrades} {} {}{} {} {}:{}:{}\n",
             self.dimension,
             self.address,
             self.core.x,
@@ -277,6 +282,7 @@ impl Gate {
             list(self.cards.iter().map(|(address, secret)| format!("{address}={secret}")).collect()),
             self.entry_side,
             self.exit_side,
+            COLORS[self.color].0,
         )
     }
 
@@ -315,8 +321,10 @@ impl Gate {
                 gate.cards.insert(address.to_string(), secret.to_string());
             }
             if let Some((entry, exit)) = parts.get(16).and_then(|sides| sides.split_once(':')) {
+                let (exit, color) = exit.split_once(':').unwrap_or((exit, ""));
                 gate.entry_side = entry.parse().map_or(0, i32::signum);
                 gate.exit_side = if exit == "-1" { -1 } else { 1 };
+                gate.color = colors::index(color);
             }
             gate.upgrades = parts[12].split(',').filter_map(Upgrade::by_id).collect();
             let energy: i64 = parts[10].parse().ok()?;
@@ -382,8 +390,8 @@ pub struct Gates {
     lit: HashSet<(String, Pos)>,
     /// The blocks that have their active look.
     shining: HashSet<(String, Pos)>,
-    /// Dimension and address of the gates that show a surface.
-    surfaced: HashSet<(String, String)>,
+    /// Dimension and address of the gates that show a surface, and in which colour.
+    surfaced: HashMap<(String, String), usize>,
     /// Dimensions whose gates hold something new to save.
     changed: HashSet<String>,
     /// Dimensions that must be saved at once: an item now stands for a gate, or a gate for an item.
@@ -403,7 +411,7 @@ impl Default for Gates {
             powered: HashSet::new(),
             lit: HashSet::new(),
             shining: HashSet::new(),
-            surfaced: HashSet::new(),
+            surfaced: HashMap::new(),
             changed: HashSet::new(),
             urgent: HashSet::new(),
             unread: Vec::new(),
@@ -783,7 +791,7 @@ impl Gates {
                 }
                 let Some((nodes, blocks, rectangles)) = &self.connections[index].shape[end] else { continue };
                 if open {
-                    covered.insert((dimension.to_string(), gate.address.clone()), rectangles.clone());
+                    covered.insert((dimension.to_string(), gate.address.clone()), (gate.color, rectangles.clone()));
                     wanted.extend(blocks.iter().map(|&pos| here(pos)));
                 } else {
                     let left = open_at.saturating_sub(now);
@@ -820,15 +828,20 @@ impl Gates {
                 self.shining.insert(at);
             }
         }
-        let gone: Vec<_> =
-            self.surfaced.iter().filter(|at| at.0 == dimension && !covered.contains_key(*at)).cloned().collect();
+        // Gone, or shown in a colour the gate no longer has.
+        let gone: Vec<_> = self
+            .surfaced
+            .iter()
+            .filter(|(at, color)| at.0 == dimension && covered.get(*at).is_none_or(|c| c.0 != **color))
+            .map(|(at, _)| at.clone())
+            .collect();
         for at in gone {
-            world.surface(dimension, &at.1, Plane::Xy, &[]);
+            world.surface(dimension, &at.1, 0, Plane::Xy, &[]);
             self.surfaced.remove(&at);
         }
-        for (at, (plane, rectangles)) in covered {
-            if !self.surfaced.contains(&at) && world.surface(dimension, &at.1, plane, &rectangles) {
-                self.surfaced.insert(at);
+        for (at, (color, (plane, rectangles))) in covered {
+            if !self.surfaced.contains_key(&at) && world.surface(dimension, &at.1, color, plane, &rectangles) {
+                self.surfaced.insert(at, color);
             }
         }
     }
@@ -911,6 +924,13 @@ impl Gates {
         let gate = self.permitted(dimension, core, actor, Permission::Configure)?;
         gate.exit_side = -gate.exit_side;
         Ok("Exit side changed".into())
+    }
+
+    pub fn turn_color(&mut self, dimension: &str, core: Pos, actor: Actor) -> Result<String, Refusal> {
+        let gate = self.permitted(dimension, core, actor, Permission::Configure)?;
+        gate.color = (gate.color + 1) % COLORS.len();
+        self.changed.insert(dimension.to_string());
+        Ok(format!("Colour: {}", COLORS[self.gates[self.at(dimension, core).expect("found above")].color].0))
     }
 
     /// Lets that player use the gate, or no longer.
@@ -1114,6 +1134,7 @@ mod tests {
         far_unloaded: bool,
         refreshed: u32,
         surfaces: HashMap<String, Vec<(Pos, i32, i32)>>,
+        color: usize,
         walled: bool,
         repelled: Option<(Vec3, Vec3)>,
         told: Vec<String>,
@@ -1139,7 +1160,7 @@ mod tests {
                 }
             }
             let player = Body { id: 7, feet: [2.5, 1.0, -1.0], width: 0.6, height: 1.8, velocity: [0.0; 3], player: true };
-            Fake { cells, player, moved: None, velocity: [0.0; 3], gone: false, held: Default::default(), far_unloaded: false, refreshed: 0, surfaces: HashMap::new(), walled: false, repelled: None, told: Vec::new(), active: Default::default(), energy: HashMap::new(), popped: Vec::new() }
+            Fake { cells, player, moved: None, velocity: [0.0; 3], gone: false, held: Default::default(), far_unloaded: false, refreshed: 0, surfaces: HashMap::new(), color: 0, walled: false, repelled: None, told: Vec::new(), active: Default::default(), energy: HashMap::new(), popped: Vec::new() }
         }
     }
 
@@ -1159,7 +1180,8 @@ mod tests {
             !self.walled
         }
 
-        fn surface(&mut self, _: &str, gate: &str, _: Plane, rectangles: &[(Pos, i32, i32)]) -> bool {
+        fn surface(&mut self, _: &str, gate: &str, color: usize, _: Plane, rectangles: &[(Pos, i32, i32)]) -> bool {
+            self.color = color;
             match rectangles {
                 [] => self.surfaces.remove(gate),
                 _ => self.surfaces.insert(gate.to_string(), rectangles.to_vec()),
@@ -1691,6 +1713,9 @@ mod tests {
         assert_eq!(world.surfaces.len(), 2, "both openings");
         assert!(world.surfaces.values().all(|r| r.len() == 1 && (r[0].1, r[0].2) == (3, 3)));
         assert!(whole > 7 && world.active.contains(&A));
+        assert_eq!(gates.turn_color(HERE, A, Some(OWNER)), Ok("Colour: white".into()));
+        gates.tick(&mut world, HERE, DIAL_TICKS);
+        assert_eq!(world.surfaces.len(), 2, "shown anew in the new colour");
         gates.close(&mut world, HERE, A, Some(OWNER)).unwrap();
         gates.tick(&mut world, HERE, DIAL_TICKS + 1);
         assert!(world.active.is_empty() && world.surfaces.is_empty());

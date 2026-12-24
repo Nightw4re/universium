@@ -116,6 +116,7 @@ pub(crate) fn show(
             settings: settings && configures,
             entry_side: gate.entry_side,
             exit_side: gate.exit_side,
+            color: crate::colors::COLORS[gate.color].0.to_string(),
             members: {
                 let mut members: Vec<u128> = gate.access.members().collect();
                 members.sort_unstable();
@@ -309,6 +310,7 @@ impl AstraPorta {
                         gates.set_member(&dimension, core, actor, guest, false).map(|()| "Denied".into())
                     }
                     Action::EntrySide => gates.turn_entry(&dimension, core, actor),
+                    Action::Color => gates.turn_color(&dimension, core, actor),
                     Action::ExitSide => gates.turn_exit(&dimension, core, actor),
                     Action::Revoke(name) => gates.permitted(&dimension, core, actor, Permission::Keys).map(|gate| {
                         if gate.keys.revoke(&name) { "Revoked".into() } else { "No such key".into() }
