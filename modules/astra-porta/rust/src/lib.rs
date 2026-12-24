@@ -3,6 +3,7 @@
 //! Gates are saved and their chunks held while connected; the Core stores energy that connections cost; gates have an
 //! owner, access keys, upgrades with capacitors, and a shield.
 
+mod camo;
 mod colors;
 mod devices;
 mod finds;
@@ -22,7 +23,7 @@ use mod_api::{
     AttachmentCodec, AttachmentError, AttachmentType, Compound, ModEnergyBuffer, Holder, LevelLoadEvent, Registrar, Tag, TicketController,
     Block, BlocksEvent, Command, HostBlockStates, CommandArgumentValue, CommandSource, Flow, Hooks, PlayerRef, RegisterCommandsEvent,
     RegistrationContext,
-    BlockPart, SetPlacedByEvent, BlockUpdateFlags, RightClickItemEvent, CustomClickActionEvent, RegisterBlockTintSourcesEvent, BlockTintSource, TintLayer, BlockMetadata, BlockState, EntityJoinLevelEvent, BlockStateProperty, UseWithoutItemEvent, LevelTicksHost, LevelHost, NeighborChangedEvent, HasAnalogOutputEvent, AnalogOutputEvent, NeighbourUpdate, DataLoadContext, LootTableLoadEvent, Config, ConfigFile, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, RegisterConfigsEvent,
+    BlockPart, SetPlacedByEvent, BlockUpdateFlags, RightClickItemEvent, CustomClickActionEvent, StateCollision, RegisterBlockTintSourcesEvent, BlockTintSource, TintLayer, BlockMetadata, BlockState, EntityJoinLevelEvent, BlockStateProperty, UseWithoutItemEvent, LevelTicksHost, LevelHost, NeighborChangedEvent, HasAnalogOutputEvent, AnalogOutputEvent, NeighbourUpdate, DataLoadContext, LootTableLoadEvent, Config, ConfigFile, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, RegisterConfigsEvent,
     RunModCommandEvent, Identifier, Hand, InteractionResult, Item, ItemKey, ItemStack, ItemsEvent, UseItemOnBlockEvent, UsePhase, ServerHost, ServerTickEvent, ServerTickPhase, Text,
     EntityRef, HostSide, LevelTickPostEvent, PermissionLevel, ConsoleLevel,
 };
@@ -362,6 +363,23 @@ impl World for Game<'_> {
         })
     }
 
+    fn wear(&mut self, dimension: &str, pos: Pos, block: Option<&str>) -> bool {
+        let tag = format!("astraporta_camo_{}_{}_{}", pos.x, pos.y, pos.z);
+        let kill = format!("execute in {dimension} run kill @e[type=minecraft:block_display,tag={tag}]");
+        // Nothing to kill counts as a failed command, so only the summoning is asked about.
+        self.host.commands().run_command(&kill);
+        let Some(block) = block else { return true };
+        // Lit by the sky: inside its own block the display would be drawn black.
+        let summon = format!(
+            "execute in {dimension} run summon minecraft:block_display {}.0 {}.0 {}.0 {{Tags:[\"{SURFACE}\",\"{tag}\"],\
+             block_state:{{Name:\"{block}\"}},brightness:{{sky:15,block:0}},\
+             transformation:{{translation:[-0.001f,-0.001f,-0.001f],scale:[1.002f,1.002f,1.002f],\
+             left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}}}",
+            pos.x, pos.y, pos.z
+        );
+        self.host.commands().run_command(&summon)
+    }
+
     fn repel(&mut self, id: u128, dimension: &str, feet: Vec3, velocity: Vec3) {
         if let Some(player) = self.player(id) {
             if player.entity().teleport_to_level(self.host, dimension, feet, None) {
@@ -421,10 +439,17 @@ struct Wires {
 /// The Interface's redstone: a signal in closes the connection, a comparator reads whether there is one.
 struct InterfacePart {
     wires: Arc<Mutex<Wires>>,
+    /// Only for a player's click: the level tick holds it while the comparators ask.
+    state: Arc<Mutex<State>>,
 }
 
 #[mod_api::horizon_part]
 impl BlockPart for InterfacePart {
+    fn use_without_item(&self, host: &mut dyn ServerHost, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
+        let click = event.click;
+        devices::strip(&self.state, host, click.player, click.pos).then_some(InteractionResult::Success)
+    }
+
     fn neighbor_changed(&self, level: &mut dyn LevelTicksHost, event: &mut NeighborChangedEvent) {
         let pos = Pos::new(event.pos.x, event.pos.y, event.pos.z);
         let powered = level.has_neighbor_signal([pos.x, pos.y, pos.z]);
@@ -453,6 +478,19 @@ impl BlockTintSource for Dyed {
     }
 }
 
+/// Frames and Nodes do nothing on their own but give a borrowed look back.
+struct FramePart {
+    state: Arc<Mutex<State>>,
+}
+
+#[mod_api::horizon_part]
+impl BlockPart for FramePart {
+    fn use_without_item(&self, host: &mut dyn ServerHost, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
+        let click = event.click;
+        devices::strip(&self.state, host, click.player, click.pos).then_some(InteractionResult::Success)
+    }
+}
+
 /// The controller outside a gate.
 struct ControllerPart {
     state: Arc<Mutex<State>>,
@@ -477,6 +515,9 @@ struct CorePart {
 impl BlockPart for CorePart {
     fn use_without_item(&self, host: &mut dyn ServerHost, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
         let click = event.click;
+        if devices::strip(&self.state, host, click.player, click.pos) {
+            return Some(InteractionResult::Success);
+        }
         let player = host.players().server_players().into_iter().find(|p| p.uuid() == click.player)?;
         let core = Pos::new(click.pos[0], click.pos[1], click.pos[2]);
         devices::show(&self.state, host, player, core, screen::Source::Core, String::new(), false);
@@ -773,6 +814,12 @@ impl Hooks for AstraPorta {
         }
         let click = event.click;
         let Some(stack) = click.stack else { return Flow::Continue };
+        if click.hand == Hand::Main
+            && let Some(flow) = self.camouflage(host, click.player, [click.pos[0], click.pos[1], click.pos[2]], stack)
+        {
+            *event.cancellation_result = InteractionResult::Success;
+            return flow;
+        }
         if named(host, "access_card") == Some(stack.item()) {
             return self.use_card(host, click.player, [click.pos[0], click.pos[1], click.pos[2]], stack);
         }
@@ -894,7 +941,11 @@ impl Hooks for AstraPorta {
         registrar.block_energy(&core, buffer.clone());
         let interface = registrar.block_key("astraporta:portal_interface");
         registrar.block_energy(&interface, buffer);
-        registrar.block_part(interface, InterfacePart { wires: self.wires.clone() });
+        registrar.block_part(interface, InterfacePart { wires: self.wires.clone(), state: self.state.clone() });
+        for name in ["astraporta:portal_frame", "astraporta:portal_node"] {
+            let key = registrar.block_key(name);
+            registrar.block_part(key, FramePart { state: self.state.clone() });
+        }
         registrar.block_part(core, CorePart { state: self.state.clone() });
         registrar.block_entity_type("controller").blocks(&["portal_controller"]).build();
         let controller = registrar.block_key("astraporta:portal_controller");

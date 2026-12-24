@@ -225,7 +225,53 @@ pub(crate) fn import(host: &mut dyn ServerHost, player: PlayerRef, card: &ItemSt
     true
 }
 
+/// Sneaking with an empty hand gives a camouflaged block its own look back; false where there was nothing to do.
+pub(crate) fn strip(state: &Mutex<State>, host: &mut dyn ServerHost, who: u128, at: [i32; 3]) -> bool {
+    let Some(player) = player_of(host, who) else { return false };
+    let Some(dimension) = level_of(host, player) else { return false };
+    if player.entity().is_shift_key_down(&*host) != Some(true) {
+        return false;
+    }
+    let mut state = locked(state);
+    let State { gates, changed, .. } = &mut *state;
+    let stripped = gates.strip(&mut Game::new(host, None), &dimension, Pos::new(at[0], at[1], at[2]));
+    if stripped {
+        changed.insert(dimension);
+    }
+    stripped
+}
+
 impl AstraPorta {
+    /// A full block used on a construction block lends it its look, with glowstone dust in the other hand the look
+    /// of the connected gate. None where the click means something else.
+    pub(crate) fn camouflage(&self, host: &mut dyn ServerHost, who: u128, at: [i32; 3], stack: &ItemStack) -> Option<Flow> {
+        let block = host.item_block(stack.item())?;
+        let shape = host.block_state_default(block)?;
+        let states = host.block_states();
+        let id = BlockMetadata::name(&states, block).ok()?.to_string();
+        if id.starts_with("astraporta:") {
+            return None;
+        }
+        if host.block_states().collision(shape) != Some(StateCollision::Fixed(vec![[0.0, 0.0, 0.0, 1.0, 1.0, 1.0]])) {
+            return None;
+        }
+        let player = player_of(host, who)?;
+        // Sneaking builds against the frame as usual.
+        if player.entity().is_shift_key_down(&*host) == Some(true) {
+            return None;
+        }
+        let dimension = level_of(host, player)?;
+        let other = player.inventory_slots(&*host)?.into_iter().find(|(slot, _)| *slot == OFF_HAND).map(|(_, s)| s.item());
+        let lit = other.is_some() && other == Identifier::parse("minecraft:glowstone_dust").ok().and_then(|i| host.item_key(&i));
+        let mut state = locked(&self.state);
+        let State { gates, changed, .. } = &mut *state;
+        if !gates.dress(&Game::new(host, None), &dimension, Pos::new(at[0], at[1], at[2]), &id, lit) {
+            return None;
+        }
+        changed.insert(dimension);
+        Some(Flow::Cancel)
+    }
+
     /// A button of the window. The client writes what it sends, so reach and permission are asked again.
     pub(crate) fn press(&self, host: &mut dyn ServerHost, who: u128, payload: &Tag) {
         let Some(Click { core, source, mut settings, action }) = screen::click(payload) else { return };

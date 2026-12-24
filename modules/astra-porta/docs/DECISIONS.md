@@ -65,7 +65,12 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   Core that keeps its gate, an owner, a list of allowed players, access keys and a shield. It is operated by
   `/astraporta` commands: `address`, `dial`, `close`, `public`, `allow`, `key`, `revoke`, `unlock`, `shield`,
   `status`, `remove`, and by using an upgrade on the Core.
-- Still missing on Horizon: appearance settings and camouflage, scouting, the gate log, ships.
+- Still missing on Horizon: appearance settings (light level, tint), scouting, the gate log, ships.
+- On Horizon camouflage is a `block_display` of the borrowed block, a hair larger than the construction block,
+  saved with the gates. As on the Java loaders any full block in the main hand lends its look, glowstone dust in the
+  other hand makes it the connected look, and sneaking with empty hands takes it off. A display inside its own block
+  would be drawn black, so it is lit as if open to the sky: outdoors it follows the day, underground it is brighter
+  than its surroundings. No game client has drawn it.
 - On Horizon the portal surface is made of the game's `block_display` entities showing a block of the mod that is
   never placed: a thin slab of the active resource pack's water, stretched over the opening. Ones loaded from a save
   are refused, so a restart leaves none. Its colour is water's or one of the sixteen dyes, not any RGB as on the Java

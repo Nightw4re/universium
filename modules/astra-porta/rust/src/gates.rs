@@ -7,6 +7,7 @@ use crate::rules::address;
 use crate::rules::connection::{CloseReason, Link, Reservations};
 use crate::rules::energy::{EnergyBuffer, Point};
 use crate::colors::{self, COLORS};
+use crate::camo::Wardrobe;
 use crate::rules::geometry::{Cell, GateShape, Plane, Pos, Status, scan};
 use crate::rules::passage::{self, Basis, Vec3};
 use crate::rules::security::{Access, KeyRing, Permission, RateLimit};
@@ -68,6 +69,8 @@ pub trait World {
     /// Fills an opening with the portal surface, or takes it away when there are no rectangles.
     fn surface(&mut self, dimension: &str, gate: &str, color: usize, plane: Plane, rectangles: &[(Pos, i32, i32)])
         -> bool;
+    /// Shows a block over the one there, or nothing any more.
+    fn wear(&mut self, dimension: &str, pos: Pos, block: Option<&str>) -> bool;
     /// Puts a traveller back where they were and throws them that way.
     fn repel(&mut self, id: u128, dimension: &str, feet: Vec3, velocity: Vec3);
     fn tell(&mut self, id: u128, line: &str);
@@ -390,10 +393,11 @@ pub struct Gates {
     lit: HashSet<(String, Pos)>,
     /// The blocks that have their active look.
     shining: HashSet<(String, Pos)>,
+    pub wardrobe: Wardrobe,
     /// Dimension and address of the gates that show a surface, and in which colour.
     surfaced: HashMap<(String, String), usize>,
     /// Dimensions whose gates hold something new to save.
-    changed: HashSet<String>,
+    pub(crate) changed: HashSet<String>,
     /// Dimensions that must be saved at once: an item now stands for a gate, or a gate for an item.
     urgent: HashSet<String>,
     /// Saved lines that could not be read, with their dimension; they are written back as they were.
@@ -411,6 +415,7 @@ impl Default for Gates {
             powered: HashSet::new(),
             lit: HashSet::new(),
             shining: HashSet::new(),
+            wardrobe: Wardrobe::default(),
             surfaced: HashMap::new(),
             changed: HashSet::new(),
             urgent: HashSet::new(),
@@ -521,7 +526,7 @@ impl Gates {
     pub fn save(&self, dimension: &str) -> String {
         let known = self.gates.iter().filter(|g| g.dimension == dimension).map(Gate::line);
         let unread = self.unread.iter().filter(|(d, _)| d == dimension).map(|(_, line)| format!("{line}\n"));
-        known.chain(unread).collect()
+        known.chain(unread).chain([self.wardrobe.save(dimension)]).collect()
     }
 
     /// Takes in what [`Gates::save`] wrote, passing over gates already known. Says how many lines it could not
@@ -529,6 +534,9 @@ impl Gates {
     pub fn load(&mut self, dimension: &str, text: &str) -> usize {
         let mut unread = 0;
         for line in text.lines().filter(|line| !line.is_empty()) {
+            if self.wardrobe.load(dimension, line) {
+                continue;
+            }
             let Some(mut gate) = Gate::parse(line, self.settings) else {
                 let kept = (dimension.to_string(), line.to_string());
                 if !self.unread.contains(&kept) {
@@ -846,6 +854,10 @@ impl Gates {
         }
     }
 
+    pub(crate) fn shines(&self, dimension: &str, pos: Pos) -> bool {
+        self.shining.contains(&(dimension.to_string(), pos))
+    }
+
     /// The gate takes the key an access card holds, to offer it to that destination.
     pub fn take_card(&mut self, dimension: &str, core: Pos, who: Actor, address: &str, secret: &str) -> Result<(), Refusal> {
         let gate = self.permitted(dimension, core, who, Permission::Configure)?;
@@ -1009,6 +1021,7 @@ impl Gates {
         }
         self.light(world, dimension);
         self.shine(world, dimension, now);
+        self.wear(world, dimension, now);
         closed
     }
 
@@ -1133,6 +1146,7 @@ mod tests {
         held: std::collections::HashSet<[i32; 2]>,
         far_unloaded: bool,
         refreshed: u32,
+        worn: HashMap<Pos, String>,
         surfaces: HashMap<String, Vec<(Pos, i32, i32)>>,
         color: usize,
         walled: bool,
@@ -1160,7 +1174,7 @@ mod tests {
                 }
             }
             let player = Body { id: 7, feet: [2.5, 1.0, -1.0], width: 0.6, height: 1.8, velocity: [0.0; 3], player: true };
-            Fake { cells, player, moved: None, velocity: [0.0; 3], gone: false, held: Default::default(), far_unloaded: false, refreshed: 0, surfaces: HashMap::new(), color: 0, walled: false, repelled: None, told: Vec::new(), active: Default::default(), energy: HashMap::new(), popped: Vec::new() }
+            Fake { cells, player, moved: None, velocity: [0.0; 3], gone: false, held: Default::default(), far_unloaded: false, refreshed: 0, worn: HashMap::new(), surfaces: HashMap::new(), color: 0, walled: false, repelled: None, told: Vec::new(), active: Default::default(), energy: HashMap::new(), popped: Vec::new() }
         }
     }
 
@@ -1185,6 +1199,14 @@ mod tests {
             match rectangles {
                 [] => self.surfaces.remove(gate),
                 _ => self.surfaces.insert(gate.to_string(), rectangles.to_vec()),
+            };
+            true
+        }
+
+        fn wear(&mut self, _: &str, pos: Pos, block: Option<&str>) -> bool {
+            match block {
+                Some(block) => self.worn.insert(pos, block.to_string()),
+                None => self.worn.remove(&pos),
             };
             true
         }
@@ -1444,6 +1466,37 @@ mod tests {
         walk(&mut gates, &mut world, DIAL_TICKS + 1);
         assert!(world.moved.is_none() && world.repelled.is_some());
         assert_eq!(world.told.len(), 1);
+    }
+
+    #[test]
+    fn a_block_wears_another_until_it_is_taken_off_or_gone() {
+        let mut world = Fake::new();
+        let (mut gates, to) = two(&world);
+        let beside = Pos::new(A.x, A.y - 5, A.z);
+        assert!(!gates.dress(&world, HERE, beside, "minecraft:stone", false), "not a construction block");
+        assert!(gates.dress(&world, HERE, A, "minecraft:stone", false));
+        assert!(gates.dress(&world, HERE, A, "minecraft:glowstone", true));
+        gates.tick(&mut world, HERE, 1);
+        assert_eq!(world.worn[&A], "minecraft:stone");
+        gates.gates[0].energy.set(CAPACITY);
+        gates.dial(&mut world, HERE, A, &to, Some(OWNER), 1).unwrap();
+        gates.tick(&mut world, HERE, 1 + DIAL_TICKS);
+        assert_eq!(world.worn[&A], "minecraft:glowstone");
+
+        let mut again = Gates::default();
+        again.load(HERE, &gates.save(HERE));
+        assert_eq!(again.save(HERE), gates.save(HERE));
+        world.worn.clear();
+        again.tick(&mut world, HERE, 2);
+        assert_eq!(world.worn[&A], "minecraft:stone", "shown again after a restart");
+        assert!(again.strip(&mut world, HERE, A) && world.worn.is_empty());
+        assert!(!again.strip(&mut world, HERE, A));
+
+        assert!(again.dress(&world, HERE, A, "minecraft:stone", false));
+        again.tick(&mut world, HERE, 3);
+        world.cells.remove(&A);
+        again.tick(&mut world, HERE, 10);
+        assert!(world.worn.is_empty() && !again.save(HERE).contains("camo"));
     }
 
     #[test]

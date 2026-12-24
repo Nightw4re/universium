@@ -111,7 +111,8 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
   - [x] Blocks take their active look: nodes one by one while dialing, both gates once open
   - [x] A portal surface in open gates
   - [x] The surface is water of the active resource pack, in a colour the gate chooses
-  - [ ] Appearance settings and camouflage
+  - [x] Camouflage: a full block lends its look, with another for the connected gate
+  - [ ] Appearance settings (light level, tint)
   - [ ] Destinations and ruins of a modpack on Horizon: the two destinations are in the code, not in data files
   - [x] A Core that is gone, however it was removed, leaves an item naming its gate, and the gate moves with it
     (§4.1)
