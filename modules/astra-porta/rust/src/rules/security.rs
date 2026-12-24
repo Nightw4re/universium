@@ -35,6 +35,10 @@ impl Access {
             || (self.open || self.owner.is_none()) && permission.visitor()
     }
 
+    pub fn members(&self) -> impl Iterator<Item = u128> + '_ {
+        self.members.keys().copied()
+    }
+
     pub fn grant(&mut self, player: u128, permissions: HashSet<Permission>) {
         if permissions.is_empty() {
             self.members.remove(&player);
@@ -64,6 +68,15 @@ impl KeyRing {
         let secret: String = (0..24).map(|_| SYMBOLS[random(SYMBOLS.len())] as char).collect();
         self.keys.insert(name.to_string(), secret.clone());
         Some(secret)
+    }
+
+    pub fn entries(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.keys.iter().map(|(name, secret)| (name.as_str(), secret.as_str()))
+    }
+
+    /// Puts back a saved key.
+    pub fn restore(&mut self, name: &str, secret: &str) {
+        self.keys.insert(name.to_string(), secret.to_string());
     }
 
     pub fn revoke(&mut self, name: &str) -> bool {

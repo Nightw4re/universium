@@ -58,10 +58,13 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   gates between two dimensions are shown. No release of the library exists for 26.4.1. Shader compatibility was not
   examined.
 - Ship systems (§15): not started; see below.
-- The Horizon mod (§2) has blocks, addresses, dialing by command, players passing through, saved gates and chunk
-  tickets while connected. It has no energy, items, security or shields. It was compiled, unit tested against a fake
-  world and packaged, never run in a game. The code joining it to the game (`lib.rs`) has no test. After a restart
-  the gates of a dimension are unknown until that dimension has opened.
+- The Horizon mod (§2) has blocks, addresses, players passing through, saved gates and chunk tickets, energy in the
+  Core with opening cost, upkeep and transfer, an owner, a list of allowed players, access keys and a shield. It is
+  operated by `/astraporta` commands: `address`, `dial`, `close`, `public`, `allow`, `key`, `revoke`, `unlock`,
+  `shield`, `status`. It lacks passage of items and other entities, upgrades and capacitors, appearance, writings,
+  ruins, a screen and devices. The gate logic is unit tested against a fake world; the code joining it to the game
+  (`lib.rs`) has no test, and the package has never run in a game. After a restart the gates of a dimension are unknown
+  until it has opened, and shields start empty. Whoever first asks a gate's address becomes its owner.
 - Fabric and Forge: not started.
 
 ## External mods and platforms, checked 2026-12-24
