@@ -73,7 +73,12 @@ public final class AstraPortaFabric implements ModInitializer, Platform {
         }
     }
 
-    private final FabricSettings settings = new FabricSettings();
+    private static final FabricSettings SETTINGS = new FabricSettings();
+
+    /** For the game tests, which change settings while the server runs. */
+    static FabricSettings settingsFile() {
+        return SETTINGS;
+    }
 
     @Override
     public void onInitialize() {
@@ -85,7 +90,7 @@ public final class AstraPortaFabric implements ModInitializer, Platform {
         ServerPlayNetworking.registerGlobalReceiver(GateActionPayload.TYPE,
                 (payload, context) -> GateControl.act(context.player(), payload));
 
-        ServerLifecycleEvents.SERVER_STARTING.register(server -> settings.load());
+        ServerLifecycleEvents.SERVER_STARTING.register(server -> SETTINGS.load());
         ServerTickEvents.END_SERVER_TICK.register(AstraPorta::serverTick);
         ServerLifecycleEvents.SERVER_STOPPING.register(AstraPorta::serverStopping);
         CommandRegistrationCallback.EVENT.register(
@@ -111,7 +116,7 @@ public final class AstraPortaFabric implements ModInitializer, Platform {
 
     @Override
     public Settings settings() {
-        return settings.get();
+        return SETTINGS.get();
     }
 
     @Override

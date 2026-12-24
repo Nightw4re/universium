@@ -16,7 +16,8 @@ sourceSets {
 
 // Game tests build and use gates in a running server; they are not part of the jar.
 def gametest = sourceSets.create("gametest") {
-    java.setSrcDirs(rootProject.astraPortaSources(projectDir, name, "java"))
+    java.setSrcDirs(rootProject.astraPortaSources(common, name, "java") + rootProject.astraPortaSources(projectDir, name, "java"))
+    resources.setSrcDirs(rootProject.astraPortaSources(common, name, "resources"))
     compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
     runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
 }

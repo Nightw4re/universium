@@ -1,13 +1,13 @@
 package com.universium.astraporta.gametest;
 
-import com.universium.astraporta.neoforge.AstraPortaCapabilities;
+import net.minecraft.gametest.framework.GameTestInstance;
+import java.util.function.Function;
+import java.util.function.BiConsumer;
 import com.universium.astraporta.api.PortalControl;
 import com.universium.astraporta.block.CamoEntity;
-import com.universium.astraporta.neoforge.LimitsOverride;
 import com.universium.astraporta.gate.Appearance;
 import net.minecraft.tags.TagKey;
 import net.minecraft.core.GlobalPos;
-import net.neoforged.fml.ModList;
 import net.minecraft.world.level.levelgen.Heightmap;
 import java.util.EnumSet;
 import com.universium.astraporta.ui.GateControl;
@@ -66,19 +66,13 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.DeferredRegister;
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
 
 /** Gates built and used in a running server. */
-@Mod(AstraPorta.MOD_ID)
 public final class AstraPortaGameTests {
-    private static final DeferredRegister<Consumer<GameTestHelper>> FUNCTIONS =
-            DeferredRegister.create(Registries.TEST_FUNCTION, AstraPorta.MOD_ID);
+    private static TestLoader loader;
+    private static final Map<String, Consumer<GameTestHelper>> BODIES = new LinkedHashMap<>();
+
+
     private static final Map<String, Integer> TESTS = new LinkedHashMap<>();
     /** The opening is 3 wide and 3 high; the Core is in the middle of the bottom row. */
     private static final String[] RECTANGLE = {".NNN.", "N...N", "N...N", "N...F", ".FCF."};
@@ -89,7 +83,7 @@ public final class AstraPortaGameTests {
     /** Needs the reserved gates of the mod, which another test replaces for a while. */
     private static final String SHIPPED = "shipped_reserved_gates_are_complete";
 
-    static {
+    private static void list() {
         test("identity_survives_mining", 100, AstraPortaGameTests::identity);
         test("energy_port", 100, AstraPortaGameTests::energyPort);
         test("connection_and_passage", 900, AstraPortaGameTests::passage);
@@ -145,32 +139,35 @@ public final class AstraPortaGameTests {
         test("a_view_never_changes_what_passes", 900, AstraPortaGameTests::view);
         test("round_gate_leads_into_a_square_one", 900, AstraPortaGameTests::shapes);
         test("a_player_leaving_loses_and_doubles_nothing", 900, AstraPortaGameTests::leaving);
-        if (ModList.get().isLoaded("ae2")) {
+        if (loader.loaded("ae2")) {
             test("tablet_linked_to_ae2", 400, AstraPortaGameTests::ae2);
         }
     }
 
     private static void test(String name, int ticks, Consumer<GameTestHelper> body) {
         TESTS.put(name, ticks);
-        FUNCTIONS.register(name, () -> body);
+        BODIES.put(name, body);
     }
 
-    public AstraPortaGameTests(IEventBus modBus) {
-        FUNCTIONS.register(modBus);
-        modBus.addListener(AstraPortaGameTests::register);
+    /** Called once by the loader before anything runs; returns the test functions to register under their names. */
+    public static Map<String, Consumer<GameTestHelper>> prepare(TestLoader with) {
+        loader = with;
+        list();
+        return BODIES;
     }
 
-    private static void register(RegisterGameTestsEvent event) {
-        // Each environment is a batch of its own, run after the one before. A server allows 16 connections at once.
+    /** The test instances; {@code environment} makes the batch of the given name, batches run one after another. */
+    public static void instances(Function<String, Holder<TestEnvironmentDefinition<?>>> environment,
+                                 BiConsumer<Identifier, GameTestInstance> register) {
+        // A server allows 16 connections at once.
         List<Holder<TestEnvironmentDefinition<?>>> batches = new ArrayList<>();
         for (String batch : List.of("first", "second", "third", "alone", "supergate", "configured")) {
-            batches.add(event.registerEnvironment(Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, batch),
-                    new TestEnvironmentDefinition.AllOf(List.of())));
+            batches.add(environment.apply(batch));
         }
         int[] count = {0};
         TESTS.forEach((name, ticks) -> {
             Identifier id = Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, name);
-            event.registerTest(id, new FunctionGameTestInstance(
+            register.accept(id, new FunctionGameTestInstance(
                     ResourceKey.create(Registries.TEST_FUNCTION, id),
                     new TestData<>(batches.get(name.equals("a_supergate_of_100_by_100") ? 4
                             : name.equals("a_changed_transfer_rate_and_a_load_limit") ? 5
@@ -204,7 +201,16 @@ public final class AstraPortaGameTests {
         return corner.offset(2, 0, 0);
     }
 
+    /**
+     * The record of a test gate. Its surroundings are kept loaded: the test server runs ticks as fast as it can, so
+     * a connection would give up before the terrain of a far place is generated.
+     */
     private static GateRecord gate(ServerLevel level, BlockPos core) {
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) {
+                level.setChunkForced((core.getX() >> 4) + x, (core.getZ() >> 4) + z, true);
+            }
+        }
         return ((CoreEntity) level.getBlockEntity(core)).record();
     }
 
@@ -293,17 +299,12 @@ public final class AstraPortaGameTests {
     private static void energyPort(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         GateRecord record = gate(helper, 0);
-        EnergyHandler port = level.getCapability(Capabilities.Energy.BLOCK, record.pos(), null);
-        try (Transaction transaction = Transaction.openRoot()) {
-            check(helper, port.insert(500_000, transaction) == 500_000, "takes energy");
-        }
+        TestLoader.Energy port = loader.energy(level, record.pos());
+        check(helper, port.insert(500_000, false) == 500_000, "takes energy");
         check(helper, record.energy.amount() == 0, "an aborted insert leaves nothing");
-        try (Transaction transaction = Transaction.openRoot()) {
-            check(helper, port.insert(Integer.MAX_VALUE, transaction) == 1_000_000, "input limit per tick");
-            check(helper, port.insert(1, transaction) == 0, "limit counts once per tick");
-            check(helper, port.extract(1000, transaction) == 0, "nothing can be taken out");
-            transaction.commit();
-        }
+        check(helper, port.insert(Integer.MAX_VALUE, true) == 1_000_000, "input limit per tick");
+        check(helper, port.insert(1, true) == 0, "limit counts once per tick");
+        check(helper, port.extract(1000) == 0, "nothing can be taken out");
         check(helper, record.energy.amount() == 1_000_000, "committed energy stays");
         helper.succeed();
     }
@@ -499,7 +500,7 @@ public final class AstraPortaGameTests {
         BlockPos pos = helper.absolutePos(new BlockPos(1, 2, 1));
         level.setBlock(pos, Content.core.get().defaultBlockState(), 3);
         // A cable beside it asks for energy before the placement is finished.
-        level.getCapability(Capabilities.Energy.BLOCK, pos, null);
+        loader.energy(level, pos);
         Content.core.get().setPlacedBy(level, pos, level.getBlockState(pos), null,
                 new ItemStack(Content.core.get()));
         GateRecord record = gate(level, pos);
@@ -712,19 +713,15 @@ public final class AstraPortaGameTests {
         });
     }
 
-    private static int insert(EnergyHandler port, int amount) {
-        try (Transaction transaction = Transaction.openRoot()) {
-            int taken = port.insert(amount, transaction);
-            transaction.commit();
-            return taken;
-        }
+    private static long insert(TestLoader.Energy port, int amount) {
+        return port.insert(amount, true);
     }
 
     private static void earlyPort(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
         level.setBlock(pos, Content.core.get().defaultBlockState(), 3);
-        EnergyHandler core = level.getCapability(Capabilities.Energy.BLOCK, pos, null);
+        TestLoader.Energy core = loader.energy(level, pos);
         check(helper, insert(core, 1000) == 0, "nothing to take it yet");
         Content.core.get().setPlacedBy(level, pos, level.getBlockState(pos), null,
                 new ItemStack(Content.core.get()));
@@ -738,7 +735,7 @@ public final class AstraPortaGameTests {
         BlockPos missing = other.offset(-1, 0, 0);
         level.setBlock(at, Content.gateInterface.get().defaultBlockState(), 3);
         level.setBlock(missing, Blocks.AIR.defaultBlockState(), 3);
-        EnergyHandler port = level.getCapability(Capabilities.Energy.BLOCK, at, null);
+        TestLoader.Energy port = loader.energy(level, at);
         check(helper, port != null && insert(port, 500) == 0, "no gate yet, but a port");
         level.setBlock(missing, Content.frame.get().defaultBlockState(), 3);
         helper.startSequence()
@@ -1228,7 +1225,7 @@ public final class AstraPortaGameTests {
 
     private static void supergate(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        Runnable restore = LimitsOverride.supergates();
+        Runnable restore = loader.supergates();
         BlockPos base = helper.absolutePos(BlockPos.ZERO).offset(0, 0, 600);
         // The test server runs its ticks unthrottled, so the ground is generated before anything waits for it.
         for (int x = -2; x <= 9; x++) {
@@ -1311,7 +1308,7 @@ public final class AstraPortaGameTests {
         // The frame block beside the Core.
         BlockPos side = core.offset(1, 0, 0);
         level.setBlock(side, Content.gateInterface.get().defaultBlockState(), 3);
-        PortalControl port = level.getCapability(AstraPortaCapabilities.PORTAL_CONTROL, side, null);
+        PortalControl port = loader.control(level, side);
         check(helper, port != null && port.status().getStringOr("address", "").equals(gate.address), "reads");
         gate.energy.add(40_000_000);
         check(helper, !port.dial(other.address), "no control without the automation module");
@@ -1381,8 +1378,8 @@ public final class AstraPortaGameTests {
         }
         from.energy.add(3_500_000_000_000L);
         check(helper, from.energy.amount() == 3_500_000_000_000L, "beyond int: " + from.energy.amount());
-        EnergyHandler port = level.getCapability(Capabilities.Energy.BLOCK, from.pos(), null);
-        check(helper, port.getAmountAsLong() == 3_500_000_000_000L, "and read as long");
+        TestLoader.Energy port = loader.energy(level, from.pos());
+        check(helper, port.amount() == 3_500_000_000_000L, "and read as long");
         check(helper, !from.remove(Upgrade.CAPACITOR_SINGULAR) && from.energy.amount() == 3_500_000_000_000L,
                 "a capacitor the energy needs stays");
         check(helper, from.energy.amount() <= from.energy.capacity(), "it still fits");
@@ -1550,8 +1547,9 @@ public final class AstraPortaGameTests {
     private static void configured(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         GateRecord from = gate(helper, 0);
-        GateRecord to = gate(helper, 14);
-        Runnable rate = LimitsOverride.transfer(10);
+        // In another chunk than the first wherever the test lands, so that loading it costs chunks of its own.
+        GateRecord to = gate(helper, 32);
+        Runnable rate = loader.transfer(10);
         connect(helper, from, to, () -> {
             long cost = 40_000_000 - from.energy.amount();
             check(helper, to.energy.amount() > cost / 20 && to.energy.amount() < cost / 8,
@@ -1559,7 +1557,7 @@ public final class AstraPortaGameTests {
             connections(helper).close(from);
             rate.run();
             // Too few chunks allowed to load the destination.
-            Runnable limit = LimitsOverride.chunks(50);
+            Runnable limit = loader.chunks(50);
             Connections.Result result = connections(helper).dial(from, to.address, null);
             helper.startSequence()
                     .thenWaitUntil(() -> check(helper, state(helper, from) == Link.State.IDLE,
@@ -1658,7 +1656,7 @@ public final class AstraPortaGameTests {
         nether.getChunk(corner.offset(5, 0, 0));
         GateRecord to = gate(nether, build(nether, corner));
         to.viewable = true;
-        boolean drawn = ModList.get().isLoaded("ipreforged");
+        boolean drawn = loader.loaded("ipreforged");
         connect(helper, from, to, () -> {
             check(helper, portals(level, from.pos()) == (drawn ? 2 : 0), "views: " + portals(level, from.pos()));
             var core = (CoreEntity) level.getBlockEntity(from.pos());
@@ -1703,7 +1701,7 @@ public final class AstraPortaGameTests {
         ItemStack tablet = new ItemStack(BuiltInRegistries.ITEM.getValue(
                 Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, "portal_tablet")));
         player.setItemInHand(InteractionHand.MAIN_HAND, tablet);
-        Ae2TestLink.link(tablet, GlobalPos.of(level.dimension(), point));
+        loader.linkAe2(tablet, GlobalPos.of(level.dimension(), point));
         gate.access.owner(player.getUUID());
         boolean open = gate.access.open();
         helper.startSequence()
@@ -1711,7 +1709,7 @@ public final class AstraPortaGameTests {
                 .thenExecute(() -> {
                     request(player, GateControl.Source.TABLET, core, gate, "open", "");
                     check(helper, gate.access.open() != open, "controlled through the access point: "
-                            + Ae2TestLink.describe(level, point) + " range " + range);
+                            + loader.describeAe2(level, point) + " range " + range);
                     for (Direction side : Direction.values()) {
                         level.setBlock(point.relative(side), Blocks.AIR.defaultBlockState(), 3);
                     }

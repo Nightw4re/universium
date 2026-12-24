@@ -456,7 +456,7 @@ public final class Connections {
     }
 
     private void fail(Session session, Result result) {
-        AstraPorta.LOGGER.debug("Dialing {} failed: {}", session.address, result);
+        AstraPorta.LOGGER.debug("Dialing {} failed: {} in {} after {} ticks, {} chunks held", session.address, result, session.state, now() - session.since, tickets.chunks());
         ServerPlayer actor = session.actor == null ? null : server.getPlayerList().getPlayer(session.actor);
         if (actor != null) {
             GateControl.say(actor, "astraporta.fail." + result.name().toLowerCase());
