@@ -10,6 +10,7 @@ The order is a proposal.
 - [ ] Engines and steering
 - [ ] Cargo
 - [ ] Space and travel between planets
+- [ ] Oxygen: sealed rooms, containment shields, dimensions without air, under water
 - [ ] Shields
 - [ ] Weapons
 - [ ] Game tests and a client smoke test on every loader
