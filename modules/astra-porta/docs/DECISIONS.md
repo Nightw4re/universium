@@ -8,6 +8,7 @@
 | 2026-12-24 | Mod id `astraporta`. | Specification §1. |
 | 2026-12-24 | 26.3 is the default build target; 26.4 means the patch release 26.4.1. | §1; NeoForge for 26.4.1 is in beta. |
 | 2026-12-24 | NeoForge only for now; `common/` stays free of loader imports for Fabric or Forge later. | Owner. |
+| 2026-12-24 | Go on with Fabric and Forge. | Owner. |
 | 2026-12-24 | MIT license. | Proposed in §1. |
 | 2026-12-24 | The new Universum version builds on 26.3 and newer; the owner's mods it needs are upgraded to it. | Owner. |
 | 2026-12-24 | Corner blocks are optional and do not count. So 9 required blocks need an opening with at least 9 places by face, for example 2x3 or 1x4 (10 places). | Owner; the sizes follow from §3.1. |
@@ -72,7 +73,10 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
 - Horizon limits: the game cannot move some entities to another dimension (armor stands among them); riders travel
   only with their vehicle; after a restart the gates of a dimension are unknown until it has opened; shields start
   empty; energy on its way to another dimension is not saved.
-- Fabric and Forge: not started.
+- Fabric (26.3 and 26.4.1, loader 0.20.1): done, without the AE2 link and Portal Vision, which were written for
+  NeoForge. Forge: not started yet.
+- Test server pitfalls: it runs ticks unthrottled, so test gates keep their surroundings loaded; its batches run in
+  no fixed order, so a test must not rely on an earlier one; Fabric reuses the world unless it is deleted.
 
 ## External mods and platforms, checked 2026-12-24
 

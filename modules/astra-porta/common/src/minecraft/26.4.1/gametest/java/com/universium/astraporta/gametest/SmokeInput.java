@@ -1,4 +1,4 @@
-package com.universium.astraporta.neoforge.client;
+package com.universium.astraporta.gametest;
 
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.input.KeyEvent;
@@ -9,6 +9,6 @@ final class SmokeInput {
     }
 
     static void press(Button button) {
-        button.onPress(new KeyEvent(257, 0, 0));
+        button.onPress(new KeyEvent(257, 0, 0, false));
     }
 }

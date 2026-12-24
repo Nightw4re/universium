@@ -3,7 +3,7 @@
 ## Strategy
 
 - Rules in plain code are covered by unit tests with no game running.
-- What needs the game is covered by NeoForge tests in a loaded environment and by game tests.
+- What needs the game is covered by game tests shared by all loaders, and by a client that plays by itself.
 - Performance is measured with repeatable load tests, before and after a change to a hot path.
 - Manual visual checks only where automation cannot reasonably replace them.
 - Scenarios are written so that the Rust implementation can run the same cases later.
@@ -14,7 +14,8 @@ Every change of behaviour comes with a test. A box is ticked when an automated t
 
 - [x] The mod loads on NeoForge 26.3 and 26.4.1
 - [x] Rules in `core/`: unit tests
-- [x] Gates built and used in a running server: game tests (`:neoforge:runGameTestServer`), on 26.3 and 26.4.1
+- [x] Gates built and used in a running server: the same 55 game tests on NeoForge and Fabric, 26.3 and 26.4.1
+- [x] Screens, drawing, a player passing and a restart: client smoke test on NeoForge and Fabric, 26.3 and 26.4.1
 
 ## Geometry
 

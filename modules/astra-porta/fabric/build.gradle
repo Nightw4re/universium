@@ -68,6 +68,13 @@ loom {
         }
     }
     runs {
+        // Plays the client once by itself and writes SMOKE PASSED or FAILED to the log.
+        clientSmoke {
+            client()
+            sourceSet = "gametest"
+            property "astraporta.smoke", "true"
+            runDirectory = layout.projectDirectory.dir("run")
+        }
         gameTestServer {
             server()
             sourceSet = "gametest"

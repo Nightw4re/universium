@@ -1,5 +1,6 @@
-package com.universium.astraporta.neoforge.client;
+package com.universium.astraporta.gametest;
 
+import java.util.function.Predicate;
 import com.universium.astraporta.client.GateRenderer;
 import com.universium.astraporta.client.GateScreen;
 import net.minecraft.resources.ResourceKey;
@@ -22,6 +23,7 @@ import com.universium.astraporta.gate.GateRegistry;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -43,17 +45,11 @@ import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.fml.ModList;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.common.NeoForge;
 
 /**
  * Plays the client once, without anyone looking: a new world, two gates, the screens, a connection, leaving and coming
  * back. It only writes to the log. Runs with the system property {@code astraporta.smoke}.
  */
-@Mod(value = AstraPorta.MOD_ID, dist = Dist.CLIENT)
 public final class ClientSmoke {
     private static final String[] GATE = {".NNN.", "N...N", "N...N", "N...F", ".FCF."};
     private final String world = "smoke-" + UUID.randomUUID().toString().substring(0, 8);
@@ -67,13 +63,14 @@ public final class ClientSmoke {
     private long energyBefore;
     private int viewStep;
 
-    public ClientSmoke() {
-        if (Boolean.getBoolean("astraporta.smoke")) {
-            NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> tick(Minecraft.getInstance()));
-        }
+    private final Predicate<String> loaded;
+
+    public ClientSmoke(Predicate<String> loaded) {
+        this.loaded = loaded;
     }
 
-    private void tick(Minecraft minecraft) {
+    /** To be run at the end of every client tick. */
+    public void tick(Minecraft minecraft) {
         if (step < 0) {
             return;
         }
@@ -134,6 +131,8 @@ public final class ClientSmoke {
         switch (step) {
             case 0 -> {
                 minecraft.options.pauseOnLostFocus = false;
+                // Nobody listens to the test.
+                minecraft.options.getSoundSourceOptionInstance(SoundSource.MASTER).set(0.0);
                 LevelSettings settings = new LevelSettings(world, GameType.CREATIVE,
                         LevelSettings.DifficultySettings.DEFAULT, true, WorldDataConfiguration.DEFAULT);
                 minecraft.createWorldOpenFlows().createFreshLevel(world, settings, new WorldOptions(1, false, false),
@@ -296,7 +295,7 @@ public final class ClientSmoke {
                     minecraft.gui.setScreen(null);
                 }
                 // The view through a gate needs a second dimension and the library that draws it.
-                if (ModList.get().isLoaded("ipreforged") && !viewed(minecraft)) {
+                if (loaded.test("ipreforged") && !viewed(minecraft)) {
                     return;
                 }
                 minecraft.disconnectFromWorld(Component.literal("smoke"));

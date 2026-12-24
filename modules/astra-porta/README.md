@@ -4,7 +4,7 @@ A standalone technology mod for Minecraft: configurable interdimensional gates, 
 automation and security. It is inspired by the idea of star gates, with its own code, assets and mechanics, and does
 not depend on Stargate Journey. It is made primarily for the Universum modpack and has to work in any other pack.
 
-**Status:** playable first version on NeoForge. Gate logic is covered by tests in a running server; screens and
+**Status:** playable first version on NeoForge and Fabric. Gate logic is covered by tests in a running server; screens and
 rendering run in an unattended client but have not been looked at by a person yet. See the [Roadmap](docs/ROADMAP.md) for what is missing.
 
 ## Playing
@@ -48,9 +48,11 @@ gradlew.bat -p modules/astra-porta build :neoforge:runGameTestServer
 gradlew.bat -p modules/astra-porta :neoforge:runGameTestServer -PwithAe2
 gradlew.bat -p modules/astra-porta :neoforge:runClientSmoke
 gradlew.bat -p modules/astra-porta :neoforge:runClientSmoke -PwithIpr
+modules\astra-porta\fabric\gradlew.bat -p modules/astra-porta/fabric build runGameTestServer
+modules\astra-porta\fabric\gradlew.bat -p modules/astra-porta/fabric runClientSmoke
 ```
 
-The last one opens the game, plays by itself in a new world and writes `SMOKE PASSED` or `SMOKE FAILED` to the log.
+The client smoke test opens the game, muted, plays by itself in a new world and writes `SMOKE PASSED` or `SMOKE FAILED` to the log.
 
 | Document | What it holds |
 | --- | --- |
@@ -66,6 +68,7 @@ The last one opens the game, plays by itself in a new world and writes `SMOKE PA
 | --- | --- | --- |
 | Minecraft 26.3, NeoForge (primary) | `neoforge/` | first version |
 | Minecraft 26.4.1, NeoForge (secondary) | `neoforge/` | first version; NeoForge for it is in beta |
+| Minecraft 26.3 and 26.4.1, Fabric | `fabric/` | same game tests and client smoke test; no AE2 link, no view through gates |
 | Horizon (Rust, later) | `rust/` | first slice; gates tried from a headless server's console, never with a player |
 | Sunrise (Rust, a Horizon fork, later) | - | kept in mind, not implemented |
 
@@ -90,11 +93,17 @@ Run from the repository root with JDK 25 available. It is a Gradle build of its 
 The versions are listed in `build.gradle`. Where an API differs between them, put the file under
 `src/minecraft/<version>/` beside `src/main/`; only the selected folder is compiled.
 
+### Fabric
+
+`fabric/` is a build of its own with its own Gradle wrapper, because Fabric Loom needs a newer Gradle than the root.
+It needs Fabric API; cables power gates through Team Reborn Energy (MIT), which is shipped inside the jar. Settings
+are in `config/astraporta.properties`, read when a server starts. The jar is in `fabric/build/mc<version>/libs/`.
+
 ### Adding a mod loader
 
-Fabric or Forge gets a folder beside `neoforge/`, included in `settings.gradle`. It compiles the sources of `common/`
-with its own build plugin, as `neoforge/build.gradle` does, and calls `AstraPorta.init` with its own `Platform`. What
-`common/` needs from a loader is added to `Platform`.
+A loader gets a folder beside `neoforge/`. It compiles the sources of `core/` and `common/` with its own build plugin,
+calls `AstraPorta.init` with its own `Platform` and `Setup.register` with its own `Registrar`, and runs the shared
+game tests through `TestLoader`. What `common/` needs from a loader is added to `Platform`.
 
 ## Horizon (Rust)
 
