@@ -77,8 +77,10 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
 - Checked on a headless Horizon server (26.4.1, `fe2aeab`), from the console: addresses, dialing, opening cost,
   transfer within and between the overworld and the Nether, an item and an armor stand through a gate, an item into
   the Nether, an unloaded destination loaded by dialing, a broken gate closing, and gates kept over a restart, energy taken over from a Core block, and a removed Core leaving its item.
-  Inserting an upgrade and setting a Core down need a player and have not run.
-  No player has joined, so player travel, ownership, allowed players, keys and the shield have not run in a game.
+- Checked the same way with a scripted player: setting a Core down, inserting an upgrade, carrying a mined Core to
+  another place with its address and upgrade, reading a scroll from a pile, three fragments giving the vault's
+  address, and walking through a gate from the overworld into the nether station. Not run with a player: allowed
+  players, keys, the shield, taking an upgrade out, and anything a person has to see.
 - On Horizon the level tick notices that a gate's Core is gone and leaves the item itself, so creative mode, the
   wrong tool and commands keep the gate, as on the Java loaders. A block drop hook would have missed them.
 - The Horizon mod holds one lock over its gates, also while it moves travellers and leaves items. None of those calls

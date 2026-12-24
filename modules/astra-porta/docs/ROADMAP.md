@@ -94,18 +94,18 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 
 - [ ] Platform-independent specifications (§2): rules and scenarios are shared with Rust; the rest is the specification
 - [x] Shared test scenarios (§19)
-- [ ] Horizon implementation: tried from the console of a headless server, never with a player
+- [ ] Horizon implementation: tried on a headless server, from its console and with a scripted player
   - [x] Blocks, dialing, passage, owners, keys, saving
   - [x] Energy kept by the gate, capacitors and the input, efficiency and shield upgrades
   - [x] Server configuration, `config/astraporta-server.toml`, with the names of the Java loaders
   - [x] Ruins in the three vanilla dimensions with their chests, the structures of the Java loaders
-  - [x] The two reserved destinations, built when first dialed, and the writings that tell of them; reading a
-    writing needs a player and was not run
+  - [x] The two reserved destinations, built when first dialed, and the writings that tell of them; writings were read
+    by a scripted player
   - [x] Writings in vanilla chests, fishing and archaeology
   - [ ] Interface and controller, card and tablet, appearance, screen
   - [ ] Destinations and ruins of a modpack on Horizon: the two destinations are in the code, not in data files
   - [x] A Core that is gone, however it was removed, leaves an item naming its gate, and the gate moves with it
-    (§4.1); setting one down needs a player and was not run
+    (§4.1)
 - [ ] Sunrise implementation
 - [x] Fabric, 26.3 and 26.4.1
 - [x] Forge, 26.3 and 26.4.1

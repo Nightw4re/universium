@@ -122,3 +122,16 @@ Every change of behaviour comes with a test. A box is ticked when an automated t
   counts them and their size (`/astraporta stats`), and a test reads the figures
 - [x] Saved data: about 460 bytes a gate for 1066 gates, checked to stay under 2 kB
 - [ ] Heap use over a long run (needs a server with players)
+
+## Horizon with a player
+
+No game client is needed: a short script joins an offline-mode server on 127.0.0.1 over the game protocol (779)
+and the console gives it items and reads what it holds. What a Horizon server asks of it in the configuration phase,
+as seen at `fe2aeab`: the brand `horizon` and `horizon:build`, its own payload offer echoed on `horizon:payloads`,
+the shared mods on `horizon:mod_list` and the server's `horizon:block_registry` sent back. Compression starts after
+`login_acknowledged`, and a walking player sends one position and one `client_tick_end` per tick.
+
+- [x] Setting a Core down, inserting an upgrade, carrying a mined Core elsewhere
+- [x] Reading a scroll and three fragments
+- [x] Walking from an overworld gate into the nether station
+- [ ] Allowed players, keys, the shield, taking an upgrade out

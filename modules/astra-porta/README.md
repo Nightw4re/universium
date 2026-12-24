@@ -72,7 +72,7 @@ The client smoke test opens the game, muted, plays by itself in a new world and 
 | Minecraft 26.4.1, NeoForge (secondary) | `neoforge/` | first version; NeoForge for it is in beta |
 | Minecraft 26.3 and 26.4.1, Fabric | `fabric/` | same game tests and client smoke test; no AE2 link, no view through gates |
 | Minecraft 26.3 and 26.4.1, Forge | `forge/` | same game tests and client smoke test; no AE2 link, no view through gates |
-| Horizon (Rust, later) | `rust/` | first slice; gates tried from a headless server's console, never with a player |
+| Horizon (Rust, later) | `rust/` | partial; tried on a headless server with a scripted player, never with a game client |
 | Sunrise (Rust, a Horizon fork, later) | - | kept in mind, not implemented |
 
 `core/` holds the rules in plain Java, `common/` the Minecraft code every mod loader shares. The mod id is `astraporta` everywhere; worlds save it, so it
@@ -143,5 +143,5 @@ cargo horizon-mod build   # target/horizon-mod/astraporta.hmod
 The Horizon mod has the three gate blocks, dialing and passage, owners, keys, the shield, and the capacitors, input,
 efficiency and shield upgrades. Ruins with writings are found in the world, and the two reserved destinations they tell of are built when first
 dialed. The server's costs, limits and capacities are in `config/astraporta-server.toml`. A mined Core keeps its address, energy and upgrades. An upgrade goes in by using its item on the Core and comes out with
-`/astraporta remove <core> <upgrade>`. It has no screen, devices, writings, ruins or block appearance yet, and nothing
-that needs a player has been run.
+`/astraporta remove <core> <upgrade>`. It has no screen, devices or block appearance yet. It was tried
+on a headless server with a scripted player, never with a game client.
