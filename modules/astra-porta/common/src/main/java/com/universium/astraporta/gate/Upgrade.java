@@ -15,7 +15,13 @@ public enum Upgrade {
     SHIELD_CAPACITOR("shield_capacitor", 50_000_000L),
     SCANNER("destination_scanner", 0),
     /** Blocks of wireless range on top of the base range. */
-    RANGE("range_upgrade", 32);
+    RANGE("range_upgrade", 32),
+    /** The owner and members reach the gate with a tablet from anywhere, other dimensions included. */
+    WIRELESS("wireless_module", 0),
+    /** Records refused requests and incoming connections. */
+    SECURITY("security_module", 0),
+    /** Lets machines dial and close through the Portal Interface. */
+    AUTOMATION("automation_module", 0);
 
     public final String id;
     public final long value;

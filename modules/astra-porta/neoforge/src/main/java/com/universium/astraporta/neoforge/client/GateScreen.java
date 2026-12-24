@@ -287,6 +287,10 @@ final class GateScreen extends LayeredScreen {
         if (view.getBooleanOr("shielded", false)) {
             lines.add(Component.translatable("astraporta.screen.shielded"));
         }
+        List<String> log = strings("log");
+        for (int i = Math.max(0, log.size() - 3); i < log.size(); i++) {
+            lines.add(Component.literal(log.get(i)));
+        }
         List<String> dangers = strings("dangers");
         if (!dangers.isEmpty()) {
             MutableComponent joined = Component.empty();

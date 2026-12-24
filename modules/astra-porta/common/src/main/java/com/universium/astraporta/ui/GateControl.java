@@ -1,5 +1,6 @@
 package com.universium.astraporta.ui;
 
+import java.util.Locale;
 import java.util.UUID;
 import java.util.Map;
 import java.util.HashMap;
@@ -62,7 +63,19 @@ public final class GateControl {
     }
 
     /** Whether the tablet in the player's hand reaches the gate, by itself or through its relay. */
+    /** A wireless module carries the owner's and members' requests across any distance. */
+    private static boolean carried(ServerPlayer player, GateRecord gate) {
+        return gate.count(Upgrade.WIRELESS) > 0 && (player.getUUID().equals(gate.access.owner())
+                || gate.access.members().containsKey(player.getUUID()));
+    }
+
     private static boolean tabletReaches(ServerPlayer player, GateRecord gate, @Nullable BlockPos relayed) {
+        if (carried(player, gate)) {
+            return true;
+        }
+        if (!gate.dimension().equals(player.level().dimension().identifier().toString())) {
+            return false;
+        }
         double range = Math.pow(gate.wirelessRange(AstraPorta.settings().tabletRange()), 2);
         return gate.pos().distSqr(player.blockPosition()) <= range
                 || relayed != null && gate.pos().distSqr(relayed) <= range;
@@ -120,10 +133,9 @@ public final class GateControl {
     }
 
     private static List<GateRecord> reachable(GateRegistry registry, ServerPlayer player) {
-        String dimension = player.level().dimension().identifier().toString();
         BlockPos relayed = relay.find(player, tablet(player));
         return registry.all().stream()
-                .filter(g -> g.state() == GateRecord.State.PLACED && g.dimension().equals(dimension))
+                .filter(g -> g.state() == GateRecord.State.PLACED)
                 .filter(g -> permits(g, player, Permission.OPERATE))
                 .filter(g -> tabletReaches(player, g, relayed))
                 .sorted(Comparator.comparingDouble(g -> g.pos().distSqr(player.blockPosition())))
@@ -133,8 +145,8 @@ public final class GateControl {
     /** Whether the device named in a request is really there and reaches the gate. */
     private static boolean inReach(ServerPlayer player, GateRecord gate, Source source, BlockPos pos) {
         ServerLevel level = player.level();
-        if (gate.state() != GateRecord.State.PLACED
-                || !gate.dimension().equals(level.dimension().identifier().toString())) {
+        if (gate.state() != GateRecord.State.PLACED || source != Source.TABLET
+                && !gate.dimension().equals(level.dimension().identifier().toString())) {
             return false;
         }
         return switch (source) {
@@ -257,6 +269,7 @@ public final class GateControl {
         if (permits(gate, player, permission)) {
             return true;
         }
+        gate.note("refused " + permission.name().toLowerCase(Locale.ROOT) + ": " + player.getPlainTextName());
         say(player, "astraporta.fail.no_permission");
         return false;
     }
@@ -292,7 +305,9 @@ public final class GateControl {
         if (secret.isEmpty()) {
             secret = gate.cards.getOrDefault(destination.address, "");
         }
-        say(player, connections.unlock(gate, secret) ? "astraporta.shield.unlocked" : "astraporta.fail.bad_key");
+        boolean unlocked = connections.unlock(gate, secret);
+        destination.note((unlocked ? "key accepted from " : "wrong key from ") + gate.address);
+        say(player, unlocked ? "astraporta.shield.unlocked" : "astraporta.fail.bad_key");
     }
 
     private static void createKey(ServerPlayer player, GateRegistry registry, GateRecord gate, String name) {
@@ -416,6 +431,9 @@ public final class GateControl {
             ListTag keys = new ListTag();
             gate.keys.keys().keySet().forEach(name -> keys.add(StringTag.valueOf(name)));
             tag.put("keys", keys);
+            ListTag log = new ListTag();
+            gate.log.forEach(event -> log.add(StringTag.valueOf(event)));
+            tag.put("log", log);
         }
         if (permits(gate, player, Permission.SCOUT) && gate.count(Upgrade.SCANNER) > 0 && session != null
                 && session.origin.equals(gate.id) && session.link() != null) {

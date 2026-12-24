@@ -52,6 +52,8 @@ public final class GateRecord {
     public String definition = "";
     /** Blocks switched to their active look, so that a restart can switch them back. */
     public final List<BlockPos> lit = new ArrayList<>();
+    /** What a security module saw, newest last. */
+    public final List<String> log = new ArrayList<>();
     private final Runnable changed;
 
     GateRecord(UUID id, String address, Runnable changed) {
@@ -88,6 +90,18 @@ public final class GateRecord {
     /** Call after anything was changed, so that it is saved. */
     public void changed() {
         changed.run();
+    }
+
+    /** Notes an event when a security module is there to see it. */
+    public void note(String event) {
+        if (count(Upgrade.SECURITY) == 0) {
+            return;
+        }
+        log.add(event);
+        while (log.size() > 16) {
+            log.removeFirst();
+        }
+        changed();
     }
 
     public int count(Upgrade upgrade) {
@@ -132,7 +146,8 @@ public final class GateRecord {
     /** False when there is no free slot, or the module is there already. */
     public boolean insert(Upgrade upgrade) {
         Settings settings = AstraPorta.settings();
-        boolean once = upgrade == Upgrade.SHIELD_MODULE || upgrade == Upgrade.SCANNER;
+        boolean once = upgrade == Upgrade.SHIELD_MODULE || upgrade == Upgrade.SCANNER || upgrade == Upgrade.WIRELESS
+                || upgrade == Upgrade.SECURITY || upgrade == Upgrade.AUTOMATION;
         if (upgrades.size() >= settings.upgradeSlots() || once && upgrades.contains(upgrade)) {
             return false;
         }
@@ -183,6 +198,9 @@ public final class GateRecord {
         ListTag list = new ListTag();
         upgrades.forEach(u -> list.add(net.minecraft.nbt.StringTag.valueOf(u.id)));
         tag.put("upgrades", list);
+        ListTag events = new ListTag();
+        log.forEach(event -> events.add(net.minecraft.nbt.StringTag.valueOf(event)));
+        tag.put("log", events);
         tag.putBoolean("shieldOn", shieldOn);
         tag.putInt("shieldShare", shieldShare);
         tag.putInt("entrySide", entrySide);
@@ -226,6 +244,9 @@ public final class GateRecord {
             if (upgrade != null) {
                 record.upgrades.add(upgrade);
             }
+        }
+        for (Tag entry : tag.getListOrEmpty("log")) {
+            entry.asString().ifPresent(record.log::add);
         }
         record.energy.resize(Long.MAX_VALUE);
         record.shield.resize(Long.MAX_VALUE);

@@ -350,6 +350,7 @@ public final class Connections {
     }
 
     private void establish(Session session, GateRecord origin, GateRecord destination, GateShape from, GateShape to) {
+        destination.note("connection from " + origin.address);
         Settings settings = AstraPorta.settings();
         int area = Math.max(from.area(), to.area());
         long cost;

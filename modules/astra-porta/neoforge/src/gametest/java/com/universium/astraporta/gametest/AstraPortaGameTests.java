@@ -1,5 +1,7 @@
 package com.universium.astraporta.gametest;
 
+import com.universium.astraporta.neoforge.AstraPortaCapabilities;
+import com.universium.astraporta.api.PortalControl;
 import com.universium.astraporta.block.CamoEntity;
 import com.universium.astraporta.neoforge.LimitsOverride;
 import com.universium.astraporta.gate.Appearance;
@@ -126,6 +128,7 @@ public final class AstraPortaGameTests {
         test("keys_tablet_and_controller", 900, AstraPortaGameTests::devices);
         test("leftover_light_tags_and_figures", 200, AstraPortaGameTests::leftovers);
         test("appearance_lights_and_dresses_a_connected_gate", 600, AstraPortaGameTests::appearance);
+        test("modules_add_reach_records_and_automation", 600, AstraPortaGameTests::modules);
         test("a_supergate_of_100_by_100", 900, AstraPortaGameTests::supergate);
         // Only with AE2 in the run: -PwithAe2.
         if (ModList.get().isLoaded("ae2")) {
@@ -1260,6 +1263,50 @@ public final class AstraPortaGameTests {
                     }
                 })
                 .thenSucceed();
+    }
+
+    private static void modules(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord gate = gate(helper, 0);
+        GateRecord other = gate(helper, 14);
+        BlockPos core = gate.pos();
+        // The frame block beside the Core.
+        BlockPos side = core.offset(1, 0, 0);
+        level.setBlock(side, Content.gateInterface.get().defaultBlockState(), 3);
+        PortalControl port = level.getCapability(AstraPortaCapabilities.PORTAL_CONTROL, side, null);
+        check(helper, port != null && port.status().getStringOr("address", "").equals(gate.address), "reads");
+        gate.energy.add(40_000_000);
+        check(helper, !port.dial(other.address), "no control without the automation module");
+
+        ServerPlayer owner = standAt(helper, core);
+        ServerPlayer stranger = standAt(helper, core);
+        gate.access.owner(owner.getUUID());
+        for (ServerPlayer player : List.of(owner, stranger)) {
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(BuiltInRegistries.ITEM.getValue(
+                    Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, "portal_tablet"))));
+            player.teleportTo(core.getX() + 1000, core.getY(), core.getZ());
+        }
+        boolean open = gate.access.open();
+        request(owner, GateControl.Source.TABLET, core, gate, "open", "");
+        check(helper, gate.access.open() == open, "out of range without the module");
+        gate.insert(Upgrade.WIRELESS);
+        gate.insert(Upgrade.SECURITY);
+        request(owner, GateControl.Source.TABLET, core, gate, "open", "");
+        check(helper, gate.access.open() != open, "the module carries the owner's request");
+        request(stranger, GateControl.Source.TABLET, core, gate, "open", "");
+        check(helper, gate.access.open() != open, "but not a stranger's, even of an open gate");
+
+        stranger.teleportTo(core.getX() + 0.5, core.getY() + 1, core.getZ() - 2.5);
+        request(stranger, GateControl.Source.CORE, core, gate, "color", "000000");
+        check(helper, gate.log.size() == 1 && gate.log.getFirst().startsWith("refused configure"), "noted: " + gate.log);
+
+        gate.insert(Upgrade.AUTOMATION);
+        check(helper, port.dial(other.address), "dials for a machine");
+        check(helper, port.status().getStringOr("state", "").equals("DIALING"), "" + port.status());
+        check(helper, port.close(), "and hangs up");
+        level.getServer().getPlayerList().remove(owner);
+        level.getServer().getPlayerList().remove(stranger);
+        helper.succeed();
     }
 
     private static void ae2(GameTestHelper helper) {

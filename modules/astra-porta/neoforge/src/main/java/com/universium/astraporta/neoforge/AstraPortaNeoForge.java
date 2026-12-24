@@ -1,5 +1,6 @@
 package com.universium.astraporta.neoforge;
 
+import com.universium.astraporta.connection.GateDataPort;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import com.universium.astraporta.ui.GateCommand;
 import com.universium.astraporta.AstraPorta;
@@ -72,6 +73,10 @@ public final class AstraPortaNeoForge implements Platform {
         event.registerBlock(Capabilities.Energy.BLOCK, (level, pos, state, entity, side) ->
                         level instanceof ServerLevel server
                                 ? new GatePort(server.getServer(), () -> InterfaceBlock.gate(server, pos)) : null,
+                Content.gateInterface.get());
+        event.registerBlock(AstraPortaCapabilities.PORTAL_CONTROL, (level, pos, state, entity, context) ->
+                        level instanceof ServerLevel server
+                                ? new GateDataPort(server.getServer(), () -> InterfaceBlock.gate(server, pos)) : null,
                 Content.gateInterface.get());
     }
 
