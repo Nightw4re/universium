@@ -104,6 +104,9 @@ final class GateScreen extends LayeredScreen {
                 side(view.getIntOr("exitSide", 1))), () -> send("exit_side", ""));
         button(x + 110, y, 108, Component.translatable("astraporta.screen.entry_side",
                 side(view.getIntOr("entrySide", 0))), () -> send("entry_side", ""));
+        y += ROW;
+        button(x, y, 108, Component.translatable("astraporta.screen.viewable",
+                onOff(view.getBooleanOr("viewable", false))), () -> send("viewable", ""));
         y += ROW + 4;
 
         // Upgrades: a click takes one out.

@@ -142,6 +142,7 @@ public final class AstraPortaGameTests {
         test("a_changed_transfer_rate_and_a_load_limit", 900, AstraPortaGameTests::configured);
         test("a_thousand_idle_gates_cost_nothing", 100, AstraPortaGameTests::crowd);
         // Only with AE2 in the run: -PwithAe2.
+        test("a_view_never_changes_what_passes", 900, AstraPortaGameTests::view);
         if (ModList.get().isLoaded("ae2")) {
             test("tablet_linked_to_ae2", 400, AstraPortaGameTests::ae2);
         }
@@ -1588,6 +1589,39 @@ public final class AstraPortaGameTests {
         check(helper, micros < 500_000, "quick enough: " + micros + " us");
         made.forEach(registry::delete);
         helper.succeed();
+    }
+
+    private static void view(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerLevel nether = level.getServer().getLevel(Level.NETHER);
+        GateRecord from = gate(helper, 0);
+        BlockPos corner = new BlockPos(from.pos().getX(), 80, from.pos().getZ());
+        nether.getChunk(corner);
+        nether.getChunk(corner.offset(5, 0, 0));
+        GateRecord to = gate(nether, build(nether, corner));
+        to.viewable = true;
+        boolean drawn = ModList.get().isLoaded("ipreforged");
+        connect(helper, from, to, () -> {
+            check(helper, portals(level, from.pos()) == (drawn ? 2 : 0), "views: " + portals(level, from.pos()));
+            var core = (CoreEntity) level.getBlockEntity(from.pos());
+            check(helper, core.surface().clear() == drawn, "the water gives way only to a view");
+            throwItem(level, from.pos());
+            helper.startSequence()
+                    .thenWaitUntil(() -> check(helper, items(nether, to.pos(), 4) == 1
+                            && items(level, from.pos(), 4) == 0, "it passes once, by the gate's own rules"))
+                    .thenIdle(20)
+                    .thenExecute(() -> {
+                        check(helper, items(nether, to.pos(), 16) == 1 && items(level, from.pos(), 4) == 0, "and stays once");
+                        connections(helper).close(from);
+                        check(helper, portals(level, from.pos()) == 0, "nothing is left of the view");
+                    })
+                    .thenSucceed();
+        });
+    }
+
+    private static int portals(ServerLevel level, BlockPos core) {
+        return level.getEntities((Entity) null, new AABB(core).inflate(6), e -> BuiltInRegistries.ENTITY_TYPE
+                .getKey(e.getType()).getNamespace().equals("ipreforged")).size();
     }
 
     private static void ae2(GameTestHelper helper) {

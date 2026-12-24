@@ -129,5 +129,6 @@
   "astraporta.destination.buried_vault.warning": "Pozor: cestu zpět nic nenapájí",
   "astraporta.destination.nether_station.history": "Postavili ji těžaři hořícího moře",
   "astraporta.destination.nether_station.warning": "Pozor: dívej se pod nohy",
-  "astraporta.destination.nether_station.riddle": "Čti to, jak se vrací ozvěna. Vezmi dost energie na cestu zpět"
+  "astraporta.destination.nether_station.riddle": "Čti to, jak se vrací ozvěna. Vezmi dost energie na cestu zpět",
+  "astraporta.screen.viewable": "Vidět z dálky: %s"
 }

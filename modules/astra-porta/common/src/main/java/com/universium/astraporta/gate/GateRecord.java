@@ -46,6 +46,8 @@ public final class GateRecord {
     /** Zero lets travellers in from both sides, otherwise only those moving this way along the normal. */
     public int entrySide;
     public int exitSide = 1;
+    /** Whether this gate may be seen through from the gates that dial it, where that can be shown. */
+    public boolean viewable;
     public int color = 0x3F76E4;
     public Appearance appearance = Appearance.DEFAULT;
     /** The reserved gate definition this came from, or empty. */
@@ -205,6 +207,7 @@ public final class GateRecord {
         tag.putInt("shieldShare", shieldShare);
         tag.putInt("entrySide", entrySide);
         tag.putInt("exitSide", exitSide);
+        tag.putBoolean("viewable", viewable);
         tag.putInt("color", color);
         tag.put("appearance", appearance.save());
         tag.putString("definition", definition);
@@ -257,6 +260,7 @@ public final class GateRecord {
         record.shieldShare = Math.clamp(tag.getIntOr("shieldShare", 20), 0, 100);
         record.entrySide = tag.getIntOr("entrySide", 0);
         record.exitSide = tag.getIntOr("exitSide", 1) < 0 ? -1 : 1;
+        record.viewable = tag.getBooleanOr("viewable", false);
         record.color = tag.getIntOr("color", 0x3F76E4);
         record.appearance = Appearance.load(tag.getCompoundOrEmpty("appearance"));
         record.definition = tag.getStringOr("definition", "");

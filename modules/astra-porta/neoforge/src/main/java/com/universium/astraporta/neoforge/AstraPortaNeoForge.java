@@ -1,5 +1,8 @@
 package com.universium.astraporta.neoforge;
 
+import com.universium.astraporta.gate.GateRecord;
+import com.universium.astraporta.core.geometry.GateShape;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import com.universium.astraporta.connection.GateDataPort;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import com.universium.astraporta.ui.GateCommand;
@@ -55,6 +58,7 @@ public final class AstraPortaNeoForge implements Platform {
                 .connections(event.getServer()).stop());
         NeoForge.EVENT_BUS.addListener(ExplorationData::addListeners);
         NeoForge.EVENT_BUS.addListener(Loot::add);
+        NeoForge.EVENT_BUS.addListener(EntityJoinLevelEvent.class, ViewFilter::join);
         NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class,
                 event -> GateCommand.register(event.getDispatcher()));
     }
@@ -108,6 +112,20 @@ public final class AstraPortaNeoForge implements Platform {
     @Override
     public Costs.Point dimensionPoint(MinecraftServer server, String dimension) {
         return ExplorationData.point(dimension);
+    }
+
+    @Override
+    public boolean openView(MinecraftServer server, GateRecord from, GateShape fromShape, GateRecord to,
+                            GateShape toShape) {
+        return ServerConfig.vision() && ModList.get().isLoaded("ipreforged")
+                && PortalVision.open(server, from, fromShape, to, toShape);
+    }
+
+    @Override
+    public void closeView(MinecraftServer server, GateRecord from, GateShape fromShape) {
+        if (ModList.get().isLoaded("ipreforged")) {
+            PortalVision.close(server, from, fromShape);
+        }
     }
 
     @Override

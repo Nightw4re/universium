@@ -129,5 +129,6 @@
   "astraporta.destination.buried_vault.warning": "Warning: nothing powers the way back",
   "astraporta.destination.nether_station.history": "Built by those who mined the burning sea",
   "astraporta.destination.nether_station.warning": "Warning: mind your step",
-  "astraporta.destination.nether_station.riddle": "Read it the way an echo returns. Bring enough energy to get back"
+  "astraporta.destination.nether_station.riddle": "Read it the way an echo returns. Bring enough energy to get back",
+  "astraporta.screen.viewable": "Seen from afar: %s"
 }

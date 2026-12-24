@@ -1,5 +1,6 @@
 package com.universium.astraporta.neoforge.client;
 
+import com.universium.astraporta.neoforge.ClientSwitches;
 import com.universium.astraporta.gate.Appearance;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -103,7 +104,7 @@ final class GateRenderer<T extends CamoEntity> implements BlockEntityRenderer<T,
                     : RenderTypes.entityTranslucent(SURFACE), (pose, consumer) -> skin(pose, consumer, colour, light));
         }
         CoreEntity.Surface surface = state.surface;
-        if (surface != null) {
+        if (surface != null && !(surface.clear() && ClientSwitches.portalView)) {
             BlockPos origin = state.origin;
             float time = state.time;
             float fade = state.fade;

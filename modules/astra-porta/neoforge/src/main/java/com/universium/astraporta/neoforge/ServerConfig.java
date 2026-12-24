@@ -86,7 +86,15 @@ final class ServerConfig {
         BUILDER.pop();
     }
 
+    private static final ModConfigSpec.BooleanValue VISION = BUILDER
+            .comment("Whether destinations may be seen through gates, where a mod that draws it is installed")
+            .define("portalView", true);
+
     static final ModConfigSpec SPEC = BUILDER.build();
+
+    static boolean vision() {
+        return SPEC.isLoaded() && VISION.get();
+    }
 
     private static ModConfigSpec.IntValue integer(String name, int value, int min, int max, String comment) {
         return BUILDER.comment(comment).defineInRange(name, value, min, max);

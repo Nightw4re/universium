@@ -9,6 +9,7 @@ sourceSets {
     main {
         java.srcDirs(rootProject.astraPortaSources(core, "main", "java"))
         java.srcDirs(rootProject.astraPortaSources(common, "main", "java"))
+        java.srcDirs(rootProject.astraPortaSources(projectDir, "main", "java"))
         resources.srcDirs(rootProject.astraPortaSources(common, "main", "resources"))
     }
 }
@@ -30,6 +31,34 @@ dependencies {
     }
     if (providers.gradleProperty("withAe2").present) {
         runtimeOnly("org.appliedenergistics:appliedenergistics2:${target.ae2}")
+    }
+}
+
+// Immersive Portals Reforged is optional and exists for 26.3 only: it draws the view through a gate.
+def vision = target.minecraft == "26.3"
+repositories {
+    maven {
+        url = "https://nightsult.github.io/Immersive-Portals-Reforged/maven"
+        content { includeModule "net.night", "ipreforged-neoforge-26.3" }
+    }
+    maven {
+        url = "https://nightsult.github.io/NightLib/maven"
+        content { includeModule "net.night", "NightLib-neoforge-26.3" }
+    }
+}
+dependencies {
+    if (vision) {
+        compileOnly("net.night:ipreforged-neoforge-26.3:0.1.0-alpha.1") {
+            transitive = false
+        }
+        if (providers.gradleProperty("withIpr").present) {
+            runtimeOnly("net.night:ipreforged-neoforge-26.3:0.1.0-alpha.1") {
+                transitive = false
+            }
+            runtimeOnly("net.night:NightLib-neoforge-26.3:1.3.0") {
+                transitive = false
+            }
+        }
     }
 }
 

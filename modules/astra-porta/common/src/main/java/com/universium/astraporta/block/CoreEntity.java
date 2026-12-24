@@ -31,10 +31,11 @@ import org.jspecify.annotations.Nullable;
 public class CoreEntity extends CamoEntity {
     /** The water surface a client draws while the gate is connected. */
     public record Surface(int plane, int w, int uMin, int vMin, int width, int height, long[] open, int color,
-                          Appearance look) {
-        public static Surface of(GateShape shape, int color, Appearance look) {
+                          Appearance look, boolean clear) {
+        /** Clear means that the other side is shown in the opening, so a client that shows it draws no water. */
+        public static Surface of(GateShape shape, int color, Appearance look, boolean clear) {
             return new Surface(shape.plane().ordinal(), shape.w(), shape.uMin(), shape.vMin(), shape.width(),
-                    shape.height(), shape.open().toLongArray(), color, look);
+                    shape.height(), shape.open().toLongArray(), color, look, clear);
         }
     }
 
@@ -190,6 +191,7 @@ public class CoreEntity extends CamoEntity {
             }
             output.putIntArray("open", bits);
             output.store("surfaceLook", CompoundTag.CODEC, surface.look().save());
+            output.putBoolean("clear", surface.clear());
         }
     }
 
@@ -213,7 +215,8 @@ public class CoreEntity extends CamoEntity {
                 open[i] = bits[2 * i] & 0xffffffffL | (long) bits[2 * i + 1] << 32;
             }
             surface = new Surface(head[0], head[1], head[2], head[3], head[4], head[5], open, head[6],
-                    Appearance.load(input.read("surfaceLook", CompoundTag.CODEC).orElse(null)));
+                    Appearance.load(input.read("surfaceLook", CompoundTag.CODEC).orElse(null)),
+                    input.getBooleanOr("clear", false));
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.universium.astraporta;
 
+import com.universium.astraporta.gate.GateRecord;
+import com.universium.astraporta.core.geometry.GateShape;
 import com.universium.astraporta.core.energy.Costs;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.MinecraftServer;
@@ -22,4 +24,14 @@ public interface Platform {
     boolean mayTravel(Entity entity);
 
     void send(ServerPlayer player, CustomPacketPayload payload);
+
+    /** Shows the destination in the origin's opening; false where that cannot be done. */
+    default boolean openView(MinecraftServer server, GateRecord from, GateShape fromShape, GateRecord to,
+                             GateShape toShape) {
+        return false;
+    }
+
+    /** Takes a view away again. */
+    default void closeView(MinecraftServer server, GateRecord from, GateShape fromShape) {
+    }
 }

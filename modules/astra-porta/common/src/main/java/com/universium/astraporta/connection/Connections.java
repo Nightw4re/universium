@@ -380,8 +380,10 @@ public final class Connections {
         session.destinationShape = to;
         session.link = new Link(now());
         session.state = Link.State.OUTGOING;
-        light(origin, from);
-        light(destination, to);
+        // The view is only ever a picture: nothing goes through it, the gate's own rules move what passes.
+        boolean clear = destination.viewable && AstraPorta.platform().openView(server, origin, from, destination, to);
+        light(origin, from, clear);
+        light(destination, to, false);
         sound(origin, SoundEvents.PORTAL_TRIGGER, 1.6F);
         sound(destination, SoundEvents.PORTAL_TRIGGER, 1.6F);
     }
@@ -475,6 +477,10 @@ public final class Connections {
             }
             return;
         }
+        GateRecord viewer = registry.byId(session.origin);
+        if (viewer != null) {
+            AstraPorta.platform().closeView(server, viewer, session.originShape);
+        }
         for (UUID id : new UUID[]{session.origin, session.destination}) {
             GateRecord gate = registry.byId(id);
             if (gate != null) {
@@ -485,7 +491,7 @@ public final class Connections {
         AstraPorta.LOGGER.debug("Connection to {} closed: {}", session.address, reason);
     }
 
-    private void light(GateRecord gate, GateShape shape) {
+    private void light(GateRecord gate, GateShape shape, boolean clear) {
         ServerLevel level = level(gate);
         gate.lit.clear();
         for (Pos pos : shape.blocks()) {
@@ -495,7 +501,7 @@ public final class Connections {
         }
         gate.changed();
         if (level.getBlockEntity(gate.pos()) instanceof CoreEntity core) {
-            core.surface(CoreEntity.Surface.of(shape, gate.color, gate.appearance));
+            core.surface(CoreEntity.Surface.of(shape, gate.color, gate.appearance, clear));
         }
     }
 

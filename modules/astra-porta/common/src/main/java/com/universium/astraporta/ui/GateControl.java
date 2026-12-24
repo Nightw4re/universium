@@ -218,6 +218,12 @@ public final class GateControl {
                     gate.changed();
                 }
             }
+            case "viewable" -> {
+                if (allowed(player, gate, Permission.CONFIGURE)) {
+                    gate.viewable = !gate.viewable;
+                    gate.changed();
+                }
+            }
             case "exit_side" -> {
                 if (allowed(player, gate, Permission.CONFIGURE)) {
                     gate.exitSide = -gate.exitSide;
@@ -402,6 +408,7 @@ public final class GateControl {
         }
         tag.putBoolean("open", gate.access.open());
         tag.putInt("exitSide", gate.exitSide);
+        tag.putBoolean("viewable", gate.viewable);
         tag.putInt("entrySide", gate.entrySide);
         Session session = connections.session(gate.id);
         if (session != null) {
