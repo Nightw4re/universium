@@ -8,14 +8,14 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 - [x] Build for 26.3 and 26.4.1 with Java 25; the empty mod loads in a test on both
 - [x] Build an empty Horizon mod for 26.3 and 26.4.1
 - [x] NeoForge 26.3 energy API and 64-bit limits (§8.5, see [Decisions](DECISIONS.md))
-- [ ] Current NeoForge 26.3 API for blocks, saved data, networking, menus and rendering
+- [x] Current NeoForge 26.3 API for blocks, saved data, networking, menus and rendering
 - [x] Teleportation between dimensions (§9)
 - [x] Chunk loading and tickets (§9.5)
 - [x] Persistent Core identity and carrying its data into the item (§4.1)
 - [x] Generating destinations that do not exist yet (§6.1)
 - [x] Irregular portal surfaces (§13.3)
-- [ ] Dependencies and license limits
-- [ ] Record technical blockers and limits
+- [x] Dependencies and license limits
+- [x] Record technical blockers and limits
 
 ## Stage 1: portal foundation
 
@@ -66,8 +66,8 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 - [x] Colours, light effects, particles (§13.2)
 - [x] Dialing animation
 - [x] Water portal surface (§13.3)
-- [ ] Shield effects (§10.5)
-- [ ] Own or license-compatible sounds
+- [ ] Shield effects (§10.5): sparks and a burst with a sound on impact; no energy wave, and nobody has looked
+- [x] License-compatible sounds: the game's own, none are distributed
 
 ## Stage 5: world generation and exploration
 
@@ -83,16 +83,16 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 ## Stage 6: advanced rendering and integrations
 
 - [x] Portal Vision (§14.2) on NeoForge 26.3: created, drawn and removed in automated tests; looks not checked
-- [ ] Optimised remote rendering (§14.2)
-- [ ] Shader compatibility (§14.2)
+- [ ] Optimised remote rendering (§14.2): drawing is left to Immersive Portals Reforged; not measured
+- [ ] Shader compatibility (§14.2): deferred, needs a person looking at a game with shaders
 - [x] AE2 integration (§12.5): the tablet linked to a Wireless Access Point; no terminal tab
 - [x] Automation integrations (§12.3)
-- [ ] Ship system integration (§15)
+- [ ] Ship system integration (§15): deferred until the owner decides
 - [x] Supergates (§3.2)
 
 ## Stage 7: additional platforms
 
-- [ ] Platform-independent specifications (§2)
+- [ ] Platform-independent specifications (§2): rules and scenarios are shared with Rust; the rest is the specification
 - [x] Shared test scenarios (§19)
 - [ ] Horizon implementation: a first slice; gates tried from the console of a headless server, not with a player
 - [ ] Sunrise implementation

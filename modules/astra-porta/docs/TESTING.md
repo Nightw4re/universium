@@ -14,7 +14,7 @@ Every change of behaviour comes with a test. A box is ticked when an automated t
 
 - [x] The mod loads on NeoForge 26.3 and 26.4.1
 - [x] Rules in `core/`: unit tests
-- [x] Gates built and used in a running server: the same 55 game tests on NeoForge, Fabric and Forge, 26.3 and 26.4.1
+- [x] Gates built and used in a running server: the same 58 game tests on NeoForge, Fabric and Forge, 26.3 and 26.4.1
 - [x] Screens, drawing, a player passing and a restart: client smoke test on NeoForge, Fabric and Forge, 26.3 and 26.4.1
 
 ## Geometry
@@ -114,9 +114,9 @@ Every change of behaviour comes with a test. A box is ticked when an automated t
 
 - [x] Large constructions
 - [x] Many inactive gates
-- [ ] Several active connections
+- [x] Several active connections
 - [x] Many entities passing
-- [ ] Frequent construction changes
+- [x] Frequent construction changes
 - [x] Chunk loading and releasing
-- [ ] Network traffic
-- [ ] Memory use
+- [ ] Network traffic (not measured; needs players on a server)
+- [ ] Memory use (not measured; needs a long run on a server)

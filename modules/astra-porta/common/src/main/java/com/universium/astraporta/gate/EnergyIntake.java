@@ -53,10 +53,7 @@ public final class EnergyIntake {
         if (record == null || amount <= 0 || record.state() != GateRecord.State.PLACED) {
             return 0;
         }
-        if (tick != server.getTickCount()) {
-            tick = server.getTickCount();
-            received = 0;
-        }
+        newTick();
         long wanted = Math.min(amount, Math.max(record.input() - received, 0));
         if (wanted == 0) {
             return 0;
@@ -70,6 +67,8 @@ public final class EnergyIntake {
     }
 
     public State state() {
+        // A snapshot taken before the new tick is counted would bring the last tick's total back when restored.
+        newTick();
         GateRecord record = gate.get();
         return record == null ? new State(0, 0, received)
                 : new State(record.energy.amount(), record.shield.amount(), received);
@@ -88,6 +87,13 @@ public final class EnergyIntake {
         GateRecord record = gate.get();
         if (record != null) {
             record.changed();
+        }
+    }
+
+    private void newTick() {
+        if (tick != server.getTickCount()) {
+            tick = server.getTickCount();
+            received = 0;
         }
     }
 }

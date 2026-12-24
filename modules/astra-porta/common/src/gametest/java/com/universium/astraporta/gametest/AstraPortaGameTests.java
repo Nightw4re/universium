@@ -40,6 +40,7 @@ import com.universium.astraporta.world.ReservedGates;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -83,9 +84,15 @@ public final class AstraPortaGameTests {
     /** Needs the reserved gates of the mod, which another test replaces for a while. */
     private static final String SHIPPED = "shipped_reserved_gates_are_complete";
 
+    /** Run by themselves, so that their connections and gates get in nobody's way. */
+    private static final Set<String> CROWD = Set.of("several_connections_at_once", "rebuilding_again_and_again");
+
     private static void list() {
+        test("several_connections_at_once", 900, AstraPortaGameTests::several);
+        test("rebuilding_again_and_again", 100, AstraPortaGameTests::rebuilding);
         test("identity_survives_mining", 100, AstraPortaGameTests::identity);
         test("energy_port", 100, AstraPortaGameTests::energyPort);
+        test("asking_first_costs_nothing", 100, AstraPortaGameTests::askingFirst);
         test("connection_and_passage", 900, AstraPortaGameTests::passage);
         test("passage_to_the_nether", 900, AstraPortaGameTests::nether);
         test("player_unlocks_closing", 900, AstraPortaGameTests::player);
@@ -161,7 +168,7 @@ public final class AstraPortaGameTests {
                                  BiConsumer<Identifier, GameTestInstance> register) {
         // A server allows 16 connections at once.
         List<Holder<TestEnvironmentDefinition<?>>> batches = new ArrayList<>();
-        for (String batch : List.of("first", "second", "third", "alone", "supergate", "configured")) {
+        for (String batch : List.of("first", "second", "third", "alone", "supergate", "configured", "crowd")) {
             batches.add(environment.apply(batch));
         }
         int[] count = {0};
@@ -171,6 +178,7 @@ public final class AstraPortaGameTests {
                     ResourceKey.create(Registries.TEST_FUNCTION, id),
                     new TestData<>(batches.get(name.equals("a_supergate_of_100_by_100") ? 4
                             : name.equals("a_changed_transfer_rate_and_a_load_limit") ? 5
+                            : CROWD.contains(name) ? 6
                             : name.equals(ALONE) || name.equals(SHIPPED) ? 3 : Math.min(2, count[0]++ / 16)), Level.OVERWORLD, Identifier.withDefaultNamespace("empty"), ticks, 0,
                             true, Rotation.NONE, false, 1, 1, false, 24)));
         });
@@ -306,6 +314,73 @@ public final class AstraPortaGameTests {
         check(helper, port.insert(1, true) == 0, "limit counts once per tick");
         check(helper, port.extract(1000) == 0, "nothing can be taken out");
         check(helper, record.energy.amount() == 1_000_000, "committed energy stays");
+        helper.succeed();
+    }
+
+    /** Cables ask how much would fit before they put it in, tick after tick. */
+    private static void askingFirst(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord record = gate(helper, 0);
+        check(helper, record.insert(Upgrade.CAPACITOR_SINGULAR), "room for several ticks");
+        TestLoader.Energy port = loader.energy(level, record.pos());
+        long full = record.input();
+        check(helper, port.insert(Integer.MAX_VALUE, true) == full, "the first tick");
+        Runnable askThenPut = () -> {
+            check(helper, port.insert(Integer.MAX_VALUE, false) == full, "asked");
+            long put = port.insert(Integer.MAX_VALUE, true);
+            check(helper, put == full, "put in after asking: " + put);
+            check(helper, port.insert(Integer.MAX_VALUE, true) == 0, "once per tick");
+        };
+        helper.startSequence()
+                .thenIdle(1)
+                .thenExecute(askThenPut)
+                .thenIdle(1)
+                .thenExecute(askThenPut)
+                .thenExecute(() -> check(helper, record.energy.amount() + record.shield.amount() == 3 * full,
+                        "three ticks of energy: " + record.energy.amount() + "+" + record.shield.amount() + " of " + full
+                        + " capacity " + record.energy.capacity()))
+                .thenSucceed();
+    }
+
+    private static void several(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<GateRecord> from = new ArrayList<>();
+        List<GateRecord> to = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            from.add(gate(level, build(level, helper.absolutePos(new BlockPos(0, 2 + 7 * i, 2)))));
+            to.add(gate(level, build(level, helper.absolutePos(new BlockPos(14, 2 + 7 * i, 2)))));
+            from.get(i).energy.add(40_000_000);
+            check(helper, connections(helper).dial(from.get(i), to.get(i).address, null) == Connections.Result.OK,
+                    "dialing " + i);
+        }
+        helper.startSequence()
+                .thenWaitUntil(() -> from.forEach(gate -> check(helper, state(helper, gate) == Link.State.OUTGOING,
+                        "all open together: " + state(helper, gate))))
+                .thenExecute(() -> from.forEach(gate -> throwItem(level, gate.pos())))
+                .thenWaitUntil(() -> to.forEach(gate -> check(helper, items(level, gate.pos(), 3) == 1,
+                        "one item at each destination")))
+                .thenExecute(() -> from.forEach(gate -> connections(helper).close(gate)))
+                .thenWaitUntil(() -> from.forEach(gate -> check(helper, state(helper, gate) == Link.State.IDLE,
+                        "closed")))
+                .thenSucceed();
+    }
+
+    private static void rebuilding(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord record = gate(helper, 0);
+        String address = record.address;
+        record.energy.add(1234);
+        BlockPos part = record.pos().offset(-1, 0, 0);
+        var block = level.getBlockState(part);
+        int gates = GateRegistry.get(level.getServer()).all().size();
+        for (int i = 0; i < 200; i++) {
+            level.destroyBlock(part, false);
+            check(helper, !Gates.scan(level, record.pos()).ok(), "open frame " + i);
+            level.setBlock(part, block, 3);
+            check(helper, Gates.scan(level, record.pos()).ok(), "whole frame " + i);
+        }
+        check(helper, GateRegistry.get(level.getServer()).all().size() == gates
+                && record.address.equals(address) && record.energy.amount() == 1234, "still the same one gate");
         helper.succeed();
     }
 
