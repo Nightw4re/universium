@@ -1,5 +1,6 @@
 package com.universium.astraporta.neoforge.client;
 
+import net.minecraft.network.chat.MutableComponent;
 import com.universium.astraporta.ui.GateActionPayload;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +33,8 @@ final class GateScreen extends LayeredScreen {
     private int left;
     private int top;
     private int age;
+    private int nearPage;
+    private int bookPage;
 
     GateScreen(CompoundTag view) {
         super(Component.translatable("astraporta.screen.title", view.getStringOr("address", "")));
@@ -115,22 +118,38 @@ final class GateScreen extends LayeredScreen {
         button(x + 86, y, 84, "astraporta.screen.forget", () -> send("forget", padded(address)));
         y += ROW;
         List<String> near = strings("near");
-        for (int i = 0; i < Math.min(near.size(), 3); i++) {
-            String gate = near.get(i);
-            button(x + i * 57, y, 56, Component.literal(gate), () -> send(gate, "refresh", ""));
+        nearPage = page(nearPage, near.size(), 2);
+        for (int i = 0; i < 2 && nearPage * 2 + i < near.size(); i++) {
+            String gate = near.get(nearPage * 2 + i);
+            button(x + i * 75, y, 73, Component.literal(gate), () -> send(gate, "refresh", ""));
+        }
+        if (near.size() > 2) {
+            button(x + 150, y, 20, Component.literal(">"), () -> {
+                nearPage++;
+                rebuildWidgets();
+            });
         }
         y += ROW;
-        int shown = 0;
         CompoundTag book = view.getCompoundOrEmpty("book");
-        for (String entry : book.keySet()) {
-            if (shown == 4) {
-                break;
-            }
-            button(x + shown % 2 * 86, y + shown / 2 * ROW, 84,
+        List<String> entries = book.keySet().stream().sorted().toList();
+        bookPage = page(bookPage, entries.size(), 3);
+        for (int i = 0; i < 3 && bookPage * 3 + i < entries.size(); i++) {
+            String entry = entries.get(bookPage * 3 + i);
+            button(x, y + i * ROW, entries.size() > 3 ? 148 : 170,
                     Component.literal(entry + " " + book.getStringOr(entry, "")),
                     () -> addressBox.setValue(entry));
-            shown++;
         }
+        if (entries.size() > 3) {
+            button(x + 150, y, 20, Component.literal(">"), () -> {
+                bookPage++;
+                rebuildWidgets();
+            });
+        }
+    }
+
+    /** The page shown, starting over past the last one. */
+    private static int page(int page, int entries, int size) {
+        return page * size < entries ? page : 0;
     }
 
     private static String padded(String value) {
@@ -240,8 +259,13 @@ final class GateScreen extends LayeredScreen {
         if (view.getBooleanOr("shielded", false)) {
             lines.add(Component.translatable("astraporta.screen.shielded"));
         }
-        for (String danger : strings("dangers")) {
-            lines.add(Component.translatable("astraporta.screen.danger", name("danger", danger)));
+        List<String> dangers = strings("dangers");
+        if (!dangers.isEmpty()) {
+            MutableComponent joined = Component.empty();
+            for (int i = 0; i < dangers.size(); i++) {
+                joined.append(i == 0 ? "" : ", ").append(name("danger", dangers.get(i)));
+            }
+            lines.add(Component.translatable("astraporta.screen.danger", joined));
         }
         List<String> keys = strings("keys");
         if (!keys.isEmpty()) {
@@ -257,11 +281,24 @@ final class GateScreen extends LayeredScreen {
 
     @Override
     void foreground(GuiGraphicsExtractor graphics) {
-        graphics.text(font, title, left, top + 2, 0xFF5ADCFF);
+        // From the view, not the title of the screen: a tablet switches between gates.
+        graphics.text(font, Component.translatable("astraporta.screen.title", view.getStringOr("address", "")),
+                left, top + 2, 0xFF5ADCFF);
         int y = top + 16;
+        // Above the buttons of a tablet there is room for fewer lines.
+        int last = view.getIntOr("source", 0) == 2 ? top + 128 : top + 210;
         for (Component line : lines()) {
-            graphics.text(font, line, left, y, 0xFFE0E0E0);
-            y += 10;
+            for (var part : font.split(line, 174)) {
+                if (y > last) {
+                    break;
+                }
+                graphics.text(font, part, left, y, 0xFFE0E0E0);
+                y += 10;
+            }
+        }
+        String message = view.getStringOr("message", "");
+        if (!message.isEmpty()) {
+            graphics.text(font, Component.translatable(message), left + 180, top + 220, 0xFFFFB74D);
         }
     }
 }

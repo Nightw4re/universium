@@ -1,5 +1,11 @@
 package com.universium.astraporta.gametest;
 
+import net.minecraft.world.level.levelgen.Heightmap;
+import java.util.EnumSet;
+import com.universium.astraporta.ui.GateControl;
+import com.universium.astraporta.ui.GateActionPayload;
+import com.universium.astraporta.core.security.Access;
+import com.universium.astraporta.block.ControllerEntity;
 import com.universium.astraporta.item.ItemData;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
@@ -109,6 +115,9 @@ public final class AstraPortaGameTests {
         test("everything_can_be_made_or_mined", 100, AstraPortaGameTests::recipes);
         test(SHIPPED, 400, AstraPortaGameTests::shipped);
         test("ruined_gate_structure_is_complete", 100, AstraPortaGameTests::ruins);
+        test("ruins_generate_with_a_working_gate", 400, AstraPortaGameTests::generated);
+        test("strangers_and_bad_requests_change_nothing", 200, AstraPortaGameTests::requests);
+        test("keys_tablet_and_controller", 900, AstraPortaGameTests::devices);
     }
 
     private static void test(String name, int ticks, Consumer<GameTestHelper> body) {
@@ -945,6 +954,171 @@ public final class AstraPortaGameTests {
         check(helper, gate(level, core).access.may(java.util.UUID.randomUUID(),
                 com.universium.astraporta.core.security.Access.Permission.DIAL), "open to the finder");
         helper.succeed();
+    }
+
+    private static void generated(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        // Far from every other test, on ground that only the generator touches.
+        BlockPos at = helper.absolutePos(BlockPos.ZERO).offset(3000, 0, 3000);
+        for (int x = -3; x <= 3; x++) {
+            for (int z = -3; z <= 3; z++) {
+                level.getChunk((at.getX() >> 4) + x, (at.getZ() >> 4) + z);
+            }
+        }
+        int ground = level.getHeight(Heightmap.Types.WORLD_SURFACE, at.getX() + 40, at.getZ() + 40) - 1;
+        level.getServer().getCommands().performPrefixedCommand(
+                level.getServer().createCommandSourceStack().withSuppressedOutput(),
+                "place structure astraporta:ruined_gate " + at.getX() + " " + ground + " " + at.getZ());
+        List<BlockPos> cores = new ArrayList<>();
+        for (int x = -2; x <= 2; x++) {
+            for (int z = -2; z <= 2; z++) {
+                level.getChunk((at.getX() >> 4) + x, (at.getZ() >> 4) + z).getBlockEntities().values().stream()
+                        .filter(e -> e instanceof CoreEntity)
+                        .forEach(e -> cores.add(e.getBlockPos()));
+            }
+        }
+        check(helper, cores.size() == 1, "one ruin with one Core, got " + cores.size());
+        BlockPos core = cores.getFirst();
+        check(helper, Gates.scan(level, core).ok(), "a complete gate: " + Gates.scan(level, core).status());
+        check(helper, core.getY() == ground, "its floor is the ground: core " + core.getY() + ", ground " + ground);
+        helper.succeed();
+    }
+
+    private static void request(ServerPlayer player, GateControl.Source source, BlockPos pos, GateRecord gate,
+                                String action, String argument) {
+        GateControl.act(player, new GateActionPayload(source.ordinal(), pos, gate.address, action, argument));
+    }
+
+    private static ServerPlayer standAt(GameTestHelper helper, BlockPos pos) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.teleportTo(pos.getX() + 0.5, pos.getY() + 1, pos.getZ() - 2.5);
+        return player;
+    }
+
+    /** Everything a request could change. */
+    private static String state(GameTestHelper helper, GateRecord gate, boolean connection) {
+        return gate.shieldOn + " " + gate.shieldShare + " " + gate.access.open() + " " + gate.exitSide + " "
+                + gate.entrySide + " " + gate.color + " " + gate.keys.keys().keySet() + " "
+                + gate.access.members() + " " + gate.upgrades + (connection ? " " + state(helper, gate) : "");
+    }
+
+    private static final String[][] ACTIONS = {{"close", ""}, {"shield", ""}, {"shield_share", ""}, {"open", ""},
+            {"exit_side", ""}, {"entry_side", ""}, {"color", "112233"}, {"create_key", "mine"},
+            {"revoke_key", "friend"}, {"allow", "test-mock-player"}, {"deny", "test-mock-player"},
+            {"eject", "capacitor_basic"}};
+
+    private static void requests(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord own = gate(helper, 0);
+        GateRecord other = gate(helper, 14);
+        BlockPos core = own.pos();
+        ServerPlayer owner = standAt(helper, core);
+        ServerPlayer stranger = standAt(helper, core);
+        own.access.owner(owner.getUUID());
+        own.insert(Upgrade.CAPACITOR_BASIC);
+        own.keys.create("friend", new java.util.Random(5));
+        own.energy.add(50_000_000);
+        String before = state(helper, own, true);
+
+        for (String[] action : ACTIONS) {
+            request(stranger, GateControl.Source.CORE, core, own, action[0], action[1]);
+        }
+        request(stranger, GateControl.Source.CORE, core, own, "dial", other.address);
+        check(helper, state(helper, own, true).equals(before), "a stranger changed " + state(helper, own, true));
+
+        // A member who may only look and nothing else.
+        ServerPlayer guest = standAt(helper, core);
+        own.access.grant(guest.getUUID(), EnumSet.of(Access.Permission.OPERATE));
+        before = state(helper, own, true);
+        for (String[] action : ACTIONS) {
+            request(guest, GateControl.Source.CORE, core, own, action[0], action[1]);
+        }
+        check(helper, state(helper, own, true).equals(before), "a guest changed " + state(helper, own, true));
+
+        // The owner, but not really there.
+        ServerPlayer second = standAt(helper, core);
+        own.access.owner(second.getUUID());
+        before = state(helper, own, true);
+        request(second, GateControl.Source.CORE, core.above(), own, "open", "");
+        request(second, GateControl.Source.CONTROLLER, core, own, "open", "");
+        request(second, GateControl.Source.TABLET, core, own, "open", "");
+        GateControl.act(second, new GateActionPayload(7, core, own.address, "open", ""));
+        GateControl.act(second, new GateActionPayload(-1, core, own.address, "open", ""));
+        request(second, GateControl.Source.CORE, core, own, "color", "not a colour");
+        request(second, GateControl.Source.CORE, core, own, "nonsense", "");
+        second.teleportTo(core.getX() + 0.5, core.getY() + 1, core.getZ() - 40);
+        request(second, GateControl.Source.CORE, core, own, "open", "");
+        check(helper, state(helper, own, true).equals(before), "from afar: " + state(helper, own, true));
+
+        // Twenty requests in a second are answered, the rest are not: an even number of toggles remains.
+        ServerPlayer eager = standAt(helper, core);
+        own.access.owner(eager.getUUID());
+        boolean open = own.access.open();
+        for (int i = 0; i < 25; i++) {
+            request(eager, GateControl.Source.CORE, core, own, "open", "");
+        }
+        check(helper, own.access.open() == open, "the rate limit holds");
+        for (ServerPlayer player : List.of(owner, stranger, guest, second, eager)) {
+            level.getServer().getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+
+    private static void devices(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord from = gate(helper, 0);
+        GateRecord to = gate(helper, 14);
+        BlockPos core = from.pos();
+        ServerPlayer keeper = standAt(helper, to.pos());
+        to.access.owner(keeper.getUUID());
+        to.insert(Upgrade.SHIELD_MODULE);
+        to.shield.add(5_000_000);
+        request(keeper, GateControl.Source.CORE, to.pos(), to, "create_key", "friend");
+        ItemStack card = keeper.getInventory().getNonEquipmentItems().stream()
+                .filter(s -> s.is(Content.accessCard.get())).findFirst().orElse(ItemStack.EMPTY);
+        check(helper, !card.isEmpty(), "a card with the key");
+
+        ServerPlayer player = standAt(helper, core);
+        ItemStack tablet = new ItemStack(BuiltInRegistries.ITEM.getValue(
+                Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, "portal_tablet")));
+        player.setItemInHand(InteractionHand.MAIN_HAND, tablet);
+        player.setItemInHand(InteractionHand.OFF_HAND, card.copy());
+        player.getItemInHand(InteractionHand.OFF_HAND).getItem().use(level, player, InteractionHand.OFF_HAND);
+        check(helper, ItemData.read(tablet).getCompoundOrEmpty("keys").contains(to.address), "the tablet learns it");
+
+        request(player, GateControl.Source.TABLET, core, from, "save", to.address + "Outpost");
+        check(helper, ItemData.read(tablet).getCompoundOrEmpty("book").getStringOr(to.address, "")
+                .equals("Outpost"), "saved in the address book");
+        request(player, GateControl.Source.TABLET, core, from, "forget", to.address);
+        check(helper, !ItemData.read(tablet).getCompoundOrEmpty("book").contains(to.address), "forgotten");
+
+        BlockPos panel = core.offset(0, 0, -4);
+        level.setBlock(panel, Content.controller.get().defaultBlockState(), 3);
+        ControllerEntity controller = (ControllerEntity) level.getBlockEntity(panel);
+        GateControl.openController(player, controller, false);
+        check(helper, controller.gate() != null, "paired with a gate in range");
+        java.util.UUID first = controller.gate();
+        GateControl.openController(player, controller, true);
+        check(helper, first.equals(controller.gate()) && first.equals(from.id), "an owned gate is not offered");
+        to.access.open(true);
+        GateControl.openController(player, controller, true);
+        check(helper, !first.equals(controller.gate()), "sneaking pairs the next one");
+
+        from.energy.add(40_000_000);
+        request(player, GateControl.Source.TABLET, core, from, "dial", to.address);
+        helper.startSequence()
+                .thenWaitUntil(() -> check(helper, state(helper, from) == Link.State.OUTGOING, "dialed by tablet"))
+                .thenExecute(() -> {
+                    check(helper, connections(helper).shieldRaised(connections(helper).session(from.id)), "shielded");
+                    request(player, GateControl.Source.TABLET, core, from, "unlock", "");
+                    check(helper, !connections(helper).shieldRaised(connections(helper).session(from.id)),
+                            "the stored key is sent");
+                    request(player, GateControl.Source.TABLET, core, from, "close", "");
+                    check(helper, state(helper, from) == Link.State.IDLE, "closed by tablet");
+                    level.getServer().getPlayerList().remove(player);
+                    level.getServer().getPlayerList().remove(keeper);
+                })
+                .thenSucceed();
     }
 
     private static void reserved(GameTestHelper helper) {

@@ -1,5 +1,8 @@
 package com.universium.astraporta.ui;
 
+import java.util.UUID;
+import java.util.Map;
+import java.util.HashMap;
 import com.universium.astraporta.AstraPorta;
 import com.universium.astraporta.Content;
 import com.universium.astraporta.block.ControllerEntity;
@@ -342,6 +345,13 @@ public final class GateControl {
         tag.putBoolean("shieldOn", gate.shieldOn);
         tag.putInt("shieldShare", gate.shieldShare);
         tag.putInt("color", gate.color);
+        Notice notice = NOTICES.get(player.getUUID());
+        if (notice != null) {
+            long age = player.level().getServer().getTickCount() - notice.tick();
+            if (age >= 0 && age < NOTICE_TICKS) {
+                tag.putString("message", notice.key());
+            }
+        }
         tag.putBoolean("open", gate.access.open());
         tag.putInt("exitSide", gate.exitSide);
         tag.putInt("entrySide", gate.entrySide);
@@ -393,7 +403,15 @@ public final class GateControl {
         AstraPorta.platform().send(player, new GateViewPayload(view));
     }
 
-    private static void say(ServerPlayer player, @Nullable String key) {
+    private record Notice(String key, long tick) {
+    }
+
+    private static final Map<UUID, Notice> NOTICES = new HashMap<>();
+    private static final long NOTICE_TICKS = 100;
+
+    /** Tells the player, above the hot bar and in their open screen. */
+    public static void say(ServerPlayer player, String key) {
+        NOTICES.put(player.getUUID(), new Notice(key, player.level().getServer().getTickCount()));
         player.sendOverlayMessage(Component.translatable(key));
     }
 }

@@ -1,5 +1,6 @@
 package com.universium.astraporta.connection;
 
+import com.universium.astraporta.ui.GateControl;
 import com.universium.astraporta.AstraPorta;
 import com.universium.astraporta.Settings;
 import com.universium.astraporta.block.CamoEntity;
@@ -424,7 +425,7 @@ public final class Connections {
     private void fail(Session session, Result result) {
         ServerPlayer actor = session.actor == null ? null : server.getPlayerList().getPlayer(session.actor);
         if (actor != null) {
-            actor.sendOverlayMessage(Component.translatable("astraporta.fail." + result.name().toLowerCase()));
+            GateControl.say(actor, "astraporta.fail." + result.name().toLowerCase());
         }
         end(session, CloseReason.ERROR);
     }
