@@ -3,6 +3,7 @@
   "values": [
     "astraporta:portal_frame",
     "astraporta:portal_node",
-    "astraporta:portal_core"
+    "astraporta:portal_core",
+    "astraporta:portal_interface"
   ]
 }

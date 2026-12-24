@@ -77,6 +77,10 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
 - Checked on a headless Horizon server (26.4.1, `fe2aeab`), from the console: addresses, dialing, opening cost,
   transfer within and between the overworld and the Nether, an item and an armor stand through a gate, an item into
   the Nether, an unloaded destination loaded by dialing, a broken gate closing, and gates kept over a restart, energy taken over from a Core block, and a removed Core leaving its item.
+- On Horizon what Interfaces are asked has a lock of its own: the game asks a comparator's value from inside the
+  level tick, which already holds the gates' lock, and one lock for both stopped the server.
+- On Horizon an access card used on a Core leaves its key there, and `/astraporta unlock <core>` offers it. There is
+  no tablet yet to carry keys.
 - Checked the same way with a scripted player: setting a Core down, inserting an upgrade, carrying a mined Core to
   another place with its address and upgrade, reading a scroll from a pile, three fragments giving the vault's
   address, and walking through a gate from the overworld into the nether station. Not run with a player: allowed

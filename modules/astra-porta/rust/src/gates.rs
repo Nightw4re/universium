@@ -72,6 +72,8 @@ pub trait World {
     fn pop_core(&mut self, dimension: &str, core: Pos, address: &str);
     /// Puts those blocks into the level; false, with nothing placed, where not all of it is loaded.
     fn build(&mut self, dimension: &str, blocks: &[(Pos, Built)]) -> bool;
+    /// Tells the comparators at an Interface whether there is a connection now.
+    fn refresh(&mut self, dimension: &str, pos: Pos, connected: bool);
 }
 
 /// The share of what a connection took that reaches its destination; what does not fit is lost.
@@ -133,6 +135,10 @@ pub struct Gate {
     pub definition: Option<&'static str>,
     /// Whether its blocks are still to be built.
     pub unbuilt: bool,
+    /// The Interfaces in its frame, looked at once a second.
+    pub inlets: Vec<Pos>,
+    /// The keys of other gates that its access cards gave it, by their addresses.
+    pub cards: std::collections::BTreeMap<String, String>,
     pub access: Access,
     pub keys: KeyRing,
     pub shield_on: bool,
@@ -152,6 +158,8 @@ impl Gate {
             carried: false,
             definition: None,
             unbuilt: false,
+            inlets: Vec::new(),
+            cards: Default::default(),
             access: Access::default(),
             keys: KeyRing::default(),
             shield_on: false,
@@ -236,7 +244,7 @@ impl Gate {
         let upgrades = list(self.upgrades.iter().map(|u| u.id().to_string()).collect());
         // The leading 2 is the form of the line; lines of the first form have no number.
         format!(
-            "2 {} {} {} {} {} {owner} {} {} {} {keys} {} {} {upgrades} {} {}{}\n",
+            "2 {} {} {} {} {} {owner} {} {} {} {keys} {} {} {upgrades} {} {}{} {}\n",
             self.dimension,
             self.address,
             self.core.x,
@@ -250,6 +258,7 @@ impl Gate {
             u8::from(self.carried),
             if self.unbuilt { "?" } else { "" },
             self.definition.unwrap_or("-"),
+            list(self.cards.iter().map(|(address, secret)| format!("{address}={secret}")).collect()),
         )
     }
 
@@ -260,7 +269,7 @@ impl Gate {
             parts.remove(0);
         }
         // The second form got its last field, whether the Core is carried, after it was first written.
-        if !(if second { (13..=15).contains(&parts.len()) } else { parts.len() == 10 }) {
+        if !(if second { (13..=16).contains(&parts.len()) } else { parts.len() == 10 }) {
             return None;
         }
         let [dimension, name, x, y, z, owner, open, shield, members, keys] = parts[..10] else {
@@ -284,6 +293,9 @@ impl Gate {
             let reserved = parts.get(14).copied().unwrap_or("-");
             gate.definition = Definition::by_id(reserved.trim_start_matches('?')).map(|d| d.id);
             gate.unbuilt = gate.definition.is_some() && reserved.starts_with('?');
+            for (address, secret) in parts.get(15).copied().unwrap_or("-").split(',').filter_map(|c| c.split_once('=')) {
+                gate.cards.insert(address.to_string(), secret.to_string());
+            }
             gate.upgrades = parts[12].split(',').filter_map(Upgrade::by_id).collect();
             let energy: i64 = parts[10].parse().ok()?;
             let charge: i64 = parts[11].parse().ok()?;
@@ -337,6 +349,10 @@ pub struct Gates {
     reservations: Reservations,
     connections: Vec<Connection>,
     unlocks: RateLimit,
+    /// The Interfaces a redstone signal reaches, so that only its start counts.
+    powered: HashSet<(String, Pos)>,
+    /// The Interfaces that told their comparators of a connection.
+    lit: HashSet<(String, Pos)>,
     /// Dimensions whose gates hold something new to save.
     changed: HashSet<String>,
     /// Dimensions that must be saved at once: an item now stands for a gate, or a gate for an item.
@@ -353,6 +369,8 @@ impl Default for Gates {
             reservations: Reservations::default(),
             connections: Vec::new(),
             unlocks: RateLimit::new(5, 200),
+            powered: HashSet::new(),
+            lit: HashSet::new(),
             changed: HashSet::new(),
             urgent: HashSet::new(),
             unread: Vec::new(),
@@ -558,7 +576,12 @@ impl Gates {
         if !self.unlocks.allow(player, now) {
             return Err(Refusal::TooOften);
         }
-        if !self.gates[self.connections[index].destination].keys.matches(secret) {
+        if !{
+            let origin = &self.gates[self.connections[index].origin];
+            let destination = &self.gates[self.connections[index].destination];
+            let card = || origin.cards.get(&destination.address).map_or("", String::as_str);
+            destination.keys.matches(if secret.is_empty() { card() } else { secret })
+        } {
             return Err(Refusal::WrongKey);
         }
         self.connections[index].unlocked = true;
@@ -644,6 +667,76 @@ impl Gates {
         }
     }
 
+    fn find_inlets(&mut self, world: &impl World, dimension: &str) {
+        for gate in &mut self.gates {
+            if gate.carried || gate.unbuilt || gate.dimension != dimension {
+                continue;
+            }
+            if world.cell(dimension, gate.core) != Cell::Unloaded {
+                gate.inlets = shape(world, gate).map(|shape| shape.interfaces).unwrap_or_default();
+            }
+        }
+    }
+
+    fn inlet_of(&self, dimension: &str, pos: Pos) -> Option<usize> {
+        self.gates.iter().position(|g| !g.carried && g.dimension == dimension && g.inlets.contains(&pos))
+    }
+
+    /// A redstone signal at an Interface; its start closes the connection this gate opened.
+    pub fn signal(&mut self, world: &mut impl World, dimension: &str, pos: Pos, powered: bool) -> bool {
+        let at = (dimension.to_string(), pos);
+        if !powered {
+            self.powered.remove(&at);
+            return false;
+        }
+        if !self.powered.insert(at) {
+            return false;
+        }
+        if self.inlet_of(dimension, pos).is_none() {
+            self.find_inlets(world, dimension);
+        }
+        let Some(gate) = self.inlet_of(dimension, pos) else { return false };
+        let Some(index) = self.connections.iter().position(|c| c.origin == gate) else { return false };
+        self.drop_connection(index, world);
+        true
+    }
+
+    /// Tells the comparators of the Interfaces whose answer is no longer what they were last told.
+    fn light(&mut self, world: &mut impl World, dimension: &str) {
+        let now: HashSet<(String, Pos)> = self
+            .connections
+            .iter()
+            .flat_map(|c| [c.origin, c.destination])
+            .map(|gate| &self.gates[gate])
+            .filter(|gate| gate.dimension == dimension)
+            .flat_map(|gate| gate.inlets.iter().map(|&pos| (dimension.to_string(), pos)))
+            .collect();
+        let changed: Vec<(String, Pos)> = now
+            .symmetric_difference(&self.lit)
+            .filter(|(d, _)| d == dimension)
+            .cloned()
+            .collect();
+        for at in changed {
+            let connected = !self.lit.remove(&at);
+            world.refresh(dimension, at.1, connected);
+            if connected {
+                self.lit.insert(at);
+            }
+        }
+    }
+
+    /// The gate takes the key an access card holds, to offer it to that destination.
+    pub fn take_card(&mut self, dimension: &str, core: Pos, who: Actor, address: &str, secret: &str) -> Result<(), Refusal> {
+        let gate = self.permitted(dimension, core, who, Permission::Configure)?;
+        let plain = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+        if !plain(address) || !plain(secret) || (gate.cards.len() >= 64 && !gate.cards.contains_key(address)) {
+            return Err(Refusal::Denied);
+        }
+        gate.cards.insert(address.to_string(), secret.to_string());
+        self.changed.insert(dimension.to_string());
+        Ok(())
+    }
+
     /// Whether that dimension has to be saved at once, since this was last asked.
     pub fn take_urgent(&mut self, dimension: &str) -> bool {
         self.urgent.remove(dimension)
@@ -661,14 +754,18 @@ impl Gates {
                 Cell::Unloaded => {}
                 Cell::Core => {
                     let gate = &mut self.gates[index];
-                    let room = gate.energy.capacity().saturating_sub(gate.energy.amount()).min(gate.input());
-                    if room <= 0 {
-                        continue;
-                    }
-                    let taken = world.drain(&gate.dimension, gate.core, room);
-                    if taken > 0 {
-                        gate.energy.add(taken);
-                        self.changed.insert(dimension.to_string());
+                    let mut left = gate.input();
+                    for at in std::iter::once(gate.core).chain(gate.inlets.clone()) {
+                        let room = gate.energy.capacity().saturating_sub(gate.energy.amount()).min(left);
+                        if room <= 0 {
+                            break;
+                        }
+                        let taken = world.drain(&gate.dimension, at, room);
+                        if taken > 0 {
+                            gate.energy.add(taken);
+                            left -= taken;
+                            self.changed.insert(dimension.to_string());
+                        }
                     }
                 }
                 _ => self.take_along(world, index),
@@ -684,6 +781,9 @@ impl Gates {
     /// Carries travellers through the open gates that start in that dimension, and closes those whose time is over or
     /// whose construction broke.
     pub fn tick(&mut self, world: &mut impl World, dimension: &str, now: u64) -> Vec<CloseReason> {
+        if now % 20 == 0 {
+            self.find_inlets(world, dimension);
+        }
         self.intake(world, dimension);
         self.build(world, dimension);
         if now % 20 == 0 {
@@ -704,6 +804,7 @@ impl Gates {
                 }
             }
         }
+        self.light(world, dimension);
         closed
     }
 
@@ -811,6 +912,7 @@ mod tests {
         gone: bool,
         held: std::collections::HashSet<[i32; 2]>,
         far_unloaded: bool,
+        refreshed: u32,
         energy: HashMap<Pos, i64>,
         popped: Vec<String>,
     }
@@ -832,7 +934,7 @@ mod tests {
                 }
             }
             let player = Body { id: 7, feet: [2.5, 1.0, -1.0], width: 0.6, height: 1.8, velocity: [0.0; 3], player: true };
-            Fake { cells, player, moved: None, velocity: [0.0; 3], gone: false, held: Default::default(), far_unloaded: false, energy: HashMap::new(), popped: Vec::new() }
+            Fake { cells, player, moved: None, velocity: [0.0; 3], gone: false, held: Default::default(), far_unloaded: false, refreshed: 0, energy: HashMap::new(), popped: Vec::new() }
         }
     }
 
@@ -880,6 +982,10 @@ mod tests {
                 self.cells.insert(pos, cell);
             }
             true
+        }
+
+        fn refresh(&mut self, _: &str, _: Pos, _: bool) {
+            self.refreshed += 1;
         }
 
         fn pop_core(&mut self, _: &str, _: Pos, address: &str) {
@@ -1267,6 +1373,46 @@ mod tests {
         assert!(!gates.gates[2].unbuilt);
         assert_eq!(gates.tick(&mut world, HERE, DIAL_TICKS + 1), []);
         assert!(gates.gates[2].energy.amount() > 30_000_000, "open, and the share arrived");
+    }
+
+    #[test]
+    fn an_interface_takes_energy_closes_on_a_signal_and_tells_comparators() {
+        let mut world = Fake::new();
+        let (mut gates, b) = two(&world);
+        // The frame block of the first gate becomes its Interface.
+        let inlet = *world.cells.iter().find(|(p, c)| p.x < 10 && **c == Cell::Frame).unwrap().0;
+        world.cells.insert(inlet, Cell::Interface);
+        world.energy.insert(inlet, 500);
+        gates.gates[0].energy.set(0);
+        gates.tick(&mut world, HERE, 0);
+        assert_eq!(gates.gates[0].inlets, [inlet]);
+        assert_eq!(gates.gates[0].energy.amount(), 500);
+        gates.gates[0].energy.set(CAPACITY);
+        gates.dial(&mut world, HERE, A, &b, Some(OWNER), 1).unwrap();
+        gates.tick(&mut world, HERE, 2);
+        assert_eq!(world.refreshed, 1);
+        assert!(gates.signal(&mut world, HERE, inlet, true), "a pulse closes");
+        assert!(!gates.signal(&mut world, HERE, inlet, true), "a held signal is one pulse");
+        gates.tick(&mut world, HERE, 3);
+        assert_eq!(world.refreshed, 2);
+    }
+
+    #[test]
+    fn a_card_in_the_core_offers_the_key_to_its_gate() {
+        let mut world = Fake::new();
+        let (mut gates, b) = two(&world);
+        gates.gates[1].upgrades = vec![Upgrade::ShieldModule];
+        gates.gates[1].shield_on = true;
+        let secret = gates.gates[1].keys.create("friend", |most| most - 1).unwrap();
+        assert_eq!(gates.take_card(HERE, A, Some(OWNER + 1), &b, &secret), Err(Refusal::Denied));
+        gates.take_card(HERE, A, Some(OWNER), &b, &secret).unwrap();
+        gates.gates[0].energy.set(CAPACITY);
+        gates.dial(&mut world, HERE, A, &b, Some(OWNER), 0).unwrap();
+        gates.tick(&mut world, HERE, DIAL_TICKS);
+        assert_eq!(gates.unlock(HERE, A, "", OWNER, DIAL_TICKS), Ok(()));
+        let mut again = Gates::default();
+        again.load(HERE, &gates.save(HERE));
+        assert_eq!(again.gates[0].cards.get(&b), Some(&secret));
     }
 
     #[test]

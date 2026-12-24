@@ -102,7 +102,8 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
   - [x] The two reserved destinations, built when first dialed, and the writings that tell of them; writings were read
     by a scripted player
   - [x] Writings in vanilla chests, fishing and archaeology
-  - [ ] Interface and controller, card and tablet, appearance, screen
+  - [x] The Portal Interface (energy, a redstone pulse closing, a comparator) and access cards
+  - [ ] Controller, tablet, appearance, screen
   - [ ] Destinations and ruins of a modpack on Horizon: the two destinations are in the code, not in data files
   - [x] A Core that is gone, however it was removed, leaves an item naming its gate, and the gate moves with it
     (§4.1)

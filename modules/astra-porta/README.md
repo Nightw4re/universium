@@ -140,7 +140,7 @@ cargo horizon-mod build   # target/horizon-mod/astraporta.hmod
 
 `rust/` has no `rust-toolchain.toml` on purpose: the pinned SDK chooses the toolchain.
 
-The Horizon mod has the three gate blocks, dialing and passage, owners, keys, the shield, and the capacitors, input,
+The Horizon mod has the three gate blocks, the Interface, access cards, dialing and passage, owners, keys, the shield, and the capacitors, input,
 efficiency and shield upgrades. Ruins with writings are found in the world, and the two reserved destinations they tell of are built when first
 dialed. The server's costs, limits and capacities are in `config/astraporta-server.toml`. A mined Core keeps its address, energy and upgrades. An upgrade goes in by using its item on the Core and comes out with
 `/astraporta remove <core> <upgrade>`. It has no screen, devices or block appearance yet. It was tried

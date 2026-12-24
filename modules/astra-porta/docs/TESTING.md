@@ -134,4 +134,5 @@ the shared mods on `horizon:mod_list` and the server's `horizon:block_registry` 
 - [x] Setting a Core down, inserting an upgrade, carrying a mined Core elsewhere
 - [x] Reading a scroll and three fragments
 - [x] Walking from an overworld gate into the nether station
-- [ ] Allowed players, keys, the shield, taking an upgrade out
+- [x] Energy through an Interface, its comparator and redstone pulse, a key given on a card and put into a Core
+- [ ] Allowed players, unlocking a shield, taking an upgrade out

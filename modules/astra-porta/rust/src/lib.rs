@@ -19,7 +19,7 @@ use mod_api::{
     AttachmentCodec, AttachmentError, AttachmentType, Compound, ModEnergyBuffer, Holder, LevelLoadEvent, Registrar, Tag, TicketController,
     Block, BlocksEvent, Command, HostBlockStates, CommandArgumentValue, CommandSource, Flow, Hooks, PlayerRef, RegisterCommandsEvent,
     RegistrationContext,
-    BlockPart, SetPlacedByEvent, BlockUpdateFlags, RightClickItemEvent, DataLoadContext, LootTableLoadEvent, Config, ConfigFile, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, RegisterConfigsEvent,
+    BlockPart, SetPlacedByEvent, BlockUpdateFlags, RightClickItemEvent, LevelTicksHost, LevelHost, NeighborChangedEvent, HasAnalogOutputEvent, AnalogOutputEvent, NeighbourUpdate, DataLoadContext, LootTableLoadEvent, Config, ConfigFile, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, RegisterConfigsEvent,
     RunModCommandEvent, Identifier, Hand, InteractionResult, Item, ItemKey, ItemStack, ItemsEvent, UseItemOnBlockEvent, UsePhase, ServerHost, ServerTickEvent, ServerTickPhase, Text,
     EntityRef, HostSide, LevelTickPostEvent, PermissionLevel, ConsoleLevel,
 };
@@ -37,13 +37,14 @@ use crate::settings::{DEFAULT_TEXT, Settings};
 /// What a Core block takes from cables before its gate takes it over, enough for any input upgrades.
 const INLET: i32 = 100_000_000;
 
-const BLOCKS: [(&str, Cell); 3] = [
+const BLOCKS: [(&str, Cell); 4] = [
     ("astraporta:portal_frame", Cell::Frame),
     ("astraporta:portal_node", Cell::Node),
     ("astraporta:portal_core", Cell::Core),
+    ("astraporta:portal_interface", Cell::Interface),
 ];
 
-const COMMANDS: [&str; 12] = [
+const COMMANDS: [&str; 13] = [
     "astraporta address <core:block_pos>",
     "astraporta dial <core:block_pos> <address:word>",
     "astraporta close <core:block_pos>",
@@ -52,6 +53,7 @@ const COMMANDS: [&str; 12] = [
     "astraporta key <core:block_pos> <name:word>",
     "astraporta revoke <core:block_pos> <name:word>",
     "astraporta unlock <core:block_pos> <secret:word>",
+    "astraporta unlock <core:block_pos>",
     "astraporta shield <core:block_pos> <on:word>",
     "astraporta status <core:block_pos>",
     "astraporta remove <core:block_pos> <upgrade:word>",
@@ -127,6 +129,7 @@ fn next_random(seed: &mut u64, ticks: u64, most: usize) -> usize {
 #[derive(Default)]
 struct AstraPorta {
     state: Arc<Mutex<State>>,
+    wires: Arc<Mutex<Wires>>,
     tickets: OnceLock<TicketController>,
 }
 
@@ -151,11 +154,13 @@ struct Game<'a> {
     tickets: Option<TicketController>,
     /// The entities of the last look around a gate, to move them by.
     seen: HashMap<u128, EntityRef>,
+    /// What the Interfaces are told, for the tick that opens and closes connections.
+    wires: Option<&'a Mutex<Wires>>,
 }
 
 impl<'a> Game<'a> {
     fn new(host: &'a mut dyn ServerHost, tickets: Option<TicketController>) -> Self {
-        Game { host, tickets, seen: HashMap::new() }
+        Game { host, tickets, seen: HashMap::new(), wires: None }
     }
 
     /// What stands at a position, or none where nothing is loaded.
@@ -291,6 +296,21 @@ impl World for Game<'_> {
         true
     }
 
+    fn refresh(&mut self, dimension: &str, pos: Pos, connected: bool) {
+        if let Some(wires) = &self.wires {
+            let mut wires = wires.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let at = (dimension.to_string(), pos);
+            if connected { wires.lit.insert(at) } else { wires.lit.remove(&at) };
+        }
+        let Some(level) = self.host.level(dimension) else { return };
+        let at = [pos.x, pos.y, pos.z];
+        if let Some(block) = level.block_state(&*self.host, at)
+            && let Err(error) = level.update_neighbors(self.host, at, block, NeighbourUpdate::OutputSignal)
+        {
+            warn(self.host, &format!("The comparators at {pos:?} were not told: {error:?}"));
+        }
+    }
+
     fn hold(&mut self, dimension: &str, chunk: [i32; 2], connection: u128, held: bool) {
         let Some(level) = self.host.level(dimension) else { return };
         // A ticket goes on a chunk in memory, so one that is not there is read first; dialing does that once.
@@ -316,6 +336,42 @@ impl World for Game<'_> {
             entity.set_velocity(self.host, before);
         }
         moved
+    }
+}
+
+/// What the game asks of Interfaces, also from inside the level tick, which holds the state: so it has a lock of
+/// its own, and no call into the game is made while holding it.
+#[derive(Default)]
+struct Wires {
+    /// Redstone at Interfaces, until the tick of their level.
+    signals: Vec<(String, Pos, bool)>,
+    /// The Interfaces of gates in a connection.
+    lit: HashSet<(String, Pos)>,
+}
+
+/// The Interface's redstone: a signal in closes the connection, a comparator reads whether there is one.
+struct InterfacePart {
+    wires: Arc<Mutex<Wires>>,
+}
+
+#[mod_api::horizon_part]
+impl BlockPart for InterfacePart {
+    fn neighbor_changed(&self, level: &mut dyn LevelTicksHost, event: &mut NeighborChangedEvent) {
+        let pos = Pos::new(event.pos.x, event.pos.y, event.pos.z);
+        let powered = level.has_neighbor_signal([pos.x, pos.y, pos.z]);
+        // A connection is closed by the tick of its level: here there is nothing to close it with.
+        let mut wires = self.wires.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        wires.signals.push((event.dimension.key().to_string(), pos, powered));
+    }
+
+    fn has_analog_output(&self, _: &dyn LevelHost, event: &mut HasAnalogOutputEvent) {
+        event.output = true;
+    }
+
+    fn analog_output(&self, _: &dyn LevelHost, event: &mut AnalogOutputEvent) {
+        let pos = Pos::new(event.pos.x, event.pos.y, event.pos.z);
+        let wires = self.wires.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        event.output = if wires.lit.contains(&(event.dimension.key().to_string(), pos)) { 15 } else { 0 };
     }
 }
 
@@ -348,6 +404,36 @@ impl BlockPart for CorePart {
 }
 
 impl AstraPorta {
+    /// An access card used on a Core leaves its key there, for the gate to offer.
+    fn use_card(&self, host: &mut dyn ServerHost, who: u128, at: [i32; 3], stack: &ItemStack) -> Flow {
+        let Some(player) = host.players().server_players().into_iter().find(|p| p.uuid() == who) else {
+            return Flow::Continue;
+        };
+        let Some(dimension) = player.entity().level(&*host).map(|level| level.dimension_id().to_string()) else {
+            return Flow::Continue;
+        };
+        let core = Pos::new(at[0], at[1], at[2]);
+        let (Some(address), Some(secret)) = (text(stack, "astraporta_address"), text(stack, "astraporta_secret"))
+        else {
+            return Flow::Continue;
+        };
+        if Game::new(host, None).cell(&dimension, core) != Cell::Core {
+            return Flow::Continue;
+        }
+        let taken = {
+            let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            state.gates.take_card(&dimension, core, Some(who), &address, &secret)
+        };
+        let line = match taken {
+            Ok(()) => Text::translate("astraporta.card.imported", Vec::new()),
+            Err(refusal) => Text::literal(format!("Refused: {refusal:?}")),
+        };
+        if let Err(error) = player.action_bar(host, line) {
+            warn(host, &format!("An answer was not sent: {error:?}"));
+        }
+        Flow::Cancel
+    }
+
     /// The config phase allows no messages, so what could not be used is told when a level loads.
     fn configure(&self, file: &ConfigFile) {
         if file.mod_id != "astraporta" {
@@ -430,6 +516,26 @@ impl AstraPorta {
     }
 }
 
+/// Puts the card of a new key into a free slot; false with no room or no card item.
+fn give_card(host: &mut dyn ServerHost, player: PlayerRef, address: &str, secret: &str) -> bool {
+    let Some(item) = named(host, "access_card") else { return false };
+    let used: HashSet<u32> =
+        player.inventory_slots(&*host).unwrap_or_default().into_iter().map(|(slot, _)| slot).collect();
+    let Some(free) = (0..36).find(|slot| !used.contains(slot)) else { return false };
+    let data: Compound = [
+        ("astraporta_address".into(), Tag::String(address.into())),
+        ("astraporta_secret".into(), Tag::String(secret.into())),
+    ]
+    .into();
+    let mut card = ItemStack::of(item);
+    let patch: Compound = [("minecraft:custom_data".into(), Tag::Compound(data))].into();
+    let lore = [Text::translate("astraporta.item.address", vec![Text::literal(address)])];
+    if card.set_components(patch).is_err() || card.set_display(&*host, None, &lore).is_err() {
+        return false;
+    }
+    player.set_inventory_slot(host, free, Some(card)).is_ok()
+}
+
 /// Tells the address when the player carries all its parts.
 fn combine(host: &mut dyn ServerHost, player: PlayerRef, item: ItemKey, definition: &str) {
     let mut count = 0;
@@ -504,6 +610,7 @@ impl Hooks for AstraPorta {
 
     fn items(&self, _: &RegistrationContext, event: &mut ItemsEvent<'_>) {
         // What the chests of ruins hold besides upgrades.
+        event.items.push(Item::new("astraporta:access_card", "minecraft:paper"));
         for (writing, _) in WRITINGS {
             event.items.push(Item::new(format!("astraporta:{writing}"), "minecraft:paper"));
         }
@@ -520,6 +627,9 @@ impl Hooks for AstraPorta {
         }
         let click = event.click;
         let Some(stack) = click.stack else { return Flow::Continue };
+        if named(host, "access_card") == Some(stack.item()) {
+            return self.use_card(host, click.player, [click.pos[0], click.pos[1], click.pos[2]], stack);
+        }
         let Some(upgrade) = Upgrade::ALL.into_iter().find(|u| item_key(host, *u) == Some(stack.item())) else {
             return Flow::Continue;
         };
@@ -589,7 +699,7 @@ impl Hooks for AstraPorta {
 
     fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
         let _ = self.tickets.set(registrar.register_ticket_controller("gates", false));
-        registrar.block_entity_type("core").blocks(&["portal_core"]).build();
+        registrar.block_entity_type("core").blocks(&["portal_core", "portal_interface"]).build();
         let core = registrar.block_key("astraporta:portal_core");
         let buffer = ModEnergyBuffer {
             // An inlet only: the gate takes it over every tick and holds far more than a block can.
@@ -599,7 +709,10 @@ impl Hooks for AstraPorta {
             insert_faces: [true; 6],
             extract_faces: [false; 6],
         };
-        registrar.block_energy(&core, buffer);
+        registrar.block_energy(&core, buffer.clone());
+        let interface = registrar.block_key("astraporta:portal_interface");
+        registrar.block_energy(&interface, buffer);
+        registrar.block_part(interface, InterfacePart { wires: self.wires.clone() });
         registrar.block_part(core, CorePart { state: self.state.clone() });
     }
 
@@ -682,6 +795,7 @@ impl Hooks for AstraPorta {
         let tickets = self.tickets.get().copied();
         let mut game = Game::new(host, tickets);
         let mut removed = None;
+        let mut card = None;
         let done: Result<String, Refusal> = match action.unwrap_or_default() {
             "address" => gates
                 .register(&game, dimension, core, |most| next_random(random, *ticks, most))
@@ -706,7 +820,10 @@ impl Hooks for AstraPorta {
             },
             "key" if who.is_some() => gates.permitted(dimension, core, who, Permission::Keys).map(|gate| {
                 match gate.keys.create(word("name"), secure_random) {
-                    Some(secret) => format!("Key {}: {secret}", word("name")),
+                    Some(secret) => {
+                        card = Some((gate.address.clone(), secret.clone()));
+                        format!("Key {}: {secret}", word("name"))
+                    }
                     None => "The gate has all the keys it can hold".into(),
                 }
             }),
@@ -750,6 +867,11 @@ impl Hooks for AstraPorta {
         let line = done.unwrap_or_else(|refusal| format!("Refused: {refusal:?}"));
         changed.insert(dimension.to_string());
         drop(state);
+        if let (Some(player), Some((address, secret))) = (player, card)
+            && !give_card(host, player, &address, &secret)
+        {
+            warn(host, "A new key was told, but no card was given: there is no room for one");
+        }
         if let Some(upgrade) = removed {
             let left = item_key(host, upgrade).is_some_and(|item| {
                 pop(host, dimension, Pos::new(core.x, core.y + 1, core.z), ItemStack::of(item))
@@ -782,7 +904,18 @@ impl Hooks for AstraPorta {
         let dimension = event.level.dimension_id().to_string();
         let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let ticks = state.ticks;
-        state.gates.tick(&mut Game::new(host, self.tickets.get().copied()), &dimension, ticks);
+        let mut game = Game::new(host, self.tickets.get().copied());
+        game.wires = Some(&self.wires);
+        let here: Vec<_> = {
+            let mut wires = self.wires.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let (here, later) = wires.signals.drain(..).partition(|(d, ..)| *d == dimension);
+            wires.signals = later;
+            here
+        };
+        for (dimension, pos, powered) in here {
+            state.gates.signal(&mut game, &dimension, pos, powered);
+        }
+        state.gates.tick(&mut game, &dimension, ticks);
         let asked = state.changed.remove(&dimension) | state.gates.take_urgent(&dimension);
         // Once a second is often enough for energy that only counts up.
         if asked || ticks % 20 == 0 && state.gates.take_changed(&dimension) {
