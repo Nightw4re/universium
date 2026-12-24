@@ -9,4 +9,4 @@ publish = false
 [dependencies]
 # The pinned SDK's API crate, fetched into .horizon/sdk/ by `cargo horizon-mod check`.
 horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }
-rapier3d = { version = "0.36.1", features = ["enhanced-determinism"] }
+rapier3d-f64 = { version = "0.36.1", features = ["enhanced-determinism"] }

@@ -4,8 +4,8 @@ A Minecraft mod about player-built flying ships that can also travel through spa
 idea from Valkyrien Skies and similar mods, with its own code, assets and mechanics. It is part of the Universium
 monorepo, beside [Astra Porta](../astra-porta/README.md), and does not depend on it.
 
-**Status:** repository skeleton; there is no gameplay yet. The Java entry points are empty. The Horizon mod holds a first
-physics prototype with Rapier, which builds and passes its tests but has not been run in a server or a game.
+**Status:** nothing is playable. The [ship physics and modules](docs/SHIPS.md) work and are tested outside the game;
+they are not connected to Minecraft yet, so the mod adds no blocks.
 
 ## Platforms
 
@@ -16,8 +16,9 @@ physics prototype with Rapier, which builds and passes its tests but has not bee
 | Minecraft 26.3 and 26.4.1, Forge | `forge/` |
 | Horizon (Rust) | `rust/` |
 
-`core/` is for the rules in plain Java, `common/` for the Minecraft code every mod loader shares. The mod id is
-`astranavis` everywhere. Java and Rust share no code.
+`rust/src/ship/` holds the physics and module rules for every platform: the Horizon mod compiles it, and `native/`
+builds the same files into a library that `core/` calls from Java. `common/` is for the Minecraft code every mod
+loader shares. The mod id is `astranavis` everywhere.
 
 ## Build
 
@@ -31,6 +32,9 @@ modules\astra-navis\forge\gradlew.bat -p modules/astra-navis/forge build
 
 The Fabric build needs Gradle itself to run on Java 25: point `JAVA_HOME` at a JDK 25 before it. NeoForge and Forge
 need JDK 25 only as a toolchain.
+
+Add `-PwithNative` to the first command, with Cargo installed, to build the native library and test Java against it.
+The jars do not carry the library yet.
 
 Each jar is in `<loader>/build/mc<version>/libs/`. Where an API differs between the versions, put the file under
 `src/minecraft/<version>/` beside `src/main/`; only the selected folder is compiled.
@@ -67,6 +71,7 @@ cargo test
 | --- | --- |
 | [Specification](docs/SPECIFICATION.md) | What the mod has to do. |
 | [Architecture](docs/ARCHITECTURE.md) | How the code is laid out. |
+| [Ships](docs/SHIPS.md) | Ship physics and modules. |
 | [Roadmap](docs/ROADMAP.md) | Stages of work. |
 | [Testing](docs/TESTING.md) | What is checked and how. |
 | [Decisions and open questions](docs/DECISIONS.md) | What was decided and what is still open. |
