@@ -3,18 +3,18 @@ loaderVersion = "*"
 license = "MIT"
 
 [[mods]]
-modId = "astra_porta"
+modId = "astraporta"
 version = "${mod_version}"
 displayName = "Astra Porta"
 authors = "Nightware"
 description = "Astra Porta."
 
-[[dependencies.astra_porta]]
+[[dependencies.astraporta]]
 modId = "neoforge"
 type = "required"
 versionRange = "[${neo_version},)"
 
-[[dependencies.astra_porta]]
+[[dependencies.astraporta]]
 modId = "minecraft"
 type = "required"
 versionRange = "[${minecraft_version}]"

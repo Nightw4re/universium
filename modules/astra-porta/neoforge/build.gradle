@@ -18,13 +18,13 @@ base {
 neoForge {
     version = target.neoForge
     mods {
-        astra_porta {
+        astraporta {
             sourceSet sourceSets.main
         }
     }
     unitTest {
         enable()
-        testedMod = mods.astra_porta
+        testedMod = mods.astraporta
     }
     runs {
         client {

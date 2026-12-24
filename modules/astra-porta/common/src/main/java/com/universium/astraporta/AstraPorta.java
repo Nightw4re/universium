@@ -5,7 +5,7 @@ import org.slf4j.LoggerFactory;
 
 /** What every mod loader shares. */
 public final class AstraPorta {
-    public static final String MOD_ID = "astra_porta";
+    public static final String MOD_ID = "astraporta";
     private static final Logger LOGGER = LoggerFactory.getLogger("Astra Porta");
 
     private AstraPorta() {
