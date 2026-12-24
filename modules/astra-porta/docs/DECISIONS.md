@@ -141,7 +141,7 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   drawing was last run on Fabric with Immersive Portals Updated, before the code moved to `common/src/portals`; it
   has not been run with this library. On NeoForge 26.4.1 the code compiles and the tests pass without the library;
   with it the game test server stops, because NeoForge refuses the library's payload to a test player that has no
-  connection, so the view there is unverified. Forge has no view yet.
+  connection; the client smoke test, with a real player, does draw the view and removes it. Forge has no view yet.
 - Forge (26.3 with 66.1.13, 26.4.1 with 68.0.2): done, without the AE2 link and Portal Vision. Forge 26 has no event
   that adds tests from code, so the tests are written out as a data pack; no class for fake players, so a player
   who is not on the server's list counts as one; and on 26.4.1 no renderer event, so renderers go into the client
