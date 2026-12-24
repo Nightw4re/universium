@@ -38,29 +38,29 @@ Every change of behaviour comes with a test. A box is ticked when an automated t
 - [x] Mining and replacing the Core
 - [x] Keeping energy and upgrades
 - [x] Attempt to duplicate an identity
-- [ ] Moving a gate between dimensions
+- [x] Moving a gate between dimensions
 
 ## Energy
 
 - [x] Activation cost
 - [x] Running cost
 - [x] Transfer of 50 %
-- [ ] Changed Transfer Rate
+- [x] Changed Transfer Rate
 - [x] Full destination storage
 - [x] Empty destination gate
 - [x] Origin gate running out
 - [x] Separate shield storage
 - [x] No external extraction
-- [ ] Large energy values
-- [ ] Protection against energy exploits
+- [x] Large energy values
+- [x] Protection against energy exploits
 
 ## Connections
 
 - [x] Concurrent dialing
-- [ ] Time taken per dialed character
+- [x] Time taken per dialed character
 - [x] Both gates free right after closing
 - [x] Busy destination
-- [ ] Loading failure
+- [x] Loading failure
 - [x] Automatic closing
 - [x] Maximum connection length
 - [x] Reset of the idle time
@@ -75,23 +75,23 @@ Every change of behaviour comes with a test. A box is ticked when an automated t
 - [x] Within one dimension
 - [x] Between dimensions
 - [x] Different gate sizes
-- [ ] Different gate shapes
-- [ ] Entity size preserved
+- [x] Different gate shapes
+- [x] Entity size preserved
 - [x] Relative position from the bottom edge
-- [ ] Entry from both physical sides
-- [ ] Free passage through the exit surface
+- [x] Entry from both physical sides
+- [x] Free passage through the exit surface
 - [x] Invalid exit position
 - [x] Passengers
 - [x] Projectiles
 - [ ] Player disconnecting during teleportation
-- [ ] No loss and no duplication
+- [x] No loss and no duplication
 
 ## Shields and authentication
 
 - [x] Projection only on the entry side
-- [ ] Running cost
+- [x] Running cost
 - [x] Impact cost
-- [ ] Repelling different kinds of entities
+- [x] Repelling different kinds of entities
 - [x] Shield energy running out
 - [x] Valid security key
 - [x] Invalid key
@@ -103,7 +103,7 @@ Every change of behaviour comes with a test. A box is ticked when an automated t
 ## Generation and exploration
 
 - [x] Dialing a destination not generated yet
-- [ ] Generation failure
+- [x] Generation failure
 - [x] Taking over a reserved address
 - [x] No regeneration of a destroyed gate
 - [x] Addresses from loot tables
@@ -111,11 +111,11 @@ Every change of behaviour comes with a test. A box is ticked when an automated t
 
 ## Performance
 
-- [ ] Large constructions
-- [ ] Many inactive gates
+- [x] Large constructions
+- [x] Many inactive gates
 - [ ] Several active connections
-- [ ] Many entities passing
+- [x] Many entities passing
 - [ ] Frequent construction changes
-- [ ] Chunk loading and releasing
+- [x] Chunk loading and releasing
 - [ ] Network traffic
 - [ ] Memory use

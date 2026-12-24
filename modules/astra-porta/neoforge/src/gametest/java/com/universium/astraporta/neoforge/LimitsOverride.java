@@ -5,6 +5,20 @@ public final class LimitsOverride {
     private LimitsOverride() {
     }
 
+    /** Changes the share of energy that arrives; returns how to take that back. */
+    public static Runnable transfer(int percent) {
+        int before = ServerConfig.TRANSFER.get();
+        ServerConfig.TRANSFER.set(percent);
+        return () -> ServerConfig.TRANSFER.set(before);
+    }
+
+    /** Allows only so many chunks to be kept loaded; returns how to take that back. */
+    public static Runnable chunks(int most) {
+        int before = ServerConfig.CHUNKS.get();
+        ServerConfig.CHUNKS.set(most);
+        return () -> ServerConfig.CHUNKS.set(before);
+    }
+
     /** Widens the size limits and returns how to take that back. */
     public static Runnable supergates() {
         int span = ServerConfig.SPAN.get();

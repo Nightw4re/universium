@@ -27,7 +27,7 @@ final class ServerConfig {
 
     private static final ModConfigSpec.IntValue CONNECTIONS = integer("maxConnections", D.maxConnections(), 1, 1024,
             "Connections at once");
-    private static final ModConfigSpec.IntValue CHUNKS = integer("maxLoadedChunks", D.maxChunks(), 50, 100000,
+    static final ModConfigSpec.IntValue CHUNKS = integer("maxLoadedChunks", D.maxChunks(), 50, 100000,
             "Chunks all connections may keep loaded together");
     private static final ModConfigSpec.IntValue IDLE = integer("idleSeconds", (int) D.idleTicks() / 20, 1, 86400,
             "Closes after this long without a teleportation");
@@ -40,7 +40,7 @@ final class ServerConfig {
         BUILDER.pop().comment("Energy, in FE").push("energy");
     }
 
-    private static final ModConfigSpec.IntValue TRANSFER = integer("transferPercent", D.transferPercent(), 0, 100,
+    static final ModConfigSpec.IntValue TRANSFER = integer("transferPercent", D.transferPercent(), 0, 100,
             "Share of the charged energy that arrives at the destination");
     private static final ModConfigSpec.LongValue BASE = number("baseCost", D.costs().base(), "Cost of any opening");
     private static final ModConfigSpec.LongValue PER_BLOCK = number("costPerBlock", D.costs().perBlock(),
