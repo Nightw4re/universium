@@ -3,6 +3,7 @@
 //! Gates are saved and their chunks held while connected; the Core stores energy that connections cost; gates have an
 //! owner, access keys, upgrades with capacitors, and a shield.
 
+mod finds;
 mod gates;
 mod reserved;
 mod rules;
@@ -18,7 +19,7 @@ use mod_api::{
     AttachmentCodec, AttachmentError, AttachmentType, Compound, ModEnergyBuffer, Holder, LevelLoadEvent, Registrar, Tag, TicketController,
     Block, BlocksEvent, Command, HostBlockStates, CommandArgumentValue, CommandSource, Flow, Hooks, PlayerRef, RegisterCommandsEvent,
     RegistrationContext,
-    BlockPart, SetPlacedByEvent, BlockUpdateFlags, RightClickItemEvent, Config, ConfigFile, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, RegisterConfigsEvent,
+    BlockPart, SetPlacedByEvent, BlockUpdateFlags, RightClickItemEvent, DataLoadContext, LootTableLoadEvent, Config, ConfigFile, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, RegisterConfigsEvent,
     RunModCommandEvent, Identifier, Hand, InteractionResult, Item, ItemKey, ItemStack, ItemsEvent, UseItemOnBlockEvent, UsePhase, ServerHost, ServerTickEvent, ServerTickPhase, Text,
     EntityRef, HostSide, LevelTickPostEvent, PermissionLevel, ConsoleLevel,
 };
@@ -484,6 +485,10 @@ impl Hooks for AstraPorta {
         for (id, _) in BLOCKS {
             event.blocks.push(Block::new(id, "minecraft:stone"));
         }
+    }
+
+    fn loot_table_load(&self, _: &dyn DataLoadContext, event: &mut LootTableLoadEvent<'_>) {
+        finds::add(event.id, event.table);
     }
 
     fn register_configs(&self, _: HostSide, event: &mut RegisterConfigsEvent<'_>) {
