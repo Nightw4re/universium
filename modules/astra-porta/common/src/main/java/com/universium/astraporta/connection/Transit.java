@@ -158,10 +158,21 @@ final class Transit {
             destination.changed();
             Vec at = crossing.point();
             level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x(), at.y(), at.z(), 30, 0.3, 0.3, 0.3, 0.4);
+            wave(level, at, session.originShape);
             level.playSound(null, at.x(), at.y(), at.z(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS,
                     1.0F, 0.5F);
         }
         push(entity, previous, current, session.originShape, crossing.sign(), settings.repelStrength());
+    }
+
+    /** A ring of sparks running outwards in the plane of the gate from where it was hit. */
+    private static void wave(ServerLevel level, Vec at, GateShape gate) {
+        for (int i = 0; i < 24; i++) {
+            double angle = Math.PI * i / 12;
+            Vec out = gate.plane().vec(Math.cos(angle), Math.sin(angle), 0);
+            // A count of zero makes one particle that flies the given way.
+            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x(), at.y(), at.z(), 0, out.x(), out.y(), out.z(), 0.8);
+        }
     }
 
     /** Puts the entity back before the plane and sends it away from it. It takes no damage. */

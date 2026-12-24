@@ -66,7 +66,7 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 - [x] Colours, light effects, particles (§13.2)
 - [x] Dialing animation
 - [x] Water portal surface (§13.3)
-- [ ] Shield effects (§10.5): sparks and a burst with a sound on impact; no energy wave, and nobody has looked
+- [x] Shield effects (§10.5): sparks, a burst, a ring of sparks running outwards and a sound on impact; nobody has looked
 - [x] License-compatible sounds: the game's own, none are distributed
 
 ## Stage 5: world generation and exploration

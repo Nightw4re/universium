@@ -1225,6 +1225,8 @@ public final class AstraPortaGameTests {
                     level.getServer().getPlayerList().remove(player);
                     level.getServer().getPlayerList().remove(keeper);
                 })
+                .thenExecute(() -> check(helper, GateControl.traffic().matches("views sent: [1-9]\\d*, average \\d{2,4} bytes"),
+                        GateControl.traffic()))
                 .thenSucceed();
     }
 
@@ -1664,6 +1666,9 @@ public final class AstraPortaGameTests {
         long micros = (System.nanoTime() - start) / 1000;
         AstraPorta.LOGGER.info("Crowd: 1000 lookups and 100 ticks in {} us", micros);
         check(helper, micros < 500_000, "quick enough: " + micros + " us");
+        int saved = GateRegistryReload.savedBytes(registry);
+        AstraPorta.LOGGER.info("Crowd: {} bytes saved for {} gates", saved, registry.all().size());
+        check(helper, saved < 2_000 * registry.all().size(), "saved size per gate: " + saved);
         made.forEach(registry::delete);
         helper.succeed();
     }

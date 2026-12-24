@@ -16,7 +16,8 @@ public final class GateCommand {
                 .requires(Commands.hasPermission(CommandPermission.GAMEMASTERS))
                 .then(Commands.literal("stats").executes(context -> {
                     var server = context.getSource().getServer();
-                    String stats = GateRegistry.get(server).connections(server).stats();
+                    String stats = GateRegistry.get(server).connections(server).stats()
+                            + ", " + GateControl.traffic();
                     context.getSource().sendSuccess(() -> Component.literal(stats), false);
                     return 1;
                 })));

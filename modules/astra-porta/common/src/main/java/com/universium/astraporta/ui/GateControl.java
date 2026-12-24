@@ -22,6 +22,8 @@ import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import io.netty.buffer.Unpooled;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
@@ -457,7 +459,20 @@ public final class GateControl {
         return tag;
     }
 
+    /** Views sent since the game started and their size, the only traffic of the mod's own that grows with use. */
+    private static long views;
+    private static long viewBytes;
+
+    public static String traffic() {
+        return "views sent: " + views + ", average " + (views == 0 ? 0 : viewBytes / views) + " bytes";
+    }
+
     private static void send(ServerPlayer player, CompoundTag view) {
+        FriendlyByteBuf measured = new FriendlyByteBuf(Unpooled.buffer());
+        measured.writeNbt(view);
+        views++;
+        viewBytes += measured.readableBytes();
+        measured.release();
         AstraPorta.platform().send(player, new GateViewPayload(view));
     }
 

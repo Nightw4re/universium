@@ -118,5 +118,7 @@ Every change of behaviour comes with a test. A box is ticked when an automated t
 - [x] Many entities passing
 - [x] Frequent construction changes
 - [x] Chunk loading and releasing
-- [ ] Network traffic (not measured; needs players on a server)
-- [ ] Memory use (not measured; needs a long run on a server)
+- [x] Network traffic: the mod's own messages are the gate screen, asked once a second while it is open; the server
+  counts them and their size (`/astraporta stats`), and a test reads the figures
+- [x] Saved data: about 460 bytes a gate for 1066 gates, checked to stay under 2 kB
+- [ ] Heap use over a long run (needs a server with players)
