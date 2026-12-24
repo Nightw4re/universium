@@ -6,7 +6,6 @@ import com.universium.astraporta.Platform;
 import com.universium.astraporta.Settings;
 import com.universium.astraporta.block.InterfaceBlock;
 import com.universium.astraporta.core.energy.Costs;
-import com.universium.astraporta.gate.GateRecord;
 import com.universium.astraporta.gate.GateRegistry;
 import com.universium.astraporta.ui.GateActionPayload;
 import com.universium.astraporta.ui.GateControl;
@@ -35,6 +34,7 @@ public final class AstraPortaNeoForge implements Platform {
     public AstraPortaNeoForge(IEventBus modBus, ModContainer container) {
         AstraPorta.init(this);
         Registration.register(modBus);
+        FindModifier.register(modBus);
         container.registerConfig(ModConfig.Type.SYNCED, ServerConfig.SPEC);
         modBus.addListener(AstraPortaNeoForge::capabilities);
         modBus.addListener(AstraPortaNeoForge::payloads);
@@ -55,14 +55,11 @@ public final class AstraPortaNeoForge implements Platform {
 
     private static void capabilities(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(Capabilities.Energy.BLOCK, Content.coreEntity.get(), (core, side) ->
-                core.getLevel() instanceof ServerLevel level ? GateEnergy.of(core.record(), level.getServer()) : null);
-        event.registerBlock(Capabilities.Energy.BLOCK, (level, pos, state, entity, side) -> {
-            if (!(level instanceof ServerLevel server)) {
-                return null;
-            }
-            GateRecord gate = InterfaceBlock.gate(server, pos);
-            return gate == null ? null : GateEnergy.of(gate, server.getServer());
-        }, Content.gateInterface.get());
+                core.getLevel() instanceof ServerLevel level ? new GatePort(level.getServer(), core::bound) : null);
+        event.registerBlock(Capabilities.Energy.BLOCK, (level, pos, state, entity, side) ->
+                        level instanceof ServerLevel server
+                                ? new GatePort(server.getServer(), () -> InterfaceBlock.gate(server, pos)) : null,
+                Content.gateInterface.get());
     }
 
     private static void payloads(RegisterPayloadHandlersEvent event) {

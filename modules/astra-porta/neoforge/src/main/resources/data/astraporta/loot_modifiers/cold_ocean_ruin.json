@@ -1,0 +1,9 @@
+{
+  "type": "astraporta:find",
+  "condition": {
+    "type": "neoforge:loot_table_id",
+    "loot_table_id": "minecraft:archaeology/ocean_ruin_cold"
+  },
+  "item": "astraporta:address_fragment",
+  "chance": 0.05
+}

@@ -10,8 +10,8 @@ final class RendererRegistration {
 
     static void register(IEventBus modBus) {
         modBus.addListener(EntityRenderersEvent.RegisterRenderers.class, event -> {
-            event.registerBlockEntityRenderer(Content.coreEntity.get(), context -> new GateRenderer<>());
-            event.registerBlockEntityRenderer(Content.camoEntity.get(), context -> new GateRenderer<>());
+            event.registerBlockEntityRenderer(Content.coreEntity.get(), context -> new GateRenderer<>(true));
+            event.registerBlockEntityRenderer(Content.camoEntity.get(), context -> new GateRenderer<>(false));
         });
     }
 }

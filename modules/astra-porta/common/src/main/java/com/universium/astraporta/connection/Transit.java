@@ -128,6 +128,7 @@ final class Transit {
             return false;
         }
         arrived.needsSync = true;
+        arrived.syncVelocity = true;
         session.link.transit(now, real);
         from.playSound(null, vec3(crossing.point()).x, crossing.point().y(), crossing.point().z(),
                 SoundEvents.PORTAL_TRAVEL, SoundSource.BLOCKS, 0.2F, 2.0F);
@@ -165,6 +166,8 @@ final class Transit {
         entity.teleportTo(feet.x(), feet.y(), feet.z());
         entity.setDeltaMovement(vec3(back));
         entity.needsSync = true;
+        // Sent to the entity's own client too; a player moves by their own velocity.
+        entity.syncVelocity = true;
     }
 
     private static void message(Entity entity, String key) {

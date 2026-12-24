@@ -10,8 +10,8 @@ import net.minecraft.world.level.storage.loot.predicates.LootItemRandomChanceCon
 import net.neoforged.neoforge.event.LootTableLoadEvent;
 
 /**
- * Where writings about gates are found: chests of ruins and dungeons, shipwrecks, archaeology and fishing. A data pack
- * that replaces one of these tables replaces the pool too.
+ * Where writings about gates are found: chests of ruins and dungeons, shipwrecks and fishing. A data pack that
+ * replaces one of these tables replaces the pool too. Archaeology is a loot modifier in the data of the mod.
  */
 final class Loot {
     private record Find(String item, float chance) {
@@ -26,8 +26,6 @@ final class Loot {
             Map.entry("chests/jungle_temple", new Find("address_fragment", 0.25F)),
             Map.entry("chests/ancient_city", new Find("data_crystal", 0.2F)),
             Map.entry("chests/end_city_treasure", new Find("data_crystal", 0.15F)),
-            Map.entry("archaeology/trail_ruins_rare", new Find("address_fragment", 0.2F)),
-            Map.entry("archaeology/ocean_ruin_cold", new Find("address_fragment", 0.05F)),
             Map.entry("gameplay/fishing/treasure", new Find("address_scroll", 0.1F)));
 
     private Loot() {

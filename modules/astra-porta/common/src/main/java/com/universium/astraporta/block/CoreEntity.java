@@ -78,6 +78,15 @@ public class CoreEntity extends CamoEntity {
                 && record.dimension().equals(level.dimension().identifier().toString());
     }
 
+    /** The gate this Core is now, or null before it has one. Asking creates nothing. */
+    public @Nullable GateRecord bound() {
+        if (gate == null || isRemoved() || !(level instanceof ServerLevel server)) {
+            return null;
+        }
+        GateRecord record = GateRegistry.get(server.getServer()).byId(gate);
+        return record != null && stands(record) ? record : null;
+    }
+
     /** Makes this Core the given gate, which must not stand anywhere else. */
     public void take(GateRecord record) {
         // Something that asked too early may have given this Core an identity already; it must not live on.

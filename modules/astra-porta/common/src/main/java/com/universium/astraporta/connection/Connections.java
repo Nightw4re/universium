@@ -106,7 +106,9 @@ public final class Connections {
         if (!reservations.dial(origin.id)) {
             return Result.BUSY;
         }
-        sessions.put(origin.id, new Session(origin.id, address, actor == null ? null : actor.getUUID(), now()));
+        Session session = new Session(origin.id, address, actor == null ? null : actor.getUUID(), now());
+        session.nodes = scan.shape().nodes().stream().map(Gates::block).sorted().toList();
+        sessions.put(origin.id, session);
         return Result.OK;
     }
 
@@ -195,6 +197,14 @@ public final class Connections {
         int typed = (int) Math.min(session.address.length(),
                 (now() - session.since) / Math.max(1, AstraPorta.settings().ticksPerCharacter()));
         if (typed > session.typed) {
+            ServerLevel level = level(origin);
+            for (int i = session.typed; i < Math.min(typed, session.nodes.size()); i++) {
+                if (level.isLoaded(session.nodes.get(i))) {
+                    origin.lit.add(session.nodes.get(i));
+                    active(level, session.nodes.get(i), true);
+                    origin.changed();
+                }
+            }
             session.typed = typed;
             sound(origin, SoundEvents.NOTE_BLOCK_CHIME.value(), 1.0F + typed * 0.1F);
         }
@@ -427,6 +437,10 @@ public final class Connections {
         session.tickets.forEach(tickets::remove);
         session.tickets.clear();
         if (session.link == null) {
+            GateRecord dialing = registry.byId(session.origin);
+            if (dialing != null) {
+                unlight(dialing);
+            }
             return;
         }
         for (UUID id : new UUID[]{session.origin, session.destination}) {

@@ -37,6 +37,12 @@ final class GateRenderer<T extends CamoEntity> implements BlockEntityRenderer<T,
         float time;
     }
 
+    private final boolean core;
+
+    GateRenderer(boolean core) {
+        this.core = core;
+    }
+
     @Override
     public State createRenderState() {
         return new State();
@@ -135,11 +141,12 @@ final class GateRenderer<T extends CamoEntity> implements BlockEntityRenderer<T,
     /** The Core draws the surface, which stays in sight when the Core itself is not. */
     @Override
     public boolean shouldRenderOffScreen() {
-        return true;
+        return core;
     }
 
+    /** A borrowed look replaces the block's own model, so it has to be drawn as far as blocks are. */
     @Override
     public int getViewDistance() {
-        return 128;
+        return 512;
     }
 }

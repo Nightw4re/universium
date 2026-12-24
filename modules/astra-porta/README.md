@@ -9,7 +9,7 @@ rendering compile but have not been looked at in a game yet. See the [Roadmap](d
 
 ## Playing
 
-1. Build a closed frame around an opening, standing or lying: one Portal Core and 9 Portal Nodes, the rest Portal
+1. Build a closed frame around an opening, standing or lying: one Portal Core and 8 Portal Nodes, the rest Portal
    Frame or Portal Interface. Corner blocks do not count. The smallest openings are 2x3 and 1x4.
 2. Give the Core energy (any cable or generator of the pack) and capacitors (use one on the Core).
 3. Use the Core to open its screen, enter the 7-character address of another gate and dial. The connection goes one

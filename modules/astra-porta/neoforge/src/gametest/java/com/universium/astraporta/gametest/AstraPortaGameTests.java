@@ -1,5 +1,11 @@
 package com.universium.astraporta.gametest;
 
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.block.entity.BrushableBlockEntity;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.Direction;
 import com.universium.astraporta.AstraPorta;
 import com.universium.astraporta.Content;
 import com.universium.astraporta.block.CoreEntity;
@@ -13,6 +19,7 @@ import com.universium.astraporta.gate.GateRegistryReload;
 import com.universium.astraporta.gate.Gates;
 import com.universium.astraporta.gate.Upgrade;
 import com.universium.astraporta.world.ReservedGates;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -61,6 +68,9 @@ public final class AstraPortaGameTests {
     /** Counts the chunks of all connections, so no other test may run beside it. */
     private static final String ALONE = "chunk_tickets_are_released";
 
+    /** Needs the reserved gates of the mod, which another test replaces for a while. */
+    private static final String SHIPPED = "shipped_reserved_gates_are_complete";
+
     static {
         test("identity_survives_mining", 100, AstraPortaGameTests::identity);
         test("energy_port", 100, AstraPortaGameTests::energyPort);
@@ -83,6 +93,17 @@ public final class AstraPortaGameTests {
         test("a_new_entity_has_no_path", 900, AstraPortaGameTests::newEntity);
         test("horizontal_gates_work", 900, AstraPortaGameTests::horizontal);
         test(ALONE, 900, AstraPortaGameTests::tickets);
+        test("cable_keeps_working_from_before_the_gate", 100, AstraPortaGameTests::earlyPort);
+        test("upkeep_runs_out", 900, AstraPortaGameTests::upkeep);
+        test("broken_frame_closes", 900, AstraPortaGameTests::broken);
+        test("full_destination_takes_no_more", 900, AstraPortaGameTests::full);
+        test("shield_runs_out", 900, AstraPortaGameTests::shieldEmpty);
+        test("shield_holds_a_player", 900, AstraPortaGameTests::shieldPlayer);
+        test("dialing_lights_the_nodes", 900, AstraPortaGameTests::dialingNodes);
+        test("writings_are_found", 100, AstraPortaGameTests::loot);
+        test("brushing_finds_fragments", 100, AstraPortaGameTests::brushing);
+        test("everything_can_be_made_or_mined", 100, AstraPortaGameTests::recipes);
+        test(SHIPPED, 400, AstraPortaGameTests::shipped);
     }
 
     private static void test(String name, int ticks, Consumer<GameTestHelper> body) {
@@ -96,17 +117,18 @@ public final class AstraPortaGameTests {
     }
 
     private static void register(RegisterGameTestsEvent event) {
-        Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(
-                Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, "default"),
-                new TestEnvironmentDefinition.AllOf(List.of()));
-        Holder<TestEnvironmentDefinition<?>> alone = event.registerEnvironment(
-                Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, "alone"),
-                new TestEnvironmentDefinition.AllOf(List.of()));
+        // Each environment is a batch of its own, run after the one before. A server allows 16 connections at once.
+        List<Holder<TestEnvironmentDefinition<?>>> batches = new ArrayList<>();
+        for (String batch : List.of("first", "second", "alone")) {
+            batches.add(event.registerEnvironment(Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, batch),
+                    new TestEnvironmentDefinition.AllOf(List.of())));
+        }
+        int[] count = {0};
         TESTS.forEach((name, ticks) -> {
             Identifier id = Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, name);
             event.registerTest(id, new FunctionGameTestInstance(
                     ResourceKey.create(Registries.TEST_FUNCTION, id),
-                    new TestData<>(name.equals(ALONE) ? alone : environment, Level.OVERWORLD, Identifier.withDefaultNamespace("empty"), ticks, 0,
+                    new TestData<>(batches.get(name.equals(ALONE) || name.equals(SHIPPED) ? 2 : count[0]++ / 16 % 2), Level.OVERWORLD, Identifier.withDefaultNamespace("empty"), ticks, 0,
                             true, Rotation.NONE, false, 1, 1, false, 24)));
         });
     }
@@ -535,7 +557,11 @@ public final class AstraPortaGameTests {
                                 && arrived.getFirst().getVehicle().getType() == EntityTypes.MINECART,
                                 "the pig arrives, still riding");
                     })
-                    .thenExecute(() -> connections(helper).close(from))
+                    .thenExecute(() -> {
+                        check(helper, connections(helper).close(to) == Connections.Result.NOT_YET,
+                                "creatures do not unlock closing");
+                        connections(helper).close(from);
+                    })
                     .thenSucceed();
         });
     }
@@ -554,7 +580,11 @@ public final class AstraPortaGameTests {
                         check(helper, arrived.size() == 1 && arrived.getFirst().getZ() > to.pos().getZ() + 0.5,
                                 "the arrow arrives: " + arrived);
                     })
-                    .thenExecute(() -> connections(helper).close(from))
+                    .thenExecute(() -> {
+                        check(helper, connections(helper).close(to) == Connections.Result.NOT_YET,
+                                "projectiles do not unlock closing");
+                        connections(helper).close(from);
+                    })
                     .thenSucceed();
         });
     }
@@ -636,11 +666,256 @@ public final class AstraPortaGameTests {
         });
     }
 
+    private static int insert(EnergyHandler port, int amount) {
+        try (Transaction transaction = Transaction.openRoot()) {
+            int taken = port.insert(amount, transaction);
+            transaction.commit();
+            return taken;
+        }
+    }
+
+    private static void earlyPort(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        level.setBlock(pos, Content.core.get().defaultBlockState(), 3);
+        EnergyHandler core = level.getCapability(Capabilities.Energy.BLOCK, pos, null);
+        check(helper, insert(core, 1000) == 0, "nothing to take it yet");
+        Content.core.get().setPlacedBy(level, pos, level.getBlockState(pos), null,
+                new ItemStack(Content.core.get()));
+        check(helper, insert(core, 1000) == 1000 && gate(level, pos).energy.amount() == 1000,
+                "the held port reaches the real gate");
+
+        // An interface asked before its frame is finished.
+        BlockPos corner = helper.absolutePos(new BlockPos(12, 2, 2));
+        BlockPos other = build(level, corner);
+        BlockPos at = other.offset(1, 0, 0);
+        BlockPos missing = other.offset(-1, 0, 0);
+        level.setBlock(at, Content.gateInterface.get().defaultBlockState(), 3);
+        level.setBlock(missing, Blocks.AIR.defaultBlockState(), 3);
+        EnergyHandler port = level.getCapability(Capabilities.Energy.BLOCK, at, null);
+        check(helper, port != null && insert(port, 500) == 0, "no gate yet, but a port");
+        level.setBlock(missing, Content.frame.get().defaultBlockState(), 3);
+        helper.startSequence()
+                .thenIdle(25)
+                .thenExecute(() -> check(helper, insert(port, 500) == 500 && gate(level, other).energy.amount() == 500,
+                        "the same port works once the gate stands"))
+                .thenSucceed();
+    }
+
+    private static void upkeep(GameTestHelper helper) {
+        GateRecord from = gate(helper, 0);
+        GateRecord to = gate(helper, 14);
+        connect(helper, from, to, () -> {
+            long left = connections(helper).session(from.id).upkeepPerSecond() * 2;
+            check(helper, left > 0, "a connection costs something to hold");
+            from.energy.set(left);
+            helper.startSequence()
+                    .thenWaitUntil(() -> check(helper, state(helper, from) == Link.State.IDLE, "runs out and closes"))
+                    .thenExecute(() -> check(helper, from.energy.amount() < left / 2, "it was spent"))
+                    .thenSucceed();
+        });
+    }
+
+    private static void broken(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord from = gate(helper, 0);
+        GateRecord to = gate(helper, 14);
+        connect(helper, from, to, () -> {
+            level.destroyBlock(to.pos().offset(-1, 0, 0), false);
+            helper.startSequence()
+                    .thenWaitUntil(() -> check(helper, state(helper, from) == Link.State.IDLE, "damage closes"))
+                    .thenExecute(() -> check(helper, !level.getBlockState(from.pos()).getValue(GateBlock.ACTIVE),
+                            "the other side goes dark"))
+                    .thenSucceed();
+        });
+    }
+
+    private static void full(GameTestHelper helper) {
+        GateRecord from = gate(helper, 0);
+        GateRecord to = gate(helper, 14);
+        to.energy.add(Long.MAX_VALUE);
+        long capacity = to.energy.amount();
+        connect(helper, from, to, () -> {
+            check(helper, to.energy.amount() == capacity && capacity == to.energy.capacity(), "no more than fits");
+            connections(helper).close(from);
+            helper.succeed();
+        });
+    }
+
+    private static void shieldEmpty(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord from = gate(helper, 0);
+        GateRecord to = gate(helper, 14);
+        to.insert(Upgrade.SHIELD_MODULE);
+        to.shield.add(1000);
+        connect(helper, from, to, () -> {
+            throwItem(level, from.pos());
+            helper.startSequence()
+                    .thenWaitUntil(() -> check(helper, to.shield.amount() == 0, "the impact empties it"))
+                    .thenExecute(() -> {
+                        check(helper, items(level, to.pos(), 4) == 0, "that one was still repelled");
+                        throwItem(level, from.pos());
+                    })
+                    .thenWaitUntil(() -> check(helper, items(level, to.pos(), 8) >= 1, "the next passes"))
+                    .thenExecute(() -> connections(helper).close(from))
+                    .thenSucceed();
+        });
+    }
+
+    private static void shieldPlayer(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord from = gate(helper, 0);
+        GateRecord to = gate(helper, 14);
+        to.insert(Upgrade.SHIELD_MODULE);
+        to.shield.add(5_000_000);
+        connect(helper, from, to, () -> {
+            ServerPlayer player = helper.makeMockServerPlayerInLevel();
+            BlockPos core = from.pos();
+            player.teleportTo(core.getX() + 0.5, core.getY() + 1, core.getZ() - 1);
+            helper.startSequence()
+                    .thenIdle(3)
+                    .thenExecute(() -> player.teleportTo(core.getX() + 0.5, core.getY() + 1, core.getZ() + 1.5))
+                    .thenIdle(3)
+                    .thenExecute(() -> {
+                        check(helper, player.getZ() < core.getZ() + 0.5, "held back, at " + player.position());
+                        check(helper, player.getDeltaMovement().z < 0, "and pushed away");
+                        connections(helper).close(from);
+                        level.getServer().getPlayerList().remove(player);
+                    })
+                    .thenSucceed();
+        });
+    }
+
+    private static long litNodes(ServerLevel level, BlockPos core) {
+        return BlockPos.betweenClosedStream(core.offset(-2, 0, 0), core.offset(2, 4, 0))
+                .filter(p -> level.getBlockState(p).is(Content.node.get())
+                        && level.getBlockState(p).getValue(GateBlock.ACTIVE))
+                .count();
+    }
+
+    private static void dialingNodes(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord from = gate(helper, 0);
+        GateRecord to = gate(helper, 14);
+        from.energy.add(40_000_000);
+        check(helper, connections(helper).dial(from, to.address, null) == Connections.Result.OK, "dialing");
+        helper.startSequence()
+                .thenWaitUntil(() -> check(helper, litNodes(level, from.pos()) == 3, "three characters, three Nodes"))
+                .thenExecute(() -> {
+                    check(helper, litNodes(level, to.pos()) == 0, "the destination knows nothing yet");
+                    // Giving up while dialing puts them out.
+                    connections(helper).close(from);
+                    check(helper, litNodes(level, from.pos()) == 0, "dark again");
+                })
+                .thenSucceed();
+    }
+
+    private static boolean isOurs(ItemStack stack, String path) {
+        return BuiltInRegistries.ITEM.getKey(stack.getItem())
+                .equals(Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, path));
+    }
+
+    private static void loot(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Map<String, String> finds = Map.of("chests/simple_dungeon", "address_scroll",
+                "chests/ancient_city", "data_crystal", "gameplay/fishing/treasure", "address_scroll");
+        finds.forEach((table, item) -> {
+            var params = new LootParams.Builder(level)
+                    .withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(helper.absolutePos(BlockPos.ZERO)));
+            if (table.startsWith("gameplay")) {
+                params.withParameter(LootContextParams.TOOL, new ItemStack(Items.FISHING_ROD));
+            }
+            var built = params.create(table.startsWith("gameplay") ? LootContextParamSets.FISHING
+                    : LootContextParamSets.CHEST);
+            var loot = level.getServer().reloadableRegistries().getLootTable(
+                    ResourceKey.create(Registries.LOOT_TABLE, Identifier.withDefaultNamespace(table)));
+            boolean found = false;
+            for (int i = 0; i < 300 && !found; i++) {
+                found = loot.getRandomItems(built).stream().anyMatch(s -> isOurs(s, item));
+            }
+            check(helper, found, item + " in " + table);
+        });
+        helper.succeed();
+    }
+
+    private static void brushing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 2, 1));
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        var table = ResourceKey.create(Registries.LOOT_TABLE,
+                Identifier.withDefaultNamespace("archaeology/trail_ruins_rare"));
+        int fragments = 0;
+        int others = 0;
+        for (int seed = 1; seed <= 100; seed++) {
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+            level.setBlock(pos, Blocks.SUSPICIOUS_GRAVEL.defaultBlockState(), 3);
+            BrushableBlockEntity sand = (BrushableBlockEntity) level.getBlockEntity(pos);
+            sand.setLootTable(table, seed);
+            sand.brush(level.getGameTime(), level, player, Direction.UP, new ItemStack(Items.BRUSH));
+            if (isOurs(sand.getItem(), "address_fragment")) {
+                fragments++;
+            } else if (!sand.getItem().isEmpty()) {
+                others++;
+            }
+        }
+        level.getServer().getPlayerList().remove(player);
+        check(helper, fragments > 0 && others > fragments, "fragments " + fragments + ", other finds " + others);
+        helper.succeed();
+    }
+
+    private static void recipes(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        // Found, or made by the gate itself.
+        List<String> notCrafted = List.of("access_card", "address_scroll", "expedition_journal", "data_crystal",
+                "address_fragment");
+        for (var id : BuiltInRegistries.ITEM.keySet()) {
+            if (id.getNamespace().equals(AstraPorta.MOD_ID) && !notCrafted.contains(id.getPath())) {
+                check(helper, level.getServer().getRecipeManager()
+                        .byKey(ResourceKey.create(Registries.RECIPE, id)).isPresent(), "a recipe for " + id);
+            }
+        }
+        for (Block block : List.of(Content.frame.get(), Content.node.get(), Content.gateInterface.get(),
+                Content.controller.get())) {
+            List<ItemStack> drops = block.defaultBlockState().getDrops(new LootParams.Builder(level)
+                    .withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(helper.absolutePos(BlockPos.ZERO)))
+                    .withParameter(LootContextParams.TOOL, new ItemStack(Items.IRON_PICKAXE)));
+            check(helper, drops.size() == 1 && drops.getFirst().is(block.asItem()), "drops itself: " + block);
+        }
+        helper.succeed();
+    }
+
+    private static void shipped(GameTestHelper helper) {
+        ServerLevel overworld = helper.getLevel();
+        GateRegistry registry = GateRegistry.get(overworld.getServer());
+        ReservedGates.register(overworld.getServer(), registry);
+        List<ReservedGates.Definition> definitions = ReservedGates.definitions();
+        check(helper, definitions.size() == 2, "two ship with the mod, got " + definitions.size());
+        for (ReservedGates.Definition definition : definitions) {
+            GateRecord record = registry.all().stream().filter(g -> g.definition.equals(definition.id()))
+                    .findFirst().orElseThrow();
+            ServerLevel level = overworld.getServer().getLevel(ResourceKey.create(Registries.DIMENSION,
+                    Identifier.parse(definition.dimension())));
+            if (record.state() == GateRecord.State.RESERVED) {
+                BlockPos core = definition.core();
+                for (int x = -2; x <= 2; x++) {
+                    for (int z = -2; z <= 2; z++) {
+                        level.getChunk((core.getX() >> 4) + x, (core.getZ() >> 4) + z);
+                    }
+                }
+                check(helper, ReservedGates.place(level, record), "builds: " + definition.id());
+            }
+            var scan = Gates.scan(level, record.pos());
+            check(helper, scan.ok(), definition.id() + " is a gate: " + scan.status());
+        }
+        helper.succeed();
+    }
+
     private static void reserved(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         GateRecord from = gate(helper, 0);
         // Far enough that nothing has loaded it.
         BlockPos origin = from.pos().offset(20_000, 40, 20_000);
+        List<ReservedGates.Definition> shipped = ReservedGates.definitions();
         ReservedGates.define(List.of(new ReservedGates.Definition("astraporta:test", "minecraft:overworld", origin,
                 "xy", List.of(RECTANGLE).stream().map(r -> r.replaceFirst("^\\.", " ")).toList(), List.of(), 7,
                 "OUTPOST", "", "", 1, 2)));
@@ -662,7 +937,7 @@ public final class AstraPortaGameTests {
             ReservedGates.tick(level.getServer(), registry);
             check(helper, level.getBlockState(to.pos()).isAir() && to.state() == GateRecord.State.CARRIED,
                     "not generated again");
-            ReservedGates.define(List.of());
+            ReservedGates.define(shipped);
             helper.succeed();
         });
     }

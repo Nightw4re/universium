@@ -1,5 +1,6 @@
 package com.universium.astraporta.connection;
 
+import net.minecraft.core.BlockPos;
 import com.universium.astraporta.core.connection.Link;
 import com.universium.astraporta.core.energy.Meter;
 import com.universium.astraporta.core.geometry.GateShape;
@@ -20,6 +21,8 @@ public final class Session {
     long since;
     /** Characters of the address the gate has taken. */
     int typed;
+    /** The Nodes of the origin, lit one by one while dialing. */
+    List<BlockPos> nodes = List.of();
     @Nullable UUID destination;
     @Nullable Link link;
     @Nullable GateShape originShape;

@@ -69,6 +69,10 @@ public final class ReservedGates {
         definitions = map;
     }
 
+    public static List<Definition> definitions() {
+        return List.copyOf(definitions.values());
+    }
+
     public static @Nullable Definition definition(String id) {
         return definitions.get(id);
     }

@@ -10,8 +10,8 @@ final class RendererRegistration {
             DependentDeferredRegister.createBlockEntityRenderers(AstraPorta.MOD_ID);
 
     static {
-        RENDERERS.registerRenderer(Registration.CORE_ENTITY, context -> new GateRenderer<>());
-        RENDERERS.registerRenderer(Registration.CAMO_ENTITY, context -> new GateRenderer<>());
+        RENDERERS.registerRenderer(Registration.CORE_ENTITY, context -> new GateRenderer<>(true));
+        RENDERERS.registerRenderer(Registration.CAMO_ENTITY, context -> new GateRenderer<>(false));
     }
 
     private RendererRegistration() {
