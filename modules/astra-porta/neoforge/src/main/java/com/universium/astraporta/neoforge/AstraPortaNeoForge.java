@@ -1,5 +1,7 @@
 package com.universium.astraporta.neoforge;
 
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import com.universium.astraporta.ui.GateCommand;
 import com.universium.astraporta.AstraPorta;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.fml.ModList;
@@ -52,6 +54,8 @@ public final class AstraPortaNeoForge implements Platform {
                 .connections(event.getServer()).stop());
         NeoForge.EVENT_BUS.addListener(ExplorationData::addListeners);
         NeoForge.EVENT_BUS.addListener(Loot::add);
+        NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class,
+                event -> GateCommand.register(event.getDispatcher()));
     }
 
     private static void tick(MinecraftServer server) {

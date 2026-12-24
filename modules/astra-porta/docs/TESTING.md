@@ -34,7 +34,7 @@ Every change of behaviour comes with a test. A box is ticked when an automated t
 
 - [x] Generating unique addresses
 - [x] Address collisions
-- [ ] Server restart
+- [x] Server restart
 - [x] Mining and replacing the Core
 - [x] Keeping energy and upgrades
 - [x] Attempt to duplicate an identity

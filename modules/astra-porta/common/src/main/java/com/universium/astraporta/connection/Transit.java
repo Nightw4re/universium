@@ -1,5 +1,9 @@
 package com.universium.astraporta.connection;
 
+import net.minecraft.resources.Identifier;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragonPart;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import com.universium.astraporta.AstraPorta;
@@ -34,6 +38,9 @@ final class Transit {
     /** Further than anything moves in one tick. */
     private static final int REACH = 10;
     private static final int IMPACT_PAUSE = 10;
+    /** Datapacks list here what may not pass a gate. */
+    private static final TagKey<EntityType<?>> NO_TRAVEL = TagKey.create(Registries.ENTITY_TYPE,
+            Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, "no_travel"));
 
     private Transit() {
     }
@@ -86,7 +93,8 @@ final class Transit {
                 && !(entity instanceof Display) && !(entity instanceof Marker) && !(entity instanceof Interaction)
                 && !(entity instanceof HangingEntity)
                 // The dragon must not leave its fight, and a part of it alone would become a second dragon.
-                && !(entity instanceof EnderDragon) && !(entity instanceof EnderDragonPart) && AstraPorta.platform().mayTravel(entity);
+                && !(entity instanceof EnderDragon) && !(entity instanceof EnderDragonPart) && !entity.getType().builtInRegistryHolder().is(NO_TRAVEL)
+                && AstraPorta.platform().mayTravel(entity);
     }
 
     /** The velocity of a player is known to the client alone, so it is taken from the path. */

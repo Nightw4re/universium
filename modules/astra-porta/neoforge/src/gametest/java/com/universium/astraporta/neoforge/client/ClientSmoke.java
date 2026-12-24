@@ -1,5 +1,13 @@
 package com.universium.astraporta.neoforge.client;
 
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.core.HolderSet;
+import net.minecraft.client.gui.components.EditBox;
+import com.universium.astraporta.ui.GateControl;
+import com.universium.astraporta.ui.GateActionPayload;
+import com.universium.astraporta.gate.Gates;
+import com.universium.astraporta.gate.Upgrade;
 import com.universium.astraporta.AstraPorta;
 import com.universium.astraporta.Content;
 import com.universium.astraporta.block.CamoEntity;
@@ -50,6 +58,9 @@ public final class ClientSmoke {
     private int patience = 2400;
     private BlockPos core = BlockPos.ZERO;
     private BlockPos far = BlockPos.ZERO;
+    private String typed = "";
+    private String before = "";
+    private long energyBefore;
 
     public ClientSmoke() {
         if (Boolean.getBoolean("astraporta.smoke")) {
@@ -165,82 +176,219 @@ public final class ClientSmoke {
                 minecraft.gui.setScreen(null);
                 check(GateRenderer.camoDrawn > 0, "the borrowed look was drawn");
                 onServer(minecraft, () -> {
-                    MinecraftServer server = minecraft.getSingleplayerServer();
-                    ServerLevel level = player(minecraft).level();
-                    GateRegistry registry = GateRegistry.get(server);
-                    GateRecord from = ((CoreEntity) level.getBlockEntity(core)).record();
-                    GateRecord to = ((CoreEntity) level.getBlockEntity(far)).record();
+                    ServerPlayer player = player(minecraft);
+                    GateRecord from = record(player.level(), core);
+                    from.access.owner(player.getUUID());
                     from.energy.add(40_000_000);
-                    check(registry.connections(server).dial(from, to.address, player(minecraft))
-                            == Connections.Result.OK, "dialing");
+                    from.changed();
+                    player.setItemInHand(InteractionHand.MAIN_HAND,
+                            new ItemStack(Content.upgrades.get(Upgrade.CAPACITOR_BASIC).get()));
                 });
-                next(40);
+                next(20);
             }
             case 6 -> {
-                boolean[] open = {false};
-                onServer(minecraft, () -> {
-                    MinecraftServer server = minecraft.getSingleplayerServer();
-                    var session = GateRegistry.get(server).connections(server)
-                            .session(((CoreEntity) player(minecraft).level().getBlockEntity(core)).record().id);
-                    check(session != null, "the connection was lost while dialing");
-                    open[0] = session.state() == Link.State.OUTGOING;
-                });
-                if (open[0]) {
-                    next(100);
-                }
+                useCore(minecraft);
+                next(40);
             }
             case 7 -> {
+                minecraft.gui.setScreen(null);
+                onServer(minecraft, () -> {
+                    ServerPlayer player = player(minecraft);
+                    GateRecord from = record(player.level(), core);
+                    check(from.count(Upgrade.CAPACITOR_BASIC) == 1, "the capacitor went in by use");
+                    GateControl.act(player, new GateActionPayload(GateControl.Source.CORE.ordinal(), core,
+                            from.address, "create_key", "smoke"));
+                    check(from.keys.keys().containsKey("smoke"), "a key was made");
+                    player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                });
+                next(20);
+            }
+            case 8 -> {
+                useCore(minecraft);
+                next(40);
+            }
+            case 9 -> {
+                check(screen(minecraft).equals("GateScreen"), "the Core screen is open, got " + screen(minecraft));
+                String[] address = {""};
+                onServer(minecraft, () -> address[0] = record(player(minecraft).level(), far).address);
+                typed = address[0];
+                addressBox(minecraft).setValue(typed);
+                // Long enough for the screen to refresh twice.
+                next(50);
+            }
+            case 10 -> {
+                check(addressBox(minecraft).getValue().equals(typed), "a refresh keeps what was typed");
+                Component dial = Component.translatable("astraporta.screen.dial");
+                SmokeInput.press(minecraft.gui.screen().children().stream()
+                        .filter(c -> c instanceof Button b && b.getMessage().equals(dial))
+                        .map(c -> (Button) c).findFirst().orElseThrow());
+                next(40);
+            }
+            case 11 -> {
+                if (outgoing(minecraft)) {
+                    minecraft.gui.setScreen(null);
+                    next(40);
+                }
+            }
+            case 12 -> {
+                // Walk and hop into the opening, which starts one block up.
+                minecraft.player.setYRot(0);
+                minecraft.player.setXRot(0);
+                if (Math.abs(minecraft.player.getX() - (far.getX() + 0.5)) < 4) {
+                    minecraft.options.keyUp.setDown(false);
+                    minecraft.options.keyJump.setDown(false);
+                    next(40);
+                } else {
+                    minecraft.options.keyUp.setDown(true);
+                    minecraft.options.keyJump.setDown(true);
+                }
+            }
+            case 13 -> {
+                onServer(minecraft, () -> check(Math.abs(player(minecraft).getX() - (far.getX() + 0.5)) < 6,
+                        "the server has the player at the far gate"));
+                check(Math.abs(minecraft.player.getX() - (far.getX() + 0.5)) < 6, "the client agrees");
                 check(GateRenderer.waterDrawn > 0, "the water surface was drawn");
+                onServer(minecraft, () -> before = saved(player(minecraft).level()));
+                energyBefore = energy(minecraft);
                 minecraft.disconnectFromWorld(Component.literal("smoke"));
                 next(60);
             }
-            case 8 -> {
+            case 14 -> {
                 if (minecraft.level != null || minecraft.getSingleplayerServer() != null) {
                     return;
                 }
                 minecraft.createWorldOpenFlows().openWorld(world, () -> finish(minecraft, "FAILED: not reopened"));
                 next(100);
             }
-            case 9 -> {
-                if (patience % 400 == 0) {
-                    AstraPorta.LOGGER.info("Smoke: waiting for the world, playing {}, screen {}", playing(minecraft),
-                            screen(minecraft));
-                }
-                // Vanilla asks about a backup before it opens a world with an unusual preset.
-                if (screen(minecraft).equals("BackupConfirmScreen")) {
-                    Component skip = Component.translatable("selectWorld.backupJoinSkipButton");
-                    minecraft.gui.screen().children().stream()
-                            .filter(c -> c instanceof Button b && b.getMessage().equals(skip))
-                            .findFirst()
-                            .ifPresent(c -> SmokeInput.press((Button) c));
-                    wait = 20;
-                    return;
-                }
-                if (!playing(minecraft) || minecraft.gui.screen() != null) {
+            case 15 -> {
+                if (skippedBackup(minecraft) || !playing(minecraft) || minecraft.gui.screen() != null) {
                     return;
                 }
                 onServer(minecraft, () -> {
-                    MinecraftServer server = minecraft.getSingleplayerServer();
                     ServerPlayer player = player(minecraft);
                     check(!player.level().getBlockState(core).getValue(GateBlock.ACTIVE)
                             && !player.level().getBlockState(far).getValue(GateBlock.ACTIVE), "the gates are dark");
-                    GateRecord from = ((CoreEntity) player.level().getBlockEntity(core)).record();
-                    check(GateRegistry.get(server).connections(server).session(from.id) == null, "no connection");
-                    player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                    MinecraftServer server = minecraft.getSingleplayerServer();
+                    check(GateRegistry.get(server).connections(server)
+                            .session(record(player.level(), core).id) == null, "no connection");
+                    String after = saved(player.level());
+                    check(after.equals(before), "saved data: " + before + " became " + after);
                     player.teleportTo(core.getX() + 0.5, core.getY() + 1, core.getZ() - 2.5);
                 });
+                long energy = energy(minecraft);
+                check(energy <= energyBefore && energy > energyBefore / 2,
+                        "energy " + energyBefore + " became " + energy);
                 next(40);
             }
-            case 10 -> {
-                minecraft.gameMode.useItemOn(minecraft.player, InteractionHand.MAIN_HAND,
-                        new BlockHitResult(Vec3.atCenterOf(core), Direction.NORTH, core, false));
+            case 16 -> {
+                useCore(minecraft);
                 next(40);
+            }
+            case 17 -> {
+                check(screen(minecraft).equals("GateScreen"), "it answers after the restart, got " + screen(minecraft));
+                minecraft.gui.setScreen(null);
+                minecraft.disconnectFromWorld(Component.literal("smoke"));
+                next(60);
+            }
+            case 18 -> {
+                if (minecraft.level != null || minecraft.getSingleplayerServer() != null) {
+                    return;
+                }
+                LevelSettings settings = new LevelSettings(world + "-ruin", GameType.CREATIVE,
+                        LevelSettings.DifficultySettings.DEFAULT, true, WorldDataConfiguration.DEFAULT);
+                minecraft.createWorldOpenFlows().createFreshLevel(world + "-ruin", settings,
+                        new WorldOptions(1, true, false), WorldPresets::createNormalWorldDimensions,
+                        minecraft.gui.screen());
+                next(100);
             }
             default -> {
-                check(screen(minecraft).equals("GateScreen"), "it answers after the restart, got " + screen(minecraft));
+                if (!playing(minecraft) || minecraft.gui.screen() != null) {
+                    return;
+                }
+                onServer(minecraft, () -> naturalRuin(player(minecraft).level(), player(minecraft).blockPosition()));
                 finish(minecraft, "PASSED");
             }
         }
+    }
+
+    /** A ruin the world generated by its own rules, found the way an explorer map would. */
+    private static void naturalRuin(ServerLevel level, BlockPos from) {
+        var structure = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(ResourceKey.create(
+                Registries.STRUCTURE, Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, "ruined_gate")));
+        var found = level.getChunkSource().getGenerator()
+                .findNearestMapStructure(level, HolderSet.direct(structure), from, 100, false);
+        check(found != null, "a ruin generates somewhere near the spawn");
+        BlockPos at = found.getFirst();
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) {
+                var chunk = level.getChunk((at.getX() >> 4) + x, (at.getZ() >> 4) + z);
+                // Positions, because a generated chunk creates its block entities only when they are asked for.
+                for (BlockPos pos : List.copyOf(chunk.getBlockEntitiesPos())) {
+                    if (level.getBlockEntity(pos) instanceof CoreEntity) {
+                        var scan = Gates.scan(level, pos);
+                        check(scan.ok(), "the natural ruin holds a gate: " + scan.status());
+                        AstraPorta.LOGGER.info("Smoke: natural ruin with a gate at {}", pos);
+                        return;
+                    }
+                }
+            }
+        }
+        check(false, "no Core in the ruin at " + at);
+    }
+
+    private static GateRecord record(ServerLevel level, BlockPos pos) {
+        return ((CoreEntity) level.getBlockEntity(pos)).record();
+    }
+
+    private String saved(ServerLevel level) {
+        GateRecord from = record(level, core);
+        return from.address + " " + record(level, far).address + " " + from.access.owner() + " "
+                + from.keys.keys().keySet() + " " + from.upgrades;
+    }
+
+    private long energy(Minecraft minecraft) {
+        long[] energy = {0};
+        onServer(minecraft, () -> energy[0] = record(player(minecraft).level(), core).energy.amount());
+        return energy[0];
+    }
+
+    private boolean outgoing(Minecraft minecraft) {
+        boolean[] open = {false};
+        onServer(minecraft, () -> {
+            MinecraftServer server = minecraft.getSingleplayerServer();
+            var session = GateRegistry.get(server).connections(server)
+                    .session(record(player(minecraft).level(), core).id);
+            check(session != null, "the connection was lost while dialing");
+            open[0] = session.state() == Link.State.OUTGOING;
+        });
+        return open[0];
+    }
+
+    private void useCore(Minecraft minecraft) {
+        minecraft.player.setYRot(0);
+        minecraft.player.setXRot(15);
+        minecraft.gameMode.useItemOn(minecraft.player, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(core), Direction.NORTH, core, false));
+    }
+
+    private static EditBox addressBox(Minecraft minecraft) {
+        check(minecraft.gui.screen() != null, "the screen stays open");
+        return minecraft.gui.screen().children().stream().filter(c -> c instanceof EditBox)
+                .map(c -> (EditBox) c).findFirst().orElseThrow();
+    }
+
+    /** Vanilla asks about a backup before it opens a world with an unusual preset. */
+    private boolean skippedBackup(Minecraft minecraft) {
+        if (!screen(minecraft).equals("BackupConfirmScreen")) {
+            return false;
+        }
+        Component skip = Component.translatable("selectWorld.backupJoinSkipButton");
+        minecraft.gui.screen().children().stream()
+                .filter(c -> c instanceof Button b && b.getMessage().equals(skip))
+                .findFirst()
+                .ifPresent(c -> SmokeInput.press((Button) c));
+        wait = 20;
+        return true;
     }
 
     private static BlockPos build(ServerLevel level, BlockPos corner) {

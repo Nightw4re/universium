@@ -37,13 +37,22 @@ lookup type (kept in `common/src/minecraft/<version>/`), and some sound constant
 
 ## Not done yet
 
-- An unattended client run opens the screens, draws a borrowed look and the water surface, and reopens a world with a
-  connection in it. Nobody has looked at the result yet.
+Checked against the specification on 2026-12-24. An unattended client run on 26.3 and 26.4.1 dials from the screen,
+walks through the gate, reopens the world with a connection in it, compares the saved data and finds a naturally
+generated ruin. Nobody has looked at the result yet, and no client has been tried against a dedicated server.
 - Shield effects beyond sparks and a sound, and own sounds. A borrowed look does not merge with neighbouring blocks.
 - Reserved gates are a fixed list (two ship with the mod). One kind of ruin with a gate generates in the overworld;
-  there are no ruins in other dimensions, puzzles beyond address fragments, or rules per dimension.
+  there are no ruins in other dimensions, preconfigured upgrades in ruins, puzzles beyond address fragments, or rules
+  per dimension. Writings carry an address, without history or warnings (§6.2).
+- Upgrades (§4.2): there are no wireless communication, security or automation upgrades; those functions work without
+  one. There is no Portal Vision Module.
+- Look (§13.2, §13.3): the surface has a configurable colour only. Transparency, animation, ripples, block tint, light
+  level and particles are not configurable.
+- Wrench tools of other mods with the Portal Controller (§12.2) were not examined.
+- What the eighth Node is for beyond lighting in turn (§5.1) is still open.
+- Test scenarios without an automated test are the unticked ones in [Testing](TESTING.md).
 - The Portal Interface offers energy, a comparator signal and a redstone input. There is no data interface.
-- A tab inside the AE2 Wireless Terminal (§12.5): AE2's public API (`appeng.api.features`) offers no way to add one.
+- A tab inside the AE2 Wireless Terminal (§12.5): no class for adding one was found in `appeng/api` of AE2 26.3.3.
   The compatible device the specification asks for instead is the Portal Tablet linked in a Wireless Access Point,
   compiled against AE2 26.3.3-alpha and 26.4.1-alpha and not tried with the Quantum Bridge.
 - Portal Vision (§14.2) and shader compatibility: not started. Rendering another place needs its own renderer.

@@ -62,13 +62,10 @@ public final class GateControl {
     }
 
     /** Whether the tablet in the player's hand reaches the gate, by itself or through its relay. */
-    private static boolean tabletReaches(ServerPlayer player, GateRecord gate) {
+    private static boolean tabletReaches(ServerPlayer player, GateRecord gate, @Nullable BlockPos relayed) {
         double range = Math.pow(gate.wirelessRange(AstraPorta.settings().tabletRange()), 2);
-        if (gate.pos().distSqr(player.blockPosition()) <= range) {
-            return true;
-        }
-        BlockPos from = relay.find(player, tablet(player));
-        return from != null && gate.pos().distSqr(from) <= range;
+        return gate.pos().distSqr(player.blockPosition()) <= range
+                || relayed != null && gate.pos().distSqr(relayed) <= range;
     }
 
     public static boolean permits(GateRecord gate, ServerPlayer player, Permission permission) {
@@ -124,10 +121,11 @@ public final class GateControl {
 
     private static List<GateRecord> reachable(GateRegistry registry, ServerPlayer player) {
         String dimension = player.level().dimension().identifier().toString();
+        BlockPos relayed = relay.find(player, tablet(player));
         return registry.all().stream()
                 .filter(g -> g.state() == GateRecord.State.PLACED && g.dimension().equals(dimension))
                 .filter(g -> permits(g, player, Permission.OPERATE))
-                .filter(g -> tabletReaches(player, g))
+                .filter(g -> tabletReaches(player, g, relayed))
                 .sorted(Comparator.comparingDouble(g -> g.pos().distSqr(player.blockPosition())))
                 .toList();
     }
@@ -145,7 +143,7 @@ public final class GateControl {
                     && level.getBlockEntity(pos) instanceof ControllerEntity controller
                     && gate.id.equals(controller.gate())
                     && gate.pos().distSqr(pos) <= Math.pow(AstraPorta.settings().controllerRange(), 2);
-            case TABLET -> !tablet(player).isEmpty() && tabletReaches(player, gate);
+            case TABLET -> !tablet(player).isEmpty() && tabletReaches(player, gate, relay.find(player, tablet(player)));
         };
     }
 

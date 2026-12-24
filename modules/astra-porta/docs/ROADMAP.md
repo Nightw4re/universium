@@ -13,7 +13,7 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 - [x] Chunk loading and tickets (§9.5)
 - [x] Persistent Core identity and carrying its data into the item (§4.1)
 - [x] Generating destinations that do not exist yet (§6.1)
-- [ ] Irregular portal surfaces (§13.3)
+- [x] Irregular portal surfaces (§13.3)
 - [ ] Dependencies and license limits
 - [ ] Record technical blockers and limits
 
@@ -46,13 +46,13 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 
 ## Stage 3: control and security
 
-- [ ] Portal Controller (§12.2)
+- [x] Portal Controller (§12.2)
 - [ ] Portal Interface (§12.3)
-- [ ] Portal Tablet (§12.4)
-- [ ] Address book (§12.4)
-- [ ] Wireless control (§12)
-- [ ] Access keys and permissions (§11)
-- [ ] Portal Access Card (§11.3)
+- [x] Portal Tablet (§12.4)
+- [x] Address book (§12.4)
+- [x] Wireless control (§12)
+- [x] Access keys and permissions (§11)
+- [x] Portal Access Card (§11.3)
 - [x] Shield Module (§10.1)
 - [x] Separate shield energy (§10.2, §10.3)
 - [x] Remote projection of the shield (§10.1)
@@ -61,11 +61,11 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 
 ## Stage 4: visual customisation
 
-- [ ] Block camouflage (§13.1)
-- [ ] Inactive and active look (§13.2)
+- [x] Block camouflage (§13.1)
+- [x] Inactive and active look (§13.2)
 - [ ] Colours, light effects, particles (§13.2)
 - [x] Dialing animation
-- [ ] Water portal surface (§13.3)
+- [x] Water portal surface (§13.3)
 - [ ] Shield effects (§10.5)
 - [ ] Own or license-compatible sounds
 
@@ -78,7 +78,7 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 - [x] Archaeology and fishing (§6.2)
 - [x] Address fragments (§6.3)
 - [ ] Data-driven puzzles (§6.3)
-- [ ] Destination Scanner (§14.1)
+- [x] Destination Scanner (§14.1)
 
 ## Stage 6: advanced rendering and integrations
 

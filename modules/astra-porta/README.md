@@ -29,6 +29,8 @@ rendering run in an unattended client but have not been looked at by a person ye
 - Borrowed block looks, inactive and active, including biome-tinted blocks.
 - Dialing, passage, shield sparks and sounds as a player sees them, on a client connected to a server.
 - Ruined gates found while exploring new terrain.
+- A pack keeps entity types out of gates with the entity type tag `astraporta:no_travel`; operators read server
+  figures with `/astraporta stats`.
 - Linking the tablet in an AE2 Wireless Access Point by hand.
 
 ## Development checks

@@ -1,5 +1,6 @@
 package com.universium.astraporta.gametest;
 
+import net.minecraft.tags.TagKey;
 import net.minecraft.core.GlobalPos;
 import net.neoforged.fml.ModList;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -120,6 +121,7 @@ public final class AstraPortaGameTests {
         test("ruins_generate_with_a_working_gate", 400, AstraPortaGameTests::generated);
         test("strangers_and_bad_requests_change_nothing", 200, AstraPortaGameTests::requests);
         test("keys_tablet_and_controller", 900, AstraPortaGameTests::devices);
+        test("leftover_light_tags_and_figures", 200, AstraPortaGameTests::leftovers);
         // Only with AE2 in the run: -PwithAe2.
         if (ModList.get().isLoaded("ae2")) {
             test("tablet_linked_to_ae2", 400, AstraPortaGameTests::ae2);
@@ -1125,6 +1127,22 @@ public final class AstraPortaGameTests {
                     level.getServer().getPlayerList().remove(keeper);
                 })
                 .thenSucceed();
+    }
+
+    private static void leftovers(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord gate = gate(helper, 0);
+        CoreEntity core = (CoreEntity) level.getBlockEntity(gate.pos());
+        // What a crash leaves behind: lit blocks and no connection.
+        level.setBlock(gate.pos(), level.getBlockState(gate.pos()).setValue(GateBlock.ACTIVE, true), 3);
+        connections(helper).settle(gate, core);
+        check(helper, !level.getBlockState(gate.pos()).getValue(GateBlock.ACTIVE), "dark again");
+        check(helper, connections(helper).stats().startsWith("gates "), connections(helper).stats());
+        TagKey<EntityType<?>> noTravel = TagKey.create(Registries.ENTITY_TYPE,
+                Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, "no_travel"));
+        check(helper, BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.withDefaultNamespace("snow_golem"))
+                .builtInRegistryHolder().is(noTravel), "a pack's list is read");
+        helper.succeed();
     }
 
     private static void ae2(GameTestHelper helper) {

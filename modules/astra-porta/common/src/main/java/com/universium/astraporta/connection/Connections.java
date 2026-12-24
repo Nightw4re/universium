@@ -159,6 +159,15 @@ public final class Connections {
     /** Takes the active look off a gate that was left with it, for instance by a restart. */
     public void settle(GateRecord gate, CoreEntity core) {
         if (session(gate.id) == null) {
+            // A crash may save lit blocks without the list of them; the construction names them again.
+            ServerLevel level = level(gate);
+            if (level != null && core.getBlockState().getValue(GateBlock.ACTIVE)) {
+                var scan = Gates.scan(level, core.getBlockPos());
+                if (scan.shape() != null) {
+                    scan.shape().blocks().forEach(pos -> active(level, Gates.block(pos), false));
+                }
+                active(level, core.getBlockPos(), false);
+            }
             unlight(gate);
             core.surface(null);
         }
@@ -168,7 +177,27 @@ public final class Connections {
         new ArrayList<>(sessions.values()).forEach(session -> end(session, CloseReason.SERVER_STOPPED));
     }
 
+    private long nanos;
+    private long worstNanos;
+    private long ticked;
+
+    /** Operating figures for the server's operator. */
+    public String stats() {
+        return "gates " + registry.all().size() + ", connections " + sessions.size() + ", loaded chunks "
+                + tickets.chunks() + ", mean tick " + (ticked == 0 ? 0 : nanos / ticked / 1000) + " us, worst "
+                + worstNanos / 1000 + " us";
+    }
+
     public void tick() {
+        long start = System.nanoTime();
+        advance();
+        long took = System.nanoTime() - start;
+        nanos += took;
+        worstNanos = Math.max(worstNanos, took);
+        ticked++;
+    }
+
+    private void advance() {
         boolean all = recheck;
         recheck = false;
         for (Session session : new ArrayList<>(sessions.values())) {
