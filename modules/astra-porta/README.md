@@ -125,18 +125,19 @@ A Horizon mod is built against one exact build of the game. `rust/horizon-mod.to
 | 26.4.1 (pinned) | `fe2aeab55844548807f4d4569ef6d4eae54906b1` | `4b21053b491513f3991272cca1898e39889de06c` |
 | 26.3 | `c666da0ce8ba97d5542e9d321d40f9df10455e29` | `4b21053b491513f3991272cca1898e39889de06c` |
 
-For another build change `game`, `horizon` and `mixins` together. Install the tool from the same commit, once:
+For another build change `game`, `horizon` and `mixins` together. Install the tool from the same commit, once, from the repository root; the mods of the repository share it:
 
 ```powershell
-cargo install --locked --git https://github.com/horizon-rust/horizon --rev <horizon> cargo-horizon-mod
+cargo install --locked --git https://github.com/horizon-rust/horizon --rev <horizon> --root .local-artifacts/tools/horizon cargo-horizon-mod
 ```
 
 Then in `rust/`:
 
 ```powershell
-cargo horizon-mod check   # fetches and verifies the signed SDK into .horizon/sdk/
+$tool = "$(git rev-parse --show-toplevel)/.local-artifacts/tools/horizon/bin/cargo-horizon-mod.exe"
+& $tool horizon-mod check   # fetches and verifies the signed SDK into .horizon/sdk/
 cargo test
-cargo horizon-mod build   # target/horizon-mod/astraporta.hmod
+& $tool horizon-mod build   # target/horizon-mod/astraporta.hmod
 ```
 
 `rust/` has no `rust-toolchain.toml` on purpose: the pinned SDK chooses the toolchain.
