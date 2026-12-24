@@ -140,5 +140,6 @@ the shared mods on `horizon:mod_list` and the server's `horizon:block_registry` 
 - [ ] Allowed players, unlocking a shield, taking an upgrade out
 - [x] Blocks light on connecting and go dark on closing and after a restart
 - [x] The settings page: a new key on a card, revoking it, entry side, allowing a player, taking an upgrade out
+- [x] A raised shield puts a player back in front of the gate (their thrown motion is not observed by the script)
 - [ ] Passage with a changed entry or exit side, and a second player who was allowed
 - [ ] The window and the lit blocks as a game client draws them

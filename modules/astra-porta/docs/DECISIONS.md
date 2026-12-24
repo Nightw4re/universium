@@ -65,8 +65,7 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   Core that keeps its gate, an owner, a list of allowed players, access keys and a shield. It is operated by
   `/astraporta` commands: `address`, `dial`, `close`, `public`, `allow`, `key`, `revoke`, `unlock`, `shield`,
   `status`, `remove`, and by using an upgrade on the Core.
-- Still missing on Horizon, each with a hook the pinned SDK has by name (none tried yet): interface and controller
-  (blocks), card and tablet (items, `right_click_item`), appearance (`block_entity_submit`), screen (`menu_screen`, `open_menu`, payloads).
+- Still missing on Horizon: appearance settings and camouflage, the portal surface, scouting, the gate log, ships.
 - On Horizon a level's blocks can be written only during its own tick, so a reserved destination is built by the
   tick of its dimension while it is being dialed.
 - On Horizon the two reserved destinations are constants of the code; `/astraporta reserve <destination>`, for the
@@ -79,14 +78,14 @@ generated ruin. Nobody has looked at the result yet, and no client has been trie
   the Nether, an unloaded destination loaded by dialing, a broken gate closing, and gates kept over a restart, energy taken over from a Core block, and a removed Core leaving its item.
 - On Horizon what Interfaces are asked has a lock of its own: the game asks a comparator's value from inside the
   level tick, which already holds the gates' lock, and one lock for both stopped the server.
-- On Horizon an access card used on a Core leaves its key there, and `/astraporta unlock <core>` offers it. There is
-  no tablet yet to carry keys.
+- On Horizon an access card used on a Core leaves its key there, and `/astraporta unlock <core>` offers it. Used with a
+  tablet in the other hand, the tablet keeps the key instead.
 - On Horizon the gate window is a dialog the server writes (`show_dialog`) and reads back (`custom_click_action`),
   so it needs no client code. It does not refresh by itself; a Refresh button does. Every press carries the gate and
   the device it came from, and the server asks reach and permission again.
 - On Horizon travellers now come out on the gate's configured side, the front by default, as on the Java loaders,
-  and no longer on the side they happened to enter from. A player is allowed or denied by name while they are on the
-  server.
+  and no longer on the side they happened to enter from. A player is allowed by name while they are on the
+  server; the window lists everyone allowed, so one who has left can still be denied.
 - Checked the same way with a scripted player: setting a Core down, inserting an upgrade, carrying a mined Core to
   another place with its address and upgrade, reading a scroll from a pile, three fragments giving the vault's
   address, and walking through a gate from the overworld into the nether station. Not run with a player: allowed

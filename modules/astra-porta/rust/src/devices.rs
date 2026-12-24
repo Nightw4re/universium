@@ -88,6 +88,12 @@ pub(crate) fn show(
     let who = player.uuid();
     let Some(dimension) = level_of(host, player) else { return };
     let carried = tablet(host, player);
+    let names: std::collections::HashMap<u128, String> = host
+        .players()
+        .server_players()
+        .into_iter()
+        .filter_map(|p| p.name(&*host).map(|name| (p.uuid(), name)))
+        .collect();
     let feet = player.entity().position(&*host).unwrap_or_default();
     let view = {
         let mut state = locked(state);
@@ -110,7 +116,15 @@ pub(crate) fn show(
             settings: settings && configures,
             entry_side: gate.entry_side,
             exit_side: gate.exit_side,
-            members: gate.access.members().count(),
+            members: {
+                let mut members: Vec<u128> = gate.access.members().collect();
+                members.sort_unstable();
+                // One who is not here is told apart by the start of their id.
+                members
+                    .into_iter()
+                    .map(|id| (names.get(&id).cloned().unwrap_or_else(|| format!("{:08x}", id >> 96)), id.to_string()))
+                    .collect()
+            },
             keys: if keeper { gate.keys.entries().map(|(name, _)| name.to_string()).collect() } else { Vec::new() },
             address: gate.address.clone(),
             core: [core.x, core.y, core.z],
@@ -291,6 +305,9 @@ impl AstraPorta {
                     }
                     Action::Shield => gates.toggle_shield(&dimension, core, actor),
                     Action::Public => gates.toggle_open(&dimension, core, actor),
+                    Action::DenyId(guest) => {
+                        gates.set_member(&dimension, core, actor, guest, false).map(|()| "Denied".into())
+                    }
                     Action::EntrySide => gates.turn_entry(&dimension, core, actor),
                     Action::ExitSide => gates.turn_exit(&dimension, core, actor),
                     Action::Revoke(name) => gates.permitted(&dimension, core, actor, Permission::Keys).map(|gate| {

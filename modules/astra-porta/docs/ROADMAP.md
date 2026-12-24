@@ -106,6 +106,7 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
   - [x] One gate window from the Core, the controller and the tablet, as a dialog the game shows; its address book and
         keys stay on the tablet
   - [x] A settings page: keys, allowing players, entry and exit side, taking upgrades out
+  - [x] A raised shield and a walled-up exit push travellers back
   - [ ] Window: shield share, colour and appearance, the gate log, scouting
   - [x] Blocks take their active look: nodes one by one while dialing, both gates once open
   - [ ] Appearance settings, camouflage, the portal surface

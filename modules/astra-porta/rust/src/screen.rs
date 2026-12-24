@@ -45,7 +45,8 @@ pub struct View {
     pub settings: bool,
     pub entry_side: i32,
     pub exit_side: i32,
-    pub members: usize,
+    /// Name to show and player id of everyone allowed.
+    pub members: Vec<(String, String)>,
     /// Names of the keys, for whoever may see them.
     pub keys: Vec<String>,
     /// Gates near a tablet, this one left out.
@@ -66,6 +67,8 @@ pub enum Action {
     Revoke(String),
     Allow(String),
     Deny(String),
+    /// By player id, for one who is not here.
+    DenyId(u128),
     EntrySide,
     ExitSide,
     Remove(String),
@@ -148,11 +151,12 @@ pub fn dialog(view: &View, source: Source) -> Compound {
             _ => "back",
         };
         lines.push(format!("Entry: {entry}, exit: {}", if view.exit_side > 0 { "front" } else { "back" }));
-        lines.push(format!("Allowed players: {}", view.members));
+        lines.push(format!("Allowed players: {}", view.members.len()));
         inputs.extend([field("key", "Name of a key"), field("player", "Name of a player")]);
         actions.extend([at("Back", "page", ""), at("Change entry side", "entry", ""), at("Change exit side", "exit", "")]);
         actions.push(at(if view.open_to_all { "Close to others" } else { "Open to everyone" }, "public", ""));
         actions.extend([at("Allow player", "allow", ""), at("Deny player", "deny", ""), at("New key", "key", "")]);
+        actions.extend(view.members.iter().map(|(name, id)| at(&format!("Deny {name}"), "deny_id", id)));
         actions.extend(view.keys.iter().map(|name| at(&format!("Revoke {name}"), "revoke", name)));
         actions.extend(view.upgrades.iter().map(|id| at(&format!("Remove {id}"), "remove", id)));
     } else {
@@ -182,6 +186,8 @@ pub fn dialog(view: &View, source: Source) -> Compound {
     [
         ("type", string("minecraft:multi_action")),
         ("title", string(format!("Astra Porta {}", view.address))),
+        // A single world goes on while the window is open, dialing included.
+        ("pause", Tag::Byte(0)),
         ("body", Tag::List(body)),
         ("inputs", Tag::List(inputs)),
         ("actions", Tag::List(actions)),
@@ -226,6 +232,7 @@ pub fn click(payload: &Tag) -> Option<Click> {
         "revoke" => Action::Revoke(argument),
         "allow" => Action::Allow(word("player")?),
         "deny" => Action::Deny(word("player")?),
+        "deny_id" => Action::DenyId(argument.parse().ok()?),
         "entry" => Action::EntrySide,
         "exit" => Action::ExitSide,
         "remove" => Action::Remove(argument),
@@ -302,6 +309,8 @@ mod tests {
         let on_it = |label, typed: &[(&str, &str)]| click(&pressed(&second, Source::Core, label, typed)).unwrap();
         assert_eq!(on_it("New key", &[("key", "guest")]).action, Action::NewKey("guest".into()));
         assert_eq!(on_it("Revoke friend", &[]).action, Action::Revoke("friend".into()));
+        let third = View { settings: true, members: vec![("Alex".into(), "7".into())], ..view.clone() };
+        assert_eq!(click(&pressed(&third, Source::Core, "Deny Alex", &[])).unwrap().action, Action::DenyId(7));
         assert_eq!(on_it("Allow player", &[("player", "Alex")]).action, Action::Allow("Alex".into()));
         assert_eq!(on_it("Remove capacitor_basic", &[]).action, Action::Remove("capacitor_basic".into()));
         assert!(on_it("Change exit side", &[]).settings);

@@ -64,6 +64,9 @@ pub trait World {
     fn free(&self, dimension: &str, feet: Vec3, width: f64, height: f64) -> bool;
     /// Sends a traveller of `from` on; false where the game would not move them.
     fn teleport(&mut self, id: u128, from: &str, dimension: &str, feet: Vec3, velocity: Vec3) -> bool;
+    /// Puts a traveller back where they were and throws them that way.
+    fn repel(&mut self, id: u128, dimension: &str, feet: Vec3, velocity: Vec3);
+    fn tell(&mut self, id: u128, line: &str);
     /// Keeps a chunk loaded for one connection, or lets it go.
     fn hold(&mut self, dimension: &str, chunk: [i32; 2], connection: u128, held: bool);
     /// Takes up to `most` of what cables have put into the Core block there, and says how much it took.
@@ -781,9 +784,17 @@ impl Gates {
         // What a save left lit is put out with the rest, once its level can be read.
         for gate in &mut self.gates {
             if gate.stale && !gate.carried && !gate.unbuilt && gate.dimension == dimension {
-                if let Ok(shape) = shape(world, gate) {
-                    self.shining.extend(shape.blocks.iter().chain([&shape.core]).map(|&pos| here(pos)));
-                    gate.stale = false;
+                match shape(world, gate) {
+                    Ok(shape) => {
+                        self.shining.extend(shape.blocks.iter().chain([&shape.core]).map(|&pos| here(pos)));
+                        gate.stale = false;
+                    }
+                    Err(Status::Unavailable) => {}
+                    // A broken frame has no shape to put out; its Core at least goes dark.
+                    Err(_) => {
+                        self.shining.insert(here(gate.core));
+                        gate.stale = false;
+                    }
                 }
             }
         }
@@ -1024,8 +1035,21 @@ impl Gates {
             if origin.entry_side != 0 && origin.entry_side != sign {
                 continue;
             }
+            // A player's own motion is known to their client alone, so it is taken from the path.
+            let motion = if body.player { [0, 1, 2].map(|i| middle[i] - before[i]) } else { body.velocity };
+            let back = [before[0], before[1] - body.height / 2.0, before[2]];
+            let normal = passage::vec(from.plane, 0.0, 0.0, f64::from(sign));
+            let throw = |strength: f64| {
+                let into: f64 = (0..3).map(|i| motion[i] * normal[i]).sum::<f64>().max(0.0);
+                [0, 1, 2].map(|i| (motion[i] - 2.0 * into * normal[i]) * strength - normal[i] * strength / 2.0)
+            };
             if destination.shield_on && destination.shield.amount() > 0 && !connection.unlocked {
-                turned_away += 1;
+                // Large and fast things cost the shield more.
+                let speed = motion.iter().map(|v| v * v).sum::<f64>().sqrt();
+                let weight = (1.0 + body.width * body.width * body.height) * (1.0 + speed);
+                turned_away += (self.settings.shield_impact as f64 * weight).round() as i64;
+                world.repel(body.id, &origin.dimension, back, throw(self.settings.repel_strength));
+                connection.seen.insert(body.id, before);
                 continue;
             }
             let enter = Basis::of(from.plane, sign);
@@ -1033,6 +1057,9 @@ impl Gates {
             let free = |feet| world.free(&destination.dimension, feet, body.width, body.height);
             let side = destination.exit_side;
             let Some(feet) = passage::exit(&to, side, relative, body.width, body.height, free) else {
+                world.repel(body.id, &origin.dimension, back, throw(0.3));
+                world.tell(body.id, "There is no room on the other side");
+                connection.seen.insert(body.id, before);
                 continue;
             };
             let velocity = enter.carry(body.velocity, &Basis::of(to.plane, side));
@@ -1042,7 +1069,7 @@ impl Gates {
             }
         }
         let shield = &mut self.gates[connection.destination].shield;
-        shield.take(self.settings.shield_impact.saturating_mul(turned_away).min(shield.amount()));
+        shield.take(turned_away.min(shield.amount()));
         None
     }
 }
@@ -1064,6 +1091,9 @@ mod tests {
         held: std::collections::HashSet<[i32; 2]>,
         far_unloaded: bool,
         refreshed: u32,
+        walled: bool,
+        repelled: Option<(Vec3, Vec3)>,
+        told: Vec<String>,
         active: HashSet<Pos>,
         energy: HashMap<Pos, i64>,
         popped: Vec<String>,
@@ -1086,7 +1116,7 @@ mod tests {
                 }
             }
             let player = Body { id: 7, feet: [2.5, 1.0, -1.0], width: 0.6, height: 1.8, velocity: [0.0; 3], player: true };
-            Fake { cells, player, moved: None, velocity: [0.0; 3], gone: false, held: Default::default(), far_unloaded: false, refreshed: 0, active: Default::default(), energy: HashMap::new(), popped: Vec::new() }
+            Fake { cells, player, moved: None, velocity: [0.0; 3], gone: false, held: Default::default(), far_unloaded: false, refreshed: 0, walled: false, repelled: None, told: Vec::new(), active: Default::default(), energy: HashMap::new(), popped: Vec::new() }
         }
     }
 
@@ -1103,7 +1133,15 @@ mod tests {
         }
 
         fn free(&self, _: &str, _: Vec3, _: f64, _: f64) -> bool {
-            true
+            !self.walled
+        }
+
+        fn repel(&mut self, _: u128, _: &str, feet: Vec3, velocity: Vec3) {
+            self.repelled = Some((feet, velocity));
+        }
+
+        fn tell(&mut self, _: u128, line: &str) {
+            self.told.push(line.to_string());
         }
 
         fn teleport(&mut self, _: u128, _: &str, _: &str, feet: Vec3, velocity: Vec3) -> bool {
@@ -1326,7 +1364,9 @@ mod tests {
         let charged = gates.gates[1].shield.amount();
         walk(&mut gates, &mut world, open + 1);
         assert_eq!(world.moved, None);
-        assert_eq!(gates.gates[1].shield.amount(), charged - SHIELD_IMPACT);
+        let (back, thrown) = world.repelled.take().expect("thrown back");
+        assert!(thrown.iter().any(|v| v.abs() > 0.0) && back != [0.0; 3]);
+        assert!(gates.gates[1].shield.amount() < charged - SHIELD_IMPACT, "a player weighs more than the least");
         assert_eq!(gates.unlock(HERE, A, "wrong", OWNER, open), Err(Refusal::WrongKey));
         gates.unlock(HERE, A, &secret, OWNER, open).unwrap();
         walk(&mut gates, &mut world, open + 3);
@@ -1338,6 +1378,19 @@ mod tests {
         let mut again = Gates::default();
         again.load(HERE, &gates.save(HERE));
         assert!(again.gates[1].shield_on && again.gates[1].keys.matches(&secret));
+    }
+
+    #[test]
+    fn a_walled_up_exit_sends_the_traveller_back() {
+        let mut world = Fake::new();
+        let (mut gates, to) = two(&world);
+        gates.gates[0].energy.set(CAPACITY);
+        gates.dial(&mut world, HERE, A, &to, Some(OWNER), 0).unwrap();
+        gates.tick(&mut world, HERE, DIAL_TICKS);
+        world.walled = true;
+        walk(&mut gates, &mut world, DIAL_TICKS + 1);
+        assert!(world.moved.is_none() && world.repelled.is_some());
+        assert_eq!(world.told.len(), 1);
     }
 
     #[test]

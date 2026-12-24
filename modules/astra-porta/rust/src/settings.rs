@@ -20,6 +20,8 @@ pub struct Settings {
     pub shield_capacity: i64,
     pub shield_upkeep: i64,
     pub shield_impact: i64,
+    /// Strength of the push back off a raised shield.
+    pub repel_strength: f64,
     /// From a controller to its Core, and from a player with a tablet to one.
     pub controller_range: i32,
     pub tablet_range: i32,
@@ -40,6 +42,7 @@ impl Default for Settings {
             shield_capacity: SHIELD_CAPACITY,
             shield_upkeep: SHIELD_UPKEEP,
             shield_impact: SHIELD_IMPACT,
+            repel_strength: 0.8,
             controller_range: 16,
             tablet_range: 32,
         }
@@ -77,6 +80,7 @@ upgradeSlots = 8
 capacity = 10000000
 maintenancePerSecond = 100000
 impactCost = 50000
+repelStrength = 0.8
 
 [wireless]
 # From a controller to its Core, and from a player with a tablet
@@ -110,6 +114,10 @@ impl Settings {
         let (key, value) = (key.trim(), value.split('#').next()?.trim());
         if key == "sizeWeight" {
             self.costs.size_weight = value.parse().ok().filter(|v| (0.0..=10.0).contains(v))?;
+            return Some(());
+        }
+        if key == "repelStrength" {
+            self.repel_strength = value.parse().ok().filter(|v| (0.0..=5.0).contains(v))?;
             return Some(());
         }
         let value: i64 = value.replace('_', "").parse().ok()?;

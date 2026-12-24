@@ -333,6 +333,24 @@ impl World for Game<'_> {
         }
     }
 
+    fn repel(&mut self, id: u128, dimension: &str, feet: Vec3, velocity: Vec3) {
+        if let Some(player) = self.player(id) {
+            if player.entity().teleport_to_level(self.host, dimension, feet, None) {
+                player.set_velocity(self.host, velocity);
+            }
+            return;
+        }
+        let Some(&entity) = self.seen.get(&id) else { return };
+        entity.teleport_to_level(self.host, dimension, feet, None);
+        entity.set_velocity(self.host, velocity);
+    }
+
+    fn tell(&mut self, id: u128, line: &str) {
+        if let Some(player) = self.player(id) {
+            devices::say(self.host, player, line);
+        }
+    }
+
     fn hold(&mut self, dimension: &str, chunk: [i32; 2], connection: u128, held: bool) {
         let Some(level) = self.host.level(dimension) else { return };
         // A ticket goes on a chunk in memory, so one that is not there is read first; dialing does that once.
