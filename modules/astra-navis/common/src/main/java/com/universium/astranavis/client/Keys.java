@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -22,6 +24,7 @@ public final class Keys {
     public static KeyMapping travel;
     public static KeyMapping hud;
     public static KeyMapping camera;
+    public static KeyMapping settings;
     private static ShipKeys sent = ShipKeys.NONE;
 
     private Keys() {
@@ -32,7 +35,8 @@ public final class Keys {
         travel = new KeyMapping("key.astranavis.travel", InputConstants.KEY_V, category);
         hud = new KeyMapping("key.astranavis.hud", InputConstants.KEY_H, category);
         camera = new KeyMapping("key.astranavis.camera", InputConstants.KEY_N, category);
-        return List.of(fire, travel, hud, camera);
+        settings = new KeyMapping("key.astranavis.settings", InputConstants.KEY_O, category);
+        return List.of(fire, travel, hud, camera, settings);
     }
 
     public static void tick(LocalPlayer player, Consumer<ShipKeys> send) {
@@ -49,6 +53,12 @@ public final class Keys {
             player.sendOverlayMessage(Component.translatable(
                     "astranavis.camera." + Settings.nextCamera().name().toLowerCase(Locale.ROOT)));
         }
+        while (settings.consumeClick()) {
+            Minecraft.getInstance().gui.setScreen(new SettingsScreen());
+        }
         Chase.tick(player);
+        if (!Minecraft.getInstance().isPaused()) {
+            Effects.tick((ClientLevel) player.level());
+        }
     }
 }

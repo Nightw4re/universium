@@ -26,6 +26,12 @@ gone, you appear where you would respawn.
 
 What is in chests and on signs travels with the ship. Containers cannot be opened while it flies.
 
+## Exhaust, shields and settings
+
+Working engines blow flame and smoke the other way than they push. Shields show as a ball of dots when struck: blue
+when full, through yellow to red when nearly gone. <KeyBind id="key.astranavis.settings" /> opens the settings, where
+both can be changed or switched off.
+
 ## The ship compass
 
 Use an ordinary compass on a ship. Its needle then points at that ship, and while you hold it you read how far it is

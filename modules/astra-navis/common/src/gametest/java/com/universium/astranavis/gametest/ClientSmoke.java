@@ -1,6 +1,8 @@
 package com.universium.astranavis.gametest;
 
+import com.universium.astranavis.client.Effects;
 import com.universium.astranavis.client.HelmHud;
+import com.universium.astranavis.client.SettingsScreen;
 import com.universium.astranavis.client.Keys;
 import com.universium.astranavis.client.ShipView;
 import com.universium.astranavis.AstraNavis;
@@ -293,6 +295,10 @@ public final class ClientSmoke {
             }
             case 9 -> {
                 minecraft.options.keySprint.setDown(false);
+                check(Effects.shown > 0, "the engines were seen to blow");
+                minecraft.gui.setScreen(new SettingsScreen());
+                check(minecraft.gui.screen().children().size() == 5, "the settings open");
+                minecraft.gui.setScreen(null);
                 check(HelmHud.shown() != null && HelmHud.shown().energy() > 0, "the helm display is told of the ship");
                 check(height - minecraft.player.getY() > 1, "sprint descends: " + (height - minecraft.player.getY()));
                 next(160);
