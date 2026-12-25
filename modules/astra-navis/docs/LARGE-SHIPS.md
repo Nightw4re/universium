@@ -29,7 +29,8 @@ distance 16:
 | Heavy gyroscope | 4 | 4 |
 
 These counts are from before engines took over from lift blocks. The test now puts its engines in place of blocks
-about the middle of the hull, since they have to be on both sides of the centre of mass.
+over the whole hull, since they have to be on every side of the centre of mass. The flying city was measured again
+that way, with 99 upright and 6 other heavy engines: server tick 1 to 3 ms, back after opening the world in 13 s.
 
 ## Run it
 
