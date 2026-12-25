@@ -4,6 +4,8 @@ import com.universium.astraporta.AstraPorta;
 import com.universium.astraporta.Content;
 import com.universium.astraporta.block.CoreEntity;
 import com.universium.astraporta.core.address.Addresses;
+import com.universium.astraporta.gate.Blueprint;
+import java.util.ArrayList;
 import com.universium.astraporta.gate.GateRecord;
 import com.universium.astraporta.gate.GateRegistry;
 import com.universium.astraporta.gate.Upgrade;
@@ -60,6 +62,14 @@ public final class ReservedGates {
 
     private static volatile Map<String, Definition> definitions = Map.of();
 
+    /** A dimension no data pack gives a gate gets this one, so that there is always a way out of it. */
+    private static final String DEFAULT = "astraporta:default/";
+    private static final List<String> DEFAULT_ROWS = List.of(" NNN ", "N...N", "N...N", "N...F", " FCF ");
+    private static final int DEFAULT_ROOM = 4;
+    private static final long DEFAULT_ENERGY = 40_000_000;
+    /** Away from the point where dimensions tend to put their entrance. */
+    private static final int DEFAULT_AWAY = 64;
+
     private ReservedGates() {
     }
 
@@ -93,6 +103,44 @@ public final class ReservedGates {
             record.place(definition.dimension(), definition.core());
             record.state(GateRecord.State.RESERVED);
         }
+        for (ServerLevel level : server.getAllLevels()) {
+            String dimension = level.dimension().identifier().toString();
+            String id = DEFAULT + dimension;
+            if (definitions.values().stream().anyMatch(d -> d.dimension().equals(dimension))
+                    || registry.all().stream().anyMatch(g -> g.definition.equals(id))) {
+                continue;
+            }
+            GateRecord record = registry.create();
+            record.definition = id;
+            record.kind(GateRecord.Kind.GENERATED);
+            record.access.open(true);
+            int height = Math.clamp(DEFAULT_AWAY, level.getMinY() + 8, level.getMaxY() - 16);
+            record.place(dimension, new BlockPos(DEFAULT_AWAY, height, DEFAULT_AWAY));
+            record.state(GateRecord.State.RESERVED);
+        }
+    }
+
+    private static @Nullable Definition definitionOf(GateRecord record) {
+        if (!record.definition.startsWith(DEFAULT)) {
+            return definitions.get(record.definition);
+        }
+        return new Definition(record.definition, record.dimension(), record.pos().offset(-2, 0, 0), "xy",
+                DEFAULT_ROWS, List.of(), DEFAULT_ENERGY, "", "", "", 1, DEFAULT_ROOM, "", "", "");
+    }
+
+    /** The gate as its drawing has it, whatever players have made of it since it was built. */
+    private static Blueprint plan(Definition definition) {
+        BlockPos core = definition.core();
+        List<Blueprint.Part> parts = new ArrayList<>();
+        for (int row = 0; row < definition.rows().size(); row++) {
+            for (int column = 0; column < definition.rows().get(row).length(); column++) {
+                char kind = definition.rows().get(row).charAt(column);
+                if (kind != ' ') {
+                    parts.add(new Blueprint.Part(definition.at(column, row).subtract(core), kind));
+                }
+            }
+        }
+        return new Blueprint(new GateRecord.Place(definition.dimension(), core), parts);
     }
 
     public static @Nullable Found random(GateRegistry registry, RandomSource random, boolean fragment) {
@@ -106,7 +154,7 @@ public final class ReservedGates {
 
     /** How many chunks around the Core the definition reaches. */
     public static int reach(GateRecord record) {
-        Definition definition = definitions.get(record.definition);
+        Definition definition = definitionOf(record);
         if (definition == null) {
             return 1;
         }
@@ -119,7 +167,7 @@ public final class ReservedGates {
 
     /** Builds a reserved gate whose chunks are loaded. False when it cannot be built. */
     public static boolean place(ServerLevel level, GateRecord record) {
-        Definition definition = definitions.get(record.definition);
+        Definition definition = definitionOf(record);
         if (definition == null || record.state() != GateRecord.State.RESERVED) {
             return false;
         }
@@ -158,6 +206,7 @@ public final class ReservedGates {
         record.energy.add(definition.energy());
         record.changed();
         entity.take(record);
+        record.blueprint(plan(definition));
         return true;
     }
 
@@ -193,6 +242,11 @@ public final class ReservedGates {
         register(server, registry);
         for (GateRecord record : List.copyOf(registry.all())) {
             if (record.state() != GateRecord.State.RESERVED) {
+                // Gates built before blueprints were kept.
+                if (record.blueprint() == null && definitionOf(record) instanceof Definition built
+                        && built.core() != null) {
+                    record.blueprint(plan(built));
+                }
                 continue;
             }
             Identifier id = Identifier.tryParse(record.dimension());

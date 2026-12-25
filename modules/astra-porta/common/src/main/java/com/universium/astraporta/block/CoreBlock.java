@@ -10,6 +10,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import java.util.Locale;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -43,7 +45,14 @@ public class CoreBlock extends GateBlock {
                 && core.bind(stack.get(Content.gateRef.get()),
                         placer instanceof Player player ? player.getUUID() : null) == null
                 && placer instanceof ServerPlayer player) {
-            explain(core, player);
+            if (core.resolve() == CoreEntity.Standing.REVOKED) {
+                // Put there past the item, which would have refused it.
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(),
+                        Block.UPDATE_ALL | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS);
+                player.sendOverlayMessage(Component.translatable("astraporta.core.recreated"));
+            } else {
+                explain(core, player);
+            }
         }
     }
 

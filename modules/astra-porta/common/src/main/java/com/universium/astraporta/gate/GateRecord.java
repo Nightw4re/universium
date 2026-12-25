@@ -49,6 +49,8 @@ public final class GateRecord {
     private Kind kind = Kind.PLAYER;
     /** A Core of this gate seen elsewhere while its own place was not loaded: moved there, or a copy. */
     private @Nullable Place pending;
+    /** What a gate of the world is restored from. */
+    private @Nullable Blueprint blueprint;
     /** Keys of other gates imported from access cards, by their address. */
     public final Map<String, String> cards = new LinkedHashMap<>();
     public final Access access = new Access();
@@ -105,6 +107,22 @@ public final class GateRecord {
     /** Takes the ID of a Core that is already in the world, for a registry that is older than the world. */
     void core(UUID value) {
         core = value;
+        changed();
+    }
+
+    /** Revokes every Core there is of this gate; the next one is another. */
+    public void renew() {
+        core = UUID.randomUUID();
+        pending = null;
+        changed();
+    }
+
+    public @Nullable Blueprint blueprint() {
+        return blueprint;
+    }
+
+    public void blueprint(Blueprint value) {
+        blueprint = value;
         changed();
     }
 
@@ -272,6 +290,9 @@ public final class GateRecord {
         tag.putLong("pos", pos.asLong());
         tag.putString("core", core.toString());
         tag.putString("kind", kind.name());
+        if (blueprint != null) {
+            tag.put("blueprint", blueprint.save());
+        }
         if (pending != null) {
             tag.putString("pendingDimension", pending.dimension());
             tag.putLong("pendingPos", pending.pos().asLong());
@@ -324,6 +345,7 @@ public final class GateRecord {
         // Before gates had a kind, only those of a definition came from the world.
         record.kind = Kind.valueOf(tag.getStringOr("kind",
                 tag.getStringOr("definition", "").isEmpty() ? Kind.PLAYER.name() : Kind.GENERATED.name()));
+        tag.getCompound("blueprint").ifPresent(plan -> record.blueprint = Blueprint.load(plan));
         tag.getString("pendingDimension").ifPresent(dimension -> record.pending =
                 new Place(dimension, BlockPos.of(tag.getLongOr("pendingPos", 0))));
         tag.getString("owner").ifPresent(owner -> record.access.owner(UUID.fromString(owner)));

@@ -30,6 +30,19 @@ public final class Network {
                     }
                 })
                 .add();
+        CHANNEL.messageBuilder(com.universium.astraporta.ui.CoreQueryPayload.class, NetworkDirection.PLAY_TO_SERVER)
+                .codec(com.universium.astraporta.ui.CoreQueryPayload.CODEC.cast())
+                .consumerMainThread((payload, context) -> {
+                    ServerPlayer player = context.getSender();
+                    if (player != null) {
+                        com.universium.astraporta.item.CoreStatus.query(player, payload);
+                    }
+                })
+                .add();
+        CHANNEL.messageBuilder(com.universium.astraporta.ui.CoreStatusPayload.class, NetworkDirection.PLAY_TO_CLIENT)
+                .codec(com.universium.astraporta.ui.CoreStatusPayload.CODEC.cast())
+                .consumerMainThread((payload, context) -> com.universium.astraporta.item.CoreStatus.answer(payload))
+                .add();
         CHANNEL.messageBuilder(GateViewPayload.class, NetworkDirection.PLAY_TO_CLIENT)
                 .codec(GateViewPayload.CODEC)
                 .consumerMainThread((payload, context) -> ClientGates.show(payload))
@@ -38,8 +51,10 @@ public final class Network {
 
     static void send(ServerPlayer player, CustomPacketPayload payload) {
         // A fake player or a test player has no client that could read it.
-        if (payload instanceof GateViewPayload view && CHANNEL.isRemotePresent(player.connection.getConnection())) {
-            CHANNEL.send(view, PacketDistributor.PLAYER.with(player));
+        if ((payload instanceof GateViewPayload
+                || payload instanceof com.universium.astraporta.ui.CoreStatusPayload)
+                && CHANNEL.isRemotePresent(player.connection.getConnection())) {
+            CHANNEL.send(payload, PacketDistributor.PLAYER.with(player));
         }
     }
 

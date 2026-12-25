@@ -29,6 +29,9 @@ public final class Session {
     @Nullable GateShape destinationShape;
     /** The shield stays off until the connection ends once a valid key was given. */
     boolean unlocked;
+    /** The destination is being loaded to be made again; that is tried once. */
+    boolean restoring;
+    boolean restored;
     long activationCost;
     long upkeep;
     final Meter upkeepMeter = new Meter();

@@ -21,6 +21,8 @@ public final class AstraPortaFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         ClientGates.toServer = ClientPlayNetworking::send;
+        ClientPlayNetworking.registerGlobalReceiver(com.universium.astraporta.ui.CoreStatusPayload.TYPE,
+                (payload, context) -> com.universium.astraporta.item.CoreStatus.answer(payload));
         ClientPlayNetworking.registerGlobalReceiver(GateViewPayload.TYPE,
                 (payload, context) -> ClientGates.show(payload));
         ClientGates.portalView = portalView();

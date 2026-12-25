@@ -14,7 +14,9 @@ import com.universium.astraporta.core.connection.Reservations;
 import com.universium.astraporta.core.geometry.GateShape;
 import com.universium.astraporta.core.geometry.Pos;
 import com.universium.astraporta.core.geometry.ScanResult;
+import com.universium.astraporta.gate.Blueprint;
 import com.universium.astraporta.gate.CoreCheck;
+import com.universium.astraporta.world.Restoration;
 import com.universium.astraporta.gate.GateRecord;
 import com.universium.astraporta.gate.GateRegistry;
 import com.universium.astraporta.gate.Gates;
@@ -143,6 +145,7 @@ public final class Connections {
         if (!scan.ok()) {
             return scan.status() == ScanResult.Status.OBSTRUCTED ? Result.BLOCKED : Result.NOT_A_GATE;
         }
+        Blueprint.capture(level, origin);
         if (!reservations.dial(origin.id)) {
             return Result.BUSY;
         }
@@ -346,15 +349,25 @@ public final class Connections {
             fail(session, Result.UNAVAILABLE);
             return;
         }
+        if (session.restoring) {
+            restore(session, destination);
+            return;
+        }
         // The destination is what stands in the world, not what the registry remembers.
         String dimension = destination.dimension();
         BlockPos at = destination.pos();
         if (!CoreCheck.settle(server, destination)) {
             return;
         }
+        Blueprint plan = destination.kind() == GateRecord.Kind.GENERATED ? destination.blueprint() : null;
+        boolean restorable = plan != null && !session.restored;
         if (destination.state() != GateRecord.State.PLACED) {
-            fail(session, destination.state() == GateRecord.State.CARRIED
-                    ? Result.UNKNOWN_ADDRESS : Result.UNAVAILABLE);
+            if (restorable) {
+                prepare(session, plan);
+            } else {
+                fail(session, destination.state() == GateRecord.State.CARRIED
+                        ? Result.UNKNOWN_ADDRESS : Result.UNAVAILABLE);
+            }
             return;
         }
         if (!destination.dimension().equals(dimension) || !destination.pos().equals(at)) {
@@ -369,13 +382,54 @@ public final class Connections {
         if (from == null || to == null) {
             return;
         }
+        if (from.ok() && restorable && incomplete(to)) {
+            prepare(session, plan);
+            return;
+        }
         if (!from.ok() || !to.ok()) {
             boolean blocked = from.status() == ScanResult.Status.OBSTRUCTED
                     || to.status() == ScanResult.Status.OBSTRUCTED;
             fail(session, blocked ? Result.BLOCKED : Result.NOT_A_GATE);
             return;
         }
+        Blueprint.capture(level(destination), destination);
         establish(session, origin, destination, from.shape(), to.shape());
+    }
+
+    /** A gate in use or out of sight is not broken, and neither is one with something in its opening. */
+    private static boolean incomplete(ScanResult scan) {
+        return !scan.ok() && scan.status() != ScanResult.Status.OBSTRUCTED
+                && scan.status() != ScanResult.Status.UNAVAILABLE;
+    }
+
+    /** Loads the place where the world made the gate. */
+    private void prepare(Session session, Blueprint plan) {
+        ServerLevel level = CoreCheck.level(server, plan.home().dimension());
+        if (level == null) {
+            fail(session, Result.UNAVAILABLE);
+        } else if (!hold(session, level, ChunkPos.containing(plan.home().pos()), plan.reach())) {
+            fail(session, Result.LIMIT);
+        } else {
+            session.restoring = true;
+        }
+    }
+
+    private void restore(Session session, GateRecord destination) {
+        session.restoring = false;
+        session.restored = true;
+        Blueprint plan = destination.blueprint();
+        ServerLevel level = CoreCheck.level(server, plan.home().dimension());
+        // What it was dialing from the place it moved to ends with it.
+        Session own = sessions.get(destination.id);
+        if (own != null) {
+            end(own, CloseReason.DAMAGED);
+        }
+        unlight(destination);
+        if (!Restoration.restore(level, destination, plan)) {
+            fail(session, Result.UNAVAILABLE);
+        } else if (!hold(session, destination, 1)) {
+            fail(session, Result.LIMIT);
+        }
     }
 
     /**

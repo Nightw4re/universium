@@ -6,7 +6,10 @@ import com.universium.astraporta.gate.Appearance;
 import net.minecraft.nbt.CompoundTag;
 import com.universium.astraporta.Content;
 import com.universium.astraporta.core.geometry.GateShape;
+import com.universium.astraporta.core.geometry.ScanResult;
+import com.universium.astraporta.gate.Blueprint;
 import com.universium.astraporta.gate.CoreCheck;
+import com.universium.astraporta.gate.CoreRules;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import net.minecraft.server.MinecraftServer;
@@ -53,7 +56,9 @@ public class CoreEntity extends CamoEntity {
         /** Its gate stands elsewhere with the same Core. */
         COPY,
         /** Its gate was elsewhere, in a place that is not loaded; dialing decides. */
-        UNVERIFIED
+        UNVERIFIED,
+        /** A Core of the world outside its dimension. */
+        FOREIGN
     }
 
     /** Cores that appeared in a world and wait for the end of the tick; a chunk must not be read while it loads. */
@@ -134,10 +139,16 @@ public class CoreEntity extends CamoEntity {
             if (record == null) {
                 return Standing.REVOKED;
             }
+            if (generated) {
+                record.kind(GateRecord.Kind.GENERATED);
+            }
             record.place(dimension(), worldPosition);
         }
         if (!record.core().equals(core)) {
             return Standing.REVOKED;
+        }
+        if (CoreRules.foreign(record, dimension())) {
+            return Standing.FOREIGN;
         }
         if (record.at(dimension(), worldPosition)) {
             return Standing.VALID;
@@ -168,6 +179,11 @@ public class CoreEntity extends CamoEntity {
         if (record != null) {
             registry.connections(server.getServer()).verify(record);
         }
+    }
+
+    /** Whether this Core was ever one of that gate, valid or not. */
+    public boolean belongsTo(GateRecord record) {
+        return record.id.equals(gate);
     }
 
     /** Whether this block holds the valid Core of that gate, wherever the registry has it. */
@@ -247,6 +263,10 @@ public class CoreEntity extends CamoEntity {
             GateRecord record = entity.record();
             if (record != null) {
                 GateRegistry.get(server).connections(server).settle(record, entity);
+                if (Blueprint.capture(level, record) == ScanResult.Status.UNAVAILABLE) {
+                    // The rest of a generated gate is not there yet.
+                    APPEARED.add(entity);
+                }
             } else if (entity.surface != null) {
                 entity.surface(null);
             }

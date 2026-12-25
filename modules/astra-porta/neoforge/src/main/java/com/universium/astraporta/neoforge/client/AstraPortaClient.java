@@ -39,5 +39,7 @@ public final class AstraPortaClient {
 
     private static void payloads(RegisterClientPayloadHandlersEvent event) {
         event.register(GateViewPayload.TYPE, (payload, context) -> ClientGates.show(payload));
+        event.register(com.universium.astraporta.ui.CoreStatusPayload.TYPE,
+                (payload, context) -> com.universium.astraporta.item.CoreStatus.answer(payload));
     }
 }

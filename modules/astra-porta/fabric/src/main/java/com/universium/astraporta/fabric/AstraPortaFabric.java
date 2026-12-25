@@ -103,6 +103,12 @@ public final class AstraPortaFabric implements ModInitializer, Platform {
         PayloadTypeRegistry.clientboundPlay().register(GateViewPayload.TYPE, GateViewPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(GateActionPayload.TYPE,
                 (payload, context) -> GateControl.act(context.player(), payload));
+        PayloadTypeRegistry.serverboundPlay().register(com.universium.astraporta.ui.CoreQueryPayload.TYPE,
+                com.universium.astraporta.ui.CoreQueryPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(com.universium.astraporta.ui.CoreStatusPayload.TYPE,
+                com.universium.astraporta.ui.CoreStatusPayload.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(com.universium.astraporta.ui.CoreQueryPayload.TYPE,
+                (payload, context) -> com.universium.astraporta.item.CoreStatus.query(context.player(), payload));
 
         ServerLifecycleEvents.SERVER_STARTING.register(server -> SETTINGS.load());
         ServerTickEvents.END_SERVER_TICK.register(AstraPorta::serverTick);

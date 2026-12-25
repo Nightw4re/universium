@@ -16,6 +16,9 @@ import com.universium.astraporta.Platform;
 import com.universium.astraporta.Settings;
 import com.universium.astraporta.block.InterfaceBlock;
 import com.universium.astraporta.item.CoreItem;
+import com.universium.astraporta.item.CoreStatus;
+import com.universium.astraporta.ui.CoreQueryPayload;
+import com.universium.astraporta.ui.CoreStatusPayload;
 import com.universium.astraporta.ui.GateActionPayload;
 import com.universium.astraporta.ui.GateControl;
 import com.universium.astraporta.ui.GateViewPayload;
@@ -92,6 +95,12 @@ public final class AstraPortaNeoForge implements Platform {
             }
         });
         registrar.playToClient(GateViewPayload.TYPE, GateViewPayload.CODEC);
+        registrar.playToServer(CoreQueryPayload.TYPE, CoreQueryPayload.CODEC, (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player) {
+                CoreStatus.query(player, payload);
+            }
+        });
+        registrar.playToClient(CoreStatusPayload.TYPE, CoreStatusPayload.CODEC);
     }
 
     @Override

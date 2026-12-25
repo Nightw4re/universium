@@ -9,6 +9,12 @@ public final class CoreRules {
     private CoreRules() {
     }
 
+    /** Whether a Core of this gate is useless in that dimension. */
+    public static boolean foreign(GateRecord record, String dimension) {
+        return record.kind() == GateRecord.Kind.GENERATED && record.blueprint() != null
+                && !record.blueprint().home().dimension().equals(dimension);
+    }
+
     /** Whether the dropped item of this gate's Core survives fire, explosions and time. */
     public static boolean itemEndures(GateRecord record) {
         return record == null || record.kind() == GateRecord.Kind.PLAYER;

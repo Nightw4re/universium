@@ -50,6 +50,16 @@ import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import com.universium.astraporta.core.geometry.ScanResult;
+import com.universium.astraporta.gate.Blueprint;
+import com.universium.astraporta.item.CoreStatus;
+import com.universium.astraporta.ui.CoreQueryPayload;
+import java.util.UUID;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
@@ -91,6 +101,18 @@ public final class AstraPortaGameTests {
     /** Needs the reserved gates of the mod, which another test replaces for a while. */
     private static final String SHIPPED = "shipped_reserved_gates_are_complete";
 
+    /** Also hold connections, and would push the other batches past what a server allows at once. */
+    private static final Set<String> OF_THE_WORLD = Set.of("a_generated_gate_is_made_again_and_the_old_core_revoked",
+            "a_missing_frame_of_a_generated_gate_is_made_again", "a_generated_core_moved_into_a_frame_is_used_there",
+            "a_generated_core_moved_out_of_a_frame_is_revoked", "restoring_gives_back_a_core_that_was_in_the_way",
+            "a_generated_core_stays_in_its_dimension", "every_dimension_has_a_generated_gate",
+            "every_ruin_is_a_generated_gate", "a_core_moved_by_a_mod_keeps_its_address",
+            "a_copied_core_is_worth_nothing", "an_unloaded_gate_stays_and_a_core_seen_meanwhile_waits",
+            "dialing_corrects_the_registry_to_the_world",
+            "a_core_moved_while_its_place_is_unloaded_is_verified_on_use",
+            "a_gate_the_registry_believes_carried_is_found_by_dialing", "a_gate_taken_apart_is_only_unavailable",
+            "nothing_but_the_void_destroys_a_core_item");
+
     /** Run by themselves, so that their connections and gates get in nobody's way. */
     private static final Set<String> CROWD = Set.of("several_connections_at_once", "rebuilding_again_and_again");
 
@@ -99,6 +121,14 @@ public final class AstraPortaGameTests {
         test("rebuilding_again_and_again", 100, AstraPortaGameTests::rebuilding);
         test("identity_survives_mining", 100, AstraPortaGameTests::identity);
         test("a_gate_taken_apart_is_only_unavailable", 900, AstraPortaGameTests::takenApart);
+        test("a_generated_gate_is_made_again_and_the_old_core_revoked", 900, AstraPortaGameTests::restoredMined);
+        test("a_missing_frame_of_a_generated_gate_is_made_again", 900, AstraPortaGameTests::restoredFrame);
+        test("a_generated_core_moved_into_a_frame_is_used_there", 900, AstraPortaGameTests::movedGenerated);
+        test("a_generated_core_moved_out_of_a_frame_is_revoked", 900, AstraPortaGameTests::movedAway);
+        test("restoring_gives_back_a_core_that_was_in_the_way", 900, AstraPortaGameTests::inTheWay);
+        test("a_generated_core_stays_in_its_dimension", 100, AstraPortaGameTests::ownDimension);
+        test("every_dimension_has_a_generated_gate", 100, AstraPortaGameTests::defaults);
+        test("every_ruin_is_a_generated_gate", 200, AstraPortaGameTests::everyRuin);
         test("nothing_but_the_void_destroys_a_core_item", 200, AstraPortaGameTests::coreItem);
         test("a_core_moved_by_a_mod_keeps_its_address", 100, AstraPortaGameTests::movedByMod);
         test("a_copied_core_is_worth_nothing", 100, AstraPortaGameTests::copiedByMod);
@@ -184,17 +214,19 @@ public final class AstraPortaGameTests {
                                  BiConsumer<Identifier, GameTestInstance> register) {
         // A server allows 16 connections at once.
         List<Holder<TestEnvironmentDefinition<?>>> batches = new ArrayList<>();
-        for (String batch : List.of("first", "second", "third", "alone", "supergate", "configured", "crowd")) {
+        for (String batch : List.of("first", "second", "third", "alone", "supergate", "configured", "crowd", "world")) {
             batches.add(environment.apply(batch));
         }
         int[] count = {0};
         TESTS.forEach((name, ticks) -> {
+            boolean world = OF_THE_WORLD.contains(name);
             Identifier id = Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, name);
             register.accept(id, new FunctionGameTestInstance(
                     ResourceKey.create(Registries.TEST_FUNCTION, id),
                     new TestData<>(batches.get(name.equals("a_supergate_of_100_by_100") ? 4
                             : name.equals("a_changed_transfer_rate_and_a_load_limit") ? 5
                             : CROWD.contains(name) ? 6
+                            : world ? 7
                             : name.equals(ALONE) || name.equals(SHIPPED) ? 3 : Math.min(2, count[0]++ / 16)), Level.OVERWORLD, Identifier.withDefaultNamespace("empty"), ticks, 0,
                             true, Rotation.NONE, false, 1, 1, false, 24)));
         });
@@ -446,6 +478,205 @@ public final class AstraPortaGameTests {
                 .thenExecute(() -> {
                     check(helper, record.state() == GateRecord.State.PLACED, "it stands");
                     connections(helper).close(from);
+                })
+                .thenSucceed();
+    }
+
+    // Gates of the world.
+
+    /** A gate as the world would have made it, with its blueprint kept. */
+    private static GateRecord generatedGate(GameTestHelper helper, int x) {
+        GateRecord record = gate(helper, x);
+        record.kind(GateRecord.Kind.GENERATED);
+        check(helper, Blueprint.capture(helper.getLevel(), record) == ScanResult.Status.OK
+                && record.blueprint() != null, "blueprint kept");
+        return record;
+    }
+
+    private static void thenDials(GameTestHelper helper, GateRecord from, GateRecord to, Runnable open) {
+        from.energy.add(40_000_000);
+        check(helper, connections(helper).dial(from, to.address, null) == Connections.Result.OK, "dialing");
+        helper.startSequence()
+                .thenWaitUntil(() -> paced(helper, state(helper, from) == Link.State.OUTGOING,
+                        "not open: " + state(helper, from)))
+                .thenExecute(() -> {
+                    open.run();
+                    connections(helper).close(from);
+                })
+                .thenSucceed();
+    }
+
+    /** Uses the Core item on top of a block, as a player would. */
+    private static InteractionResult place(ServerLevel level, ServerPlayer player, ItemStack stack, BlockPos floor) {
+        level.setBlock(floor, Blocks.STONE.defaultBlockState(), 3);
+        level.setBlock(floor.above(), Blocks.AIR.defaultBlockState(), 3);
+        return ((BlockItem) stack.getItem()).place(new BlockPlaceContext(level, player, InteractionHand.MAIN_HAND,
+                stack, new BlockHitResult(Vec3.atCenterOf(floor), Direction.UP, floor, false)));
+    }
+
+    private static List<ItemEntity> coreDrops(ServerLevel level, BlockPos near) {
+        return level.getEntitiesOfClass(ItemEntity.class, new AABB(near).inflate(6),
+                e -> e.getItem().has(Content.gateRef.get()));
+    }
+
+    private static void restoredMined(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRegistry registry = GateRegistry.get(level.getServer());
+        GateRecord from = gate(helper, 0);
+        GateRecord record = generatedGate(helper, 14);
+        record.insert(Upgrade.EFFICIENCY);
+        record.energy.add(1_000);
+        BlockPos core = record.pos();
+        level.destroyBlock(core, true);
+        ItemEntity drop = coreDrop(level, core);
+        ItemStack stack = drop.getItem().copy();
+        drop.discard();
+        GateRef ref = stack.get(Content.gateRef.get());
+        check(helper, CoreStatus.status(registry, new CoreQueryPayload(ref.id(), ref.core())).valid(),
+                "valid while nothing has happened");
+        thenDials(helper, from, record, () -> {
+            check(helper, record.pos().equals(core) && Gates.scan(level, core).ok(), "made again where it stood");
+            check(helper, registry.byAddress(record.address) == record && !record.core().equals(ref.core()),
+                    "same address, new Core");
+            check(helper, record.upgrades.equals(List.of(Upgrade.EFFICIENCY))
+                    && record.energy.amount() < 40_000_000, "nothing is given twice");
+            check(helper, !CoreStatus.status(registry, new CoreQueryPayload(ref.id(), ref.core())).valid(),
+                    "the tooltip learns it");
+            BlockPos floor = core.offset(0, 8, 0);
+            ItemStack old = stack.copy();
+            place(level, standAt(helper, floor), old, floor);
+            check(helper, old.isEmpty() && level.getBlockState(floor.above()).isAir(), "the old Core disappears");
+            check(helper, record.pos().equals(core), "and changes nothing");
+        });
+    }
+
+    private static void restoredFrame(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord from = gate(helper, 0);
+        GateRecord record = generatedGate(helper, 14);
+        BlockPos frame = record.pos().offset(1, 0, 0);
+        BlockPos beside = record.pos().offset(0, 0, 1);
+        level.setBlock(frame, Blocks.DIRT.defaultBlockState(), 3);
+        level.setBlock(beside, Blocks.GOLD_BLOCK.defaultBlockState(), 3);
+        thenDials(helper, from, record, () -> {
+            check(helper, level.getBlockState(frame).is(Content.frame.get()), "the frame is back");
+            check(helper, level.getBlockState(beside).is(Blocks.GOLD_BLOCK), "and only the gate was touched");
+            check(helper, coreDrops(level, record.pos()).isEmpty(), "no Core falls out");
+        });
+    }
+
+    private static void movedGenerated(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord from = gate(helper, 0);
+        GateRecord record = generatedGate(helper, 14);
+        BlockPos home = record.pos();
+        CompoundTag data = data(level, home);
+        UUID valid = record.core();
+        level.removeBlockEntity(home);
+        level.setBlock(home, Blocks.AIR.defaultBlockState(), SILENTLY);
+        BlockPos to = build(level, home.offset(-2, 10, 0));
+        paste(level, to, data);
+        thenDials(helper, from, record, () -> {
+            check(helper, record.pos().equals(to) && record.core().equals(valid), "it works at the new place");
+            check(helper, level.getBlockState(home).isAir(), "nothing is made again");
+        });
+    }
+
+    private static void movedAway(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord from = gate(helper, 0);
+        GateRecord record = generatedGate(helper, 14);
+        BlockPos home = record.pos();
+        CompoundTag data = data(level, home);
+        level.removeBlockEntity(home);
+        level.setBlock(home, Blocks.AIR.defaultBlockState(), SILENTLY);
+        CoreEntity moved = paste(level, home.offset(0, 10, 0), data);
+        thenDials(helper, from, record, () -> {
+            check(helper, record.pos().equals(home) && Gates.scan(level, home).ok(), "made again at home");
+            check(helper, moved.resolve() == CoreEntity.Standing.REVOKED, "the moved Core is worth nothing");
+        });
+    }
+
+    private static void inTheWay(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord from = gate(helper, 0);
+        GateRecord record = generatedGate(helper, 14);
+        BlockPos frame = record.pos().offset(1, 0, 0);
+        GateRecord other = gate(level, build(level, record.pos().offset(-2, 10, 0)));
+        BlockPos was = other.pos();
+        CompoundTag data = data(level, was);
+        level.removeBlockEntity(was);
+        level.setBlock(was, Blocks.AIR.defaultBlockState(), SILENTLY);
+        check(helper, paste(level, frame, data).record() == other, "another gate's Core in the frame");
+        thenDials(helper, from, record, () -> {
+            check(helper, level.getBlockState(frame).is(Content.frame.get()), "the frame is back");
+            check(helper, other.state() == GateRecord.State.CARRIED && coreDrops(level, frame).stream()
+                    .anyMatch(e -> e.getItem().get(Content.gateRef.get()).id().equals(other.id)),
+                    "the other Core is an item again");
+        });
+    }
+
+    private static void ownDimension(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord record = generatedGate(helper, 0);
+        BlockPos core = record.pos();
+        level.destroyBlock(core, true);
+        ItemEntity drop = coreDrop(level, core);
+        ItemStack stack = drop.getItem().copy();
+        check(helper, !drop.isPermanentlyInvulnerable(), "a Core of the world is an ordinary item");
+        drop.discard();
+        ServerLevel nether = level.getServer().getLevel(Level.NETHER);
+        BlockPos floor = new BlockPos(core.getX(), 100, core.getZ());
+        nether.getChunk(floor);
+        InteractionResult result = place(nether, standAt(helper, core), stack, floor);
+        check(helper, result == InteractionResult.FAIL && stack.getCount() == 1
+                && nether.getBlockState(floor.above()).isAir(), "refused elsewhere");
+        place(level, standAt(helper, core), stack, core.offset(0, 8, 0));
+        check(helper, record.pos().equals(core.offset(0, 9, 0)), "placed at home");
+        helper.succeed();
+    }
+
+    private static void defaults(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        GateRegistry registry = GateRegistry.get(server);
+        ReservedGates.register(server, registry);
+        for (ServerLevel level : server.getAllLevels()) {
+            String dimension = level.dimension().identifier().toString();
+            check(helper, registry.all().stream().anyMatch(g -> !g.definition.isEmpty()
+                    && g.dimension().equals(dimension) && g.kind() == GateRecord.Kind.GENERATED), dimension);
+        }
+        helper.succeed();
+    }
+
+    private static void everyRuin(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<BlockPos> corners = new ArrayList<>();
+        for (String ruin : new String[]{"ruined_gate", "nether_gate", "end_gate"}) {
+            BlockPos corner = helper.absolutePos(BlockPos.ZERO).offset(-3000 - 64 * corners.size(), 40, 3000);
+            for (int x = 0; x <= 1; x++) {
+                for (int z = 0; z <= 1; z++) {
+                    level.setChunkForced((corner.getX() >> 4) + x, (corner.getZ() >> 4) + z, true);
+                    level.getChunk((corner.getX() >> 4) + x, (corner.getZ() >> 4) + z);
+                }
+            }
+            level.getServer().getCommands().performPrefixedCommand(
+                    level.getServer().createCommandSourceStack().withSuppressedOutput(),
+                    "place template astraporta:" + ruin + " " + corner.getX() + " " + corner.getY() + " "
+                            + corner.getZ());
+            corners.add(corner);
+        }
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    for (BlockPos corner : corners) {
+                        CoreEntity core = BlockPos.betweenClosedStream(corner, corner.offset(12, 8, 8))
+                                .map(level::getBlockEntity).filter(e -> e instanceof CoreEntity)
+                                .map(e -> (CoreEntity) e).findFirst().orElse(null);
+                        check(helper, core != null, "a ruin with a Core at " + corner);
+                        GateRecord record = core.record();
+                        check(helper, record.kind() == GateRecord.Kind.GENERATED && record.blueprint() != null,
+                                "generated, with a blueprint: " + Gates.scan(level, core.getBlockPos()).status());
+                    }
                 })
                 .thenSucceed();
     }
