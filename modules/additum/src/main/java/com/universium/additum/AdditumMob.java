@@ -2,6 +2,7 @@ package com.universium.additum;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
@@ -25,6 +26,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
@@ -197,6 +199,7 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
         set(Attributes.KNOCKBACK_RESISTANCE, values.getOrDefault("knockback_resistance", 0.0));
         set(Attributes.SCALE, look.scale);
         refreshDimensions();
+        if (def.equips() && level() instanceof ServerLevel server) equip(server, def.equipmentIn(phase));
         if (fresh) {
             setHealth(getMaxHealth());
             fresh = false;
@@ -210,6 +213,16 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
             bar = new ServerBossEvent(UUID.randomUUID(), getDisplayName(),
                     BossEvent.BossBarColor.valueOf(def.boss_bar.toUpperCase(java.util.Locale.ROOT)),
                     BossEvent.BossBarOverlay.PROGRESS);
+        }
+    }
+
+    private void equip(ServerLevel level, Map<String, MobDef.Stack> worn) {
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            if (!MobDef.SLOTS.contains(slot.getName())) continue;
+            MobDef.Stack wanted = worn.get(slot.getName());
+            setItemSlot(slot, wanted == null ? ItemStack.EMPTY
+                    : Mobs.stack(level, wanted.item, wanted.definition, wanted.count));
+            setDropChance(slot, 0);
         }
     }
 
@@ -290,6 +303,8 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
         if (def == null) return;
         if (!applied) apply(def);
         if (shielded > 0) shielded--;
+        // The game's ranged goal does not say it is aiming; without this a bow is held but never raised.
+        if (mind.attack.equals("ranged")) setAggressive(getTarget() != null);
         advance(level, def);
         calm(def);
         if (customer != null) {

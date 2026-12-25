@@ -57,6 +57,24 @@ class MobDefTest {
     }
 
     @Test
+    void aPhaseReplacesTheWholeEquipmentOrKeepsIt() throws IOException {
+        MobDef def = mob(", \"equipment\": {\"mainhand\": {\"item\": \"minecraft:bow\"}}, \"phases\": ["
+                + "{\"below\": 0.6}, {\"below\": 0.3, \"equipment\": {}}]");
+        def.validate();
+        assertTrue(def.equips());
+        assertEquals("minecraft:bow", def.equipmentIn(1).get("mainhand").item);
+        assertTrue(def.equipmentIn(2).isEmpty());
+        assertFalse(mob("").equips());
+        for (String bad : new String[] {
+                ", \"equipment\": {\"tail\": {\"item\": \"minecraft:bow\"}}",
+                ", \"equipment\": {\"head\": {}}",
+                ", \"equipment\": {\"head\": {\"item\": \"minecraft:stone\", \"count\": 100}}",
+                ", \"phases\": [{\"below\": 0.5, \"equipment\": {\"mainhand\": null}}]"}) {
+            assertThrows(IOException.class, mob(bad)::validate, bad);
+        }
+    }
+
+    @Test
     void phasesOnlyAdvanceAndOneBlowMayCrossSeveral() throws IOException {
         MobDef def = mob(", \"attributes\": {\"armor\": 2, \"attack_damage\": 4}, \"phases\": ["
                 + "{\"below\": 0.66, \"attributes\": {\"attack_damage\": 8}}, {\"below\": 0.33}]");
