@@ -40,6 +40,24 @@ Every change of behaviour comes with a test. A box is ticked when an automated t
 - [x] Keeping energy and upgrades
 - [x] Attempt to duplicate an identity
 - [x] Moving a gate between dimensions
+- [x] Core moved or copied by writing block data, also while its old place is not loaded
+- [x] Registry older and world older than each other
+- [x] Restoring a gate of the world, refused restore, old Cores revoked
+- [x] Explosions, Silk Touch and the three settings for gates of the world
+
+### Checked with other mods, NeoForge 26.3, 2026-12-25
+
+A throwaway test, not part of the repository, with the jars from Modrinth:
+
+| Mod | What was done | Result |
+| --- | --- | --- |
+| Carry On 2.12.4 | picked a Core up and put it down, through its handlers, with a fake player | same gate at the new place |
+| WorldEdit 7.4.6 | copied and pasted a gate, through its API | the pasted Core is a copy, the original valid |
+| Open Parties and Claims 0.34.1 | another player's claim on a block a restore would write | restore refused |
+| Sophisticated Storage 1.5.147.2288 | Core into a chest, chest saved and loaded, Core out | same item |
+
+Not tried: AE2 storage (26.3.3-alpha loads, nothing stored in it), Mekanism and Create (no 26.3 release found), Just
+Dire Things and FTB Chunks (not found on Modrinth), any of these on Fabric or Forge, and anything with a game client.
 
 ## Energy
 
@@ -106,7 +124,7 @@ Every change of behaviour comes with a test. A box is ticked when an automated t
 - [x] Dialing a destination not generated yet
 - [x] Generation failure
 - [x] Taking over a reserved address
-- [x] No regeneration of a destroyed gate
+- [x] A destroyed gate of the world is made again only when dialed
 - [x] Addresses from loot tables
 - [x] Completing address fragments
 

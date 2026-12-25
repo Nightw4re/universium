@@ -166,10 +166,22 @@ A mined Portal Core must keep:
 - other persistent data.
 
 Moving a Portal Core must not change its address. After a repair or a change of size with the same Core, the address
-stays.
+stays. Taking a player's gate apart makes it only unavailable, however long its owner is away.
 
 The server must prevent duplicating identity, energy and Core contents by copying items or block data, or with
 external tools.
+
+A gate has exactly one valid Core, and the Core item does not stack. The registry judges every Core against what
+stands in the world: when a Core appears, when it is removed, and at both ends when dialing. Nothing is checked every
+tick and nothing searches the world. A Core whose old place no longer holds it has moved; while the old place holds it,
+the other one is a copy and does nothing; while the old place is not loaded, the other one waits until the gate is used.
+
+The dropped Core of a player's gate never despawns and takes no damage; only the void destroys it.
+
+### 4.3 Protection
+
+Frame, node, Core and interface have hardness 50 and explosion resistance 1200, and are immune to the Wither and the
+dragon. Frame and node drop only with Silk Touch; the Core always drops. Access to a base is left to claim mods.
 
 ### 4.2 Upgrades
 
@@ -225,7 +237,7 @@ The mod must support gates generated as parts of structures in the world. Pregen
 - may contain preconfigured upgrades,
 - may start completely empty of energy,
 - are not indestructible,
-- follow the same rules as player-built gates once generated.
+- work like player-built gates, except that they are made again (§6.4).
 
 ### 6.1 Destinations not generated yet
 
@@ -262,6 +274,22 @@ solve a puzzle and interpret what was found correctly.
 
 The system must be data-driven, so that a modpack author can create their own address puzzles and exploration
 progression. Use datapacks and loot tables where suitable.
+
+### 6.4 Gates of the world stay available
+
+Gates of a definition, ruins and gates marked as such by another mod are gates of the world. Each dimension has at
+least one: a dimension no definition names gets one, far from its entrance, with a chamber and some energy.
+
+A player may rebuild such a gate, or move its Core into a prepared frame, while it works. If it lacks its Core or part
+of its frame when it is dialed, it is written again where the world first made it, over whatever stands in the blocks
+of the gate and its opening, with nothing around them touched. A gate that is busy, blocked or not loaded is not broken.
+The restored gate has a new Core with the same address; every older Core disappears when placed, and its tooltip says
+that it is no longer valid. Energy and upgrades are not given twice. A claim on any block to be written stops the
+restore, and nothing changes.
+
+The Core of a gate of the world works only in its dimension. The server settings `generated.breakable`,
+`generated.coreMovable` and `generated.editable` (all on) let a server forbid breaking such gates, moving their Cores,
+or changing their frame, nodes, interfaces and camouflage.
 
 ## 7. Wormholes and connections
 
