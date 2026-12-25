@@ -109,6 +109,11 @@ Run from the repository root with JDK 25 available. It is a Gradle build of its 
 The versions are listed in `build.gradle`. Where an API differs between them, put the file under
 `src/minecraft/<version>/` beside `src/main/`; only the selected folder is compiled.
 
+### Module textures
+
+The textures of the Core modules are drawn by `tools/icons/module_icons.py` (Python with Pillow); change the script and
+run it again instead of editing the PNG files.
+
 ### Fabric
 
 `fabric/` is a build of its own with its own Gradle wrapper, because Fabric Loom needs a newer Gradle than the root.
