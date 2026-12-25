@@ -44,6 +44,8 @@ public final class MobDef {
         public String entity;
         /** Or a block or item. */
         public String block;
+        /** Or the .glb model and animations of an Additum companion, by its id. */
+        public String companion;
         public boolean baby;
         public float scale = 1;
     }
@@ -268,9 +270,11 @@ public final class MobDef {
     }
 
     private void validate(Look shown, String where) throws IOException {
-        Guard.require(shown != null && (shown.entity == null) != (shown.block == null),
-                id + ": " + where + " names an \"entity\" or a \"block\"");
-        Guard.require(Definitions.identifier(shown.entity != null ? shown.entity : shown.block), id + ": " + where);
+        Guard.require(shown != null && (shown.entity != null ? 1 : 0) + (shown.block != null ? 1 : 0)
+                        + (shown.companion != null ? 1 : 0) == 1,
+                id + ": " + where + " names an \"entity\", a \"block\" or a \"companion\"");
+        Guard.require(shown.companion != null ? shown.companion.matches("[a-z0-9_]{1,64}")
+                : Definitions.identifier(shown.entity != null ? shown.entity : shown.block), id + ": " + where);
         Guard.range(shown.scale, 0.0625f, 16, id + ": " + where + ".scale");
     }
 

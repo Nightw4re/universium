@@ -45,6 +45,18 @@ class MobDefTest {
     }
 
     @Test
+    void aLookNamesExactlyOneThing() {
+        Gson gson = new Gson();
+        assertDoesNotThrow(gson.fromJson("{\"id\": \"m\", \"look\": {\"companion\": \"kapybara\"}}",
+                MobDef.class)::validate);
+        for (String look : new String[] {"{}", "{\"entity\": \"minecraft:pig\", \"companion\": \"kapybara\"}",
+                "{\"companion\": \"../x\"}"}) {
+            assertThrows(IOException.class,
+                    gson.fromJson("{\"id\": \"m\", \"look\": " + look + "}", MobDef.class)::validate, look);
+        }
+    }
+
+    @Test
     void phasesOnlyAdvanceAndOneBlowMayCrossSeveral() throws IOException {
         MobDef def = mob(", \"attributes\": {\"armor\": 2, \"attack_damage\": 4}, \"phases\": ["
                 + "{\"below\": 0.66, \"attributes\": {\"attack_damage\": 8}}, {\"below\": 0.33}]");
