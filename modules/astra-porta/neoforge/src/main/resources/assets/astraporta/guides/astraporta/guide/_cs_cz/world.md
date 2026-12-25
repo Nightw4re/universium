@@ -4,6 +4,11 @@ navigation:
   icon: astraporta:portal_core
   position: 5
   parent: index.md
+item_ids:
+  - astraporta:address_scroll
+  - astraporta:expedition_journal
+  - astraporta:data_crystal
+  - astraporta:address_fragment
 ---
 
 # Adresy, přenos a brány světa

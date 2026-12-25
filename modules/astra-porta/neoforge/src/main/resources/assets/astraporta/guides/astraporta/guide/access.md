@@ -4,6 +4,8 @@ navigation:
   icon: astraporta:shield_module
   position: 4
   parent: index.md
+item_ids:
+  - astraporta:access_card
 ---
 
 # Access and shields
