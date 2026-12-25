@@ -36,34 +36,40 @@ public class CoreBlock extends GateBlock {
     }
 
     @Override
-    public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state,
-                                                                          BlockEntityType<T> type) {
-        return level.isClientSide() ? null
-                : createTickerHelper(type, Content.coreEntity.get(), (l, p, s, core) -> core.serverTick());
-    }
-
-    @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer,
                             ItemStack stack) {
-        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof CoreEntity core) {
-            core.bind(stack.get(Content.gateRef.get()), placer instanceof Player player ? player.getUUID() : null);
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof CoreEntity core
+                && core.bind(stack.get(Content.gateRef.get()),
+                        placer instanceof Player player ? player.getUUID() : null) == null
+                && placer instanceof ServerPlayer player) {
+            player.sendOverlayMessage(Component.translatable("astraporta.core.invalid"));
         }
+    }
+
+    /** The gate of the Core there, telling the player when it has none. */
+    private static @Nullable GateRecord gateOf(Level level, BlockPos pos, ServerPlayer player) {
+        GateRecord record = level.getBlockEntity(pos) instanceof CoreEntity core ? core.record() : null;
+        if (record == null) {
+            player.sendOverlayMessage(Component.translatable("astraporta.core.invalid"));
+        }
+        return record;
     }
 
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                           InteractionHand hand, BlockHitResult hit) {
         if (stack.is(Content.accessCard.get())) {
-            if (player instanceof ServerPlayer serverPlayer && level.getBlockEntity(pos) instanceof CoreEntity core) {
-                importCard(core.record(), stack, serverPlayer);
+            if (player instanceof ServerPlayer serverPlayer
+                    && gateOf(level, pos, serverPlayer) instanceof GateRecord record) {
+                importCard(record, stack, serverPlayer);
             }
             return InteractionResult.SUCCESS;
         }
         for (var entry : Content.upgrades.entrySet()) {
             if (stack.is(entry.getValue().get())) {
                 if (player instanceof ServerPlayer serverPlayer
-                        && level.getBlockEntity(pos) instanceof CoreEntity core) {
-                    insert(core.record(), entry.getKey(), stack, serverPlayer);
+                        && gateOf(level, pos, serverPlayer) instanceof GateRecord record) {
+                    insert(record, entry.getKey(), stack, serverPlayer);
                 }
                 return InteractionResult.SUCCESS;
             }
@@ -103,8 +109,9 @@ public class CoreBlock extends GateBlock {
         if (camo != InteractionResult.PASS) {
             return camo;
         }
-        if (player instanceof ServerPlayer serverPlayer && level.getBlockEntity(pos) instanceof CoreEntity core) {
-            GateControl.openCore(serverPlayer, core.record());
+        if (player instanceof ServerPlayer serverPlayer
+                && gateOf(level, pos, serverPlayer) instanceof GateRecord record) {
+            GateControl.openCore(serverPlayer, record);
         }
         return InteractionResult.SUCCESS;
     }

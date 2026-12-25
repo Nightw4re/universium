@@ -6,6 +6,11 @@ import com.universium.astraporta.gate.Appearance;
 import net.minecraft.nbt.CompoundTag;
 import com.universium.astraporta.Content;
 import com.universium.astraporta.core.geometry.GateShape;
+import com.universium.astraporta.gate.CoreCheck;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.Level;
 import com.universium.astraporta.gate.GateRecord;
 import com.universium.astraporta.gate.GateRef;
 import com.universium.astraporta.gate.GateRegistry;
@@ -39,11 +44,27 @@ public class CoreEntity extends CamoEntity {
         }
     }
 
+    /** What this Core is to the registry. */
+    public enum Standing {
+        /** The Core of its gate, where the registry has it. */
+        VALID,
+        /** The gate has a newer Core. */
+        REVOKED,
+        /** Its gate stands elsewhere with the same Core. */
+        COPY,
+        /** Its gate was elsewhere, in a place that is not loaded; dialing decides. */
+        UNVERIFIED
+    }
+
+    /** Cores that appeared in a world and wait for the end of the tick; a chunk must not be read while it loads. */
+    private static final Queue<CoreEntity> APPEARED = new ConcurrentLinkedQueue<>();
+
     private @Nullable UUID gate;
+    private @Nullable UUID core;
     private String address = "";
-    private int generation;
     private @Nullable Surface surface;
-    private boolean checked;
+    /** Set by structures: a gate made of this Core belongs to the world. */
+    private boolean generated;
     /** Upgrades a structure puts into a new gate, by id. */
     private String preinstalled = "";
     /** Client only: the game time the surface was first drawn at, for its fade in. */
@@ -53,75 +74,128 @@ public class CoreEntity extends CamoEntity {
         super(Content.coreEntity.get(), pos, state);
     }
 
-    /** Takes over the identity of the placed item when that may be done, else becomes a new gate. */
-    public void bind(@Nullable GateRef ref, @Nullable UUID placer) {
-        ServerLevel server = (ServerLevel) level;
-        GateRegistry registry = GateRegistry.get(server.getServer());
-        GateRecord record = ref == null ? null : registry.byId(ref.id());
-        if (record == null || record.state() != GateRecord.State.CARRIED || record.generation != ref.generation()) {
-            record = registry.create();
-            for (String id : preinstalled.split(",")) {
-                Upgrade upgrade = Upgrade.byId(id);
-                if (upgrade != null) {
-                    record.insert(upgrade);
-                }
-            }
+    /**
+     * Called when a placement is finished. The identity of the placed item is taken over, and the registry decides
+     * what that Core is worth; an item without one makes a new gate.
+     */
+    public @Nullable GateRecord bind(@Nullable GateRef ref, @Nullable UUID placer) {
+        if (ref != null) {
+            identify(ref.id(), ref.core(), ref.address());
+        } else {
+            create();
         }
-        preinstalled = "";
-        if (record.access.owner() == null) {
+        GateRecord record = resolve() == Standing.VALID ? bound() : null;
+        if (record != null && record.access.owner() == null && placer != null) {
             record.access.owner(placer);
-        }
-        // Items made for an earlier placement are worthless from now on.
-        record.generation++;
-        record.place(server.dimension().identifier().toString(), worldPosition);
-        take(record);
-    }
-
-    /** The gate of this Core. A Core put there by a command or a structure gets its identity here. */
-    public GateRecord record() {
-        ServerLevel server = (ServerLevel) level;
-        GateRegistry registry = GateRegistry.get(server.getServer());
-        GateRecord record = gate == null ? null : registry.byId(gate);
-        if (record == null || !stands(record)) {
-            bind(null, null);
-            record = registry.byId(gate);
+            record.changed();
         }
         return record;
     }
 
-    private boolean stands(GateRecord record) {
-        return record.state() == GateRecord.State.PLACED && record.pos().equals(worldPosition)
-                && record.dimension().equals(level.dimension().identifier().toString());
+    /**
+     * The gate of this Core, or null when it is not the valid Core of one. A Core put there by a command or a structure
+     * gets its identity here; a Core that has one never gets another.
+     */
+    public @Nullable GateRecord record() {
+        if (gate == null) {
+            create();
+        }
+        return resolve() == Standing.VALID ? bound() : null;
     }
 
-    /** The gate this Core is now, or null before it has one. Asking creates nothing. */
+    private void create() {
+        GateRegistry registry = GateRegistry.get(((ServerLevel) level).getServer());
+        GateRecord record = registry.create();
+        if (generated) {
+            record.kind(GateRecord.Kind.GENERATED);
+        }
+        for (String id : preinstalled.split(",")) {
+            Upgrade upgrade = Upgrade.byId(id);
+            if (upgrade != null) {
+                record.insert(upgrade);
+            }
+        }
+        preinstalled = "";
+        record.place(dimension(), worldPosition);
+        take(record);
+    }
+
+    private String dimension() {
+        return level.dimension().identifier().toString();
+    }
+
+    /** Compares this Core with the registry and updates the registry. It loads no chunk and changes no block. */
+    public Standing resolve() {
+        ServerLevel server = (ServerLevel) level;
+        GateRegistry registry = GateRegistry.get(server.getServer());
+        GateRecord record = registry.byId(gate);
+        if (record == null) {
+            record = registry.adopt(gate, core, address);
+            if (record == null) {
+                return Standing.REVOKED;
+            }
+            record.place(dimension(), worldPosition);
+        }
+        if (!record.core().equals(core)) {
+            return Standing.REVOKED;
+        }
+        if (record.at(dimension(), worldPosition)) {
+            return Standing.VALID;
+        }
+        if (record.state() == GateRecord.State.PLACED) {
+            ServerLevel there = CoreCheck.level(server.getServer(), record.dimension());
+            GateRecord.Place home = new GateRecord.Place(record.dimension(), record.pos());
+            if (there != null) {
+                if (!there.isLoaded(home.pos())) {
+                    record.pending(new GateRecord.Place(dimension(), worldPosition.immutable()));
+                    return Standing.UNVERIFIED;
+                }
+                if (CoreCheck.holds(there, home, record)) {
+                    return Standing.COPY;
+                }
+            }
+            registry.connections(server.getServer()).removed(record);
+        }
+        record.place(dimension(), worldPosition);
+        return Standing.VALID;
+    }
+
+    /** Whether this block holds the valid Core of that gate, wherever the registry has it. */
+    public boolean is(GateRecord record) {
+        return !isRemoved() && record.id.equals(gate) && record.core().equals(core);
+    }
+
+    /** The gate this Core is now, or null. Asking changes nothing. */
     public @Nullable GateRecord bound() {
         if (gate == null || isRemoved() || !(level instanceof ServerLevel server)) {
             return null;
         }
         GateRecord record = GateRegistry.get(server.getServer()).byId(gate);
-        return record != null && stands(record) ? record : null;
+        return record != null && record.core().equals(core) && record.at(dimension(), worldPosition) ? record : null;
     }
 
-    /** Makes this Core the given gate, which must not stand anywhere else. */
-    public void take(GateRecord record) {
-        // Something that asked too early may have given this Core an identity already; it must not live on.
-        if (gate != null && !gate.equals(record.id) && level instanceof ServerLevel server) {
+    private void identify(UUID gate, UUID core, String address) {
+        // Something that asked too early may have given this Core a gate of its own; that one must not live on.
+        if (this.gate != null && !this.gate.equals(gate) && level instanceof ServerLevel server) {
             GateRegistry registry = GateRegistry.get(server.getServer());
-            GateRecord held = registry.byId(gate);
-            if (held != null && stands(held)) {
+            GateRecord held = registry.byId(this.gate);
+            if (held != null && held.at(dimension(), worldPosition)) {
                 registry.delete(held);
             }
         }
-        gate = record.id;
-        address = record.address;
-        generation = record.generation;
-        checked = false;
+        this.gate = gate;
+        this.core = core;
+        this.address = address;
         setChanged();
     }
 
+    /** Makes this Core the valid Core of the given gate, which must not stand anywhere else. */
+    public void take(GateRecord record) {
+        identify(record.id, record.core(), record.address);
+    }
+
     public @Nullable GateRef ref() {
-        return gate == null ? null : new GateRef(gate, generation, address);
+        return gate == null ? null : new GateRef(gate, core, address);
     }
 
     public @Nullable Surface surface() {
@@ -133,13 +207,39 @@ public class CoreEntity extends CamoEntity {
         update();
     }
 
-    /** Once after loading: an identity, and no active look left over from before a restart. */
-    void serverTick() {
-        if (!checked) {
-            checked = true;
-            ServerLevel server = (ServerLevel) level;
-            GateRecord record = record();
-            GateRegistry.get(server.getServer()).connections(server.getServer()).settle(record, this);
+    /** Every way a Core comes into a world passes here: placing, loading, and mods that move blocks. */
+    @Override
+    public void setLevel(Level level) {
+        super.setLevel(level);
+        if (!level.isClientSide()) {
+            APPEARED.add(this);
+        }
+    }
+
+    /**
+     * Checks the Cores that appeared since the last tick: an identity, the registry, and no active look left over
+     * from before a restart.
+     */
+    public static void checkAppeared(MinecraftServer server) {
+        for (int left = APPEARED.size(); left > 0; left--) {
+            CoreEntity entity = APPEARED.poll();
+            if (entity == null || entity.isRemoved() || !(entity.level instanceof ServerLevel level)
+                    || level.getServer() != server) {
+                continue;
+            }
+            if (!level.isLoaded(entity.worldPosition)) {
+                APPEARED.add(entity);
+                continue;
+            }
+            if (level.getBlockEntity(entity.worldPosition) != entity) {
+                continue;
+            }
+            GateRecord record = entity.record();
+            if (record != null) {
+                GateRegistry.get(server).connections(server).settle(record, entity);
+            } else if (entity.surface != null) {
+                entity.surface(null);
+            }
         }
     }
 
@@ -147,20 +247,28 @@ public class CoreEntity extends CamoEntity {
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         // Closing the connection below must not rewrite, and so restore, the block that is being removed.
         surface = null;
-        if (!(level instanceof ServerLevel server) || gate == null) {
+        if (!(level instanceof ServerLevel server)) {
             return;
+        }
+        if (gate == null) {
+            create();
         }
         GateRegistry registry = GateRegistry.get(server.getServer());
         GateRecord record = registry.byId(gate);
-        if (record == null || !stands(record)) {
-            return;
+        if (record != null && record.core().equals(core)) {
+            GateRecord.Place here = new GateRecord.Place(dimension(), pos.immutable());
+            if (record.at(here.dimension(), pos)) {
+                registry.connections(server.getServer()).removed(record);
+                record.state(GateRecord.State.CARRIED);
+            } else if (here.equals(record.pending())) {
+                record.pending(null);
+            }
         }
-        registry.connections(server.getServer()).removed(record);
-        record.state(GateRecord.State.CARRIED);
+        // Whatever it is worth, the player gets back what stood there; the registry judges it when it is placed.
         ItemStack stack = new ItemStack(Content.core.get());
-        stack.set(Content.gateRef.get(), new GateRef(record.id, record.generation, record.address));
+        stack.set(Content.gateRef.get(), new GateRef(gate, core, address));
         stack.set(DataComponents.LORE,
-                new ItemLore(List.of(Component.translatable("astraporta.item.address", record.address))));
+                new ItemLore(List.of(Component.translatable("astraporta.item.address", address))));
         Block.popResource(server, pos, stack);
     }
 
@@ -169,15 +277,19 @@ public class CoreEntity extends CamoEntity {
     protected void trimUpdateTag(CompoundTag tag) {
         tag.remove("gate");
         tag.remove("address");
-        tag.remove("generation");
+        tag.remove("core");
+        tag.remove("generated");
     }
 
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         output.storeNullable("gate", UUIDUtil.CODEC, gate);
+        output.storeNullable("core", UUIDUtil.CODEC, core);
         output.putString("address", address);
-        output.putInt("generation", generation);
+        if (generated) {
+            output.putBoolean("generated", true);
+        }
         if (!preinstalled.isEmpty()) {
             output.putString("preinstalled", preinstalled);
         }
@@ -199,8 +311,9 @@ public class CoreEntity extends CamoEntity {
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         gate = input.read("gate", UUIDUtil.CODEC).orElse(null);
+        core = input.read("core", UUIDUtil.CODEC).orElse(gate);
         address = input.getStringOr("address", "");
-        generation = input.getIntOr("generation", 0);
+        generated = input.getBooleanOr("generated", false);
         preinstalled = String.join(",", input.listOrEmpty("preinstalled", Codec.STRING).stream().toList());
         if (preinstalled.isEmpty()) {
             preinstalled = input.getStringOr("preinstalled", "");

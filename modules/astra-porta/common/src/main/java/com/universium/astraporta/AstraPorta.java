@@ -1,5 +1,6 @@
 package com.universium.astraporta;
 
+import com.universium.astraporta.block.CoreEntity;
 import com.universium.astraporta.gate.GateRegistry;
 import com.universium.astraporta.world.ReservedGates;
 import net.minecraft.server.MinecraftServer;
@@ -31,6 +32,7 @@ public final class AstraPorta {
         if (server.getTickCount() % 20 == 0) {
             ReservedGates.tick(server, registry);
         }
+        CoreEntity.checkAppeared(server);
         registry.connections(server).tick();
     }
 

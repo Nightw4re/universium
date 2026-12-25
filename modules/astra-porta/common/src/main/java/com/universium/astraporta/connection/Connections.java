@@ -14,6 +14,7 @@ import com.universium.astraporta.core.connection.Reservations;
 import com.universium.astraporta.core.geometry.GateShape;
 import com.universium.astraporta.core.geometry.Pos;
 import com.universium.astraporta.core.geometry.ScanResult;
+import com.universium.astraporta.gate.CoreCheck;
 import com.universium.astraporta.gate.GateRecord;
 import com.universium.astraporta.gate.GateRegistry;
 import com.universium.astraporta.gate.Gates;
@@ -100,6 +101,10 @@ public final class Connections {
         }
         if (sessions.size() >= AstraPorta.settings().maxConnections()) {
             return Result.LIMIT;
+        }
+        CoreCheck.settle(server, origin);
+        if (origin.state() != GateRecord.State.PLACED) {
+            return Result.UNAVAILABLE;
         }
         ScanResult scan = Gates.scan(level, origin.pos());
         if (!scan.ok()) {
@@ -243,7 +248,9 @@ public final class Connections {
             return;
         }
         GateRecord destination = registry.byAddress(session.address);
-        if (destination == null || destination.state() == GateRecord.State.CARRIED || level(destination) == null) {
+        // A carried gate with a Core waiting to be verified may well stand again.
+        if (destination == null || destination.state() == GateRecord.State.CARRIED && destination.pending() == null
+                || level(destination) == null) {
             fail(session, Result.UNKNOWN_ADDRESS);
             return;
         }
@@ -251,15 +258,24 @@ public final class Connections {
         session.state = Link.State.LOADING;
         session.since = now();
         int reach = destination.state() == GateRecord.State.RESERVED ? ReservedGates.reach(destination) : 1;
-        if (!hold(session, origin, 1) || !hold(session, destination, reach)) {
+        if (!hold(session, origin, 1) || !hold(session, destination, reach) || !holdPending(session, destination)) {
             fail(session, Result.LIMIT);
         }
     }
 
+    /** Loads the place of a Core that waits to be verified. */
+    private boolean holdPending(Session session, GateRecord gate) {
+        GateRecord.Place pending = gate.pending();
+        ServerLevel level = pending == null ? null : CoreCheck.level(server, pending.dimension());
+        return level == null || hold(session, level, ChunkPos.containing(pending.pos()), 1);
+    }
+
     /** Keeps the chunks around a Core loaded; more when the gate reaches further. */
     private boolean hold(Session session, GateRecord gate, int radius) {
-        ServerLevel level = level(gate);
-        ChunkPos center = ChunkPos.containing(gate.pos());
+        return hold(session, level(gate), ChunkPos.containing(gate.pos()), radius);
+    }
+
+    private boolean hold(Session session, ServerLevel level, ChunkPos center, int radius) {
         Tickets.Held held = tickets.add(level, center, radius, AstraPorta.settings().maxChunks());
         if (held == null) {
             return false;
@@ -284,11 +300,7 @@ public final class Connections {
 
     private void loading(Session session, GateRecord origin) {
         GateRecord destination = registry.byId(session.destination);
-        if (destination == null || destination.state() == GateRecord.State.CARRIED || level(destination) == null) {
-            fail(session, Result.UNAVAILABLE);
-            return;
-        }
-        if (now() - session.since > LOAD_TIMEOUT) {
+        if (destination == null || level(destination) == null || now() - session.since > LOAD_TIMEOUT) {
             fail(session, Result.UNAVAILABLE);
             return;
         }
@@ -297,6 +309,23 @@ public final class Connections {
         }
         if (destination.state() == GateRecord.State.RESERVED && !ReservedGates.place(level(destination), destination)) {
             fail(session, Result.UNAVAILABLE);
+            return;
+        }
+        // The destination is what stands in the world, not what the registry remembers.
+        String dimension = destination.dimension();
+        BlockPos at = destination.pos();
+        if (!CoreCheck.settle(server, destination)) {
+            return;
+        }
+        if (destination.state() != GateRecord.State.PLACED) {
+            fail(session, Result.UNAVAILABLE);
+            return;
+        }
+        if (!destination.dimension().equals(dimension) || !destination.pos().equals(at)) {
+            // It moved: load its new place before looking at it.
+            if (!hold(session, destination, 1)) {
+                fail(session, Result.LIMIT);
+            }
             return;
         }
         ScanResult from = scanWhole(session, origin);

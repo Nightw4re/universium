@@ -88,6 +88,7 @@ public final class ReservedGates {
             GateRecord record = wanted != null && registry.byAddress(wanted) == null
                     ? registry.create(wanted) : registry.create();
             record.definition = definition.id();
+            record.kind(GateRecord.Kind.GENERATED);
             record.access.open(true);
             record.place(definition.dimension(), definition.core());
             record.state(GateRecord.State.RESERVED);

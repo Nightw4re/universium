@@ -70,6 +70,22 @@ public final class GateRegistry extends SavedData {
         return record;
     }
 
+    /**
+     * Takes back a gate that only the world still knows, after the registry was restored from an older backup. Null
+     * when its address belongs to somebody else by now.
+     */
+    public GateRecord adopt(UUID id, UUID core, String address) {
+        if (gates.containsKey(id) || Addresses.parse(address).filter(address::equals).isEmpty()
+                || addresses.containsKey(address)) {
+            return null;
+        }
+        GateRecord record = new GateRecord(id, address, this::setDirty);
+        record.core(core);
+        add(record);
+        setDirty();
+        return record;
+    }
+
     /** For an identity that was never used. */
     public void delete(GateRecord record) {
         gates.remove(record.id);

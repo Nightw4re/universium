@@ -48,6 +48,8 @@ import java.util.Set;
 import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.FunctionGameTestInstance;
@@ -95,6 +97,10 @@ public final class AstraPortaGameTests {
         test("several_connections_at_once", 900, AstraPortaGameTests::several);
         test("rebuilding_again_and_again", 100, AstraPortaGameTests::rebuilding);
         test("identity_survives_mining", 100, AstraPortaGameTests::identity);
+        test("a_core_moved_by_a_mod_keeps_its_address", 100, AstraPortaGameTests::movedByMod);
+        test("a_copied_core_is_worth_nothing", 100, AstraPortaGameTests::copiedByMod);
+        test("an_unloaded_gate_stays_and_a_core_seen_meanwhile_waits", 900, AstraPortaGameTests::unloaded);
+        test("dialing_corrects_the_registry_to_the_world", 900, AstraPortaGameTests::corrected);
         test("energy_port", 100, AstraPortaGameTests::energyPort);
         test("asking_first_costs_nothing", 100, AstraPortaGameTests::askingFirst);
         test("connection_and_passage", 900, AstraPortaGameTests::passage);
@@ -272,6 +278,96 @@ public final class AstraPortaGameTests {
                 .thenExecute(open);
     }
 
+    // Moving Cores the way other mods do.
+
+    private static final int SILENTLY = Block.UPDATE_ALL | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
+
+    /** The block entity of a Core as a mod that moves or copies blocks would carry it. */
+    private static CompoundTag data(ServerLevel level, BlockPos pos) {
+        return level.getBlockEntity(pos).saveWithFullMetadata(level.registryAccess());
+    }
+
+    private static CoreEntity paste(ServerLevel level, BlockPos pos, CompoundTag data) {
+        level.setBlock(pos, Content.core.get().defaultBlockState(), SILENTLY);
+        level.setBlockEntity(BlockEntity.loadStatic(pos, level.getBlockState(pos), data.copy(),
+                level.registryAccess()));
+        return (CoreEntity) level.getBlockEntity(pos);
+    }
+
+    private static void movedByMod(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord record = gate(helper, 0);
+        BlockPos from = record.pos();
+        BlockPos to = from.offset(0, 9, 0);
+        CompoundTag data = data(level, from);
+        level.removeBlockEntity(from);
+        level.setBlock(from, Blocks.AIR.defaultBlockState(), SILENTLY);
+        CoreEntity moved = paste(level, to, data);
+        check(helper, moved.record() == record && record.pos().equals(to), "the same gate at the new place");
+        check(helper, GateRegistry.get(level.getServer()).byAddress(record.address) == record, "with its address");
+        helper.succeed();
+    }
+
+    private static void copiedByMod(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord record = gate(helper, 0);
+        BlockPos original = record.pos();
+        int gates = GateRegistry.get(level.getServer()).all().size();
+        BlockPos at = original.offset(0, 9, 0);
+        CoreEntity copy = paste(level, at, data(level, original));
+        check(helper, copy.record() == null && copy.resolve() == CoreEntity.Standing.COPY, "a copy is no gate");
+        check(helper, record.pos().equals(original) && GateRegistry.get(level.getServer()).all().size() == gates,
+                "the original stays, and nothing new appears");
+        level.destroyBlock(at, true);
+        check(helper, record.state() == GateRecord.State.PLACED, "mining the copy leaves the gate alone");
+        helper.succeed();
+    }
+
+    private static void unloaded(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord from = gate(helper, 0);
+        BlockPos corner = from.pos().offset(-8_000, 20, 8_000);
+        level.getChunk(corner);
+        BlockPos core = build(level, corner);
+        GateRecord far = ((CoreEntity) level.getBlockEntity(core)).record();
+        CompoundTag[] data = {data(level, core)};
+        CoreEntity[] copy = new CoreEntity[1];
+        helper.startSequence()
+                .thenWaitUntil(() -> check(helper, !level.isLoaded(core), "still loaded"))
+                .thenExecute(() -> {
+                    check(helper, far.state() == GateRecord.State.PLACED, "unloading is no removal");
+                    copy[0] = paste(level, from.pos().offset(0, 9, 0), data[0]);
+                    check(helper, copy[0].resolve() == CoreEntity.Standing.UNVERIFIED
+                            && copy[0].record() == null, "unverified while its place is not loaded");
+                    check(helper, far.pos().equals(core) && far.pending() != null, "and nothing moved yet");
+                    from.energy.add(40_000_000);
+                    check(helper, connections(helper).dial(from, far.address, null) == Connections.Result.OK, "dial");
+                })
+                .thenWaitUntil(() -> check(helper, state(helper, from) == Link.State.OUTGOING, "not open"))
+                .thenExecute(() -> {
+                    check(helper, far.pos().equals(core) && far.pending() == null, "the original won");
+                    check(helper, copy[0].resolve() == CoreEntity.Standing.COPY, "so the other one is a copy");
+                    connections(helper).close(from);
+                })
+                .thenSucceed();
+    }
+
+    private static void corrected(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord from = gate(helper, 0);
+        GateRecord gone = gate(helper, 14);
+        // As after a restore from a backup, or a mod that removes blocks without saying.
+        level.removeBlockEntity(gone.pos());
+        level.setBlock(gone.pos(), Blocks.AIR.defaultBlockState(), SILENTLY);
+        check(helper, gone.state() == GateRecord.State.PLACED, "the registry does not know yet");
+        from.energy.add(40_000_000);
+        check(helper, connections(helper).dial(from, gone.address, null) == Connections.Result.OK, "dialing");
+        helper.startSequence()
+                .thenWaitUntil(() -> check(helper, state(helper, from) == Link.State.IDLE, "still dialing"))
+                .thenExecute(() -> check(helper, gone.state() == GateRecord.State.CARRIED, "now it does"))
+                .thenSucceed();
+    }
+
     // Tests.
 
     private static void identity(GameTestHelper helper) {
@@ -303,8 +399,8 @@ public final class AstraPortaGameTests {
         BlockPos copy = core.offset(2, 8, 0);
         level.setBlock(copy, Content.core.get().defaultBlockState(), 3);
         Content.core.get().setPlacedBy(level, copy, level.getBlockState(copy), null, stack);
-        GateRecord other = gate(level, copy);
-        check(helper, !other.address.equals(address) && other.energy.amount() == 0 && ref.id().equals(again.id),
+        CoreEntity second = (CoreEntity) level.getBlockEntity(copy);
+        check(helper, second.record() == null && again.pos().equals(moved) && ref.id().equals(again.id),
                 "a copy gets nothing");
         helper.succeed();
     }
@@ -596,7 +692,7 @@ public final class AstraPortaGameTests {
         GateRecord record = gate(helper, 0);
         CoreEntity core = (CoreEntity) level.getBlockEntity(record.pos());
         var sent = core.getUpdateTag(level.registryAccess());
-        check(helper, !sent.contains("address") && !sent.contains("gate") && !sent.contains("generation"),
+        check(helper, !sent.contains("address") && !sent.contains("gate") && !sent.contains("core"),
                 "sent to clients: " + sent);
         helper.succeed();
     }
@@ -613,7 +709,7 @@ public final class AstraPortaGameTests {
         GateRecord again = loaded.byId(record.id);
         check(helper, again != null && loaded.byAddress(record.address) == again, "found by both");
         check(helper, again.state() == GateRecord.State.PLACED && again.pos().equals(record.pos())
-                && again.dimension().equals(record.dimension()) && again.generation == record.generation, "place");
+                && again.dimension().equals(record.dimension()) && again.core().equals(record.core()) && again.kind() == record.kind(), "place");
         check(helper, again.energy.amount() == 4321 && again.shield.amount() == 99 && again.shieldShare == 60
                 && again.upgrades.equals(record.upgrades), "energy and upgrades");
         check(helper, again.keys.matches(key), "keys");

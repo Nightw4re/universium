@@ -15,9 +15,21 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import org.jspecify.annotations.Nullable;
 
 /** Everything the server knows about one gate. The Core block and the Core item only point to it. */
 public final class GateRecord {
+    public enum Kind {
+        /** Built by a player: taken apart it is only unavailable. */
+        PLAYER,
+        /** Made by the world: dialed while broken, it is made again where it first stood. */
+        GENERATED
+    }
+
+    /** A place in the world. */
+    public record Place(String dimension, BlockPos pos) {
+    }
+
     public enum State {
         /** Its Core stands in the world. */
         PLACED,
@@ -32,7 +44,11 @@ public final class GateRecord {
     private State state = State.PLACED;
     private String dimension = "minecraft:overworld";
     private BlockPos pos = BlockPos.ZERO;
-    public int generation;
+    /** The ID of the one Core that is valid now. */
+    private UUID core;
+    private Kind kind = Kind.PLAYER;
+    /** A Core of this gate seen elsewhere while its own place was not loaded: moved there, or a copy. */
+    private @Nullable Place pending;
     /** Keys of other gates imported from access cards, by their address. */
     public final Map<String, String> cards = new LinkedHashMap<>();
     public final Access access = new Access();
@@ -64,6 +80,7 @@ public final class GateRecord {
 
     GateRecord(UUID id, String address, Runnable changed) {
         this.id = id;
+        this.core = id;
         this.address = address;
         this.changed = changed;
         resize();
@@ -81,7 +98,42 @@ public final class GateRecord {
         return pos;
     }
 
+    public UUID core() {
+        return core;
+    }
+
+    /** Takes the ID of a Core that is already in the world, for a registry that is older than the world. */
+    void core(UUID value) {
+        core = value;
+        changed();
+    }
+
+    public Kind kind() {
+        return kind;
+    }
+
+    public void kind(Kind value) {
+        kind = value;
+        changed();
+    }
+
+    public @Nullable Place pending() {
+        return pending;
+    }
+
+    public void pending(@Nullable Place value) {
+        if (!java.util.Objects.equals(pending, value)) {
+            pending = value;
+            changed();
+        }
+    }
+
+    public boolean at(String dimension, BlockPos pos) {
+        return state == State.PLACED && this.dimension.equals(dimension) && this.pos.equals(pos);
+    }
+
     public void place(String dimension, BlockPos pos) {
+        this.pending = null;
         this.state = State.PLACED;
         this.dimension = dimension;
         this.pos = pos.immutable();
@@ -218,7 +270,12 @@ public final class GateRecord {
         tag.putString("state", state.name());
         tag.putString("dimension", dimension);
         tag.putLong("pos", pos.asLong());
-        tag.putInt("generation", generation);
+        tag.putString("core", core.toString());
+        tag.putString("kind", kind.name());
+        if (pending != null) {
+            tag.putString("pendingDimension", pending.dimension());
+            tag.putLong("pendingPos", pending.pos().asLong());
+        }
         if (access.owner() != null) {
             tag.putString("owner", access.owner().toString());
         }
@@ -263,7 +320,12 @@ public final class GateRecord {
         record.state = State.valueOf(tag.getStringOr("state", State.PLACED.name()));
         record.dimension = tag.getStringOr("dimension", "minecraft:overworld");
         record.pos = BlockPos.of(tag.getLongOr("pos", 0));
-        record.generation = tag.getIntOr("generation", 0);
+        tag.getString("core").ifPresent(core -> record.core = UUID.fromString(core));
+        // Before gates had a kind, only those of a definition came from the world.
+        record.kind = Kind.valueOf(tag.getStringOr("kind",
+                tag.getStringOr("definition", "").isEmpty() ? Kind.PLAYER.name() : Kind.GENERATED.name()));
+        tag.getString("pendingDimension").ifPresent(dimension -> record.pending =
+                new Place(dimension, BlockPos.of(tag.getLongOr("pendingPos", 0))));
         tag.getString("owner").ifPresent(owner -> record.access.owner(UUID.fromString(owner)));
         record.access.open(tag.getBooleanOr("open", false));
         CompoundTag members = tag.getCompoundOrEmpty("members");
