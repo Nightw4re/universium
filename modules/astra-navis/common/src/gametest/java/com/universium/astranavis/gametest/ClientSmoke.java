@@ -473,8 +473,9 @@ public final class ClientSmoke {
                     }
                     helm = deck.above();
                     place(player.level(), helm, "helm", Direction.NORTH);
-                    place(player.level(), helm.east(), "reactor", Direction.UP);
+                    place(player.level(), helm.east(), "creative_reactor", Direction.UP);
                     place(player.level(), helm.below(), "engine", Direction.UP);
+                    place(player.level(), helm.south(3), "heavy_engine", Direction.NORTH);
                     player.getAbilities().flying = false;
                     player.onUpdateAbilities();
                     player.teleportTo(helm.getX() + 0.5, helm.getY(), helm.getZ() + 2.5);
@@ -504,6 +505,40 @@ public final class ClientSmoke {
                 Vec3 now = seen(minecraft).toShip(minecraft.player.position());
                 // The helm stands on the deck, which is one block below its floor.
                 check(now.y > -0.1, "the deck stops who flies down onto it: " + now);
+                minecraft.player.getAbilities().flying = false;
+                next(20);
+            }
+            case 38 -> {
+                if (patience % 20 == 0) {
+                    ShipEntity entity = seen(minecraft);
+                    Vec3 spot = entity.toWorld(new Vec3(0.5, 0.05, 1.8), entity.position(), entity.turning());
+                    onServer(minecraft, () -> player(minecraft).teleportTo(spot.x, spot.y, spot.z));
+                }
+                use(minecraft, seen(minecraft));
+                next(30);
+            }
+            case 39 -> {
+                check(minecraft.player.getVehicle() instanceof ShipEntity, "at the helm of the second ship");
+                minecraft.options.keyUp.setDown(true);
+                next(80);
+            }
+            case 40 -> {
+                before = seen(minecraft).position();
+                minecraft.options.keyShift.setDown(true);
+                next(5);
+            }
+            case 41 -> {
+                minecraft.options.keyShift.setDown(false);
+                minecraft.options.keyUp.setDown(false);
+                next(30);
+            }
+            case 42 -> {
+                ShipEntity entity = seen(minecraft);
+                check(entity.position().distanceTo(before) > 10, "it was going fast: "
+                        + entity.position().distanceTo(before));
+                check(minecraft.player.getVehicle() == null, "stood up");
+                check(entity.over(entity.toShip(minecraft.player.position())),
+                        "standing up at speed leaves them aboard: " + entity.toShip(minecraft.player.position()));
                 next(1);
             }
             default -> finish(minecraft, "PASSED");

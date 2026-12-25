@@ -10,6 +10,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.InterpolationHandler;
 import net.minecraft.world.entity.LinearInterpolationHandler;
 import net.minecraft.world.entity.player.Player;
@@ -250,6 +251,18 @@ public class ShipEntity extends Entity {
             }
         }
         return InteractionResult.SUCCESS;
+    }
+
+    /**
+     * Where in the grid a pilot stands up: at the seat behind the helm, or on top of the helm when a block is there.
+     */
+    public Vec3 standUp() {
+        return blocks.containsKey(new BlockPos(0, 0, -1)) ? new Vec3(0.5, 1.05, 0.5) : new Vec3(0.5, 0.05, -0.5);
+    }
+
+    @Override
+    public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
+        return toWorld(standUp(), position(), turning());
     }
 
     @Override

@@ -154,6 +154,10 @@ public final class Shipyard {
     private final Map<Integer, ShipWorld.Input> helm = new HashMap<>();
     /** What players hold of the mod's own keys. */
     private final Map<java.util.UUID, ShipKeys> pressed = new java.util.HashMap<>();
+    /** Who sat at the helm of each ship in the last tick. */
+    private final Map<Integer, UUID> pilots = new java.util.HashMap<>();
+    /** No player has this. */
+    private static final UUID NOBODY = new UUID(0, 0);
     /** For how many ticks each ship has lain fallen over. */
     private final Map<Integer, Integer> lain = new java.util.HashMap<>();
 
@@ -544,6 +548,15 @@ public final class Shipyard {
             return Result.refused("no_room", taken.getX(), taken.getY(), taken.getZ());
         }
         BlockPos plot = plot(id);
+        ShipEntity entity = awake.get(id);
+        Map<ServerPlayer, Vec3> aboard = new HashMap<>();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            Vec3 at = player.getVehicle() == entity ? entity.standUp()
+                    : player.level() == level && !player.getAbilities().flying ? standing(id, player) : null;
+            if (at != null) {
+                aboard.put(player, at);
+            }
+        }
         List<BlockMover.Move> moves = new ArrayList<>();
         for (BlockPos local : ship.cells) {
             BlockPos to = helm.offset(local.rotate(out));
@@ -560,6 +573,16 @@ public final class Shipyard {
             }
         }
         forget(ship);
+        // Among the blocks as they are now, which may be turned or lifted from where they were in the air.
+        for (Map.Entry<ServerPlayer, Vec3> one : aboard.entrySet()) {
+            Vec3 at = one.getValue();
+            Vec3 turned = squared(at, out);
+            ServerPlayer player = one.getKey();
+            player.stopRiding();
+            player.teleportTo(level, helm.getX() + 0.5 + turned.x, helm.getY() + Math.max(0, at.y) + 0.05,
+                    helm.getZ() + 0.5 + turned.z, Set.of(), player.getYRot(), player.getXRot(), true);
+            player.resetFallDistance();
+        }
         level.playSound(null, helm, SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, 1.0F, 1.0F);
         return new Result(true, id, Component.translatable("astranavis.ship.disassembled", moves.size()));
     }
@@ -736,13 +759,7 @@ public final class Shipyard {
 
         aboard.forEach((player, at) -> {
             // Where the same spot of the deck is now that the ship is squared up.
-            Vec3 from = new Vec3(at.x - 0.5, at.y, at.z - 0.5);
-            Vec3 turned = switch (out) {
-                case CLOCKWISE_90 -> new Vec3(-from.z, from.y, from.x);
-                case COUNTERCLOCKWISE_90 -> new Vec3(from.z, from.y, -from.x);
-                case CLOCKWISE_180 -> new Vec3(-from.x, from.y, -from.z);
-                default -> from;
-            };
+            Vec3 turned = squared(at, out);
             player.stopRiding();
             player.teleportTo(level, helm.getX() + 0.5 + turned.x, helm.getY() + turned.y + 0.1,
                     helm.getZ() + 0.5 + turned.z, Set.of(), player.getYRot(), player.getXRot(), true);
@@ -806,6 +823,17 @@ public final class Shipyard {
     }
 
     /** The angle about the upward axis, from south towards east. */
+    /** A point of the ship's grid from the middle of the floor of the helm, turned as the blocks set down are. */
+    private static Vec3 squared(Vec3 at, Rotation out) {
+        Vec3 from = new Vec3(at.x - 0.5, at.y, at.z - 0.5);
+        return switch (out) {
+            case CLOCKWISE_90 -> new Vec3(-from.z, from.y, from.x);
+            case COUNTERCLOCKWISE_90 -> new Vec3(from.z, from.y, -from.x);
+            case CLOCKWISE_180 -> new Vec3(-from.x, from.y, -from.z);
+            default -> from;
+        };
+    }
+
     private static double yaw(Rotation rotation) {
         return switch (rotation) {
             case NONE -> 0;
@@ -1132,6 +1160,18 @@ public final class Shipyard {
                 continue;
             }
             var box = space.world.bounds(ship.id).orElseThrow();
+            ServerPlayer pilot = server.getPlayerList().getPlayer(pilots.getOrDefault(ship.id, NOBODY));
+            if (pilot != null && pilot.getVehicle() == awake.get(ship.id)) {
+                // Faster than the tickets of hold(): the ground is brought in under them.
+                if (!loaded(level, box.minX(), box.minZ(), box.maxX(), box.maxZ())) {
+                    for (int x = Mth.floor(box.minX()) >> 4; x <= Mth.floor(box.maxX()) >> 4; x++) {
+                        for (int z = Mth.floor(box.minZ()) >> 4; z <= Mth.floor(box.maxZ()) >> 4; z++) {
+                            level.getChunkSource().addTicketWithRadius(TicketType.ENDER_PEARL, new ChunkPos(x, z), 2);
+                            level.getChunk(x, z);
+                        }
+                    }
+                }
+            }
             if (!loaded(level, box.minX(), box.minZ(), box.maxX(), box.maxZ())) {
                 keep(ship, space.world);
                 space.world.removeShip(ship.id);
@@ -1139,6 +1179,10 @@ public final class Shipyard {
                 entity.discard();
             } else if (awake.get(ship.id).isRemoved()) {
                 awake.put(ship.id, spawn(level, ship, space.world.state(ship.id)));
+                UUID was = pilots.remove(ship.id);
+                if (was != null) {
+                    arriving.put(was, new Arrival(ship.id, ticks));
+                }
             }
         }
     }
@@ -1285,6 +1329,11 @@ public final class Shipyard {
             // Now, and not when the entity ticks: a fast ship may stand where entities do not tick yet, and the
             // pilot has to get there for them to start.
             entity.getPassengers().forEach(entity::positionRider);
+            if (entity.getFirstPassenger() instanceof ServerPlayer pilot) {
+                pilots.put(id, pilot.getUUID());
+            } else if (!entity.isRemoved()) {
+                pilots.remove(id);
+            }
         });
         // Standing on a ship looks like floating to the server, which does not know its blocks.
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
