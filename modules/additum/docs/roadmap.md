@@ -9,7 +9,6 @@ Recorded on 2026-12-25, after the first version of creatures (`config/additum/en
 - Only the swing of an arm is drawn: a look with an attack animation of its own, such as an iron golem, keeps still.
 - From the Vitae mod, not carried over: dialogue, intro and death animations, health and summon locks, turning friendly
   on defeat, spawning in structures, KubeJS and external spells.
-- A creature summoned with `/summon` takes its hostile or friendly kind from the command, not from its file.
 
 ## What has not been tried
 

@@ -18,7 +18,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.BossEvent;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
@@ -63,6 +65,8 @@ import net.minecraft.world.item.trading.Merchant;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
@@ -85,6 +89,8 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
     private String definition = "";
     private boolean applied;
     private boolean fresh = true;
+    /** Brought by a command as the friendly kind of a hostile file, or the other way round. */
+    private boolean wrongKind;
     private int phase;
     private int shielded;
     private int calm;
@@ -143,7 +149,34 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
     public void onAddedToLevel() {
         super.onAddedToLevel();
         MobDef def = level().isClientSide() ? null : def();
-        if (def != null && !applied) apply(def);
+        if (def != null && !applied) {
+            // One that was saved keeps the kind it has.
+            wrongKind = fresh && def.hostile != this instanceof Hostile;
+            apply(def);
+        }
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        // Not on being added: the world is no place to add another from there.
+        if (wrongKind && isAlive() && level() instanceof ServerLevel server) changeKind(server);
+    }
+
+    /** The type of an entity cannot change, so one of the right type takes its place. */
+    private void changeKind(ServerLevel level) {
+        wrongKind = false;
+        MobDef def = def();
+        if (def == null) return;
+        var saved = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+        saveWithoutId(saved);
+        discard();
+        if (def.hostile && level.getDifficulty() == Difficulty.PEACEFUL) return;
+        AdditumMob other = (def.hostile ? Mobs.HOSTILE.get() : Mobs.FRIENDLY.get())
+                .create(level, EntitySpawnReason.CONVERSION);
+        if (other == null) return;
+        other.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved.buildResult()));
+        level.addFreshEntity(other);
     }
 
     @Override
