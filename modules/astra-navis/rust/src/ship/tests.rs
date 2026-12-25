@@ -119,6 +119,20 @@ fn lift_holds_the_weight_and_climbs_when_asked() {
 }
 
 #[test]
+fn without_gravity_lifts_move_a_ship_up_and_down() {
+    let mut ship = deck(SPACE, [0.0, 50.0, 0.0]);
+    ship.fit(Module::new(3, Kind::Lift { force: 500.0, power: 10.0 }, [0, 0, -1], Facing::Up));
+    let up = Input { vertical: 1.0, ..Input::default() };
+    run(&mut ship, up, 40);
+    let top = ship.state().position[1];
+    assert!(top > 52.0, "climbed to {top}");
+    run(&mut ship, Input { vertical: -1.0, ..Input::default() }, 80);
+    assert!(ship.state().position[1] < top - 2.0, "sank");
+    run(&mut ship, Input::default(), 60);
+    assert!(ship.state().velocity[1].abs() < 0.1, "and stopped");
+}
+
+#[test]
 fn a_ship_without_lift_lands_and_rests() {
     let mut ship = deck(EARTH, [0.0, 5.0, 0.0]);
     ship.add_terrain([-64.0, -1.0, -64.0], [64.0, 0.0, 64.0]);

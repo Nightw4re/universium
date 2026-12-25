@@ -251,6 +251,40 @@ public final class ClientSmoke {
                 next(160);
             }
             case 10 -> {
+                // Climbing and sinking at once starts the travel drive.
+                minecraft.options.keyJump.setDown(true);
+                minecraft.options.keySprint.setDown(true);
+                next(130);
+            }
+            case 11 -> {
+                minecraft.options.keyJump.setDown(false);
+                minecraft.options.keySprint.setDown(false);
+                next(100);
+            }
+            case 12 -> {
+                check(minecraft.level.dimension() == Content.SPACE, "in space: " + minecraft.level.dimension());
+                check(minecraft.player.getVehicle() instanceof ShipEntity, "still at the helm");
+                check(seen(minecraft).parts().size() > 30, "the client has the ship there");
+                look(minecraft, 0, 25);
+                picture(minecraft, "8-space");
+                // Until the drive is ready again, then home.
+                next(500);
+            }
+            case 13 -> {
+                if (minecraft.level.dimension() == Content.SPACE) {
+                    minecraft.options.keyJump.setDown(true);
+                    minecraft.options.keySprint.setDown(true);
+                    wait = 130;
+                    return;
+                }
+                minecraft.options.keyJump.setDown(false);
+                minecraft.options.keySprint.setDown(false);
+                if (!(minecraft.player.getVehicle() instanceof ShipEntity) || seen(minecraft) == null) {
+                    return;
+                }
+                next(100);
+            }
+            case 14 -> {
                 // Off the helm and onto the deck, in survival, where falling hurts and nobody flies.
                 onServer(minecraft, () -> {
                     ServerPlayer player = player(minecraft);
@@ -262,7 +296,7 @@ public final class ClientSmoke {
                 });
                 next(40);
             }
-            case 11 -> {
+            case 15 -> {
                 ShipEntity entity = seen(minecraft);
                 local = entity.toShip(minecraft.player.position());
                 check(minecraft.player.onGround() && Math.abs(local.y) < 0.2, "stands on the deck: " + local);
@@ -271,7 +305,7 @@ public final class ClientSmoke {
                         .steer(id(minecraft), new ShipWorld.Input(1, 0, 0.6, 0.5, false, false)));
                 next(60);
             }
-            case 12 -> {
+            case 16 -> {
                 Vec3 now = seen(minecraft).toShip(minecraft.player.position());
                 double moved = minecraft.player.position().distanceTo(new Vec3(left[0], left[1], left[2]));
                 check(moved > 4, "the ship took them along: " + moved);
@@ -281,13 +315,13 @@ public final class ClientSmoke {
                 minecraft.options.keyJump.setDown(true);
                 next(4);
             }
-            case 13 -> {
+            case 17 -> {
                 minecraft.options.keyJump.setDown(false);
                 Vec3 now = seen(minecraft).toShip(minecraft.player.position());
                 check(now.y > 0.4, "jumps: " + now);
                 next(30);
             }
-            case 14 -> {
+            case 18 -> {
                 Vec3 now = seen(minecraft).toShip(minecraft.player.position());
                 check(minecraft.player.onGround() && Math.abs(now.y) < 0.2, "lands on the moving deck: " + now);
                 check(now.distanceTo(local) < 0.8, "about where they jumped from: " + local + " then " + now);
@@ -295,19 +329,19 @@ public final class ClientSmoke {
                 minecraft.options.keyUp.setDown(true);
                 next(8);
             }
-            case 15 -> {
+            case 19 -> {
                 minecraft.options.keyUp.setDown(false);
                 Vec3 now = seen(minecraft).toShip(minecraft.player.position());
                 check(now.distanceTo(local) > 0.3, "walks: " + local + " then " + now);
                 next(10);
             }
-            case 16 -> {
+            case 20 -> {
                 onServer(minecraft, () -> Shipyard.of(minecraft.getSingleplayerServer())
                         .steer(id(minecraft), ShipWorld.Input.NONE));
                 // Let it coast to rest, so that both sides agree where it is.
                 next(200);
             }
-            case 17 -> {
+            case 21 -> {
                 // Against the reactor beside the helm, which stops a walker.
                 onServer(minecraft, () -> {
                     ServerPlayer player = player(minecraft);
@@ -317,7 +351,7 @@ public final class ClientSmoke {
                 });
                 next(30);
             }
-            case 18 -> {
+            case 22 -> {
                 ShipEntity entity = seen(minecraft);
                 Vec3 ahead = entity.toWorld(new Vec3(1.5, 0, 9), entity.position(), entity.turning());
                 look(minecraft, (float) Math.toDegrees(Math.atan2(-(ahead.x - minecraft.player.getX()),
@@ -325,7 +359,7 @@ public final class ClientSmoke {
                 minecraft.options.keyUp.setDown(true);
                 next(20);
             }
-            case 19 -> {
+            case 23 -> {
                 minecraft.options.keyUp.setDown(false);
                 Vec3 now = seen(minecraft).toShip(minecraft.player.position());
                 // The reactor fills the cell from z 0 to 1; the player is 0.6 wide.
@@ -334,17 +368,17 @@ public final class ClientSmoke {
                 onServer(minecraft, () -> player(minecraft).setGameMode(GameType.CREATIVE));
                 next(20);
             }
-            case 20 -> {
+            case 24 -> {
                 ShipEntity entity = seen(minecraft);
                 left = new double[]{entity.getX(), entity.getY(), entity.getZ()};
                 minecraft.disconnectFromWorld(Component.literal("smoke"));
                 next(40);
             }
-            case 21 -> {
+            case 25 -> {
                 minecraft.createWorldOpenFlows().openWorld(world, () -> finish(minecraft, "FAILED: not reopened"));
                 next(100);
             }
-            case 22 -> {
+            case 26 -> {
                 var screen = minecraft.gui.screen();
                 if (screen != null && patience % 100 == 0) {
                     // A world with a dimension of a mod is called experimental, and opening it asks once.
@@ -361,7 +395,7 @@ public final class ClientSmoke {
                 }
                 next(60);
             }
-            case 23 -> {
+            case 27 -> {
                 ShipEntity entity = seen(minecraft);
                 check(entity != null && entity.parts().size() > 30, "the ship is there with its blocks after a restart");
                 check(entity.position().distanceToSqr(left[0], left[1], left[2]) < 4,
@@ -376,28 +410,28 @@ public final class ClientSmoke {
                 minecraft.player.getAbilities().flying = true;
                 next(60);
             }
-            case 24 -> {
+            case 28 -> {
                 look(minecraft, 40, 18);
                 next(20);
             }
-            case 25 -> {
+            case 29 -> {
                 picture(minecraft, "6-reopened");
                 onServer(minecraft, () -> player(minecraft).teleportTo(left[0], left[1] + 1, left[2] - 2));
                 next(30);
             }
-            case 26 -> {
+            case 30 -> {
                 minecraft.options.keyShift.setDown(true);
                 next(10);
             }
-            case 27 -> {
+            case 31 -> {
                 use(minecraft, seen(minecraft));
                 next(10);
             }
-            case 28 -> {
+            case 32 -> {
                 minecraft.options.keyShift.setDown(false);
                 next(40);
             }
-            case 29 -> {
+            case 33 -> {
                 check(seen(minecraft) == null, "sneaking and using the ship set it down");
                 picture(minecraft, "7-set-down");
                 next(40);

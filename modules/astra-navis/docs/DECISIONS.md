@@ -26,6 +26,7 @@
 | 2026-12-25 | Blackstone is no longer ground: of the Nether only netherrack and basalt are. | Provisional; a third of the space ship is blackstone. |
 | 2026-12-25 | A ship has at most 300,000 blocks and reaches 255 blocks above and below its helm. | Provisional. |
 | 2026-12-25 | Heavy reactor, lift, engine, gyroscope and stabiliser for large ships. | Provisional numbers. |
+| 2026-12-25 | One space dimension of the mod; the travel drive takes a ship there and back, started with jump and sprint together. | Provisional. Planets and other mods' dimensions are open. |
 
 ## Open questions
 

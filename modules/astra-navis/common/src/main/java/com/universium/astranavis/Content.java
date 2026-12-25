@@ -20,6 +20,9 @@ public final class Content {
     /** The dimension that holds the blocks of ships while they fly. */
     public static final ResourceKey<Level> SHIPYARD = ResourceKey.create(Registries.DIMENSION, id("shipyard"));
 
+    /** Where the travel drive takes a ship: no ground, no weight and no air. */
+    public static final ResourceKey<Level> SPACE = ResourceKey.create(Registries.DIMENSION, id("space"));
+
     private Content() {
     }
 

@@ -475,10 +475,12 @@ fn steer(
 
     // What holding the weight and climbing as asked takes; each lift adds what it can.
     let climb = if piloted { axis(input.vertical) * 5.0 } else { 0.0 };
-    let mut lift_wanted = if environment.gravity > 0.0 {
-        (mass * (environment.gravity + (climb - speed_up) * 2.0)).max(0.0)
+    // Without gravity there is nothing to hold, and lifts push down as well as up.
+    let weightless = environment.gravity <= 0.0;
+    let mut lift_wanted = if weightless {
+        if piloted { mass * (climb - speed_up) * 2.0 } else { 0.0 }
     } else {
-        0.0
+        (mass * (environment.gravity + (climb - speed_up) * 2.0)).max(0.0)
     };
 
     for (_, id) in ids {
@@ -491,8 +493,8 @@ fn steer(
         memory.cooldown = (memory.cooldown - TICK).max(0.0);
         match module.kind {
             Kind::Lift { force, power } if on => {
-                let asked = lift_wanted.min(force);
-                let share = draw(&mut energy, if force > 0.0 { power * TICK * asked / force } else { 0.0 });
+                let asked = lift_wanted.clamp(if weightless { -force } else { 0.0 }, force);
+                let share = draw(&mut energy, if force > 0.0 { power * TICK * asked.abs() / force } else { 0.0 });
                 lift_wanted -= asked * share;
                 // At the centre of mass, so that lift alone never tips a ship.
                 body.add_force(Vector::new(0.0, asked * share, 0.0), true);

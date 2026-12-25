@@ -14,6 +14,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -54,6 +55,11 @@ public final class Shipyard {
     private static final int MOST_GROUND = 20_000;
     private static final double GRAVITY = 9.81;
     private static final double DRAG = 0.5;
+    /** Not nothing, so that a ship nobody steers comes to rest. */
+    private static final double SPACE_DRAG = 0.2;
+    /** How high in space a ship arrives, and how high over the ground of the overworld. */
+    private static final int SPACE_HEIGHT = 256;
+    private static final int RETURN_HEIGHT = 200;
     private static final int PLOT = 1024;
     private static final int PLOT_HEIGHT = 256;
     /** How far around a ship the ground has to be loaded for it to move. */
@@ -89,6 +95,8 @@ public final class Shipyard {
     /** The air holders of the ships that are awake. */
     private final Map<Integer, List<Holder>> holders = new HashMap<>();
     private int ticks;
+    /** Pilots who travelled with their ship and take the helm again once they have arrived. */
+    private final Map<UUID, Arrival> arriving = new HashMap<>();
     /** Orders for ships nobody sits at, such as from a test. */
     private final Map<Integer, ShipWorld.Input> helm = new HashMap<>();
 
@@ -123,8 +131,8 @@ public final class Shipyard {
     }
 
     private Space space(ResourceKey<Level> dimension) {
-        return spaces.computeIfAbsent(dimension,
-                key -> new Space(new ShipWorld(ShipWorld.Library.bundled(), GRAVITY, DRAG)));
+        return spaces.computeIfAbsent(dimension, key -> new Space(new ShipWorld(ShipWorld.Library.bundled(),
+                key == Content.SPACE ? 0 : GRAVITY, key == Content.SPACE ? SPACE_DRAG : DRAG)));
     }
 
     private ShipRecords.Ship record(int id) {
@@ -153,6 +161,9 @@ public final class Shipyard {
     /** Steers a ship while nobody sits at its helm, until given {@link ShipWorld.Input#NONE}. */
     public void steer(int id, ShipWorld.Input orders) {
         helm.put(id, orders);
+    }
+
+    private record Arrival(int ship, int since) {
     }
 
     private static BlockPos plot(int id) {
@@ -467,6 +478,74 @@ public final class Shipyard {
         });
     }
 
+    /** Sends a ship from where it is to space, or from space to the overworld, with those aboard. */
+    private void travel(int id) {
+        ShipRecords.Ship ship = record(id);
+        ShipEntity old = awake.get(id);
+        ResourceKey<Level> to = ship.dimension == Content.SPACE ? Level.OVERWORLD : Content.SPACE;
+        ServerLevel level = server.getLevel(to);
+        if (old == null || level == null) {
+            return;
+        }
+        ShipWorld from = space(ship.dimension).world;
+        ShipWorld.Pose pose = from.state(id).pose();
+        var box = from.bounds(id).orElseThrow();
+        // As high as it should arrive, but never sticking out of the world.
+        double wanted = to == Content.SPACE ? SPACE_HEIGHT : RETURN_HEIGHT;
+        double y = Math.max(level.getMinY() + pose.y() - box.minY() + 1,
+                Math.min(wanted, level.getMaxY() - (box.maxY() - pose.y()) - 1));
+        double rise = y - pose.y();
+        byte[] state = from.save(id);
+        ShipWorld target = space(to).world;
+        if (!target.load(id, state)) {
+            return;
+        }
+        target.setPose(id, new ShipWorld.Pose(pose.x(), y, pose.z(), pose.qx(), pose.qy(), pose.qz(), pose.qw(),
+                0, 0, 0, 0, 0, 0));
+        for (int x = Mth.floor(box.minX() - AHEAD) >> 4; x <= Mth.floor(box.maxX() + AHEAD) >> 4; x++) {
+            for (int z = Mth.floor(box.minZ() - AHEAD) >> 4; z <= Mth.floor(box.maxZ() + AHEAD) >> 4; z++) {
+                level.getChunkSource().addTicketWithRadius(TicketType.ENDER_PEARL, new ChunkPos(x, z), 2);
+                level.getChunk(x, z);
+            }
+        }
+        // Who sits or stands on it comes along, to the same place aboard.
+        Entity pilot = old.getFirstPassenger();
+        List<ServerPlayer> aboard = server.getPlayerList().getPlayers().stream()
+                .filter(player -> player == pilot
+                        || player.level() == old.level() && old.over(old.toShip(player.position())))
+                .toList();
+        if (pilot != null) {
+            pilot.stopRiding();
+        }
+        from.removeShip(id);
+        old.discard();
+        ship.dimension = to;
+        keep(ship, target);
+        awake.put(id, spawn(level, ship, target.state(id)));
+        for (ServerPlayer player : aboard) {
+            player.teleportTo(level, player.getX(), player.getY() + rise + 0.1, player.getZ(), Set.of(),
+                    player.getYRot(), player.getXRot(), true);
+            if (player == pilot) {
+                arriving.put(player.getUUID(), new Arrival(id, ticks));
+            }
+        }
+    }
+
+    /** Seats pilots at the helm again, a little after they arrived, when their client knows the ship. */
+    private void arrive() {
+        arriving.entrySet().removeIf(entry -> {
+            Arrival arrival = entry.getValue();
+            if (ticks - arrival.since() < 20) {
+                return false;
+            }
+            ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
+            ShipEntity ship = awake.get(arrival.ship());
+            boolean seated = player != null && ship != null && player.level() == ship.level()
+                    && player.startRiding(ship);
+            return seated || player == null || ticks - arrival.since() > 200;
+        });
+    }
+
     /** Keeps the latest state of the ships in what is saved. */
     private void remember() {
         for (ShipRecords.Ship ship : records.ships) {
@@ -616,7 +695,8 @@ public final class Shipyard {
         Input keys = pilot.getLastClientInput();
         return new ShipWorld.Input((keys.forward() ? 1 : 0) - (keys.backward() ? 1 : 0), 0,
                 (keys.jump() ? 1 : 0) - (keys.sprint() ? 1 : 0), (keys.left() ? 1 : 0) - (keys.right() ? 1 : 0),
-                false, false);
+                // Climbing and sinking at once asks for nothing else, so it starts the travel drive.
+                false, keys.jump() && keys.sprint());
     }
 
     private void tick() {
@@ -628,6 +708,7 @@ public final class Shipyard {
             hold();
         }
         wake();
+        List<Integer> travelling = new ArrayList<>();
         for (Map.Entry<ResourceKey<Level>, Space> entry : spaces.entrySet()) {
             Space space = entry.getValue();
             ground(entry.getKey(), space);
@@ -637,8 +718,12 @@ public final class Shipyard {
                             ? orders(entity) : helm.getOrDefault(id, ShipWorld.Input.NONE));
                 }
             });
-            space.world.tick();
+            space.world.tick().stream().filter(event -> event.type() == ShipWorld.EventType.TRAVEL)
+                    .forEach(event -> travelling.add(event.ship()));
         }
+        // After the loop: going somewhere may open the physics of another dimension.
+        travelling.forEach(this::travel);
+        arrive();
         awake.forEach((id, entity) -> {
             place(entity, space(record(id).dimension).world.state(id).pose());
             // Now, and not when the entity ticks: a fast ship may stand where entities do not tick yet, and the
