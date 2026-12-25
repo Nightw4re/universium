@@ -99,6 +99,30 @@ pub struct State {
     pub shield: f64,
 }
 
+/// A ship as its pilot would read it. Power is by the second, strength in newtons.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Report {
+    pub mass: f64,
+    pub energy: f64,
+    pub storage: f64,
+    /// Produced and taken in the last tick.
+    pub made: f64,
+    pub used: f64,
+    /// What the reactors can produce, and what hovering while driving ahead asks for.
+    pub supply: f64,
+    pub need: f64,
+    /// The strength of all upright engines, and what of it holds weight without tipping the ship.
+    pub upright: f64,
+    pub lift: f64,
+    pub drive: f64,
+    pub upright_one_sided: bool,
+    pub drive_one_sided: bool,
+    pub shield: f64,
+    pub shield_capacity: f64,
+    /// How far the travel drive has charged, from 0 to 1.
+    pub charge: f64,
+}
+
 /// What a module keeps between ticks.
 #[derive(Debug, Clone, Copy, Default)]
 struct Memory {
@@ -118,6 +142,9 @@ struct Cargo {
     modules: BTreeMap<u32, (Module, Memory)>,
     energy: f64,
     input: Input,
+    /// Energy produced and taken in the last tick.
+    made: f64,
+    used: f64,
 }
 
 struct Ship {
@@ -413,6 +440,53 @@ impl World {
         self.ships.values().map(|s| s.cargo.modules.len()).sum()
     }
 
+    /// What a pilot wants to know about a ship besides where it is.
+    pub fn report(&self, id: u32) -> Option<Report> {
+        let ship = self.ships.get(&id)?;
+        let cargo = &ship.cargo;
+        let lines = lines(cargo, &ship.mass);
+        let mut report = Report {
+            mass: cargo.blocks.values().sum(),
+            energy: cargo.energy,
+            made: cargo.made / TICK,
+            used: cargo.used / TICK,
+            lift: lines.upright.strength,
+            drive: lines.lengthwise.strength,
+            upright_one_sided: lines.upright.missing.is_some(),
+            drive_one_sided: lines.lengthwise.one_sided,
+            ..Report::default()
+        };
+        // What standing still in the air and driving ahead at once ask for.
+        let weight = report.mass * self.environment.gravity;
+        let lifting = if report.lift > 0.0 { (weight / report.lift).min(1.0) } else { 0.0 };
+        for (module, memory) in cargo.modules.values().filter(|(m, _)| m.enabled) {
+            match module.kind {
+                Kind::Power { output, storage } => {
+                    report.supply += output;
+                    report.storage += storage;
+                }
+                Kind::Helm { power, .. } | Kind::Gyroscope { power, .. } => report.need += power,
+                Kind::Engine { thrust, power, .. } if module.facing.normal()[1] != 0.0 => {
+                    report.upright += thrust;
+                    report.need += power * lifting * lines.upright.factor(module.id);
+                }
+                Kind::Engine { power, .. } if module.facing.normal()[2] != 0.0 => {
+                    report.need += power * lines.lengthwise.factor(module.id);
+                }
+                Kind::Shield { capacity, .. } => {
+                    report.shield += memory.shield;
+                    report.shield_capacity += capacity;
+                }
+                Kind::Oxygen { power, .. } | Kind::Containment { power, .. } => report.need += power,
+                Kind::Drive { charge, .. } if charge > 0.0 => {
+                    report.charge = report.charge.max(memory.charge / charge);
+                }
+                _ => {}
+            }
+        }
+        Some(report)
+    }
+
     /// Lets a ship's shields take damage and returns what reaches its hull.
     pub fn damage(&mut self, id: u32, amount: f64) -> f64 {
         let mut left = amount.max(0.0);
@@ -479,6 +553,48 @@ fn draw(energy: &mut f64, wanted: f64) -> f64 {
     got / wanted
 }
 
+/// Where a block is from the centre of mass, in the ship's frame.
+fn arm(blocks: &MassProperties, at: [i32; 3]) -> Vector {
+    Vector::new(f64::from(at[0]) + 0.5, f64::from(at[1]) + 0.5, f64::from(at[2]) + 0.5) - blocks.local_com
+}
+
+/// The engines of a ship along each of its axes.
+struct Lines {
+    sideways: Balance,
+    upright: Balance,
+    lengthwise: Balance,
+}
+
+fn lines(cargo: &Cargo, blocks: &MassProperties) -> Lines {
+    let engines = |axis: usize| -> Vec<(u32, f64, Vector)> {
+        cargo
+            .modules
+            .values()
+            .filter_map(|(m, _)| match m.kind {
+                Kind::Engine { thrust, .. } if m.enabled && m.facing.normal()[axis] != 0.0 => {
+                    Some((m.id, thrust, arm(blocks, m.at)))
+                }
+                _ => None,
+            })
+            .collect()
+    };
+    // Sideways engines are balanced front to back, those ahead and astern left to right.
+    let sideways = balance(&engines(0), &[2]);
+    let standing = engines(1);
+    let mut upright = balance(&standing, &[0, 2]);
+    // Where they cannot hold the ship without tipping it over, they hold nothing.
+    let all: f64 = standing.iter().map(|(_, thrust, _)| thrust).sum();
+    if upright.one_sided || upright.strength < all * 0.05 {
+        let weighted = standing.iter().fold(Vector::ZERO, |sum, (_, thrust, at)| sum + *at * *thrust);
+        upright.missing = Vector::new(-weighted.x, 0.0, -weighted.z).try_normalize();
+        upright.strength = 0.0;
+        upright.factors.clear();
+    } else {
+        upright.missing = None;
+    }
+    Lines { sideways, upright, lengthwise: balance(&engines(2), &[0]) }
+}
+
 /// Runs the modules of one ship for a tick: power, forces and events.
 fn steer(
     cargo: &mut Cargo,
@@ -499,6 +615,7 @@ fn steer(
         }
     }
     let mut energy = cargo.energy.min(room) + made;
+    let stored = energy;
 
     // The helm is fed before anything else.
     let helm = cargo.modules.values().find_map(|(m, _)| match m.kind {
@@ -529,32 +646,8 @@ fn steer(
     let spin = body.angvel();
 
     // Where each engine is from the centre of mass, in the ship's frame.
-    let arm = |at: [i32; 3]| Vector::new(f64::from(at[0]) + 0.5, f64::from(at[1]) + 0.5, f64::from(at[2]) + 0.5) - blocks.local_com;
-    let engines = |axis: usize| -> Vec<(u32, f64, Vector)> {
-        cargo
-            .modules
-            .values()
-            .filter_map(|(m, _)| match m.kind {
-                Kind::Engine { thrust, .. } if m.enabled && m.facing.normal()[axis] != 0.0 => Some((m.id, thrust, arm(m.at))),
-                _ => None,
-            })
-            .collect()
-    };
-    // Sideways engines are balanced front to back, those ahead and astern left to right.
-    let sideways = balance(&engines(0), &[2]);
-    let standing = engines(1);
-    let mut upright = balance(&standing, &[0, 2]);
-    // Where they cannot hold the ship without tipping it over, they hold nothing.
-    let all: f64 = standing.iter().map(|(_, thrust, _)| thrust).sum();
-    if upright.one_sided || upright.strength < all * 0.05 {
-        let weighted = standing.iter().fold(Vector::ZERO, |sum, (_, thrust, at)| sum + *at * *thrust);
-        upright.missing = Vector::new(-weighted.x, 0.0, -weighted.z).try_normalize();
-        upright.strength = 0.0;
-        upright.factors.clear();
-    } else {
-        upright.missing = None;
-    }
-    let lengthwise = balance(&engines(2), &[0]);
+    let arm = |at: [i32; 3]| arm(blocks, at);
+    let Lines { sideways, upright, lengthwise } = lines(cargo, blocks);
 
     // Who is fed first: air, upright engines, shields, the other engines, the drive, weapons; by id within a kind.
     let order = |module: &Module| match module.kind {
@@ -729,6 +822,8 @@ fn steer(
             body.add_torque(flat + Vector::new(0.0, yaw, 0.0), true);
         }
     }
+    cargo.made = made;
+    cargo.used = stored - energy;
     cargo.energy = energy.min(room);
 }
 

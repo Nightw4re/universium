@@ -1,5 +1,6 @@
 package com.universium.astranavis.ship;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -428,6 +429,45 @@ public final class Shipyard {
             return true;
         });
         return unloaded[0] || ground[0] > MOST_GROUND ? List.of() : found;
+    }
+
+    /** What the one who put a ship together should hear about it: what it weighs, holds and lacks. */
+    public List<Component> assemblyReport(int id) {
+        ShipRecords.Ship ship = record(id);
+        if (ship == null) {
+            return List.of();
+        }
+        ShipWorld.Report report = space(ship.dimension).world.report(id);
+        // Told against the weight on a planet, wherever the ship is.
+        double weight = report.mass() * 9.81;
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.translatable("astranavis.report.mass", Math.round(report.mass()),
+                Math.round(report.lift() / 9.81)));
+        if (report.storage() == 0) {
+            lines.add(warning("no_reactor"));
+        } else if (report.supply() < report.need()) {
+            lines.add(warning("weak_reactor", Math.round(report.need()), Math.round(report.supply())));
+        }
+        if (report.upright() == 0) {
+            lines.add(warning("no_upright"));
+        } else if (report.uprightOneSided()) {
+            lines.add(warning("upright_one_sided"));
+        } else if (report.lift() < weight) {
+            lines.add(warning("too_heavy"));
+        }
+        if (report.drive() == 0 && !report.driveOneSided()) {
+            lines.add(warning("no_drive"));
+        } else if (report.driveOneSided()) {
+            lines.add(warning("drive_one_sided"));
+        }
+        if (report.drive() > report.mass() * 15 * 3) {
+            lines.add(Component.translatable("astranavis.report.overpowered").withStyle(ChatFormatting.GRAY));
+        }
+        return lines;
+    }
+
+    private static Component warning(String what, Object... with) {
+        return Component.translatable("astranavis.report." + what, with).withStyle(ChatFormatting.YELLOW);
     }
 
     /** Puts the blocks connected to the helm at {@code helm} together into a ship. */

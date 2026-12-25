@@ -59,6 +59,12 @@ public final class ShipWorld implements AutoCloseable {
     public record State(Pose pose, double mass, double energy, double shield) {
     }
 
+    /** A ship as its pilot would read it: power by the second, strength in newtons, charge from 0 to 1. */
+    public record Report(double mass, double energy, double storage, double made, double used, double supply,
+                         double need, double upright, double lift, double drive, boolean uprightOneSided,
+                         boolean driveOneSided, double shield, double shieldCapacity, double charge) {
+    }
+
     /** The place of a block. */
     public record Cell(int x, int y, int z) {
     }
@@ -113,6 +119,7 @@ public final class ShipWorld implements AutoCloseable {
         private final MethodHandle moduleCount;
         private final MethodHandle tick;
         private final MethodHandle state;
+        private final MethodHandle report;
         private final MethodHandle damage;
         private final MethodHandle powered;
         private final MethodHandle bounds;
@@ -148,6 +155,7 @@ public final class ShipWorld implements AutoCloseable {
             moduleCount = handle(symbols, "an_module_count", FunctionDescriptor.of(JAVA_LONG, ADDRESS));
             tick = handle(symbols, "an_world_tick", FunctionDescriptor.of(JAVA_LONG, ADDRESS, ADDRESS, JAVA_LONG));
             state = handle(symbols, "an_ship_state", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, ADDRESS));
+            report = handle(symbols, "an_ship_report", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, ADDRESS));
             damage = handle(symbols, "an_ship_damage", FunctionDescriptor.of(JAVA_DOUBLE, ADDRESS, JAVA_INT, JAVA_DOUBLE));
             powered = handle(symbols, "an_ship_powered", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT));
             bounds = handle(symbols, "an_ship_bounds", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, ADDRESS));
@@ -333,6 +341,18 @@ public final class ShipWorld implements AutoCloseable {
                         v[2], v[3], v[4], v[5], v[6], v[7]));
             }
             return events;
+        }
+    }
+
+    public Report report(int ship) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment buffer = arena.allocate(JAVA_DOUBLE, 16);
+            if ((int) call(library.report, world(), ship, buffer) == 0) {
+                throw new IllegalArgumentException("No ship " + ship);
+            }
+            double[] v = buffer.toArray(JAVA_DOUBLE);
+            return new Report(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10] != 0, v[11] != 0,
+                    v[12], v[13], v[14]);
         }
     }
 
