@@ -10,6 +10,7 @@ import com.universium.astranavis.block.ModuleBlock;
 import com.universium.astranavis.core.ShipWorld;
 import com.universium.astranavis.ship.ShipEntity;
 import com.universium.astranavis.ship.ShipKeys;
+import com.universium.astranavis.ship.ShipStatus;
 import com.universium.astranavis.ship.Shipyard;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -727,6 +728,8 @@ public final class AstraNavisGameTests {
         check(helper, report.equals(List.of("astranavis.report.mass")), "a sound ship is only weighed: " + report);
         ShipEntity ship = yard.entity(made.ship());
         int[] whole = {ship.parts().size()};
+        ShipStatus told = yard.status(made.ship());
+        check(helper, told.lost() == 0 && told.weight() > 0 && told.lift() >= told.weight(), "what a pilot would read: " + told);
         Vec3[] local = new Vec3[1];
         Arrow[] arrow = new Arrow[1];
         helper.startSequence()

@@ -1,7 +1,9 @@
 package com.universium.astranavis.forge.client;
 
 import com.universium.astranavis.client.Deck;
+import com.universium.astranavis.client.HelmHud;
 import com.universium.astranavis.client.Keys;
+import com.universium.astranavis.ship.ShipStatus;
 import com.universium.astranavis.forge.Network;
 import net.minecraft.client.KeyMapping;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
@@ -32,6 +34,10 @@ public final class AstraNavisForgeClient {
                 Deck.carry(minecraft.player);
             }
         });
+    }
+
+    public static void show(ShipStatus status) {
+        HelmHud.receive(status);
     }
 
     public static void show(ShipBlocks blocks) {

@@ -2,7 +2,9 @@ package com.universium.astranavis.neoforge.client;
 
 import com.universium.astranavis.AstraNavis;
 import com.universium.astranavis.client.Deck;
+import com.universium.astranavis.client.HelmHud;
 import com.universium.astranavis.client.Keys;
+import com.universium.astranavis.ship.ShipStatus;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
@@ -38,6 +40,8 @@ public final class AstraNavisNeoForgeClient {
                 Deck.carry(player);
             }
         });
+        modBus.addListener(RegisterClientPayloadHandlersEvent.class,
+                event -> event.register(ShipStatus.TYPE, (payload, context) -> HelmHud.receive(payload)));
         modBus.addListener(RegisterClientPayloadHandlersEvent.class, event -> event.register(ShipBlocks.TYPE,
                 (payload, context) -> {
                     if (context.player().level().getEntity(payload.entity()) instanceof ShipEntity ship) {

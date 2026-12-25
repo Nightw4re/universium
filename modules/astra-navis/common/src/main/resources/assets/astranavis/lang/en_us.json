@@ -47,5 +47,19 @@
   "block.astranavis.heavy_engine": "Heavy Engine",
   "block.astranavis.heavy_gyroscope": "Heavy Gyroscope",
   "block.astranavis.heavy_stabiliser": "Heavy Stabiliser",
-  "block.astranavis.heavy_travel_drive": "Heavy travel drive"
+  "block.astranavis.heavy_travel_drive": "Heavy travel drive",
+  "key.astranavis.hud": "Show or hide the helm display",
+  "key.astranavis.camera": "Third person view at the helm",
+  "astranavis.camera.free": "View: free",
+  "astranavis.camera.behind": "View: behind the ship",
+  "astranavis.camera.return": "View: free, returns behind",
+  "astranavis.hud.energy": "Energy %s/%s  +%s -%s",
+  "astranavis.hud.flight": "Height %s  Speed %s b/s",
+  "astranavis.hud.lift": "Upright engines at %s%%",
+  "astranavis.hud.no_lift": "No upright engines hold it",
+  "astranavis.hud.shield": "Shields %s/%s",
+  "astranavis.hud.air": "Air running %s/%s",
+  "astranavis.hud.travel": "Travel drive %s%%",
+  "astranavis.hud.cannons": "Cannons %s",
+  "astranavis.hud.lost": "Parts lost: %s"
 }

@@ -5,6 +5,7 @@ import com.universium.astranavis.air.Breathing;
 import com.universium.astranavis.ship.ShipBlocks;
 import com.universium.astranavis.ship.ShipEntity;
 import com.universium.astranavis.ship.ShipKeys;
+import com.universium.astranavis.ship.ShipStatus;
 import com.universium.astranavis.ship.Shipyard;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -24,10 +25,11 @@ public final class AstraNavisNeoForge {
         Registration.register(modBus);
         modBus.addListener(RegisterPayloadHandlersEvent.class, event -> event.registrar("1")
                 .playToClient(ShipBlocks.TYPE, ShipBlocks.CODEC)
+                .playToClient(ShipStatus.TYPE, ShipStatus.CODEC)
                 .playToServer(ShipKeys.TYPE, ShipKeys.CODEC,
                         (payload, context) -> Shipyard.keys((ServerPlayer) context.player(), payload)));
         Shipyard.network((player, message) -> {
-            if (player.connection.hasChannel(ShipBlocks.TYPE)) {
+            if (player.connection.hasChannel(message.type())) {
                 PacketDistributor.sendToPlayer(player, message);
             }
         });

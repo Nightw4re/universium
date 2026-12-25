@@ -26,6 +26,15 @@ gone, you appear where you would respawn.
 
 What is in chests and on signs travels with the ship. Containers cannot be opened while it flies.
 
+## The display and the view
+
+Seated at the helm, the top left corner shows energy (stored, made and used a second), height, speed, how hard the
+upright engines work, shields, air, the travel charge, cannons and parts lost. Yellow is worth a look, red is wrong.
+<KeyBind id="key.astranavis.hud" /> hides it.
+
+In third person, <KeyBind id="key.astranavis.camera" /> changes how the view turns: free, always behind the ship, or
+free and back behind after the mouse rests. The choice is remembered.
+
 ## Speed
 
 No ship goes faster than 30 blocks a second, however strong its engines. Very strong engines on a light ship do not make it

@@ -1,7 +1,9 @@
 package com.universium.astranavis.fabric.client;
 
 import com.universium.astranavis.client.Deck;
+import com.universium.astranavis.client.HelmHud;
 import com.universium.astranavis.client.Keys;
+import com.universium.astranavis.ship.ShipStatus;
 import com.universium.astranavis.ship.ShipKeys;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
@@ -26,6 +28,8 @@ public final class AstraNavisFabricClient implements ClientModInitializer {
                 ship.receive(payload);
             }
         });
+        ClientPlayNetworking.registerGlobalReceiver(ShipStatus.TYPE,
+                (payload, context) -> HelmHud.receive(payload));
         ClientTickEvents.START_CLIENT_TICK.register(minecraft -> {
             if (minecraft.player != null && !minecraft.isPaused()) {
                 Deck.carry(minecraft.player);

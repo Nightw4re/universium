@@ -1,5 +1,6 @@
 package com.universium.astranavis.ship;
 
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
@@ -99,7 +100,7 @@ public final class Shipyard {
     private static final double SHOT = 10;
     private static final float BLAST = 2.0F;
     /** How a message about the blocks of a ship reaches a player; each loader sets its own. */
-    private static BiConsumer<ServerPlayer, ShipBlocks> network = (player, message) -> {
+    private static BiConsumer<ServerPlayer, CustomPacketPayload> network = (player, message) -> {
     };
     private static final int PLOT = 1024;
     private static final int PLOT_HEIGHT = 256;
@@ -175,7 +176,7 @@ public final class Shipyard {
         return OPEN.computeIfAbsent(server, Shipyard::new);
     }
 
-    public static void network(BiConsumer<ServerPlayer, ShipBlocks> send) {
+    public static void network(BiConsumer<ServerPlayer, CustomPacketPayload> send) {
         network = send;
     }
 
@@ -1060,6 +1061,28 @@ public final class Shipyard {
         return found;
     }
 
+    /** How a ship is doing, as its pilot is shown it; null when it is not flying. */
+    public ShipStatus status(int id) {
+        ShipRecords.Ship ship = record(id);
+        ShipEntity entity = awake.get(id);
+        if (ship == null || entity == null) {
+            return null;
+        }
+        ShipWorld world = space(ship.dimension).world;
+        ShipWorld.Report report = world.report(id);
+        ShipWorld.Pose pose = world.state(id).pose();
+        Set<BlockPos> there = new HashSet<>(ship.cells);
+        int lost = (int) ship.fitted.stream().filter(at -> !there.contains(at)).count();
+        List<Holder> air = holders.getOrDefault(id, List.of());
+        int airOn = (int) air.stream().filter(holder -> world.powered(id, holder.module())).count();
+        double weight = report.mass() * (ship.dimension == Content.SPACE ? 0 : GRAVITY);
+        double speed = Math.sqrt(pose.vx() * pose.vx() + pose.vy() * pose.vy() + pose.vz() * pose.vz());
+        return new ShipStatus(entity.getId(), (float) speed, (float) report.energy(), (float) report.storage(),
+                (float) report.made(), (float) report.used(), (float) weight, (float) report.upright(),
+                (float) report.lift(), (float) report.shield(), (float) report.shieldCapacity(),
+                (float) report.charge(), lost, airOn, air.size());
+    }
+
     /** Whether a ship holds air at a point of a dimension: in a ball with {@code bubble}, else in a sealed room. */
     public boolean air(ServerLevel level, Vec3 point, boolean bubble) {
         for (Map.Entry<Integer, ShipEntity> entry : awake.entrySet()) {
@@ -1504,6 +1527,13 @@ public final class Shipyard {
         travelling.forEach(this::travel);
         arrive();
         fallen();
+        if (ticks % 10 == 0) {
+            awake.forEach((id, entity) -> {
+                if (entity.getFirstPassenger() instanceof ServerPlayer pilot) {
+                    network.accept(pilot, status(id));
+                }
+            });
+        }
         awake.forEach((id, entity) -> {
             place(entity, space(record(id).dimension).world.state(id).pose());
             ArrayDeque<Past> was = history.computeIfAbsent(id, key -> new ArrayDeque<>());
