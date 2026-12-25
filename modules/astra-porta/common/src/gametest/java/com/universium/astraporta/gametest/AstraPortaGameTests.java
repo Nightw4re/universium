@@ -162,6 +162,8 @@ public final class AstraPortaGameTests {
         test("a_core_moved_while_its_place_is_unloaded_is_verified_on_use", 900, AstraPortaGameTests::movedUnseen);
         test("a_gate_the_registry_believes_carried_is_found_by_dialing", 900, AstraPortaGameTests::foundAgain);
         test("energy_port", 100, AstraPortaGameTests::energyPort);
+        test("creative_source_fills_the_core_it_touches", 100, AstraPortaGameTests::sourceAtCore);
+        test("creative_source_fills_through_an_interface", 100, AstraPortaGameTests::sourceAtInterface);
         test("asking_first_costs_nothing", 100, AstraPortaGameTests::askingFirst);
         test("connection_and_passage", 900, AstraPortaGameTests::passage);
         test("passage_to_the_nether", 900, AstraPortaGameTests::nether);
@@ -1046,6 +1048,29 @@ public final class AstraPortaGameTests {
         helper.succeed();
     }
 
+    private static void sourceAtCore(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord record = gate(helper, 0);
+        // One beside no gate does nothing.
+        level.setBlock(record.pos().offset(0, 0, 3), Content.creativeSource.get().defaultBlockState(), 3);
+        level.setBlock(record.pos().offset(0, 0, 1), Content.creativeSource.get().defaultBlockState(), 3);
+        helper.runAfterDelay(4, () -> {
+            long energy = record.energy.amount();
+            check(helper, energy > record.input(), "filled tick after tick: " + energy);
+            check(helper, energy <= 5 * record.input(), "no faster than the input of the gate: " + energy);
+            helper.succeed();
+        });
+    }
+
+    private static void sourceAtInterface(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos core = build(level, helper.absolutePos(new BlockPos(0, 2, 2)));
+        level.setBlock(core.west(), Content.gateInterface.get().defaultBlockState(), 3);
+        GateRecord record = gate(level, core);
+        level.setBlock(core.west().south(), Content.creativeSource.get().defaultBlockState(), 3);
+        helper.succeedWhen(() -> check(helper, record.energy.amount() > 0, "energy through the interface"));
+    }
+
     /** Cables ask how much would fit before they put it in, tick after tick. */
     private static void askingFirst(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -1719,9 +1744,9 @@ public final class AstraPortaGameTests {
 
     private static void recipes(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        // Found, or made by the gate itself.
+        // Found, made by the gate itself, or only for testing.
         List<String> notCrafted = List.of("access_card", "address_scroll", "expedition_journal", "data_crystal",
-                "address_fragment");
+                "address_fragment", "creative_energy_source");
         // Offered only beside a mod that draws the view; its own test checks that.
         if (!loader.loaded("ipreforged") && !loader.loaded("immersive_portals")) {
             notCrafted = Stream.concat(notCrafted.stream(), Stream.of("vision_module")).toList();
@@ -1733,7 +1758,8 @@ public final class AstraPortaGameTests {
             }
         }
         // Frame and nodes need Silk Touch; a test of their own checks that.
-        for (Block block : List.of(Content.gateInterface.get(), Content.console.get())) {
+        for (Block block : List.of(Content.gateInterface.get(), Content.console.get(),
+                Content.creativeSource.get())) {
             List<ItemStack> drops = block.defaultBlockState().getDrops(new LootParams.Builder(level)
                     .withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(helper.absolutePos(BlockPos.ZERO)))
                     .withParameter(LootContextParams.TOOL, new ItemStack(Items.IRON_PICKAXE)));

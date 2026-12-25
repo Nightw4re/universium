@@ -56,7 +56,7 @@ public final class CoreScreen extends LayeredContainerScreen<CoreMenu> {
                 view.getIntOr("exitSide", 0) + "", view.getIntOr("entrySide", 0) + "",
                 view.getBooleanOr("lookThrough", true) + "", view.getBooleanOr("viewable", true) + "",
                 view.getBooleanOr("vision", false) + "", view.getCompoundOrEmpty("appearance").toString(),
-                view.getListOrEmpty("upgrades").toString());
+                view.getListOrEmpty("upgrades").toString(), view.getStringOr("address", ""));
     }
 
     @Override
@@ -77,8 +77,14 @@ public final class CoreScreen extends LayeredContainerScreen<CoreMenu> {
             case 0 -> modules();
             case 1 -> look();
             case 2 -> access();
-            default -> {
-            }
+            default -> addressLine(view.getStringOr("address", ""));
+        }
+    }
+
+    /** The address of this gate, above the other information. */
+    private void addressLine(String address) {
+        if (!address.isEmpty()) {
+            addRenderableWidget(AddressLabel.at(font, leftPos + 8, topPos + 36, address));
         }
     }
 
@@ -170,7 +176,7 @@ public final class CoreScreen extends LayeredContainerScreen<CoreMenu> {
     /** While a box is being typed into, the inventory key is a letter like any other. */
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (textBox != null && textBox.isFocused() && event.key() != 256) {
+        if (textBox != null && textBox.isFocused() && !event.isEscape()) {
             textBox.keyPressed(event);
             return true;
         }
@@ -202,7 +208,7 @@ public final class CoreScreen extends LayeredContainerScreen<CoreMenu> {
     void labels(GuiGraphicsExtractor graphics) {
         graphics.text(font, title, 8, 5, 0xFF5ADCFF);
         if (page == 3) {
-            int y = 36;
+            int y = 47;
             for (Component line : info()) {
                 for (var part : font.split(line, 160)) {
                     if (y <= 116) {

@@ -8,6 +8,8 @@ import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -44,7 +46,11 @@ public final class TabletScreen extends LayeredScreen {
         String changed = layout(next);
         if (!changed.equals(layout)) {
             layout = changed;
+            boolean naming = typingText();
             rebuildWidgets();
+            if (naming) {
+                setFocused(textBox);
+            }
         }
     }
 
@@ -70,9 +76,37 @@ public final class TabletScreen extends LayeredScreen {
         textBox.setResponder(value -> text = value);
         button(x + 126, y, 60, "astraporta.screen.unlock", () -> send("unlock", text));
         y += ROW;
+        String own = view.getStringOr("address", "");
+        if (!own.isEmpty()) {
+            addRenderableWidget(AddressLabel.at(font, left, top + 2, own));
+        }
         button(x, y, 186, Component.translatable("astraporta.screen.shield_toggle",
                 onOff(view.getBooleanOr("shieldOn", false))), () -> send("shield", ""));
         tablet(x, y + ROW + 6);
+    }
+
+    private boolean typingText() {
+        return textBox != null && textBox.isFocused();
+    }
+
+    @Override
+    protected void setInitialFocus() {
+        if (addressBox != null) {
+            setInitialFocus(addressBox);
+        }
+    }
+
+    /** The keyboard dials, except while the other box is being typed into. */
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        return !typingText() && addressBox != null
+                && AddressInput.keyPressed(this, addressBox, event, () -> send("dial", address))
+                || super.keyPressed(event);
+    }
+
+    @Override
+    public boolean charTyped(CharacterEvent event) {
+        return !typingText() || super.charTyped(event);
     }
 
     /** The gates in range of the tablet, and its address book. */
@@ -232,9 +266,6 @@ public final class TabletScreen extends LayeredScreen {
 
     @Override
     void foreground(GuiGraphicsExtractor graphics) {
-        // From the view, not the title of the screen: a tablet switches between gates.
-        graphics.text(font, Component.translatable("astraporta.screen.title", view.getStringOr("address", "")),
-                left, top + 2, 0xFF5ADCFF);
         int y = top + 16;
         int last = top + 214;
         for (Component line : lines()) {

@@ -8,6 +8,7 @@ item_ids:
   - astraporta:dialing_console
   - astraporta:portal_tablet
   - astraporta:portal_interface
+  - astraporta:creative_energy_source
 ---
 
 # Zařízení a energie
@@ -19,11 +20,19 @@ item_ids:
 * **Portal Interface**: součást rámu. Přijímá energii; komparátor při spojení čte 15; redstone zavře odchozí spojení; s
   Automation Module mohou vytáčet stroje.
 
+## Psaní a kopírování adres
+
+V konzoli i tabletu prostě piš na klávesnici počítače; písmena se převedou na velká. **Enter** vytočí, **Ctrl+V** vloží
+zkopírovanou adresu. Kliknutím na adresu brány (stránka *Informace* v Core, záhlaví konzole a tabletu) ji zkopíruješ.
+
 ## Energie
 
 Vytáčející brána platí nejméně 2 miliony FE za otevření, k tomu vzdálenost a trochu za velikost, a pak každou sekundu
 udržování. Polovina spotřebované energie dorazí do zásobníku cíle. **Cesta zpět není zaručená**: ověř, že druhá strana
 má energii. Core pojme 50 milionů FE a přijme 1 milion FE za tick.
+
+**Na testování:** Kreativní zdroj energie (jen v kreativním inventáři) donekonečna plní bránu, jejíhož Core nebo
+Interface se dotýká, mimo otvor. Jiné módy nenapájí.
 
 <RecipeFor id="astraporta:portal_tablet" />
 

@@ -21,6 +21,7 @@ public final class Content {
     public static Supplier<Block> core;
     public static Supplier<Block> gateInterface;
     public static Supplier<Block> console;
+    public static Supplier<Block> creativeSource;
     public static Supplier<BlockEntityType<CoreEntity>> coreEntity;
     public static Supplier<BlockEntityType<CamoEntity>> camoEntity;
     public static Supplier<BlockEntityType<ConsoleEntity>> consoleEntity;

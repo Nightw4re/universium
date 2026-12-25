@@ -10,12 +10,14 @@ import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 
 /**
- * The Dialing Console: an address by keypad or keyboard, dial, close, and how far the dialing is. With a memory
+ * The Dialing Console: an address by keypad, computer keyboard or clipboard, dial, close, and how far the dialing is. With a memory
  * module in the Core, the last destinations once more.
  */
 public final class ConsoleScreen extends LayeredScreen {
@@ -56,6 +58,10 @@ public final class ConsoleScreen extends LayeredScreen {
         addressBox.setHint(Component.translatable("astraporta.screen.address"));
         addressBox.setResponder(value -> address = value);
         addRenderableWidget(addressBox);
+        String own = view.getStringOr("address", "");
+        if (!own.isEmpty()) {
+            addRenderableWidget(AddressLabel.at(font, left + 10, top + 6, own));
+        }
         String keys = Addresses.ALPHABET;
         for (int i = 0; i < keys.length(); i++) {
             String key = keys.substring(i, i + 1);
@@ -72,6 +78,25 @@ public final class ConsoleScreen extends LayeredScreen {
             String to = recent.get(i);
             button(10 + i % 3 * 61, 144 + i / 3 * 20, 58, Component.literal(to), () -> send("dial", to));
         }
+    }
+
+    @Override
+    protected void setInitialFocus() {
+        if (addressBox != null) {
+            setInitialFocus(addressBox);
+        }
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        return addressBox != null && AddressInput.keyPressed(this, addressBox, event, () -> send("dial", address))
+                || super.keyPressed(event);
+    }
+
+    /** {@link AddressInput} has already written the key. */
+    @Override
+    public boolean charTyped(CharacterEvent event) {
+        return true;
     }
 
     private void type(String key) {
@@ -110,7 +135,6 @@ public final class ConsoleScreen extends LayeredScreen {
 
     @Override
     void foreground(GuiGraphicsExtractor graphics) {
-        graphics.text(font, title, left + 10, top + 6, 0xFF5ADCFF);
         int y = top + 186;
         for (Component line : Words.connection(view)) {
             graphics.text(font, line, left + 10, y, 0xFFE0E0E0);

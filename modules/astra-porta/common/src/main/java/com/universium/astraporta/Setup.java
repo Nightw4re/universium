@@ -6,6 +6,7 @@ import com.universium.astraporta.block.ConsoleBlock;
 import com.universium.astraporta.block.ConsoleEntity;
 import com.universium.astraporta.block.CoreBlock;
 import com.universium.astraporta.block.CoreEntity;
+import com.universium.astraporta.block.CreativeSourceBlock;
 import com.universium.astraporta.block.GateBlock;
 import com.universium.astraporta.block.InterfaceBlock;
 import com.universium.astraporta.gate.GateRef;
@@ -81,12 +82,16 @@ public final class Setup {
         Supplier<InterfaceBlock> gateInterface = block("portal_interface", InterfaceBlock::new, Setup::gate);
         Supplier<ConsoleBlock> console = block("dialing_console", ConsoleBlock::new,
                 properties -> properties.strength(3.0F).noOcclusion());
+        // No recipe: it is there for testing.
+        Supplier<CreativeSourceBlock> source = block("creative_energy_source", CreativeSourceBlock::new,
+                properties -> properties.strength(3.0F));
 
         Content.frame = frame::get;
         Content.node = node::get;
         Content.core = core::get;
         Content.gateInterface = gateInterface::get;
         Content.console = console::get;
+        Content.creativeSource = source::get;
         Content.coreEntity = registrar.add(Registries.BLOCK_ENTITY_TYPE, "portal_core",
                 key -> registrar.blockEntityType(CoreEntity::new, Set.of(core.get())));
         Content.camoEntity = registrar.add(Registries.BLOCK_ENTITY_TYPE, "camouflage",

@@ -4,6 +4,7 @@
     "astraporta:portal_node",
     "astraporta:portal_core",
     "astraporta:portal_interface",
-    "astraporta:dialing_console"
+    "astraporta:dialing_console",
+    "astraporta:creative_energy_source"
   ]
 }

@@ -21,6 +21,14 @@ destination.
    seconds a character.
 5. Walk through. The connection closes after 60 seconds without use and at the latest after 300 seconds.
 
+## Typing and copying addresses
+
+In the Dialing Console and the Portal Tablet just type on your computer keyboard. Small and capital letters both work
+and are written as capitals; the digit row writes digits on every layout, also the Czech one. **Enter** dials,
+**Ctrl+V** replaces the field with a copied address. On the tablet, keys go to the name field while you type in it.
+
+Click a gate's address (on the *Info* page of the Core, at the top of the console and the tablet) to copy it.
+
 ## The devices
 
 | Device | What it does |
@@ -40,6 +48,10 @@ so an empty gate can slowly fill up for the way back. **It is not automatic that
 side has energy.
 
 A Core stores 50 million FE and takes 1 million FE per tick.
+
+**For testing:** the *Creative Energy Source* (creative inventory only) endlessly fills every gate whose Core or Portal
+Interface it touches, at the gate's input rate. Place it in front of or behind the ring, not in the opening. It does not
+power machines or cables of other mods.
 
 ## Modules
 
