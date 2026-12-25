@@ -74,13 +74,32 @@ harm. Recoil of a cannon off the middle line turns the ship a little, and nothin
 What is in containers and on signs travels with the ship and is there when it is set down. Containers cannot be opened
 while the ship flies.
 
-## Air
+## Air and cold
 
-Which dimensions have no air is data: `data/<mod>/airless/*.json` with a list under `dimensions`; every other one has
-air, and the mod lists its own space. An oxygen generator fills the sealed room around it, up to its volume; a
-containment shield holds a ball of air without walls, which is breathed under water too. On a ship they take the ship's
-power. Standing in the world they work while a reactor touches them. A player without air is warned, and after ten
-seconds is hurt.
+A player in a place without air loses the air bubbles as under water, lasts as long, and then drowns. In a cold place
+frost comes over them as in powder snow: after seven seconds it hurts, and the leather armour that keeps powder snow
+away keeps this away too. An oxygen generator fills the sealed room around it, up to its volume; a containment shield
+holds a ball of air without walls, which is breathed under water too. Held air is warm. On a ship they take the ship's
+power; standing in the world they work while a reactor touches them.
+
+`config/astranavis.json` in the game directory of the server says which places are which. It is written with these
+defaults when missing and read again every ten seconds:
+
+```json
+{
+  "dimensions": {
+    "minecraft:overworld": {"air": true, "cold": false},
+    "minecraft:the_nether": {"air": true, "cold": false},
+    "minecraft:the_end": {"air": true, "cold": false},
+    "astranavis:space": {"air": false, "cold": true}
+  },
+  "biomes": {}
+}
+```
+
+A biome goes before its dimension, each of `air` and `cold` by itself. A dimension that is not listed, such as one of
+another mod, has air and is not cold. Data can list airless dimensions as well: `data/<mod>/airless/*.json` with a list
+under `dimensions`; the config goes before it.
 
 ## Not done
 

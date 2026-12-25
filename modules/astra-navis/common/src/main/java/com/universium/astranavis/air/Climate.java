@@ -1,0 +1,78 @@
+package com.universium.astranavis.air;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * What {@code config/astranavis.json} says about dimensions and biomes: whether there is air and whether it is cold
+ * enough to freeze. What it does not say stays open, a field at a time. A missing file is written with the defaults.
+ */
+final class Climate {
+    /** Either of the two may be unsaid. */
+    record Says(Boolean air, Boolean cold) {
+        static final Says NOTHING = new Says(null, null);
+    }
+
+    private static final Logger LOG = LoggerFactory.getLogger("astranavis");
+    private static final String DEFAULTS = """
+            {
+              "dimensions": {
+                "minecraft:overworld": {"air": true, "cold": false},
+                "minecraft:the_nether": {"air": true, "cold": false},
+                "minecraft:the_end": {"air": true, "cold": false},
+                "astranavis:space": {"air": false, "cold": true}
+              },
+              "biomes": {}
+            }
+            """;
+
+    private Map<String, Says> dimensions = Map.of();
+    private Map<String, Says> biomes = Map.of();
+
+    /** Reads the file again. A file that cannot be read leaves what was read before, and is told in the log. */
+    void read(Path file) {
+        try {
+            if (Files.notExists(file)) {
+                Files.createDirectories(file.getParent());
+                Files.writeString(file, DEFAULTS, StandardCharsets.UTF_8);
+            }
+            JsonObject root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+            Map<String, Says> byDimension = section(root, "dimensions");
+            biomes = section(root, "biomes");
+            dimensions = byDimension;
+        } catch (IOException | RuntimeException e) {
+            LOG.error("Cannot read {}", file, e);
+        }
+    }
+
+    private static Map<String, Says> section(JsonObject root, String name) {
+        Map<String, Says> found = new HashMap<>();
+        if (root.has(name)) {
+            root.getAsJsonObject(name).entrySet().forEach(entry -> {
+                JsonObject says = entry.getValue().getAsJsonObject();
+                found.put(entry.getKey(), new Says(flag(says, "air"), flag(says, "cold")));
+            });
+        }
+        return found;
+    }
+
+    private static Boolean flag(JsonObject says, String name) {
+        return says.has(name) ? says.get(name).getAsBoolean() : null;
+    }
+
+    Says dimension(String id) {
+        return dimensions.getOrDefault(id, Says.NOTHING);
+    }
+
+    Says biome(String id) {
+        return biomes.getOrDefault(id, Says.NOTHING);
+    }
+}

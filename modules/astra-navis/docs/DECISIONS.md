@@ -27,6 +27,9 @@
 | 2026-12-25 | Shots are instant rays; shields take 10 of each; a block that gets a shot through is destroyed; cannons fire on forward with back. | Provisional numbers and keys. |
 | 2026-12-25 | NeoForge 26.3 comes first. A ship of a few blocks has to move, be drawn, carry a walking player and take them to another dimension and back before engines, weapons and large ships get more work. | Owner. |
 | 2026-12-24 | The blocks of a ship are kept in a hidden dimension; an entity carries and draws them. | Provisional; built. |
+| 2026-12-25 | Running out of air looks and lasts as under water; space also freezes. Dimensions and biomes are set in a config. | Owner. |
+| 2026-12-25 | Overworld, Nether and End are mild; limits are for other dimensions. | Owner. |
+| 2026-12-25 | By default only the mod's space is limited; dimensions of other mods are mild until listed. Held air is warm, and leather armour keeps the frost away. | Provisional. |
 
 ## Open questions
 
