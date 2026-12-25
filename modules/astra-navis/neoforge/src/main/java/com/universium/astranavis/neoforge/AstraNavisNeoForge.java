@@ -23,6 +23,11 @@ public final class AstraNavisNeoForge {
         Registration.register(modBus);
         modBus.addListener(RegisterPayloadHandlersEvent.class, event -> event.registrar("1")
                 .playToClient(ShipBlocks.TYPE, ShipBlocks.CODEC));
+        Shipyard.network((player, message) -> {
+            if (player.connection.hasChannel(ShipBlocks.TYPE)) {
+                PacketDistributor.sendToPlayer(player, message);
+            }
+        });
         NeoForge.EVENT_BUS.addListener(PlayerEvent.StartTracking.class, event -> {
             if (event.getTarget() instanceof ShipEntity ship && event.getEntity() instanceof ServerPlayer player
                     // Not to a connection without the mod, such as the pretend ones of game tests.

@@ -62,6 +62,7 @@ public final class AstraNavisGameTests {
         BODIES.put("a_tall_ship_is_refused_whole", AstraNavisGameTests::tall);
         BODIES.put("a_big_ship_flies", AstraNavisGameTests::big);
         BODIES.put("a_ship_travels_to_space_and_back", AstraNavisGameTests::travels);
+        BODIES.put("shields_take_shots_until_they_are_spent", AstraNavisGameTests::combat);
         BODIES.put("a_ship_lands_and_rests", AstraNavisGameTests::lands);
     }
 
@@ -405,6 +406,44 @@ public final class AstraNavisGameTests {
                     check(helper, down.done(), "set down: " + down.message().getString());
                     pilot.discard();
                 })
+                .thenSucceed();
+    }
+
+    /** A ship with a cannon fires at a shielded ship ahead of it, then at a wall. */
+    private static void combat(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 80, 0)), Direction.SOUTH);
+        // On the middle line, so that its recoil does not turn the ship off its aim.
+        level.setBlockAndUpdate(helm.above(), module("cannon", Direction.SOUTH));
+        BlockPos other = build(level, helm.below().offset(0, 0, 20), Direction.SOUTH);
+        level.setBlockAndUpdate(other.offset(0, 0, -2), module("shield_generator", Direction.UP));
+        // Something for the shot to meet, in line with the cannon.
+        level.setBlockAndUpdate(other.offset(0, 1, -2), Blocks.OAK_PLANKS.defaultBlockState());
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result first = yard.assemble(level, helm);
+        check(helper, first.done(), "assembled: " + first.message().getString());
+        Shipyard.Result second = yard.assemble(level, other);
+        check(helper, second.done(), "assembled: " + second.message().getString());
+        int blocks = yard.entity(second.ship()).parts().size();
+        ShipWorld.Input fire = new ShipWorld.Input(0, 0, 0, 0, true, false);
+        helper.startSequence()
+                // The shield charges first.
+                .thenIdle(420)
+                .thenExecute(() -> yard.steer(first.ship(), fire))
+                .thenIdle(4)
+                .thenExecute(() -> {
+                    check(helper, yard.state(second.ship()).shield() < 100, "the shield was hit: "
+                            + yard.state(second.ship()).shield());
+                    check(helper, yard.entity(second.ship()).parts().size() == blocks, "and held");
+                })
+                .thenIdle(450)
+                .thenExecute(() -> {
+                    yard.steer(first.ship(), ShipWorld.Input.NONE);
+                    check(helper, yard.entity(second.ship()).parts().size() < blocks, "a spent shield lets through: "
+                            + yard.state(second.ship()).shield());
+                    check(helper, yard.entity(first.ship()).parts().size() > 15, "the shooter is whole");
+                })
+                .thenIdle(5)
                 .thenSucceed();
     }
 

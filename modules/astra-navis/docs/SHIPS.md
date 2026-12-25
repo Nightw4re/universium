@@ -62,6 +62,13 @@ drive; when it has charged, the ship goes to space, or from space back to the ov
 taking those aboard. The pilot is back at the helm a second after arriving. In space lifts move the ship up and down.
 The plain travel drive carries ships of up to 500 mass, the heavy one up to 1,000,000.
 
+## Shields and weapons
+
+A pilot who holds forward and back together fires every cannon. A shot flies up to 96 blocks along the cannon. Another
+ship's shields take it first, 10 for each shot; what comes through destroys the block it hit, never the helm. The
+ground, and whatever stands in the way, is blown up like by a small charge. A ship's own blocks stop its shot without
+harm. Recoil of a cannon off the middle line turns the ship a little, and nothing turns it back.
+
 ## Cargo
 
 What is in containers and on signs travels with the ship and is there when it is set down. Containers cannot be opened
@@ -82,7 +89,8 @@ seconds is hurt.
   Multiplayer and a dedicated server's check against flying have not been tried.
 - Words on signs and other things only a block entity draws are not drawn on a flying ship. Blocks of a flying ship do
   not tick and cannot be used.
-- Shields and weapons are fitted into ships but nothing in the game comes of them.
+- A knocked-out block can leave parts of a ship touching nothing; they stay part of it. Explosions in the world do not
+  harm a flying ship. Every hit on a very large ship makes the client find its faces anew, which stutters.
 - There are no planets: space lies between the overworld and itself only. Ships of other dimensions go to space.
 - Only players run out of air. A door does not seal a room.
 - Projectiles and the damage they do are the game's part.

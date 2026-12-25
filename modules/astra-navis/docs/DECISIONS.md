@@ -27,6 +27,7 @@
 | 2026-12-25 | A ship has at most 300,000 blocks and reaches 255 blocks above and below its helm. | Provisional. |
 | 2026-12-25 | Heavy reactor, lift, engine, gyroscope and stabiliser for large ships. | Provisional numbers. |
 | 2026-12-25 | One space dimension of the mod; the travel drive takes a ship there and back, started with jump and sprint together. | Provisional. Planets and other mods' dimensions are open. |
+| 2026-12-25 | Shots are instant rays; shields take 10 of each; a block that gets a shot through is destroyed; cannons fire on forward with back. | Provisional numbers and keys. |
 
 ## Open questions
 

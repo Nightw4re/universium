@@ -15,9 +15,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -31,6 +33,7 @@ import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.Rotation;
@@ -60,6 +63,13 @@ public final class Shipyard {
     /** How high in space a ship arrives, and how high over the ground of the overworld. */
     private static final int SPACE_HEIGHT = 256;
     private static final int RETURN_HEIGHT = 200;
+    /** How far a shot goes, what it takes from shields, and how large a hole it blows in the ground. */
+    private static final double RANGE = 96;
+    private static final double SHOT = 10;
+    private static final float BLAST = 2.0F;
+    /** How a message about the blocks of a ship reaches a player; each loader sets its own. */
+    private static BiConsumer<ServerPlayer, ShipBlocks> network = (player, message) -> {
+    };
     private static final int PLOT = 1024;
     private static final int PLOT_HEIGHT = 256;
     /** How far around a ship the ground has to be loaded for it to move. */
@@ -107,6 +117,10 @@ public final class Shipyard {
 
     public static Shipyard of(MinecraftServer server) {
         return OPEN.computeIfAbsent(server, Shipyard::new);
+    }
+
+    public static void network(BiConsumer<ServerPlayer, ShipBlocks> send) {
+        network = send;
     }
 
     /** Called by the loader after every server tick. */
@@ -478,6 +492,86 @@ public final class Shipyard {
         });
     }
 
+    /**
+     * Follows a shot until it meets a ship or the ground. A ship's shields take it first; what comes through knocks
+     * out the block that was hit, never the helm. The ground is blown up.
+     */
+    private void shoot(ResourceKey<Level> dimension, ShipWorld.Event shot) {
+        ServerLevel level = server.getLevel(dimension);
+        Vec3 way = new Vec3(event(shot, 0), event(shot, 1), event(shot, 2)).normalize();
+        Vec3 from = new Vec3(shot.x(), shot.y(), shot.z());
+        for (double far = 0; far < RANGE; far += 0.25) {
+            Vec3 at = from.add(way.scale(far));
+            for (Map.Entry<Integer, ShipEntity> entry : awake.entrySet()) {
+                ShipEntity ship = entry.getValue();
+                if (ship.level() != level) {
+                    continue;
+                }
+                BlockPos local = BlockPos.containing(ship.toShip(at));
+                if (ship.blocks().containsKey(local)) {
+                    // A ship's own blocks stop its shot without harm.
+                    if (entry.getKey() != shot.ship()
+                            && space(dimension).world.damage(entry.getKey(), SHOT) > 0) {
+                        knockOut(level, entry.getKey(), local);
+                    }
+                    trail(level, from, at);
+                    return;
+                }
+            }
+            BlockPos pos = BlockPos.containing(at);
+            if (!level.isLoaded(pos)) {
+                break;
+            }
+            boolean struck = !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()
+                    || far > 1 && !level.getEntities((Entity) null, AABB.ofSize(at, 0.5, 0.5, 0.5),
+                            entity -> entity.isPickable() && !(entity instanceof ShipEntity)).isEmpty();
+            if (struck) {
+                level.explode(null, at.x, at.y, at.z, BLAST, Level.ExplosionInteraction.TNT);
+                trail(level, from, at);
+                return;
+            }
+        }
+        trail(level, from, from.add(way.scale(RANGE)));
+    }
+
+    private static double event(ShipWorld.Event shot, int axis) {
+        return axis == 0 ? shot.dx() : axis == 1 ? shot.dy() : shot.dz();
+    }
+
+    private static void trail(ServerLevel level, Vec3 from, Vec3 to) {
+        int dots = (int) from.distanceTo(to);
+        for (int i = 0; i <= dots; i++) {
+            Vec3 at = from.lerp(to, dots == 0 ? 0 : (double) i / dots);
+            level.sendParticles(ParticleTypes.END_ROD, at.x, at.y, at.z, 1, 0, 0, 0, 0);
+        }
+    }
+
+    private void knockOut(ServerLevel level, int id, BlockPos local) {
+        ShipRecords.Ship ship = record(id);
+        ShipEntity entity = awake.get(id);
+        ServerLevel shipyard = server.getLevel(Content.SHIPYARD);
+        BlockPos kept = plot(id).offset(local);
+        if (local.equals(BlockPos.ZERO) || shipyard == null) {
+            return;
+        }
+        // Without drops: the block is destroyed, with what was in it.
+        shipyard.removeBlockEntity(kept);
+        shipyard.setBlock(kept, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE
+                | Block.UPDATE_SUPPRESS_DROPS);
+        ShipWorld world = space(ship.dimension).world;
+        world.removeBlock(id, local.getX(), local.getY(), local.getZ());
+        world.rebuild(id);
+        ship.cells = ship.cells.stream().filter(cell -> !cell.equals(local)).toList();
+        entity.parts(entity.parts().stream().filter(part -> !part.at().equals(local)).toList());
+        holders.put(id, holders(entity.parts()));
+        keep(ship, world);
+        ShipBlocks gone = ShipBlocks.gone(entity.getId(),
+                List.of(new ShipBlocks.Part(local, Blocks.AIR.defaultBlockState())));
+        for (ServerPlayer player : level.players()) {
+            network.accept(player, gone);
+        }
+    }
+
     /** Sends a ship from where it is to space, or from space to the overworld, with those aboard. */
     private void travel(int id) {
         ShipRecords.Ship ship = record(id);
@@ -695,8 +789,8 @@ public final class Shipyard {
         Input keys = pilot.getLastClientInput();
         return new ShipWorld.Input((keys.forward() ? 1 : 0) - (keys.backward() ? 1 : 0), 0,
                 (keys.jump() ? 1 : 0) - (keys.sprint() ? 1 : 0), (keys.left() ? 1 : 0) - (keys.right() ? 1 : 0),
-                // Climbing and sinking at once asks for nothing else, so it starts the travel drive.
-                false, keys.jump() && keys.sprint());
+                // Ahead and back at once, or climbing and sinking, ask for no movement: they fire and travel.
+                keys.forward() && keys.backward(), keys.jump() && keys.sprint());
     }
 
     private void tick() {
@@ -709,6 +803,7 @@ public final class Shipyard {
         }
         wake();
         List<Integer> travelling = new ArrayList<>();
+        List<Map.Entry<ResourceKey<Level>, ShipWorld.Event>> shots = new ArrayList<>();
         for (Map.Entry<ResourceKey<Level>, Space> entry : spaces.entrySet()) {
             Space space = entry.getValue();
             ground(entry.getKey(), space);
@@ -718,10 +813,16 @@ public final class Shipyard {
                             ? orders(entity) : helm.getOrDefault(id, ShipWorld.Input.NONE));
                 }
             });
-            space.world.tick().stream().filter(event -> event.type() == ShipWorld.EventType.TRAVEL)
-                    .forEach(event -> travelling.add(event.ship()));
+            for (ShipWorld.Event event : space.world.tick()) {
+                if (event.type() == ShipWorld.EventType.TRAVEL) {
+                    travelling.add(event.ship());
+                } else if (event.type() == ShipWorld.EventType.FIRE) {
+                    shots.add(Map.entry(entry.getKey(), event));
+                }
+            }
         }
         // After the loop: going somewhere may open the physics of another dimension.
+        shots.forEach(shot -> shoot(shot.getKey(), shot.getValue()));
         travelling.forEach(this::travel);
         arrive();
         awake.forEach((id, entity) -> {

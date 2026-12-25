@@ -19,6 +19,11 @@ public record ShipBlocks(int entity, int from, int total, List<Part> parts) impl
     /** The most blocks in one message, which keeps it well under the size a server may send. */
     private static final int PIECE = 32_768;
 
+    /** Tells that blocks are gone from a ship. */
+    public static ShipBlocks gone(int entity, List<Part> parts) {
+        return new ShipBlocks(entity, -1, 0, parts);
+    }
+
     public static List<ShipBlocks> pieces(int entity, List<Part> parts) {
         List<ShipBlocks> pieces = new ArrayList<>();
         for (int from = 0; from < parts.size(); from += PIECE) {
@@ -38,7 +43,7 @@ public record ShipBlocks(int entity, int from, int total, List<Part> parts) impl
     public static final Type<ShipBlocks> TYPE = new Type<>(Content.id("ship_blocks"));
     public static final StreamCodec<RegistryFriendlyByteBuf, ShipBlocks> CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, ShipBlocks::entity,
-            ByteBufCodecs.VAR_INT, ShipBlocks::from,
+            ByteBufCodecs.INT, ShipBlocks::from,
             ByteBufCodecs.VAR_INT, ShipBlocks::total,
             Part.CODEC.apply(ByteBufCodecs.list(PIECE)), ShipBlocks::parts, ShipBlocks::new);
 

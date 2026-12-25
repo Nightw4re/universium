@@ -22,6 +22,12 @@ final class Network {
                 .add();
     }
 
+    static void send(ServerPlayer player, ShipBlocks message) {
+        if (CHANNEL.isRemotePresent(player.connection.getConnection())) {
+            CHANNEL.send(message, PacketDistributor.PLAYER.with(player));
+        }
+    }
+
     static void send(ServerPlayer player, ShipEntity ship) {
         // A test player has no client that could read it.
         if (CHANNEL.isRemotePresent(player.connection.getConnection())) {
