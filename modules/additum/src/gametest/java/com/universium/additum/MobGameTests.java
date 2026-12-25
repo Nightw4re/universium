@@ -51,6 +51,7 @@ public final class MobGameTests {
         TESTS.put("a_mob_without_its_file_is_kept", MobGameTests::orphan);
         TESTS.put("a_hit_trader_still_trades_and_rewards", MobGameTests::hitTrader);
         TESTS.put("natural_places_have_a_floor", MobGameTests::floors);
+        TESTS.put("a_mob_holds_what_its_file_says_and_keeps_it", MobGameTests::equipment);
     }
 
     public MobGameTests(IEventBus modBus) {
@@ -262,6 +263,35 @@ public final class MobGameTests {
             farmer.discard();
             helper.succeed();
         });
+    }
+
+    private static void equipment(GameTestHelper helper) {
+        AdditumMob boss = spawn(helper, "storm_warden", 2, 2);
+        var level = helper.getLevel();
+        var pig = helper.spawn(EntityTypes.PIG, new BlockPos(4, 1, 2));
+        pig.setNoAi(true);
+        pig.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+        pig.setHealth(1000);
+        helper.startSequence()
+                .thenExecuteAfter(10, () -> {
+                    helper.assertTrue(boss.getMainHandItem().is(Items.BOW), "holds " + boss.getMainHandItem());
+                    boss.setTarget(pig);
+                })
+                // Only once it ticks does it raise the bow.
+                .thenWaitUntil(() -> helper.assertTrue(boss.isAggressive(), "aims the bow"))
+                .thenExecute(() -> boss.hurtServer(level, level.damageSources().generic(), 250))
+                .thenExecuteAfter(7, () -> {
+                    helper.assertTrue(boss.getMainHandItem().is(Items.STONE_SWORD), "holds " + boss.getMainHandItem());
+                    boss.hurtServer(level, level.damageSources().genericKill(), Float.MAX_VALUE);
+                })
+                .thenExecuteAfter(10, () -> {
+                    helper.assertTrue(level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                            boss.getBoundingBox().inflate(8), item -> item.getItem().is(Items.STONE_SWORD)).isEmpty(),
+                            "its sword is not dropped");
+                    pig.discard();
+                    boss.discard();
+                })
+                .thenSucceed();
     }
 
     private static void floors(GameTestHelper helper) {

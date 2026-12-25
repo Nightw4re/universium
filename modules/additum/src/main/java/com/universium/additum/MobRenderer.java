@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -17,6 +18,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntitySpawnRequest;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -102,6 +104,11 @@ final class MobRenderer extends EntityRenderer<AdditumMob, MobRenderer.State> {
                 inner.shadowRadius = 0;
                 inner.shadowPieces.clear();
                 inner.nameTag = null;
+                // The stand-in never ticks, so a swing of the arm is taken from the creature itself.
+                if (inner instanceof ArmedEntityRenderState armed) {
+                    armed.currentSwing = mob.getCurrentSwing();
+                    armed.swingAnimation = mob.getSwingAnimation(partial);
+                }
                 state.inner = inner;
             } catch (Throwable e) {
                 failures++;
@@ -195,6 +202,10 @@ final class MobRenderer extends EntityRenderer<AdditumMob, MobRenderer.State> {
             var scale = living.getAttribute(Attributes.SCALE);
             if (scale != null) scale.setBaseValue(mob.getScale());
             if (ticked) living.walkAnimation.update(mob.walkAnimation.speed(), 1, 1);
+            for (EquipmentSlot slot : EquipmentSlot.values()) {
+                ItemStack worn = mob.getItemBySlot(slot);
+                if (!ItemStack.matches(living.getItemBySlot(slot), worn)) living.setItemSlot(slot, worn.copy());
+            }
         }
         if (stand instanceof Mob other) other.setAggressive(mob.isAggressive());
     }

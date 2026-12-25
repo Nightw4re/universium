@@ -38,6 +38,8 @@ public final class MobDef {
     public boolean fire_immune;
     /** Absent: only spawn eggs and /summon bring it into the world. */
     public Natural natural;
+    /** What it holds and wears, by slot: mainhand, offhand, head, chest, legs, feet. It never drops it. */
+    public Map<String, Stack> equipment = new LinkedHashMap<>();
 
     public static final class Look {
         /** The entity whose appearance and size it has. */
@@ -117,6 +119,8 @@ public final class MobDef {
         public Map<String, Double> attributes = new LinkedHashMap<>();
         public Ai ai;
         public List<Ability> abilities;
+        /** Replaces the whole of what it holds and wears; absent: as before. */
+        public Map<String, Stack> equipment;
         /** Seconds it cannot be hurt while changing. */
         public float invulnerable;
         /** Shown to players near it. */
@@ -169,6 +173,7 @@ public final class MobDef {
             "armor", new double[] {0, 30},
             "follow_range", new double[] {0, 128},
             "knockback_resistance", new double[] {0, 1});
+    static final List<String> SLOTS = List.of("mainhand", "offhand", "head", "chest", "legs", "feet");
     private static final List<String> COLORS =
             List.of("white", "pink", "blue", "red", "green", "yellow", "purple");
 
@@ -207,6 +212,18 @@ public final class MobDef {
         return abilities;
     }
 
+    Map<String, Stack> equipmentIn(int phase) {
+        for (int i = phase; i > 0; i--) {
+            if (phases.get(i - 1).equipment != null) return phases.get(i - 1).equipment;
+        }
+        return equipment;
+    }
+
+    /** Whether the file ever says what it holds; if not, its slots are left alone. */
+    boolean equips() {
+        return !equipment.isEmpty() || phases.stream().anyMatch(phase -> phase.equipment != null);
+    }
+
     /** The mob's attributes with those of every phase reached laid over them. */
     Map<String, Double> attributesIn(int phase) {
         Map<String, Double> values = new LinkedHashMap<>(attributes);
@@ -225,6 +242,7 @@ public final class MobDef {
         validate(attributes, "attributes");
         if (ai != null) validate(ai, "ai");
         validate(abilities, "abilities");
+        validateEquipment(equipment, "equipment");
         Guard.require(phases != null && phases.size() <= 16, id + ": at most 16 phases");
         float before = 1;
         for (Phase phase : phases) {
@@ -235,6 +253,7 @@ public final class MobDef {
             validate(phase.attributes, "phase attributes");
             if (phase.ai != null) validate(phase.ai, "phase ai");
             if (phase.abilities != null) validate(phase.abilities, "phase abilities");
+            if (phase.equipment != null) validateEquipment(phase.equipment, "phase equipment");
             Guard.range(phase.invulnerable, 0, 60, id + ": phase invulnerable");
             Guard.require(phase.message == null || phase.message.length() <= 256, id + ": phase message");
             Guard.require(phase.sound == null || Definitions.identifier(phase.sound), id + ": phase sound");
@@ -330,9 +349,17 @@ public final class MobDef {
         }
     }
 
+    private void validateEquipment(Map<String, Stack> worn, String where) throws IOException {
+        Guard.require(worn != null, id + ": " + where);
+        for (var entry : worn.entrySet()) {
+            Guard.require(SLOTS.contains(entry.getKey()), id + ": " + where + " knows " + SLOTS + ", not " + entry.getKey());
+            validate(entry.getValue(), where + "." + entry.getKey());
+        }
+    }
+
     private void validate(Stack stack, String where) throws IOException {
         Guard.require(stack != null && (stack.item != null || stack.definition != null),
-                id + ": a trade needs \"" + where + "\" with an \"item\" or a \"definition\"");
+                id + ": \"" + where + "\" needs an \"item\" or a \"definition\"");
         Guard.require(stack.item == null || Definitions.identifier(stack.item), id + ": " + where + ".item");
         Guard.range(stack.count, 1, 99, id + ": " + where + ".count");
     }

@@ -159,7 +159,11 @@ final class Mobs {
             looks(def, def.look);
             minds(def, def.ai);
             abilities(def, def.abilities);
+            def.equipment.values().forEach(stack -> thing(def, stack.item, stack.definition));
             for (MobDef.Phase phase : def.phases) {
+                if (phase.equipment != null) {
+                    phase.equipment.values().forEach(stack -> thing(def, stack.item, stack.definition));
+                }
                 if (phase.look != null) looks(def, phase.look);
                 minds(def, phase.ai);
                 if (phase.abilities != null) abilities(def, phase.abilities);

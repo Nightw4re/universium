@@ -66,7 +66,8 @@ The files stay on the server: players are told only what a creature looks like.
 | `attributes` | `max_health` (up to 1024), `movement_speed`, `attack_damage`, `attack_knockback`, `armor`, `follow_range`, `knockback_resistance` | a villager-sized mob |
 | `ai` | see below | a hostile one hunts players, a friendly one wanders |
 | `abilities` | `area`, `shoot`, `dash`, `effect`, `summon`, `heal`; used on its target every `every` seconds within `range` | none |
-| `phases` | each starts at `below` (part of full health) and may change `look`, `attributes`, `ai`, `abilities`, and have `invulnerable` seconds, a `message` and a `sound` | none |
+| `phases` | each starts at `below` (part of full health) and may change `look`, `attributes`, `ai`, `abilities`, `equipment`, and have `invulnerable` seconds, a `message` and a `sound` | none |
+| `equipment` | what it holds and wears: `mainhand`, `offhand`, `head`, `chest`, `legs`, `feet`, each as `{"item" or "definition"}`. It never drops them; a phase with `equipment` replaces them all. Drawn only on an `entity` look that can hold or wear | nothing |
 | `trades`, `restock` | `buy`, `buy2`, `sell` as `{"item" or "definition", "count"}`, `uses`, `xp`; seconds to restock | none, 1200 |
 | `drops`, `xp` | `item` or `definition`, `min`, `max`, `chance` | none, 5 |
 | `boss_bar` | its colour | no bar |
@@ -82,8 +83,8 @@ whole; in a phase it replaces the one before.
 Editing a file changes the creatures already in the world after a restart. Removing a file leaves them standing,
 inert, until the file returns. A wrong id of an item, entity or effect stops the server with its name.
 
-Not yet: `.glb` models of their own for creatures (only a companion's), the swing of an attacking arm, dialogue; see the
-[roadmap](docs/roadmap.md).
+Not yet: `.glb` models of their own for creatures (only a companion's), attack animations of looks that do not swing an
+arm (such as an iron golem's), dialogue; see the [roadmap](docs/roadmap.md).
 
 ## Build and test
 
