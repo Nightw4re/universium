@@ -39,6 +39,10 @@ A small ship that drives, turns and hangs in the air. Drag to look around it.
 4. Add engines: one standing upright under the middle to hold the ship, two level at the back to drive and turn it.
 5. Use the helm to put the ship together. Then use the ship where the helm is to sit down.
 
+## Seats
+
+Cushions lying on the ship fly with it, and passengers can sit on them.
+
 ## When it did not turn out
 
 To change the ship, set it down first: sneak and use the helm. It turns back into blocks. A ship is never an item in

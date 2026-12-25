@@ -1,5 +1,7 @@
 package com.universium.astranavis.ship;
 
+import net.minecraft.world.entity.decoration.Cushion;
+import java.util.stream.Collectors;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
@@ -135,6 +137,7 @@ public final class Shipyard {
     private final Map<ResourceKey<Level>, Space> spaces = new HashMap<>();
     /** The ships whose body is in the physics now, with their entity. */
     private final Map<Integer, ShipEntity> awake = new HashMap<>();
+    private final Cushions cushions = new Cushions();
     /** The air holders of the ships that are awake. */
     private final Map<Integer, List<Holder>> holders = new HashMap<>();
     private int ticks;
@@ -268,7 +271,7 @@ public final class Shipyard {
 
     private void note(ServerPlayer player) {
         ShipRecords.Aboard found = null;
-        if (player.isAlive() && player.getVehicle() instanceof ShipEntity ship) {
+        if (player.isAlive() && player.getRootVehicle() instanceof ShipEntity ship) {
             found = new ShipRecords.Aboard(player.getUUID(), ship.ship(), ship.toShip(player.position()), true);
         } else if (player.isAlive() && !player.isSpectator() && !player.getAbilities().flying) {
             for (Map.Entry<Integer, ShipEntity> entry : awake.entrySet()) {
@@ -353,7 +356,7 @@ public final class Shipyard {
         player.connection.resetFlyingTicks();
         if (there >= 0 && ticks - there >= SETTLE) {
             returning.remove(id);
-            if (place.seated() && entity.getPassengers().isEmpty()) {
+            if (place.seated() && entity.pilot() == null) {
                 player.startRiding(entity);
             }
         } else if (ticks - back.since() > GIVE_UP) {
@@ -524,6 +527,7 @@ public final class Shipyard {
         var modules = ModuleData.read(server);
         records.next++;
         records.setDirty();
+        List<Cushion> lying = Cushions.on(level, moves.stream().map(BlockMover.Move::from).collect(Collectors.toSet()));
         if (!BlockMover.move(level, shipyard, moves)) {
             return Result.refused("not_moved");
         }
@@ -555,6 +559,9 @@ public final class Shipyard {
         records.ships.add(ship);
         records.setDirty();
         awake.put(id, spawn(level, ship, space.world.state(id)));
+        Cushions.take(awake.get(id), ship, lying);
+        cushions.board(awake.get(id), ship);
+        records.setDirty();
         level.playSound(null, helm, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.0F, 1.3F);
         return new Result(true, id, Component.translatable("astranavis.ship.assembled", cells.size()));
     }
@@ -598,6 +605,7 @@ public final class Shipyard {
         Map<ServerPlayer, Vec3> aboard = new HashMap<>();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             Vec3 at = player.getVehicle() == entity ? entity.standUp()
+                    : player.getRootVehicle() == entity ? entity.toShip(player.position())
                     : player.level() == level && !player.getAbilities().flying ? standing(id, player) : null;
             if (at != null) {
                 aboard.put(player, at);
@@ -622,6 +630,11 @@ public final class Shipyard {
                 level.scheduleTick(move.to(), move.state().getBlock(), 1);
             }
         }
+        BlockPos down = helm;
+        Cushions.land(level, ship, at -> {
+            Vec3 turned = squared(at, out);
+            return new Vec3(down.getX() + 0.5 + turned.x, down.getY() + at.y, down.getZ() + 0.5 + turned.z);
+        }, out.rotate(Direction.SOUTH).toYRot());
         forget(ship);
         // Among the blocks as they are now, which may be turned or lifted from where they were in the air.
         for (Map.Entry<ServerPlayer, Vec3> one : aboard.entrySet()) {
@@ -676,7 +689,7 @@ public final class Shipyard {
         for (int id : List.copyOf(awake.keySet())) {
             ShipWorld.State state = state(id);
             ShipWorld.Pose pose = state.pose();
-            boolean lying = !(awake.get(id).getFirstPassenger() instanceof ServerPlayer)
+            boolean lying = !(awake.get(id).pilot() instanceof ServerPlayer)
                     && new Quaterniond(pose.qx(), pose.qy(), pose.qz(), pose.qw()).transform(new Vector3d(0, 1, 0)).y < 0.9
                     && pose.vx() * pose.vx() + pose.vy() * pose.vy() + pose.vz() * pose.vz() < 0.01;
             if (!lying) {
@@ -709,6 +722,7 @@ public final class Shipyard {
 
     private void forget(ShipRecords.Ship ship) {
         space(ship.dimension).world.removeShip(ship.id);
+        cushions.clear(ship.id);
         ShipEntity entity = awake.remove(ship.id);
         if (entity != null) {
             entity.discard();
@@ -894,6 +908,7 @@ public final class Shipyard {
         if (shipyard == null) {
             return;
         }
+        cushions.wreck(ship);
         ShipWorld.Pose pose = space(ship.dimension).world.state(ship.id).pose();
         Quaterniond rotation = new Quaterniond(pose.qx(), pose.qy(), pose.qz(), pose.qw());
         Vector3d ahead = rotation.transform(new Vector3d(0, 0, 1));
@@ -904,7 +919,7 @@ public final class Shipyard {
 
         Map<ServerPlayer, Vec3> aboard = new HashMap<>();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            Vec3 at = player.getVehicle() == entity ? entity.toShip(player.position())
+            Vec3 at = player.getRootVehicle() == entity ? entity.toShip(player.position())
                     : player.level() == level && !player.getAbilities().flying ? standing(ship.id, player) : null;
             if (at != null) {
                 aboard.put(player, at);
@@ -1137,6 +1152,7 @@ public final class Shipyard {
         history.remove(ship.id);
         place(entity, state.pose());
         level.addFreshEntity(entity);
+        cushions.board(entity, ship);
         return entity;
     }
 
@@ -1160,7 +1176,7 @@ public final class Shipyard {
      */
     private void hold() {
         awake.forEach((id, entity) -> {
-            if (!(entity.getFirstPassenger() instanceof ServerPlayer)) {
+            if (!(entity.pilot() instanceof ServerPlayer)) {
                 return;
             }
             ShipRecords.Ship ship = record(id);
@@ -1236,6 +1252,7 @@ public final class Shipyard {
             return;
         }
         ShipWorld world = space(ship.dimension).world;
+        cushions.knockOut(entity, ship, Set.copyOf(gone));
         for (BlockPos local : gone) {
             spill(level, BlockPos.containing(entity.toWorld(Vec3.atCenterOf(local),
                     entity.position(), entity.turning())), shipyard, plot(id).offset(local));
@@ -1288,7 +1305,7 @@ public final class Shipyard {
             }
         }
         // Who sits or stands on it comes along, to the same place aboard.
-        Entity pilot = old.getFirstPassenger();
+        Entity pilot = old.pilot();
         List<ServerPlayer> aboard = server.getPlayerList().getPlayers().stream()
                 .filter(player -> player == pilot
                         || player.level() == old.level() && old.over(old.toShip(player.position())))
@@ -1298,6 +1315,7 @@ public final class Shipyard {
         }
         List<Entity> others = others(old);
         from.removeShip(id);
+        cushions.clear(id);
         old.discard();
         ship.dimension = to;
         keep(ship, target);
@@ -1400,6 +1418,7 @@ public final class Shipyard {
             if (!loaded(level, box.minX(), box.minZ(), box.maxX(), box.maxZ())) {
                 keep(ship, space.world);
                 space.world.removeShip(ship.id);
+                cushions.clear(ship.id);
                 ShipEntity entity = awake.remove(ship.id);
                 entity.discard();
             } else if (awake.get(ship.id).isRemoved()) {
@@ -1497,7 +1516,7 @@ public final class Shipyard {
 
     /** The orders of whoever sits at the helm: forward and back, turn left and right, jump up, sprint down; fire and travel have keys of their own. */
     private ShipWorld.Input orders(ShipEntity entity) {
-        Entity rider = entity.getFirstPassenger();
+        Entity rider = entity.pilot();
         if (!(rider instanceof ServerPlayer pilot)) {
             return ShipWorld.Input.NONE;
         }
@@ -1524,7 +1543,7 @@ public final class Shipyard {
             ground(entry.getKey(), space);
             awake.forEach((id, entity) -> {
                 if (record(id).dimension == entry.getKey()) {
-                    space.world.setInput(id, entity.getFirstPassenger() instanceof ServerPlayer
+                    space.world.setInput(id, entity.pilot() instanceof ServerPlayer
                             ? orders(entity) : helm.getOrDefault(id, ShipWorld.Input.NONE));
                 }
             });
@@ -1549,7 +1568,7 @@ public final class Shipyard {
         }
         if (ticks % 10 == 0) {
             awake.forEach((id, entity) -> {
-                if (entity.getFirstPassenger() instanceof ServerPlayer pilot) {
+                if (entity.pilot() instanceof ServerPlayer pilot) {
                     network.accept(pilot, status(id));
                 }
             });
@@ -1571,7 +1590,10 @@ public final class Shipyard {
             // Now, and not when the entity ticks: a fast ship may stand where entities do not tick yet, and the
             // pilot has to get there for them to start.
             entity.getPassengers().forEach(entity::positionRider);
-            if (entity.getFirstPassenger() instanceof ServerPlayer pilot) {
+            if (cushions.tick(entity, record(id))) {
+                records.setDirty();
+            }
+            if (entity.pilot() instanceof ServerPlayer pilot) {
                 pilots.put(id, pilot.getUUID());
             } else if (!entity.isRemoved()) {
                 pilots.remove(id);

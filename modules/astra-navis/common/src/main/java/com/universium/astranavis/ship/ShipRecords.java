@@ -14,6 +14,7 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.datafix.DataFixTypes;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
@@ -21,6 +22,15 @@ import net.minecraft.world.phys.Vec3;
 
 /** The ships of a world as they are saved. Their blocks are in the shipyard dimension. */
 final class ShipRecords extends SavedData {
+    /** A cushion on a ship: where in the grid, turned how against the ship's front, and its colour. */
+    record Seat(Vec3 at, float yaw, DyeColor color) {
+        static final Codec<Seat> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Vec3.CODEC.fieldOf("at").forGetter(Seat::at),
+                Codec.FLOAT.fieldOf("yaw").forGetter(Seat::yaw),
+                DyeColor.CODEC.fieldOf("color").forGetter(Seat::color)
+        ).apply(instance, Seat::new));
+    }
+
     /** One ship: where its blocks are within its plot, and the state of its physics as bytes. */
     static final class Ship {
         final int id;
@@ -31,6 +41,8 @@ final class ShipRecords extends SavedData {
         List<Double> around = List.of();
         /** Where the modules were fitted, in the order of their numbers in the physics, also after some are gone. */
         List<BlockPos> fitted = List.of();
+        /** The cushions on board. */
+        List<Seat> cushions = List.of();
 
         Ship(int id, ResourceKey<Level> dimension, List<BlockPos> cells, byte[] state) {
             this.id = id;
@@ -51,11 +63,13 @@ final class ShipRecords extends SavedData {
                 BlockPos.CODEC.listOf().fieldOf("cells").forGetter(ship -> ship.cells),
                 BYTES.fieldOf("state").forGetter(ship -> ship.state),
                 Codec.DOUBLE.listOf().optionalFieldOf("around", List.of()).forGetter(ship -> ship.around),
-                BlockPos.CODEC.listOf().optionalFieldOf("fitted", List.of()).forGetter(ship -> ship.fitted)
-        ).apply(instance, (id, dimension, cells, state, around, fitted) -> {
+                BlockPos.CODEC.listOf().optionalFieldOf("fitted", List.of()).forGetter(ship -> ship.fitted),
+                Seat.CODEC.listOf().optionalFieldOf("cushions", List.of()).forGetter(ship -> ship.cushions)
+        ).apply(instance, (id, dimension, cells, state, around, fitted, cushions) -> {
             Ship ship = new Ship(id, dimension, cells, state);
             ship.around = around;
             ship.fitted = fitted;
+            ship.cushions = cushions;
             return ship;
         }));
     }

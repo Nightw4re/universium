@@ -12,7 +12,7 @@ public final class ShipView {
 
     /** What the camera looks at while this entity sits at a helm, or null when the view is the usual one. */
     public static ShipEntity of(Entity viewer) {
-        return viewer.getVehicle() instanceof ShipEntity ship && !ship.parts().isEmpty() ? ship : null;
+        return viewer.getRootVehicle() instanceof ShipEntity ship && !ship.parts().isEmpty() ? ship : null;
     }
 
     public static Vec3 target(ShipEntity ship, float partial) {

@@ -38,6 +38,10 @@ Malá loď, která jede, zatáčí a drží se ve vzduchu. Tažením myši ji ot
 4. Přidej motory: jeden svislý pod střed, aby loď držel, a dva vodorovné dozadu, aby ji poháněly a otáčely.
 5. Použij kormidlo a loď se sestaví. Pak použij loď v místě kormidla a usedneš.
 
+## Sedadla
+
+Polštáře položené na lodi letí s ní a spolucestující si na ně můžou sednout.
+
 ## Když se loď nepovede
 
 Úpravy děláš na posazené lodi: přikrč se a použij kormidlo, loď se změní zpět na bloky. Loď se nikdy nestane

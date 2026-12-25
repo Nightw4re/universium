@@ -1,5 +1,7 @@
 package com.universium.astranavis.gametest;
 
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.entity.decoration.Cushion;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
@@ -720,6 +722,12 @@ public final class AstraNavisGameTests {
         level.setBlockAndUpdate(corner.offset(2, 0, 3), module("engine", Direction.UP));
         level.setBlockAndUpdate(corner.offset(2, 1, 0), module("engine", Direction.SOUTH));
         Entity pig = EntityTypes.PIG.spawn(level, corner.offset(1, 1, 5), EntitySpawnReason.COMMAND);
+        Cushion seat = EntityTypes.CUSHION.create(level, EntitySpawnReason.COMMAND);
+        seat.setColor(DyeColor.LIGHT_BLUE);
+        // Out of reach of the blast below, which would break it as it does on the ground.
+        seat.setPos(Vec3.atBottomCenterOf(corner.offset(1, 1, 6)));
+        level.addFreshEntity(seat);
+        AABB everywhere = new AABB(corner).inflate(64);
         Shipyard yard = Shipyard.of(level.getServer());
         Shipyard.Result made = yard.assemble(level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
@@ -740,6 +748,9 @@ public final class AstraNavisGameTests {
                 .thenExecute(() -> {
                     yard.steer(made.ship(), ShipWorld.Input.NONE);
                     check(helper, ship.getZ() - helm.getZ() > 4, "it flew: " + (ship.getZ() - helm.getZ()));
+                    List<Cushion> aboard = level.getEntitiesOfClass(Cushion.class, everywhere);
+                    check(helper, aboard.size() == 1 && aboard.get(0).getVehicle() == ship
+                            && aboard.get(0).getColor() == DyeColor.LIGHT_BLUE, "the cushion came: " + aboard);
                     local[0] = ship.toShip(pig.position());
                     check(helper, pig.isAlive() && ship.over(local[0]) && local[0].y > -0.2, "the pig came: " + local[0]);
                     // At the wall from outside.
@@ -763,6 +774,17 @@ public final class AstraNavisGameTests {
                     GlobalPos found = yard.whereabouts(made.ship());
                     check(helper, found != null && found.pos().distSqr(ship.blockPosition()) == 0, "found: " + found);
                     check(helper, yard.whereabouts(made.ship() + 1000) == null, "no other ship");
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    Shipyard.Result down = yard.disassemble(made.ship());
+                    check(helper, down.done(), "set down: " + down.message().getString());
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    List<Cushion> left = level.getEntitiesOfClass(Cushion.class, everywhere);
+                    check(helper, left.size() == 1 && !left.get(0).isPassenger() && left.get(0).survives(),
+                            "the cushion lies again: " + left);
                 })
                 .thenSucceed();
     }

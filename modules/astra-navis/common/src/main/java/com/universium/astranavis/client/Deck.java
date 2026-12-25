@@ -77,6 +77,14 @@ public final class Deck {
             seated = true;
             return;
         }
+        if (player.getRootVehicle() instanceof ShipEntity ridden) {
+            // On a cushion: they stand up where it is, and are carried from there.
+            ship = ridden;
+            origin = ridden.position();
+            turn = ridden.turning();
+            seated = false;
+            return;
+        }
         if (loose(player)) {
             ship = null;
             seated = false;
