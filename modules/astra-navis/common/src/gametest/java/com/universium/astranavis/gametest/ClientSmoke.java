@@ -10,7 +10,7 @@ import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -344,7 +344,7 @@ public final class ClientSmoke {
                     for (var child : screen.children()) {
                         if (child instanceof Button button && button.getMessage().getString()
                                 .toLowerCase(java.util.Locale.ROOT).contains("know what i")) {
-                            button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+                            button.onPress(new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
                             return;
                         }
                     }
