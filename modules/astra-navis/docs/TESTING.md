@@ -17,5 +17,8 @@
 - Two players on a dedicated server, NeoForge 26.3: start the server with the built jar, listening on 127.0.0.1 with
   both players as operators, then `gradlew -p modules/astra-navis :neoforge:runJoin -Prole=Pilot` and, once it sits at
   the helm, `-Prole=Watcher`. The pilot builds a small ship and flies it to space and back; the watcher stands and walks
-  on it, and sees their air and warmth go in space. Both write `SMOKE PASSED` or `SMOKE FAILED`. Weapons, large ships,
-  joining a flying ship and a restart of the server are not covered, and no other loader or version was tried this way.
+  on it, and sees their air and warmth go in space. Both write `SMOKE PASSED` or `SMOKE FAILED`. On the way the pilot shoots a block off
+  a second ship, and the watcher sees it go.
+- A large ship on the same server: with a saved world that holds one, `-Prole=Big "-Pship=x y z"` joins, takes the helm
+  and flies. Tried with 250,884 blocks. Joining a ship in flight and a restart of the server are not covered, and no
+  other loader or version was tried on a server.

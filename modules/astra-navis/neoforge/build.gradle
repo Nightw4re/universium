@@ -64,6 +64,9 @@ neoForge {
             def role = providers.gradleProperty("role").getOrElse("Pilot")
             gameDirectory = project.file("run/join-$role")
             systemProperty "astranavis.role", role
+            if (providers.gradleProperty("ship").present) {
+                systemProperty "astranavis.ship", providers.gradleProperty("ship").get()
+            }
             programArguments.addAll "--username", role,
                     "--quickPlayMultiplayer", providers.gradleProperty("server").getOrElse("127.0.0.1:25599")
             jvmArgument "--enable-native-access=ALL-UNNAMED"
