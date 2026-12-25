@@ -2,6 +2,7 @@ package com.universium.astranavis.gametest;
 
 import com.universium.astranavis.AstraNavis;
 import com.universium.astranavis.Content;
+import com.universium.astranavis.client.Deck;
 import com.universium.astranavis.client.ShipRenderer;
 import com.universium.astranavis.core.ShipWorld;
 import com.universium.astranavis.ship.Shipyard;
@@ -299,16 +300,15 @@ public final class ClientSmoke {
                 next(40);
             }
             case 15 -> {
-                ShipEntity entity = seen(minecraft);
-                local = entity.toShip(minecraft.player.position());
+                local = Deck.on(minecraft.player);
                 check(minecraft.player.onGround() && Math.abs(local.y) < 0.2, "stands on the deck: " + local);
                 left = new double[]{minecraft.player.getX(), minecraft.player.getY(), minecraft.player.getZ()};
                 onServer(minecraft, () -> Shipyard.of(minecraft.getSingleplayerServer())
-                        .steer(id(minecraft), new ShipWorld.Input(0.3, 0, 0.6, 0.5, false, false)));
+                        .steer(id(minecraft), new ShipWorld.Input(1, 0, 0.6, 0.5, false, false)));
                 next(60);
             }
             case 16 -> {
-                Vec3 now = seen(minecraft).toShip(minecraft.player.position());
+                Vec3 now = Deck.on(minecraft.player);
                 double moved = minecraft.player.position().distanceTo(new Vec3(left[0], left[1], left[2]));
                 check(moved > 4, "the ship took them along: " + moved);
                 check(now.distanceTo(local) < 0.4, "and they stayed where they stood: " + local + " then " + now);
@@ -318,7 +318,7 @@ public final class ClientSmoke {
                 next(4);
             }
             case 17 -> {
-                Vec3 now = seen(minecraft).toShip(minecraft.player.position());
+                Vec3 now = Deck.on(minecraft.player);
                 // A press can go unheard for a few ticks, so the key is held until they are off the deck.
                 if (now.y <= 0.4) {
                     check(patience > 2300, "jumps: " + now);
@@ -329,9 +329,8 @@ public final class ClientSmoke {
                 next(30);
             }
             case 18 -> {
-                Vec3 now = seen(minecraft).toShip(minecraft.player.position());
-                // Seen a tick behind a climbing ship.
-                check(minecraft.player.onGround() && Math.abs(now.y) < 0.25, "lands on the moving deck: " + now);
+                Vec3 now = Deck.on(minecraft.player);
+                check(minecraft.player.onGround() && Math.abs(now.y) < 0.2, "lands on the moving deck: " + now);
                 check(now.distanceTo(local) < 0.8, "about where they jumped from: " + local + " then " + now);
                 local = now;
                 minecraft.options.keyUp.setDown(true);
@@ -339,7 +338,7 @@ public final class ClientSmoke {
             }
             case 19 -> {
                 minecraft.options.keyUp.setDown(false);
-                Vec3 now = seen(minecraft).toShip(minecraft.player.position());
+                Vec3 now = Deck.on(minecraft.player);
                 check(now.distanceTo(local) > 0.3, "walks: " + local + " then " + now);
                 next(10);
             }

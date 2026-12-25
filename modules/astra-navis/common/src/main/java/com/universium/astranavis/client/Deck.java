@@ -50,6 +50,11 @@ public final class Deck {
         return null;
     }
 
+    /** Where a player is in the grid of the ship they stand on, as it was when they were last carried. */
+    public static Vec3 on(Player player) {
+        return ship == null ? null : ship.toShip(player.position(), origin, turn);
+    }
+
     /** Before the player moves: whoever stands on a ship goes where the ship went since the last tick. */
     public static void carry(Player player) {
         if (loose(player)) {

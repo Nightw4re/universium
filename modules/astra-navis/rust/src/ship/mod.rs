@@ -124,12 +124,21 @@ pub struct World {
     environment: Environment,
     physics: PhysicsWorld,
     ships: BTreeMap<u32, Ship>,
-    terrain: BTreeMap<u64, ColliderHandle>,
+    terrain: BTreeMap<u64, Ground>,
+    /// All full blocks of the ground in one shape, so that a ship slides over them without catching on the
+    /// edges between them.
+    cubes: Option<ColliderHandle>,
+}
+
+/// How one box of the ground is held.
+enum Ground {
+    Cube(IVector),
+    Other(ColliderHandle),
 }
 
 impl World {
     pub fn new(environment: Environment) -> Self {
-        let mut world = World { environment, physics: PhysicsWorld::default(), ships: BTreeMap::new(), terrain: BTreeMap::new() };
+        let mut world = World { environment, physics: PhysicsWorld::default(), ships: BTreeMap::new(), terrain: BTreeMap::new(), cubes: None };
         world.set_environment(environment);
         world
     }
@@ -234,15 +243,43 @@ impl World {
     /// Ground or a building ships can hit, under a key of the caller's; one box for each key.
     pub fn add_terrain(&mut self, key: u64, min: [f64; 3], max: [f64; 3]) {
         self.remove_terrain(key);
-        let half = [0, 1, 2].map(|i| (max[i] - min[i]) / 2.0);
-        let middle = [0, 1, 2].map(|i| (max[i] + min[i]) / 2.0);
-        let collider = ColliderBuilder::cuboid(half[0], half[1], half[2]).translation(middle.into());
-        self.terrain.insert(key, self.physics.insert_collider(collider, None));
+        let cube = (0..3).all(|i| min[i] == min[i].floor() && max[i] == min[i] + 1.0);
+        let ground = if cube {
+            let at = IVector::new(min[0] as i64 as _, min[1] as i64 as _, min[2] as i64 as _);
+            match self.cubes {
+                Some(handle) => {
+                    let shape = self.physics.colliders[handle].shape_mut();
+                    if let Some(voxels) = shape.as_voxels_mut() {
+                        voxels.set_voxel(at, true);
+                    }
+                }
+                None => {
+                    let collider = ColliderBuilder::voxels(Vector::splat(1.0), &[at]);
+                    self.cubes = Some(self.physics.insert_collider(collider, None));
+                }
+            }
+            Ground::Cube(at)
+        } else {
+            let half = [0, 1, 2].map(|i| (max[i] - min[i]) / 2.0);
+            let middle = [0, 1, 2].map(|i| (max[i] + min[i]) / 2.0);
+            let collider = ColliderBuilder::cuboid(half[0], half[1], half[2]).translation(middle.into());
+            Ground::Other(self.physics.insert_collider(collider, None))
+        };
+        self.terrain.insert(key, ground);
     }
 
     pub fn remove_terrain(&mut self, key: u64) {
-        if let Some(handle) = self.terrain.remove(&key) {
-            self.physics.remove_collider(handle);
+        match self.terrain.remove(&key) {
+            Some(Ground::Other(handle)) => {
+                self.physics.remove_collider(handle);
+            }
+            Some(Ground::Cube(at)) => {
+                let shape = self.cubes.map(|handle| self.physics.colliders[handle].shape_mut());
+                if let Some(voxels) = shape.and_then(|shape| shape.as_voxels_mut()) {
+                    voxels.set_voxel(at, false);
+                }
+            }
+            None => {}
         }
     }
 
@@ -615,10 +652,17 @@ fn steer(
             _ => {}
         }
     }
-    cargo.energy = energy.min(room);
+    // What the engines that can turn the ship take when all of their turning is used.
+    let drives: f64 = cargo
+        .modules
+        .values()
+        .filter_map(|(m, _)| match m.kind {
+            Kind::Engine { power, .. } if m.enabled && m.facing.normal()[1] == 0.0 => Some(power),
+            _ => None,
+        })
+        .sum();
     // At the centre of mass, so that balanced engines never tip a ship.
     body.add_force(pose.rotation * push, true);
-    body.add_torque(Vector::new(0.0, unbalanced, 0.0), true);
 
     if let Some((turn, level, share, gyroscopes)) = helm {
         if share > 0.0 {
@@ -636,7 +680,9 @@ fn steer(
             // Levelling turns back the way the ship leans, no faster than that either.
             let lean = up.cross(upward).clamp_length_max(1.0);
             let order = axis(input.turn);
-            let wanted = Vector::new(lean.x, order, lean.z);
+            // Engines that nothing balances spin the ship, no faster than it turns when ordered.
+            let spun = if unbalanced == 0.0 { 0.0 } else { unbalanced.signum() };
+            let wanted = Vector::new(lean.x, (order + spun).clamp(-1.0, 1.0), lean.z);
             // The torque that reaches the wanted turning in the response time, for this ship's inertia,
             // as far as the helm and the engines are strong enough.
             let inertia = blocks.reconstruct_inertia_matrix();
@@ -645,20 +691,25 @@ fn steer(
             // Turning as ordered takes engines on both sides. The helm can also stop a turn, but does not
             // fight engines that nothing balances.
             // Gyroscopes help them, and are no use without.
-            let engines = sideways.turning + lengthwise.turning;
+            // Those ahead and astern need both sides to turn it, a sideways one does it from either end.
+            let engines = sideways.leverage + lengthwise.turning;
             let engines = if engines > 0.0 { engines + gyroscopes } else { 0.0 };
-            let most = if unbalanced != 0.0 {
-                if order == 0.0 { 0.0 } else { engines }
-            } else if order == 0.0 {
-                engines + turn
+            let most = if order != 0.0 {
+                engines + unbalanced.abs()
+            } else if unbalanced != 0.0 {
+                unbalanced.abs()
             } else {
-                engines
+                engines + turn
             };
-            let yaw = torque.y.clamp(-most, most);
+            let mut yaw = torque.y.clamp(-most, most);
+            if order != 0.0 && engines > 0.0 {
+                yaw *= draw(&mut energy, drives * TICK * (yaw.abs() / engines).min(1.0));
+            }
             let flat = Vector::new(torque.x, 0.0, torque.z).clamp_length_max(level);
             body.add_torque(flat + Vector::new(0.0, yaw, 0.0), true);
         }
     }
+    cargo.energy = energy.min(room);
 }
 
 /// Which share of its strength each engine of one line may give without turning the ship.
@@ -669,6 +720,8 @@ struct Balance {
     strength: f64,
     /// The torque they can turn the ship with when asked, which takes engines on both sides.
     turning: f64,
+    /// The torque of them all, whichever way each turns the ship.
+    leverage: f64,
     /// All on one side with nothing in the middle: they only turn the ship.
     one_sided: bool,
     /// The side that has none, in the ship's frame.
@@ -697,6 +750,7 @@ fn balance(engines: &[(u32, f64, Vector)], sides: &[usize]) -> Balance {
         let low: f64 = row.iter().filter(|m| **m < 0.0).map(|m| -m).sum();
         let high: f64 = row.iter().filter(|m| **m > 0.0).sum();
         found.turning += 2.0 * low.min(high);
+        found.leverage += low + high;
         if low.min(high) == 0.0 && low.max(high) > 0.0 && row.iter().all(|m| *m != 0.0) {
             found.one_sided = true;
             let mut missing = [0.0; 3];
