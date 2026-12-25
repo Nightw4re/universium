@@ -50,6 +50,8 @@ import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.world.entity.boss.wither.WitherBoss;
 import com.universium.astraporta.Option;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.tags.BlockTags;
@@ -120,7 +122,9 @@ public final class AstraPortaGameTests {
             "frame_and_nodes_need_silk_touch", "settings_protect_gates_of_the_world",
             "a_claim_stops_a_restore_and_keeps_the_old_core", "a_gate_rebuilt_larger_and_broken_is_made_again",
             "something_in_the_opening_does_not_cost_the_blueprint",
-            "a_default_gate_can_be_dialed_broken_and_dialed_again");
+            "a_default_gate_can_be_dialed_broken_and_dialed_again",
+            "a_registry_older_than_the_world_takes_the_gate_back",
+            "a_world_older_than_the_registry_is_set_right_by_dialing");
 
     /** Run by themselves, so that their connections and gates get in nobody's way. */
     private static final Set<String> CROWD = Set.of("several_connections_at_once", "rebuilding_again_and_again");
@@ -139,6 +143,8 @@ public final class AstraPortaGameTests {
         test("every_dimension_has_a_generated_gate", 100, AstraPortaGameTests::defaults);
         test("every_ruin_is_a_generated_gate", 200, AstraPortaGameTests::everyRuin);
         test("explosions_leave_a_gate_standing", 100, AstraPortaGameTests::explosions);
+        test("a_registry_older_than_the_world_takes_the_gate_back", 100, AstraPortaGameTests::olderRegistry);
+        test("a_world_older_than_the_registry_is_set_right_by_dialing", 900, AstraPortaGameTests::olderWorld);
         test("frame_and_nodes_need_silk_touch", 100, AstraPortaGameTests::silkTouch);
         test("settings_protect_gates_of_the_world", 100, AstraPortaGameTests::locked);
         test("a_claim_stops_a_restore_and_keeps_the_old_core", 900, AstraPortaGameTests::claimed);
@@ -559,7 +565,10 @@ public final class AstraPortaGameTests {
             check(helper, !CoreStatus.status(registry, new CoreQueryPayload(ref.id(), ref.core())).valid(),
                     "the tooltip learns it");
             BlockPos floor = core.offset(0, 8, 0);
-            ItemStack old = stack.copy();
+            // As after a stay in any storage that keeps items as data.
+            var ops = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+            ItemStack old = ItemStack.CODEC.parse(ops, ItemStack.CODEC.encodeStart(ops, stack).getOrThrow())
+                    .getOrThrow();
             place(level, standAt(helper, floor), old, floor);
             check(helper, old.isEmpty() && level.getBlockState(floor.above()).isAir(), "the old Core disappears");
             check(helper, record.pos().equals(core), "and changes nothing");
@@ -716,8 +725,33 @@ public final class AstraPortaGameTests {
             check(helper, state.is(BlockTags.WITHER_IMMUNE) && state.is(BlockTags.DRAGON_IMMUNE)
                     && state.getDestroySpeed(level, pos) == 50 && state.getBlock().getExplosionResistance() == 1200,
                     "protected: " + state);
+            check(helper, !WitherBoss.canDestroy(state), "the Wither leaves it: " + state);
         }
         helper.succeed();
+    }
+
+    private static void olderRegistry(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRegistry registry = GateRegistry.get(level.getServer());
+        GateRecord record = gate(helper, 0);
+        CoreEntity core = (CoreEntity) level.getBlockEntity(record.pos());
+        registry.delete(record);
+        GateRecord again = core.record();
+        check(helper, again != null && again.address.equals(record.address) && again.core().equals(record.core())
+                && registry.byAddress(record.address) == again, "the same gate with the same address");
+        helper.succeed();
+    }
+
+    private static void olderWorld(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord from = gate(helper, 0);
+        GateRecord record = generatedGate(helper, 14);
+        CoreEntity core = (CoreEntity) level.getBlockEntity(record.pos());
+        // The registry remembers a restore that this part of the world, brought back from a backup, does not.
+        record.renew();
+        check(helper, core.record() == null && core.resolve() == CoreEntity.Standing.REVOKED, "an old Core");
+        thenDials(helper, from, record, () -> check(helper,
+                ((CoreEntity) level.getBlockEntity(record.pos())).record() == record, "set right"));
     }
 
     private static void silkTouch(GameTestHelper helper) {
@@ -1263,6 +1297,10 @@ public final class AstraPortaGameTests {
         record.shield.add(99);
         String key = record.keys.create("friend", new java.util.Random(3));
         record.shieldShare = 60;
+        record.kind(GateRecord.Kind.GENERATED);
+        Blueprint.capture(level, record);
+        record.renew();
+        record.pending(new GateRecord.Place("minecraft:the_nether", record.pos().above(9)));
         GateRegistry loaded = GateRegistryReload.reload(GateRegistry.get(level.getServer()));
         GateRecord again = loaded.byId(record.id);
         check(helper, again != null && loaded.byAddress(record.address) == again, "found by both");
@@ -1271,6 +1309,9 @@ public final class AstraPortaGameTests {
         check(helper, again.energy.amount() == 4321 && again.shield.amount() == 99 && again.shieldShare == 60
                 && again.upgrades.equals(record.upgrades), "energy and upgrades");
         check(helper, again.keys.matches(key), "keys");
+        check(helper, record.blueprint() != null && record.blueprint().equals(again.blueprint())
+                && record.pending().equals(again.pending()), "blueprint and a waiting Core");
+        record.pending(null);
         helper.succeed();
     }
 
