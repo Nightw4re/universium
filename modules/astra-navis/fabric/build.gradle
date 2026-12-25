@@ -44,10 +44,48 @@ sourceSets {
     }
 }
 
+// The game tests are shared with the other loaders; they are not part of the jar.
+def gametest = sourceSets.create("gametest") {
+    java.setSrcDirs(sources(new File(module, "common"), "gametest", "java") + sources(projectDir, "gametest", "java"))
+    resources.setSrcDirs(sources(new File(module, "common"), "gametest", "resources")
+            + sources(projectDir, "gametest", "resources"))
+    compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+}
+
 loom {
     mods {
         astranavis {
             sourceSet sourceSets.main
+        }
+        astranavis_gametest {
+            sourceSet gametest
+        }
+    }
+    runs {
+        // Plays the client once by itself and writes SMOKE PASSED or FAILED to the log.
+        clientSmoke {
+            client()
+            sourceSet = "gametest"
+            property "astranavis.smoke", "true"
+            vmArg "--enable-native-access=ALL-UNNAMED"
+            runDirectory = layout.projectDirectory.dir("run")
+        }
+        gameTestServer {
+            server()
+            sourceSet = "gametest"
+            property "fabric-api.gametest", "true"
+            vmArg "--enable-native-access=ALL-UNNAMED"
+            runDirectory = layout.projectDirectory.dir("run")
+        }
+    }
+}
+
+// The test server would reuse its world; every run starts from a new one.
+tasks.configureEach {
+    if (name == "runGameTestServer") {
+        doFirst {
+            delete layout.projectDirectory.dir("run/world")
         }
     }
 }
