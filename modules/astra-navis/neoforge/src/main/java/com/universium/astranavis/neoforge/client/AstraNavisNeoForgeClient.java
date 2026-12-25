@@ -24,7 +24,7 @@ public final class AstraNavisNeoForgeClient {
         modBus.addListener(RegisterClientPayloadHandlersEvent.class, event -> event.register(ShipBlocks.TYPE,
                 (payload, context) -> {
                     if (context.player().level().getEntity(payload.entity()) instanceof ShipEntity ship) {
-                        ship.parts(payload.parts());
+                        ship.receive(payload);
                     }
                 }));
     }

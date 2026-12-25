@@ -54,7 +54,8 @@ public final class AstraNavisFabric implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(ShipBlocks.TYPE, ShipBlocks.CODEC);
         EntityTrackingEvents.START_TRACKING.register((entity, player) -> {
             if (entity instanceof ShipEntity ship && ServerPlayNetworking.canSend(player, ShipBlocks.TYPE)) {
-                ServerPlayNetworking.send(player, new ShipBlocks(ship.getId(), ship.parts()));
+                ShipBlocks.pieces(ship.getId(), ship.parts())
+                        .forEach(piece -> ServerPlayNetworking.send(player, piece));
             }
         });
         ServerTickEvents.END_SERVER_TICK.register(server -> {

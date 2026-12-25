@@ -22,6 +22,7 @@ import org.joml.Quaternionf;
 import org.joml.Vector3d;
 import org.joml.Quaternionfc;
 import org.joml.Vector3f;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -61,6 +62,24 @@ public class ShipEntity extends Entity {
     public void parts(List<ShipBlocks.Part> parts) {
         this.parts = List.copyOf(parts);
         this.blocks = parts.stream().collect(Collectors.toUnmodifiableMap(ShipBlocks.Part::at, ShipBlocks.Part::state));
+    }
+
+    /** The blocks of a ship that arrives in pieces, until the last one. */
+    private final List<ShipBlocks.Part> arriving = new ArrayList<>();
+
+    /** Takes one message of the blocks, on a client. */
+    public void receive(ShipBlocks piece) {
+        if (piece.from() == 0) {
+            arriving.clear();
+        }
+        if (piece.from() != arriving.size()) {
+            return;
+        }
+        arriving.addAll(piece.parts());
+        if (arriving.size() == piece.total()) {
+            parts(arriving);
+            arriving.clear();
+        }
     }
 
     /** The turning between the last tick and this one, for drawing on a client. */
