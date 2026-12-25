@@ -110,7 +110,7 @@ under `dimensions`; the config goes before it.
 
 - Horizon has the physics but nothing of the game is connected to it yet.
 - Walking on a flying ship is for players only; other entities fall through it. It takes the deck to be about level.
-  Two players on a NeoForge 26.3 server have been tried; joining a ship in flight has not.
+  Two players on a NeoForge 26.3 server have been tried, one of them joining a ship in flight.
 - Words on signs and other things only a block entity draws are not drawn on a flying ship. Blocks of a flying ship do
   not tick and cannot be used.
 - A knocked-out block can leave parts of a ship touching nothing; they stay part of it. Explosions in the world do not
