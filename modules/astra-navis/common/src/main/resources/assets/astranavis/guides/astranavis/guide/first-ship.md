@@ -3,10 +3,6 @@ navigation:
   title: Your first ship
   icon: astranavis:helm
   position: 10
-item_ids:
-  - astranavis:helm
-  - astranavis:reactor
-  - astranavis:heavy_reactor
 ---
 
 # Your first ship
@@ -43,5 +39,9 @@ A small ship that drives, turns and hangs in the air. Drag to look around it.
 4. Add engines: one standing upright under the middle to hold the ship, two level at the back to drive and turn it.
 5. Use the helm to put the ship together. Then use the ship where the helm is to sit down.
 
+## When it did not turn out
+
 To change the ship, set it down first: sneak and use the helm. It turns back into blocks. A ship is never an item in
 your inventory.
+
+More in [When something goes wrong](problems.md).

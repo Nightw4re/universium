@@ -3,11 +3,6 @@ navigation:
   title: Vesmír, vzduch a mráz
   icon: astranavis:oxygen_generator
   position: 40
-item_ids:
-  - astranavis:travel_drive
-  - astranavis:heavy_travel_drive
-  - astranavis:oxygen_generator
-  - astranavis:containment_shield
 ---
 
 # Vesmír, vzduch a mráz

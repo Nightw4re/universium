@@ -3,11 +3,6 @@ navigation:
   title: Space, air and cold
   icon: astranavis:oxygen_generator
   position: 40
-item_ids:
-  - astranavis:travel_drive
-  - astranavis:heavy_travel_drive
-  - astranavis:oxygen_generator
-  - astranavis:containment_shield
 ---
 
 # Space, air and cold
