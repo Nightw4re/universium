@@ -36,6 +36,8 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.UUID;
 
 @Mod(WebCraftCoreMod.MOD_ID)
@@ -154,7 +156,7 @@ public final class WebCraftCoreMod {
             return;
         }
         if (!enabled || !instanceReady) {
-            collectExtensionFeeds(server, false, false);
+            collectExtensionFeeds(server, false, false, Set.of());
             return;
         }
         if (listener == null) startListener(server, false);
@@ -193,7 +195,8 @@ public final class WebCraftCoreMod {
         }
 
         try {
-            var feeds = collectExtensionFeeds(server, true, starting);
+            var feeds = collectExtensionFeeds(server, true, starting,
+                    active.keySet().stream().map(Object::toString).collect(Collectors.toUnmodifiableSet()));
             if (starting && feeds.stream().noneMatch(feed -> feed.handler() instanceof WebCraftLifecycleFeed)) return;
             var address = new InetSocketAddress(instance.listenerHost(server.isDedicatedServer()), instance.value(instance.port));
             var policy = ApiTransport.Policy.from(settings.apiTransport.get(), settings.routeTransports.get());
@@ -214,13 +217,13 @@ public final class WebCraftCoreMod {
         }
     }
 
-    private List<WebCraftHttpServer.Feed> collectExtensionFeeds(MinecraftServer server, boolean accepting, boolean starting) {
+    private List<WebCraftHttpServer.Feed> collectExtensionFeeds(MinecraftServer server, boolean accepting, boolean starting, Set<String> modules) {
         var labels = accepting ? Map.of("serverName", instance.value(instance.serverName),
                 "joinAddress", instance.value(instance.joinAddress),
                 "serverInfoPath", feedPath("/api/v1/server-info", instance.value(instance.serverInfoExposure)),
                 "serverStatusPath", feedPath("/api/v1/server-status", instance.value(instance.serverStatusExposure))) : Map.<String, String>of();
         var feeds = new ArrayList<WebCraftHttpServer.Feed>();
-        NeoForge.EVENT_BUS.post(new RegisterWebCraftFeedsEvent(server, starting, labels,
+        NeoForge.EVENT_BUS.post(new RegisterWebCraftFeedsEvent(server, starting, labels, modules,
                 path -> feedPolicy(path, accepting), feed -> {
             if (!accepting) return;
             boolean internal = feed.path().startsWith("/api/v1/internal/");

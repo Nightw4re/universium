@@ -9,8 +9,10 @@ import com.universium.webcraft.api.WebCraftReadRoute.Response;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -22,9 +24,40 @@ final class PlayerPrivacyRoute implements WebCraftWritableFeed {
     private static final Set<String> FIELDS = Set.of("online", "playTime", "gameMode", "operator",
             "equipment", "inventory", "achievements", "quests");
     private final Path directory;
+    private volatile long revision;
 
     PlayerPrivacyRoute(Path directory) {
         this.directory = directory;
+    }
+
+    long revision() {
+        return revision;
+    }
+
+    synchronized Set<UUID> hiddenPlayers() throws IOException {
+        var hidden = new HashSet<UUID>();
+        try (var files = Files.newDirectoryStream(directory, "*.json")) {
+            for (var file : files) {
+                var name = file.getFileName().toString();
+                UUID uuid;
+                try {
+                    uuid = UUID.fromString(name.substring(0, name.length() - 5));
+                    if (!name.equals(uuid + ".json")) continue;
+                } catch (IllegalArgumentException exception) {
+                    continue;
+                }
+                try {
+                    if (!parse(Files.readString(file)).getAsJsonArray("hidden").isEmpty()) hidden.add(uuid);
+                } catch (IOException | JsonParseException exception) {
+                    hidden.add(uuid);
+                }
+            }
+        } catch (NoSuchFileException exception) {
+            return Set.of();
+        } catch (java.nio.file.DirectoryIteratorException exception) {
+            throw exception.getCause();
+        }
+        return hidden;
     }
 
     @Override
@@ -57,6 +90,7 @@ final class PlayerPrivacyRoute implements WebCraftWritableFeed {
             try {
                 Files.writeString(temporary, settings.toString());
                 Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                revision++;
             } finally {
                 Files.deleteIfExists(temporary);
             }

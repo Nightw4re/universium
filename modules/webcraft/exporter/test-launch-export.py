@@ -483,8 +483,8 @@ class LaunchExportTest(unittest.TestCase):
                     archive = run / "previews.zip"
                     with ZipFile(archive, "w") as output:
                         output.writestr("format.txt", "webcraft-previews-v1/1.21.1\n")
-                        output.writestr("export-diagnostics.json", '{"selectedSections":["licenses"]}')
-                        output.writestr("mod-licenses.json", '{"version":1,"mods":[]}')
+                        output.writestr("export-diagnostics.json", '{"selectedSections":["recipes"]}')
+                        output.writestr("catalog-data/recipes.json", "{}")
                     launcher.publish_export(run, archive)
 
             self.assertFalse(run.exists())
@@ -492,11 +492,11 @@ class LaunchExportTest(unittest.TestCase):
             pending = root / "pending/previews.zip"
             self.assertTrue(pending.is_file())
             with self.assertRaisesRegex(ValueError, "requested sections"):
-                launcher.recover_pending(root, ["recipes"], False)
+                launcher.recover_pending(root, ["items"], False)
             self.assertTrue(pending.is_file())
-            self.assertEqual(launcher.recover_pending(root, ["licenses"], False), latest / "previews.zip")
+            self.assertEqual(launcher.recover_pending(root, ["recipes"], False), latest / "previews.zip")
             with ZipFile(latest / "previews.zip") as archive:
-                self.assertIn("mod-licenses.json", archive.namelist())
+                self.assertIn("catalog-data/recipes.json", archive.namelist())
             self.assertEqual(gzip.decompress((latest / "world/level.dat").read_bytes()), b"\x0anew")
             self.assertEqual(list(root.iterdir()), [latest])
 
@@ -684,10 +684,6 @@ class LaunchExportTest(unittest.TestCase):
 
             recipes = launcher.java_arguments(expected, install, game, "neoforge-21.1.249", 8, "png", False, ["recipes"])
             self.assertIn("-Dwebcraft.export.sections=recipes", recipes)
-            metadata = launcher.java_arguments(expected, install, game, "neoforge-21.1.249", 8, "png", False,
-                                               metadata_directory=Path(directory) / "original profile")
-            self.assertIn(f"-Dwebcraft.export.installationMetadata={Path(directory) / 'original profile'}", metadata)
-
             scenes = launcher.java_arguments(expected, install, game, "neoforge-21.1.249", 8, "png", False,
                                              ponder_scenes=["create:smart_pipe", "create:fluid_tank/storage"], reference_ticks=[0, 150])
             self.assertIn("-Dwebcraft.export.ponderScenes=create:smart_pipe,create:fluid_tank/storage", scenes)
@@ -710,17 +706,16 @@ class LaunchExportTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "requested sections"):
                 launcher.validate_archive(archive, ["items", "recipes"])
 
-    def test_licenses_only_requires_its_document_and_no_catalog(self):
+    def test_legacy_license_entry_does_not_affect_catalog_validation(self):
         with TemporaryDirectory() as directory:
             archive = Path(directory) / "previews.zip"
             with ZipFile(archive, "w") as output:
                 output.writestr("format.txt", "webcraft-previews-v1/1.21.1\n")
-                output.writestr("export-diagnostics.json", json.dumps({"selectedSections": ["licenses"]}))
-            with self.assertRaisesRegex(ValueError, "ZIP validation"):
-                launcher.validate_archive(archive, ["licenses"])
-            with ZipFile(archive, "a") as output:
-                output.writestr("mod-licenses.json", '{"version":1,"mods":[]}')
-            launcher.validate_archive(archive, ["licenses"])
+                output.writestr("export-diagnostics.json", '{"selectedSections":["items","licenses"]}')
+                output.writestr("catalog.json", "[]")
+                output.writestr("mod-licenses.json", "ignored")
+            launcher.validate_archive(archive, ["items"])
+            self.assertNotIn("licenses", launcher.SECTIONS)
 
     def test_preserves_fatal_error_report_after_removing_the_client(self):
         with TemporaryDirectory() as directory:

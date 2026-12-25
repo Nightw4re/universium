@@ -40,8 +40,8 @@ final class ArmorGeometryExport {
     }
 
     /** Collects each baked quad in position, UV and normal order. */
-    private static final class MeshVertices implements VertexConsumer {
-        private final JsonArray data = new JsonArray();
+    static final class MeshVertices implements VertexConsumer {
+        final JsonArray data = new JsonArray();
 
         @Override
         public VertexConsumer addVertex(float x, float y, float z) {

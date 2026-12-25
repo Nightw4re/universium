@@ -7,8 +7,7 @@ import java.util.Set;
 enum ExportSection {
     ITEMS("items", "Items and previews"),
     RECIPES("recipes", "Recipes"),
-    TOOLTIPS("tooltips", "Tooltips"),
-    LICENSES("licenses", "Mod licenses");
+    TOOLTIPS("tooltips", "Tooltips");
 
     private final String id;
     final String label;

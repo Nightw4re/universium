@@ -31,13 +31,29 @@ final class AdvancementSnapshots {
         this.roster = roster;
     }
 
-    Snapshot capture(String name) {
+    List<Entry> catalog() {
         var manager = server.getAdvancements();
         var tree = manager.tree();
         if (cachedTree != tree) {
             catalog = visibleCatalog(tree.nodes());
             cachedTree = tree;
         }
+        return catalog;
+    }
+
+    Integer countOnline(net.minecraft.server.level.ServerPlayer player, Set<ResourceLocation> visible) {
+        if (player == null) return null;
+        var progress = ((PlayerAdvancementsAccessor) player.getAdvancements()).webcraft$getProgress();
+        int count = 0;
+        for (var entry : progress.entrySet()) {
+            if (visible.contains(entry.getKey().id()) && entry.getValue().isDone()) count++;
+        }
+        return count;
+    }
+
+    Snapshot capture(String name) {
+        var catalog = catalog();
+        var manager = server.getAdvancements();
         if (name == null) return new Snapshot(catalog, null, Set.of());
         var known = roster.get().findByName(name);
         if (known == null) return null;

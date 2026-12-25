@@ -28,13 +28,14 @@ public final class WebCraftEssentialsMod {
         new WebCraftCatalogMod(modBus);
         new WebCraftDesignsMod(modBus);
         new WebCraftEquipmentMod(modBus, container);
-        new PlayerFeeds(NeoForge.EVENT_BUS);
         new AccountLinkFeature(NeoForge.EVENT_BUS);
         new ServerMetricsFeature(modBus, NeoForge.EVENT_BUS, container);
-        if (available("ftbquests", "26.1.2.10") && available("ftbteams", "26.1.2.5")
-                && available("ftblibrary", "26.1.2.12")) {
+        boolean questsAvailable = available("ftbquests", "26.1.2.10") && available("ftbteams", "26.1.2.5")
+                && available("ftblibrary", "26.1.2.12");
+        if (questsAvailable) {
             new WebCraftQuestsMod(modBus);
         }
+        new PlayerFeeds(NeoForge.EVENT_BUS, questsAvailable ? WebCraftQuestsMod::completedCounts : null);
         NeoForge.EVENT_BUS.addListener(this::registerFeeds);
         NeoForge.EVENT_BUS.addListener(this::resetAttribution);
     }

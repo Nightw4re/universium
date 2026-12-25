@@ -30,6 +30,7 @@ public final class WebCraftEquipmentMod {
     }
 
     private void registerModules(RegisterWebCraftModulesEvent event) {
-        event.register(MODULE_ID, Map.of("loadout", equipment::read, "inventory", equipment::readInventory));
+        event.register(MODULE_ID, Map.of("loadout", equipment::read, "inventory", equipment::readInventory,
+                "snapshot", equipment::readSnapshot));
     }
 }

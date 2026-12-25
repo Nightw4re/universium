@@ -41,15 +41,7 @@ final class SavedAdvancements {
     }
 
     Map<ResourceLocation, Long> completed(UUID player, List<AdvancementSnapshots.Entry> catalog) throws IOException {
-        Map<ResourceLocation, AdvancementProgress> progress;
-        try {
-            progress = read(directory.resolve(player.toString() + ".json"));
-        } catch (NoSuchFileException exception) {
-            return Map.of();
-        } catch (JsonParseException exception) {
-            throw new IOException("Invalid saved advancements", exception);
-        }
-
+        var progress = load(player);
         var completed = new HashMap<ResourceLocation, Long>();
         for (var entry : catalog) {
             var saved = progress.get(entry.id());
@@ -59,6 +51,29 @@ final class SavedAdvancements {
             }
         }
         return completed;
+    }
+
+    int count(UUID player, Map<ResourceLocation, net.minecraft.advancements.AdvancementRequirements> visible) throws IOException {
+        int count = 0;
+        for (var entry : load(player).entrySet()) {
+            var requirements = visible.get(entry.getKey());
+            if (requirements == null) continue;
+            var progress = entry.getValue();
+            progress.update(requirements);
+            if (progress.isDone()) count++;
+        }
+        return count;
+    }
+
+    private Map<ResourceLocation, AdvancementProgress> load(UUID player) throws IOException {
+        try {
+            return read(directory.resolve(player.toString() + ".json"));
+        } catch (NoSuchFileException exception) {
+            return Map.of();
+        } catch (JsonParseException exception) {
+            throw new IOException("Invalid saved advancements", exception);
+        }
+
     }
 
     private Map<ResourceLocation, AdvancementProgress> read(Path file) throws IOException {

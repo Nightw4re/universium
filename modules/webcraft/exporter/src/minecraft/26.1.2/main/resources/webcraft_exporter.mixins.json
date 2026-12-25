@@ -3,6 +3,8 @@
   "package": "com.universium.webcraft.exporter.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "ArmorVisibilityCubeMixin",
+    "ArmorVisibilityStorageAccessor",
     "AutomaticExportWindowMixin",
     "TooltipInputConstantsMixin",
     "TooltipKeyMappingMixin"

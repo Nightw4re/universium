@@ -4,6 +4,7 @@ import dev.ftb.mods.ftblibrary.icon.IResourceIcon;
 import dev.ftb.mods.ftblibrary.icon.Icon;
 import dev.ftb.mods.ftblibrary.icon.ItemIcon;
 import dev.ftb.mods.ftbquests.quest.ChapterImage;
+import dev.ftb.mods.ftbquests.quest.Quest;
 import dev.ftb.mods.ftbquests.quest.QuestObjectBase;
 import dev.ftb.mods.ftbquests.quest.ServerQuestFile;
 import dev.ftb.mods.ftbquests.quest.TeamData;
@@ -32,7 +33,9 @@ import net.minecraft.world.item.SpawnEggItem;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
@@ -50,9 +53,49 @@ final class FtbQuestReader {
 
     private FtbQuestReader() {}
 
-    static QuestDataRoute.Capture capture(MinecraftServer server, UUID player, boolean progressOnly) {
+    private static ServerQuestFile readyFile(MinecraftServer server) {
         var file = ServerQuestFile.getInstance().orElse(null);
-        if (file == null || file.server != server || file.isLoading()) return QuestDataRoute.Failure.NOT_READY;
+        return file != null && file.server == server && !file.isLoading() ? file : null;
+    }
+
+    static Map<UUID, Integer> completedCounts(MinecraftServer server, List<UUID> players) {
+        var file = readyFile(server);
+        var teams = FTBTeamsAPI.api();
+        if (file == null || !teams.isManagerLoaded()) return null;
+        var manager = teams.getManager();
+        if (manager.getServer() != server) return null;
+        var anonymous = new TeamData(ANONYMOUS, file);
+        var visible = new ArrayList<Quest>();
+        for (var chapter : file.getVisibleChapters(anonymous)) {
+            if (chapter.isAlwaysInvisible()) continue;
+            for (var quest : chapter.getQuests()) {
+                if (!visibleQuest(quest, anonymous)) continue;
+                if (visible.size() == MAX_QUESTS) return null;
+                visible.add(quest);
+            }
+        }
+        var counts = new HashMap<UUID, Integer>();
+        var byTeam = new HashMap<UUID, Integer>();
+        for (var player : players) {
+            var team = manager.getTeamForPlayerID(player).orElse(null);
+            if (team == null) continue;
+            int count = byTeam.computeIfAbsent(team.getId(), id -> {
+                var progress = file.getNullableTeamData(id);
+                if (progress == null) return -1;
+                return (int) visible.stream().filter(progress::isCompleted).count();
+            });
+            if (count >= 0) counts.put(player, count);
+        }
+        return counts;
+    }
+
+    private static boolean visibleQuest(Quest quest, TeamData anonymous) {
+        return quest.isVisible(anonymous) && (!quest.hideDetailsUntilStartable() || anonymous.canStartTasks(quest));
+    }
+
+    static QuestDataRoute.Capture capture(MinecraftServer server, UUID player, boolean progressOnly) {
+        var file = readyFile(server);
+        if (file == null) return QuestDataRoute.Failure.NOT_READY;
 
         TeamData selected = null;
         if (player != null) {
@@ -79,7 +122,7 @@ final class FtbQuestReader {
             if (chapter.isAlwaysInvisible()) continue;
             var quests = new ArrayList<QuestDataRoute.Quest>();
             for (var quest : chapter.getQuests()) {
-                if (!quest.isVisible(anonymous) || (quest.hideDetailsUntilStartable() && !anonymous.canStartTasks(quest))) {
+                if (!visibleQuest(quest, anonymous)) {
                     continue;
                 }
                 if (++questCount > MAX_QUESTS) return QuestDataRoute.Failure.TOO_LARGE;

@@ -203,6 +203,7 @@ final class WebCraftHttpServerTest {
             assertEquals("starting", parse(starting).get("status").getAsString());
             assertEquals(503, send(client, server, DISCOVERY, "GET").statusCode());
             assertEquals(400, send(client, server, feed.path() + "?wait=1", "GET").statusCode());
+            assertEquals(400, send(client, server, feed.path() + "?include=info", "GET").statusCode());
             assertEquals(405, send(client, server, feed.path(), "POST").statusCode());
             assertEquals(404, send(client, server, feed.path() + "/", "GET").statusCode());
 
@@ -244,7 +245,15 @@ final class WebCraftHttpServerTest {
             assertEquals("starting", parse(send(client, server, feeds.getFirst().path(), "GET", machineToken))
                     .get("status").getAsString());
             assertEquals(503, send(client, server, feeds.getLast().path(), "GET", machineToken).statusCode());
+            var combined = feeds.getFirst().path() + "?include=info";
+            assertEquals(401, send(client, server, combined, "GET").statusCode());
+            var startingDirectory = parse(send(client, server, combined, "GET", machineToken));
+            assertEquals("starting", startingDirectory.get("status").getAsString());
+            assertTrue(startingDirectory.get("information").isJsonNull());
             status.markReady();
+            var readyDirectory = parse(send(client, server, combined, "GET", machineToken));
+            assertEquals("ready", readyDirectory.get("status").getAsString());
+            assertEquals("Copycraft", readyDirectory.getAsJsonObject("information").get("serverName").getAsString());
             assertEquals("Copycraft", parse(send(client, server, feeds.getLast().path(), "GET", machineToken))
                     .get("serverName").getAsString());
             var webpRequest = feeds.getLast().path() + "?iconFormat=webp";

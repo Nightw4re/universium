@@ -4,6 +4,7 @@ import net.minecraft.server.MinecraftServer;
 import net.neoforged.bus.api.Event;
 
 import java.util.Objects;
+import java.util.Set;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -15,10 +16,17 @@ public final class RegisterWebCraftFeedsEvent extends Event {
     private final Function<String, Policy> policies;
     private final Map<String, String> labels;
     private final boolean starting;
+    private final Set<String> modules;
 
     public RegisterWebCraftFeedsEvent(MinecraftServer server, boolean starting, Map<String, String> labels,
                                       Function<String, Policy> policies, Consumer<Feed> registrar) {
+        this(server, starting, labels, Set.of(), policies, registrar);
+    }
+
+    public RegisterWebCraftFeedsEvent(MinecraftServer server, boolean starting, Map<String, String> labels,
+                                      Set<String> modules, Function<String, Policy> policies, Consumer<Feed> registrar) {
         this.server = Objects.requireNonNull(server);
+        this.modules = Set.copyOf(modules);
         this.policies = Objects.requireNonNull(policies);
         this.registrar = Objects.requireNonNull(registrar);
         this.starting = starting;
@@ -32,6 +40,11 @@ public final class RegisterWebCraftFeedsEvent extends Event {
     /** Reports whether the operator enabled this feed before an extension starts loading data. */
     public boolean enabled(String path) {
         return policies.apply(path).enabled();
+    }
+
+    /** Reports whether an installed module is enabled for this listener. */
+    public boolean moduleEnabled(String id) {
+        return modules.contains(id);
     }
 
     /** Indicates that WebCraft is collecting the early startup routes. */

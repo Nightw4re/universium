@@ -28,6 +28,10 @@ final class PlayerRoster {
     private final Map<UUID, Integer> playTimeMinutes = new HashMap<>();
 
     PlayerRoster(Path world, Path profileCache, List<PlayerHistoryData.Player> history) {
+        this(world, profileCache, history, true);
+    }
+
+    PlayerRoster(Path world, Path profileCache, List<PlayerHistoryData.Player> history, boolean collectPlayTime) {
         var names = cachedNames(profileCache);
         scan(world.resolve("playerdata"), names, ".dat", ".dat_old");
         scan(world.resolve(LevelResource.PLAYER_DATA_DIR.id()), names, ".dat", ".dat_old");
@@ -38,7 +42,7 @@ final class PlayerRoster {
         scan(world.resolve("advancements"), names, ".json");
         scan(world.resolve(LevelResource.PLAYER_ADVANCEMENTS_DIR.id()), names, ".json");
         history.forEach(player -> recordJoin(player.uuid(), player.name()));
-        players.keySet().forEach(uuid -> {
+        if (collectPlayTime) players.keySet().forEach(uuid -> {
             var minutes = readPlayTime(stats.resolve(uuid + ".json"));
             if (minutes == null) minutes = readPlayTime(legacyStats.resolve(uuid + ".json"));
             if (minutes != null) playTimeMinutes.put(uuid, minutes);
@@ -51,6 +55,10 @@ final class PlayerRoster {
         } else {
             players.put(uuid, name);
         }
+    }
+
+    List<NamedPlayer> identities() {
+        return players.entrySet().stream().map(entry -> new NamedPlayer(entry.getKey(), entry.getValue())).toList();
     }
 
     NamedPlayer findByName(String name) {

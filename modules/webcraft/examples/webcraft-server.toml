@@ -8,6 +8,7 @@ apiTransport = "BOTH"
 routeTransports = []
 
 enabledModules = []
+# Add "/api/v1/internal/players/stats" for the trusted bulk stats consumer.
 enabledFeedPaths = []
 allowedOperationPaths = []
 operationTimeoutMillis = 5000

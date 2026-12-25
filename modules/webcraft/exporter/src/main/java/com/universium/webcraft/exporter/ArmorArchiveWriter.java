@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -38,6 +39,33 @@ final class ArmorArchiveWriter {
         option.addProperty("id", id);
         option.addProperty("name", name);
         return option;
+    }
+
+    static boolean isPlayerSlot(String slot) {
+        return switch (slot) {
+            case "head", "chest", "legs", "feet" -> true;
+            default -> false;
+        };
+    }
+
+    static JsonObject compactProfiles(JsonArray pieces, JsonObject profiles) {
+        var keysByRows = new HashMap<JsonArray, String>();
+        var aliases = new HashMap<String, String>();
+        var compact = new JsonObject();
+        // Keep the first profile for each complete, ordered set of trim rows.
+        for (var entry : profiles.entrySet()) {
+            String key = entry.getKey();
+            var rows = entry.getValue().getAsJsonArray();
+            String first = keysByRows.putIfAbsent(rows, key);
+            if (first == null) compact.add(key, rows);
+            else aliases.put(key, first);
+        }
+        for (var value : pieces) {
+            var piece = value.getAsJsonObject();
+            String alias = aliases.get(piece.get("profile").getAsString());
+            if (alias != null) piece.addProperty("profile", alias);
+        }
+        return compact;
     }
 
     private static byte[] encode(JsonObject json) {

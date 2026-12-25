@@ -83,7 +83,7 @@ Press Ctrl+C in the export terminal or run `npm.cmd run export:cancel -- "<Expor
 
 The launcher uses the modpack instance's `config/webcraft-export.toml` by default. Use `--sections recipes` to override the selection for a single run.
 
-Add `licenses` to the selection, for example `--sections items recipes tooltips licenses`, or use `--sections licenses` to export just the license inventory. Both Minecraft targets support this opt-in section. It writes `mod-licenses.json` with schema `version: 1` and a list of loaded `mods` with `modId`, `displayName`, `version` and `declaredLicense`. The latter preserves the license declared in the mod's NeoForge artifact metadata and is null when that declaration is missing. The file contains neither full license texts nor asset-specific terms. When the [local installation metadata](api.md#mod-attribution-inventory) matches the loaded JAR, a mod record also includes `provider`, `projectId`, and `fileId` as strings. The isolated launcher reads these records from the original profile and verifies them against its copied JARs. It does not include launcher metadata or local paths in the ZIP.
+Capycraft reads mod license evidence from the authenticated [Essentials mod attribution feed](api.md#mod-attribution-inventory). Older catalog archives with a license section still validate for their catalog content.
 
 Automatic background exports can use an experimental capture budget of 72 ms per render batch, up from 24 ms. Enable it for a single run with `--boost` or set `experimentalBackgroundBoost = true` in the instance's `config/webcraft-export.toml`. It defaults to `false`. Use `--no-boost` to override an enabled configuration for one launch.
 

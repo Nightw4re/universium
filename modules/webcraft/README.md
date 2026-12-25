@@ -31,6 +31,7 @@ The [reference frontend](frontend/README.md) is an independent web client.
   - <a name="server-status-and-polling"></a>[Server status and polling](api.md#server-status-and-polling)
   - <a name="player-history"></a>[Player history](api.md#player-history)
   - <a name="online-players-and-player-roster"></a>[Online players and player roster](api.md#online-players-and-player-roster)
+  - [Bulk player stats](api.md#bulk-player-stats)
   - <a name="advancements"></a>[Advancements](api.md#advancements)
   - <a name="mod-attribution-inventory"></a>[Mod attribution inventory](api.md#mod-attribution-inventory)
   - <a name="ftb-quests"></a>[FTB Quests](api.md#ftb-quests)

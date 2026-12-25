@@ -189,6 +189,8 @@ The status route accepts GET without query parameters and returns HTTP 200 with 
 | `ready` | Minecraft reports readiness. Individual players still need to meet login requirements. |
 | `stopping` | Minecraft has begun its normal shutdown. Polling can observe this state until WebCraft closes the listener at server stopped. |
 
+An authenticated HTTP caller can use `GET /api/v1/internal/server-status?include=info` to get the same `status` and an `information` field with the normal server information object. This option requires the internal HTTP information feed and honors both feeds' connection restrictions. WebCraft prefers a WebP icon as with `?iconFormat=webp`. The `information` field is null while the information snapshot is unavailable, including during startup and shutdown. An unsupported query returns `400 unsupported_query`. Older versions can use the separate routes.
+
 While the status feed is enabled and the server is starting or stopping, WebCraft returns `503 server_unavailable` for the information feed, enabled gameplay routes and module discovery. The time available to see `stopping` depends on the shutdown duration. A crash or process exit can end polling without a final state. The tool orchestrating restarts can separately report that a restart is planned.
 
 On a reverse proxy, allowlist public feed paths individually and restrict the upstream listener to the proxy or a private network. Keep internal feed paths off the browser-facing proxy and send the shared `WEBCRAFT_TOKEN` only from the polling backend. If the public frontend needs a derived status, expose that sanitized result from the backend.
@@ -213,11 +215,37 @@ The independent `onlinePlayersLoopbackOnly` and `playerRosterLoopbackOnly` setti
 | `playerRosterEnabled` | `/api/v1/internal/players/all` | Canonical `uuid` and last known Minecraft username in `name`. An unknown name is JSON `null`. Includes `playTimeMinutes` when available from world statistics at startup or from a logout. |
 | `playerPrivacyEnabled` | `/api/v1/internal/players/privacy?player=<uuid>` | HTTP GET reads the saved preferences. HTTP PUT replaces them using a JSON document such as `{"hidden":["equipment","inventory"]}`. Loopback and the shared `WEBCRAFT_TOKEN` are required for both methods. |
 
-Player privacy preferences are stored per UUID in the current world. Accepted fields are `online`, `playTime`, `gameMode`, `operator`, `equipment`, `inventory`, `achievements`, and `quests`. An empty list clears the preferences. The trusted caller must authorize the change for that player. Policy enforcement in data feeds and downstream caches is planned.
+Player privacy preferences are stored per UUID in the current world. Accepted fields are `online`, `playTime`, `gameMode`, `operator`, `equipment`, `inventory`, `achievements`, and `quests`. An empty list clears the preferences. The trusted caller must authorize the change for that player. The [bulk player stats feed](#bulk-player-stats) applies these preferences. Trusted consumers must enforce their own publication policy for other feeds.
 
 The online feed refreshes about once a second. It respects the server's `hide-online-players` setting and the player's Minecraft server-list preference. Keep the feed internal. Server-specific visibility rules from vanish mods may differ from Minecraft's list settings.
 
 The roster includes UUIDs from the current world's player saves, statistics, advancements and WebCraft's recorded logins. WebCraft history supplies the most recently recorded username and the local Minecraft profile cache can supply older names. A cache entry alone is insufficient evidence of a visit. Records removed from the world and absent from WebCraft history cannot be recovered by this feed.
+
+### Bulk player stats
+
+Enable `/api/v1/internal/players/stats` by adding it to `enabledFeedPaths` in `webcraft-server.toml`. Send `GET /api/v1/internal/players/stats` with `Authorization: Bearer <WEBCRAFT_TOKEN>` over HTTP on a direct loopback connection. The route takes no query, stays out of public discovery and is independent of the global transport setting. Run the consumer in the listener's network namespace or connect through a private tunnel that terminates on the listener's loopback interface.
+
+```json
+{
+  "advancements": "ready",
+  "quests": "ready",
+  "players": [
+    {
+      "uuid": "00000000-0000-0000-0000-000000000001",
+      "name": "ExamplePlayer",
+      "operator": false,
+      "completedAdvancements": 12,
+      "completedQuests": 3
+    }
+  ]
+}
+```
+
+The snapshot covers known visitors to this world, including offline players, using the same identity sources as the roster. A missing username is null. The endpoint omits anyone with any saved WebCraft privacy restriction. It reads operator status from this Minecraft server's live player list permission check, keyed by UUID, including for offline players. Keep the payload private and key downstream snapshots and policies by server.
+
+`advancements` and `quests` describe each category independently. With `advancementsEnabled = true`, online advancement counts come from live progress. Offline counts use saved criteria and the currently visible catalog. A missing save has zero completions and an unreadable save yields a null count for that player. Quests require the supported FTB mods and the enabled `webcraft_quests:quests` module. Counts use the visible catalog and the player's effective team, including offline members. A player without a loaded team progress record has a null quest count. A disabled category reports `disabled` with null counts. A temporarily unreadable quest catalog reports `unavailable` with null quest counts.
+
+Concurrent reads share active capture work. A starting or busy server can return a temporary `503`. Respect `Retry-After` on `429`. Older versions or servers where the route is disabled return `404 not_found`.
 
 ### Advancements
 
@@ -350,7 +378,8 @@ GET /api/v1/modules
       "id": "webcraft_equipment:equipment",
       "routes": {
         "loadout": "/api/v1/modules/webcraft_equipment/equipment/loadout",
-        "inventory": "/api/v1/modules/webcraft_equipment/equipment/inventory"
+        "inventory": "/api/v1/modules/webcraft_equipment/equipment/inventory",
+        "snapshot": "/api/v1/modules/webcraft_equipment/equipment/snapshot"
       }
     }
   ]
@@ -370,7 +399,9 @@ GET `/api/v1/modules/webcraft_equipment/equipment/inventory` uses the shared `WE
 
 Occupied slots in both routes may also include `tooltip`, the equipped stack's plain tooltip lines after its name, `tooltipLines`, the same lines with styled text spans, `modName`, the registered display name for the item's mod, and `bar`, its in-game item bar with a `width` from 0 through 13 and a 24-bit RGB `color`. Each styled span contains `text` and can include a 24-bit RGB `color` and boolean `bold`, `italic`, `underlined`, `strikethrough`, and `obfuscated` fields. Tooltip text and bars come from the actual stack. Tooltips use server-side item details and standard stack components such as lore, enchantments and slot-specific attribute modifiers. On Minecraft 1.21.1, vanilla attack damage and speed lines use the live player's base attributes when available. Saved inventory on that version shows the modifiers without a player context. Client tooltip event listeners run only in the client export.
 
-Both routes require the configured player to be online by default. To enable offline access on a server such as CapyCraft, set `allowOfflineEquipment = true` in `config/webcraft-equipment.toml` and restart the server. Edit `<level-name>/serverconfig/webcraft-equipment.toml` instead when the world has that override. Online requests still return live data. Offline requests return the latest readable inventory saved in this world, using the previous save if needed. The response uses the cached player name when available and the configured UUID otherwise. Both routes retain the same bearer and viewer UUID requirements.
+When a consumer needs both views, `GET /api/v1/modules/webcraft_equipment/equipment/snapshot` captures the six equipment slots followed by inventory slots `"0"` through `"35"` in one game-thread read. The equipment and hotbar slots carry the same preview data as the loadout. The inventory view can be projected by taking the numbered slots and removing their `preview` fields. Older servers support the separate routes.
+
+These routes require the configured player to be online by default. To enable offline access on a server such as CapyCraft, set `allowOfflineEquipment = true` in `config/webcraft-equipment.toml` and restart the server. Edit `<level-name>/serverconfig/webcraft-equipment.toml` instead when the world has that override. Online requests still return live data. Offline requests return the latest readable inventory saved in this world, using the previous save if needed. The response uses the cached player name when available and the configured UUID otherwise. All three routes share the same bearer and viewer UUID requirements.
 
 | Preview type | Fields and rendering |
 | --- | --- |

@@ -263,6 +263,10 @@ final class WebCraftRoutes {
             }
             return new Result(Response.error(405, "transport_disabled"));
         }
+        if (http && route.handler == lifecycle && "/api/v1/internal/server-status".equals(request.target.getRawPath())
+                && "include=info".equals(request.target.getRawQuery())) {
+            return readDirectory(request);
+        }
         if (lifecycle != null && route.handler != lifecycle) {
             Response unavailable = lifecycle.unavailable();
             if (unavailable != null) return new Result(unavailable);
@@ -294,6 +298,26 @@ final class WebCraftRoutes {
                     ? List.of(signals) : List.of(signals, lifecycle.changes()));
         }
         return new Result(response);
+    }
+
+    private Result readDirectory(Request request) {
+        String infoPath = "/api/v1/internal/server-info";
+        var info = routes.get(infoPath);
+        if (info == null || !(info.handler instanceof WebCraftReadRoute.PublicRoute)
+                || !info.transport.http() || !info.permitsAddress(request.peer)) {
+            return new Result(Response.error(400, "unsupported_query"));
+        }
+        var status = lifecycle.readPublic(null);
+        if (status.status() != 200 || !(status.body() instanceof JsonObject state)) return new Result(status);
+        var directory = state.deepCopy();
+        var information = read(new Request(URI.create(infoPath + "?iconFormat=webp"), request.method,
+                request.peer, request.authorization, request.scope), false).response();
+        if (information.status() == 400) {
+            information = read(new Request(URI.create(infoPath), request.method,
+                    request.peer, request.authorization, request.scope), false).response();
+        }
+        directory.add("information", information.status() == 200 ? information.body() : com.google.gson.JsonNull.INSTANCE);
+        return new Result(Response.ok(directory));
     }
 
     private static Result authorize(Request request, WebCraftHttpServer.BearerToken token, String disabledError) {

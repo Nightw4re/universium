@@ -72,15 +72,21 @@ final class EquipmentRoute {
     }
 
     Response read(MinecraftServer server, UUID viewer) {
-        return readPlayer(server, viewer, true);
+        return readPlayer(server, viewer, View.LOADOUT);
     }
 
     Response readInventory(MinecraftServer server, UUID viewer) {
-        return readPlayer(server, viewer, false);
+        return readPlayer(server, viewer, View.INVENTORY);
     }
 
-    private Response readPlayer(MinecraftServer server, UUID viewer, boolean loadout) {
-        boolean usePreviewPack = loadout && previews.pack().isInstalled();
+    Response readSnapshot(MinecraftServer server, UUID viewer) {
+        return readPlayer(server, viewer, View.SNAPSHOT);
+    }
+
+    private enum View { LOADOUT, INVENTORY, SNAPSHOT }
+
+    private Response readPlayer(MinecraftServer server, UUID viewer, View view) {
+        boolean usePreviewPack = view != View.INVENTORY && previews.pack().isInstalled();
         Function<ItemStack, String> preview = stack -> usePreviewPack ? previewKey(stack, server) : null;
         var tooltipContext = Item.TooltipContext.of(server.registryAccess());
         return read(server, () -> {
@@ -88,17 +94,28 @@ final class EquipmentRoute {
             if (player == null) return null;
             var inventory = player.getInventory();
             String name = player.getGameProfile().name();
-            return loadout ? captureLoadout(name, inventory.getSelectedSlot(), inventory::getItem, player::getItemBySlot, preview, tooltipContext)
-                    : new Snapshot(name, captureSlots(36, inventory::getItem, stack -> null, tooltipContext), inventory.getSelectedSlot());
-        }, loadout, () -> SavedInventory.read(server.getWorldPath(LevelResource.PLAYER_DATA_DIR), viewer,
+            return captureView(view, name, inventory.getSelectedSlot(), inventory::getItem, player::getItemBySlot, preview, tooltipContext);
+        }, view != View.INVENTORY, () -> SavedInventory.read(server.getWorldPath(LevelResource.PLAYER_DATA_DIR), viewer,
                 server.getFixerUpper()), tag -> {
             var inventory = SavedInventory.decode(tag, server.registryAccess());
             var cache = server.services().nameToIdCache();
             String name = cache == null ? viewer.toString()
                     : cache.get(viewer).map(profile -> profile.name()).orElseGet(viewer::toString);
-            return loadout ? captureLoadout(name, inventory.selectedSlot(), inventory::item, inventory::equipment, preview, tooltipContext)
-                    : new Snapshot(name, captureSlots(36, inventory::item, stack -> null, tooltipContext), inventory.selectedSlot());
+            return captureView(view, name, inventory.selectedSlot(), inventory::item, inventory::equipment, preview, tooltipContext);
         });
+    }
+
+    private static Snapshot captureView(View view, String name, int selectedSlot, IntFunction<ItemStack> inventory,
+                                        Function<EquipmentSlot, ItemStack> equipment, Function<ItemStack, String> preview,
+                                        Item.TooltipContext context) {
+        if (view == View.INVENTORY) {
+            return new Snapshot(name, captureSlots(36, inventory, stack -> null, context), selectedSlot);
+        }
+        var loadout = captureLoadout(name, selectedSlot, inventory, equipment, preview, context);
+        if (view == View.LOADOUT) return loadout;
+        var slots = new ArrayList<>(loadout.slots());
+        slots.addAll(captureSlots(9, 36, inventory, stack -> null, context));
+        return new Snapshot(name, slots, selectedSlot);
     }
 
     static Snapshot captureLoadout(String name, int selectedSlot, IntFunction<ItemStack> inventory,
@@ -120,7 +137,12 @@ final class EquipmentRoute {
 
     private static List<Slot> captureSlots(int count, IntFunction<ItemStack> inventory,
                                            Function<ItemStack, String> previewKey, Item.TooltipContext context) {
-        return IntStream.range(0, count).mapToObj(index -> {
+        return captureSlots(0, count, inventory, previewKey, context);
+    }
+
+    private static List<Slot> captureSlots(int start, int end, IntFunction<ItemStack> inventory,
+                                           Function<ItemStack, String> previewKey, Item.TooltipContext context) {
+        return IntStream.range(start, end).mapToObj(index -> {
             ItemStack stack = inventory.apply(index);
             return new Slot(Integer.toString(index), stack.isEmpty() ? null : captureItem(stack, previewKey, context));
         }).toList();
@@ -176,7 +198,8 @@ final class EquipmentRoute {
             response.addProperty("selectedSlot", snapshot.selectedSlot());
         }
         JsonArray slots = new JsonArray();
-        for (Slot slot : snapshot.slots()) {
+        for (int index = 0; index < snapshot.slots().size(); index++) {
+            var slot = snapshot.slots().get(index);
             JsonObject entry = new JsonObject();
             entry.addProperty("slot", slot.name());
             if (slot.item() == null) {
@@ -209,7 +232,7 @@ final class EquipmentRoute {
                         details.add("trim", trim);
                     }
                 }
-                if (includePreviews) {
+                if (includePreviews && index < SLOTS.size() + 9) {
                     var exported = previews.pack().find(item.previewKey());
                     if (exported == null) {
                         exported = item.hasUnsupportedState() ? EquipmentPreviews.missing("unsupported_item_state")
