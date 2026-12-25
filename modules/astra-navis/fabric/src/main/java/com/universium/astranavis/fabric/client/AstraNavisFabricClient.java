@@ -13,7 +13,7 @@ public final class AstraNavisFabricClient implements ClientModInitializer {
         Renderers.register();
         ClientPlayNetworking.registerGlobalReceiver(ShipBlocks.TYPE, (payload, context) -> {
             if (context.player().level().getEntity(payload.entity()) instanceof ShipEntity ship) {
-                ship.parts(payload.parts());
+                ship.receive(payload);
             }
         });
         ClientTickEvents.START_CLIENT_TICK.register(minecraft -> {

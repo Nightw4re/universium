@@ -27,7 +27,8 @@ public final class AstraNavisNeoForge {
             if (event.getTarget() instanceof ShipEntity ship && event.getEntity() instanceof ServerPlayer player
                     // Not to a connection without the mod, such as the pretend ones of game tests.
                     && player.connection.hasChannel(ShipBlocks.TYPE)) {
-                PacketDistributor.sendToPlayer(player, new ShipBlocks(ship.getId(), ship.parts()));
+                ShipBlocks.pieces(ship.getId(), ship.parts())
+                        .forEach(piece -> PacketDistributor.sendToPlayer(player, piece));
             }
         });
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> {

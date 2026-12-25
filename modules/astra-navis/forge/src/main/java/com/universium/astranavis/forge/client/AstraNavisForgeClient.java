@@ -24,7 +24,7 @@ public final class AstraNavisForgeClient {
     public static void show(ShipBlocks blocks) {
         var level = Minecraft.getInstance().level;
         if (level != null && level.getEntity(blocks.entity()) instanceof ShipEntity ship) {
-            ship.parts(blocks.parts());
+            ship.receive(blocks);
         }
     }
 }

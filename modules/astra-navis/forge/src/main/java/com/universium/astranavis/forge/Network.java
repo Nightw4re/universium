@@ -25,7 +25,8 @@ final class Network {
     static void send(ServerPlayer player, ShipEntity ship) {
         // A test player has no client that could read it.
         if (CHANNEL.isRemotePresent(player.connection.getConnection())) {
-            CHANNEL.send(new ShipBlocks(ship.getId(), ship.parts()), PacketDistributor.PLAYER.with(player));
+            ShipBlocks.pieces(ship.getId(), ship.parts())
+                    .forEach(piece -> CHANNEL.send(piece, PacketDistributor.PLAYER.with(player)));
         }
     }
 
