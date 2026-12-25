@@ -30,7 +30,7 @@ destination.
 | Portal Tablet | Dials, shows the gate, switches the shield, sends keys, keeps an address book. Reaches gates within 32 blocks. |
 | Portal Interface | Part of the ring. Takes energy; a comparator reads 15 while connected; redstone power closes the outgoing connection; lets machines dial with an Automation Module. |
 
-With AE2, put the tablet into a Wireless Access Point to control gates near that access point.
+With AE2 (NeoForge only), put the tablet into a Wireless Access Point to control gates near that access point.
 
 ## Energy
 
@@ -58,7 +58,7 @@ Range and Shield Capacitor go in once. A capacitor cannot be taken out while its
 | Wireless Module | the owner and allowed players reach the gate with a tablet from anywhere |
 | Security Module | keeps a log of refused requests and incoming connections |
 | Automation Module | machines may dial and close through the Portal Interface |
-| Portal Vision Module | shows the destination in the opening, if a supported view mod is installed |
+| Portal Vision Module | shows the destination in the opening, if a supported view mod is installed (not on Forge) |
 | Memory Module | the console offers the last destinations again |
 
 ## Who may use your gate
@@ -92,13 +92,14 @@ A Core exists once. A copy made by creative mode or another tool does nothing wh
 
 ## Gates of the world
 
-Ruins and other generated gates belong to the world, and there is always one to go to in every dimension. You may use
+Ruins and other generated gates belong to the world. Every dimension also has at least one such gate, though the game
+does not yet tell you the address of the default one. You may use
 them, rebuild them or carry their Core away (only within the same dimension). But if such a gate is **broken when
 someone dials it**, the world builds it again at its original place:
 
 - blocks in the way of the ring and the opening are overwritten, nothing around them,
 - the old Core you carried away stops working: its tooltip says so, and placing it makes it disappear,
-- a claim protecting any of those blocks stops the rebuild.
+- a claim protecting any of those blocks stops the rebuild (on Fabric and Forge this check sees only some claims).
 
 So do not build your home on a ruin you took apart.
 
@@ -118,7 +119,7 @@ page.
 | Message | What to do |
 | --- | --- |
 | No gate answers | check the address |
-| The construction is not a complete gate | count the nodes, look for a gap or a second Core |
+| The construction is not a complete gate | at either end: count the nodes, look for a gap or a second Core |
 | Something blocks the opening | clear it, at both ends |
 | Not enough energy | charge the dialing gate or add capacitors |
 | The gate is busy | wait; each gate holds one connection |
@@ -126,6 +127,12 @@ page.
 | A player must come through first | only then can the destination side close the connection |
 | This Core is no longer valid | its gate was rebuilt with a new Core |
 | This Core is a copy | the original holds the address |
+| The gate is not available | the other gate has no Core in place or cannot be loaded |
+| The gate cannot be made again: the place is protected | a claim covers the ruin's original place |
+| This Core works only in the dimension its gate was made in | take it back there |
+| This Core works only where the world put it | the server does not let such Cores move |
+| This gate cannot be changed | the server protects gates of the world |
+| Checking where this Core's gate was | try again in a moment |
 
 ## For server owners
 
