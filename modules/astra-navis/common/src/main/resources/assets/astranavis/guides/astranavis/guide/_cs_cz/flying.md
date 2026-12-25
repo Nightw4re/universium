@@ -26,6 +26,15 @@ spawnu.
 
 Obsah truhel a nápisy cestují s lodí. Za letu truhly otevřít nejde.
 
+## Údaje a pohled
+
+U kormidla se vlevo nahoře ukazuje energie (zásoba, výroba a spotřeba za sekundu), výška, rychlost, vytížení
+svislých motorů, štíty, vzduch, nabití cestovního pohonu, děla a ztracené díly. Žlutá stojí za pozornost, červená je
+závada. <KeyBind id="key.astranavis.hud" /> je skryje.
+
+Ve třetí osobě <KeyBind id="key.astranavis.camera" /> přepíná otáčení pohledu: volný, stále zezadu za lodí, nebo
+volný s návratem za loď, když myš chvíli stojí. Volba se pamatuje.
+
 ## Rychlost
 
 Žádná loď neletí rychleji než 30 bloků za sekundu, ať má motory jakkoliv silné. Ani přemotorovaná lehká loď nezrychluje

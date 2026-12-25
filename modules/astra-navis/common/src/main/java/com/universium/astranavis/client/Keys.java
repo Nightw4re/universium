@@ -5,9 +5,11 @@ import com.universium.astranavis.Content;
 import com.universium.astranavis.ship.ShipEntity;
 import com.universium.astranavis.ship.ShipKeys;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Consumer;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -18,6 +20,8 @@ public final class Keys {
     public static final Identifier CATEGORY = Content.id("keys");
     public static KeyMapping fire;
     public static KeyMapping travel;
+    public static KeyMapping hud;
+    public static KeyMapping camera;
     private static ShipKeys sent = ShipKeys.NONE;
 
     private Keys() {
@@ -26,7 +30,9 @@ public final class Keys {
     public static List<KeyMapping> all(KeyMapping.Category category) {
         fire = new KeyMapping("key.astranavis.fire", InputConstants.KEY_R, category);
         travel = new KeyMapping("key.astranavis.travel", InputConstants.KEY_V, category);
-        return List.of(fire, travel);
+        hud = new KeyMapping("key.astranavis.hud", InputConstants.KEY_H, category);
+        camera = new KeyMapping("key.astranavis.camera", InputConstants.KEY_N, category);
+        return List.of(fire, travel, hud, camera);
     }
 
     public static void tick(LocalPlayer player, Consumer<ShipKeys> send) {
@@ -36,5 +42,13 @@ public final class Keys {
             sent = now;
             send.accept(now);
         }
+        while (hud.consumeClick()) {
+            Settings.toggleHud();
+        }
+        while (camera.consumeClick()) {
+            player.sendOverlayMessage(Component.translatable(
+                    "astranavis.camera." + Settings.nextCamera().name().toLowerCase(Locale.ROOT)));
+        }
+        Chase.tick(player);
     }
 }

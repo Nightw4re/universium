@@ -47,5 +47,19 @@
   "block.astranavis.heavy_engine": "Těžký motor",
   "block.astranavis.heavy_gyroscope": "Těžký gyroskop",
   "block.astranavis.heavy_stabiliser": "Těžký stabilizátor",
-  "block.astranavis.heavy_travel_drive": "Těžký cestovní pohon"
+  "block.astranavis.heavy_travel_drive": "Těžký cestovní pohon",
+  "key.astranavis.hud": "Zobrazit nebo skrýt údaje u kormidla",
+  "key.astranavis.camera": "Pohled třetí osoby u kormidla",
+  "astranavis.camera.free": "Pohled: volný",
+  "astranavis.camera.behind": "Pohled: zezadu za lodí",
+  "astranavis.camera.return": "Pohled: volný, vrací se za loď",
+  "astranavis.hud.energy": "Energie %s/%s  +%s -%s",
+  "astranavis.hud.flight": "Výška %s  Rychlost %s b/s",
+  "astranavis.hud.lift": "Svislé motory na %s%%",
+  "astranavis.hud.no_lift": "Žádné svislé motory ji nedrží",
+  "astranavis.hud.shield": "Štíty %s/%s",
+  "astranavis.hud.air": "Vzduch běží %s/%s",
+  "astranavis.hud.travel": "Cestovní pohon %s%%",
+  "astranavis.hud.cannons": "Děla %s",
+  "astranavis.hud.lost": "Ztracené díly: %s"
 }

@@ -7,6 +7,8 @@ import com.universium.astranavis.ship.ShipEntity;
 import com.universium.astranavis.ship.ShipKeys;
 import com.universium.astranavis.ship.Shipyard;
 import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import com.universium.astranavis.ship.ShipStatus;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.ChannelBuilder;
 import net.minecraftforge.network.NetworkDirection;
@@ -23,6 +25,10 @@ public final class Network {
                 .codec(ShipBlocks.CODEC)
                 .consumerMainThread((payload, context) -> AstraNavisForgeClient.show(payload))
                 .add();
+        CHANNEL.messageBuilder(ShipStatus.class, NetworkDirection.PLAY_TO_CLIENT)
+                .codec(ShipStatus.CODEC)
+                .consumerMainThread((payload, context) -> AstraNavisForgeClient.show(payload))
+                .add();
         CHANNEL.messageBuilder(ShipKeys.class, NetworkDirection.PLAY_TO_SERVER)
                 .codec(ShipKeys.CODEC)
                 .consumerMainThread((payload, context) -> Shipyard.keys(context.getSender(), payload))
@@ -36,7 +42,7 @@ public final class Network {
         }
     }
 
-    static void send(ServerPlayer player, ShipBlocks message) {
+    static void send(ServerPlayer player, CustomPacketPayload message) {
         if (CHANNEL.isRemotePresent(player.connection.getConnection())) {
             CHANNEL.send(message, PacketDistributor.PLAYER.with(player));
         }
