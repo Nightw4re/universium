@@ -19,6 +19,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.Container;
 import net.minecraft.core.BlockPos;
@@ -79,6 +83,7 @@ public final class AstraNavisGameTests {
         BODIES.put("a_tipped_ship_without_power_can_be_set_down", AstraNavisGameTests::tipped);
         BODIES.put("a_long_leaning_ship_can_be_set_down", AstraNavisGameTests::leaning);
         BODIES.put("a_long_fall_breaks_what_struck_first", AstraNavisGameTests::crashes);
+        BODIES.put("others_stay_aboard_and_the_hull_stops_shots", AstraNavisGameTests::hull);
         BODIES.put("a_plane_takes_off_by_its_speed", AstraNavisGameTests::takesOff);
         BODIES.put("a_crippled_ship_comes_down_and_can_be_repaired", AstraNavisGameTests::crippled);
         BODIES.put("a_destroyed_ship_leaves_its_blocks", AstraNavisGameTests::wrecked);
@@ -687,6 +692,63 @@ public final class AstraNavisGameTests {
                     check(helper, ship.getY() < helm.getY() - 15, "it fell: " + ship.getY());
                     check(helper, ship.parts().size() < whole, "blocks broke off: " + ship.parts().size() + " of " + whole);
                     check(helper, !ship.isRemoved() && yard.state(made.ship()) != null, "the helm held");
+                })
+                .thenSucceed();
+    }
+
+    private static void hull(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos corner = helper.absolutePos(new BlockPos(0, 30, 0));
+        for (int x = 0; x <= 4; x++) {
+            for (int z = 0; z <= 6; z++) {
+                level.setBlockAndUpdate(corner.offset(x, 0, z), Blocks.OAK_PLANKS.defaultBlockState());
+            }
+        }
+        // A wall along each side.
+        for (int z = 0; z <= 6; z++) {
+            for (int y = 1; y <= 3; y++) {
+                level.setBlockAndUpdate(corner.offset(0, y, z), Blocks.OAK_PLANKS.defaultBlockState());
+                level.setBlockAndUpdate(corner.offset(4, y, z), Blocks.OAK_PLANKS.defaultBlockState());
+            }
+        }
+        BlockPos helm = corner.offset(2, 1, 3);
+        level.setBlockAndUpdate(helm, module("helm", Direction.SOUTH));
+        level.setBlockAndUpdate(corner.offset(1, 1, 3), module("creative_reactor", Direction.UP));
+        level.setBlockAndUpdate(corner.offset(2, 0, 3), module("engine", Direction.UP));
+        level.setBlockAndUpdate(corner.offset(2, 1, 0), module("engine", Direction.SOUTH));
+        Entity pig = EntityTypes.PIG.spawn(level, corner.offset(1, 1, 5), EntitySpawnReason.COMMAND);
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = yard.assemble(level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        ShipEntity ship = yard.entity(made.ship());
+        int[] whole = {ship.parts().size()};
+        Vec3[] local = new Vec3[1];
+        Arrow[] arrow = new Arrow[1];
+        helper.startSequence()
+                .thenIdle(20)
+                .thenExecute(() -> yard.steer(made.ship(), new ShipWorld.Input(1, 0, 0, 0, false, false)))
+                .thenIdle(90)
+                .thenExecute(() -> {
+                    yard.steer(made.ship(), ShipWorld.Input.NONE);
+                    check(helper, ship.getZ() - helm.getZ() > 4, "it flew: " + (ship.getZ() - helm.getZ()));
+                    local[0] = ship.toShip(pig.position());
+                    check(helper, pig.isAlive() && ship.over(local[0]) && local[0].y > -0.2, "the pig came: " + local[0]);
+                    // At the wall from outside.
+                    Vec3 from = ship.toWorld(new Vec3(3.9, 1.5, -1.5), ship.position(), ship.turning());
+                    Vec3 at = ship.toWorld(new Vec3(0.5, 1.5, -1.5), ship.position(), ship.turning());
+                    arrow[0] = new Arrow(EntityTypes.ARROW, level);
+                    arrow[0].setPos(from);
+                    Vec3 way = at.subtract(from).normalize().scale(1.5);
+                    arrow[0].setDeltaMovement(way);
+                    level.addFreshEntity(arrow[0]);
+                })
+                .thenIdle(6)
+                .thenExecute(() -> {
+                    check(helper, arrow[0].isRemoved(), "the hull stopped the arrow at " + ship.toShip(arrow[0].position()));
+                    check(helper, ship.parts().size() == whole[0], "without harm");
+                    Vec3 beside = ship.toWorld(new Vec3(3.4, 1.5, -1.5), ship.position(), ship.turning());
+                    level.explode(null, beside.x, beside.y, beside.z, 2.0F, Level.ExplosionInteraction.TNT);
+                    check(helper, ship.parts().size() < whole[0], "a blast breaks the hull: " + ship.parts().size());
                 })
                 .thenSucceed();
     }

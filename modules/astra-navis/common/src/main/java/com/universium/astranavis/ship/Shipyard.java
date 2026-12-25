@@ -1,5 +1,9 @@
 package com.universium.astranavis.ship;
 
+import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.player.Player;
 import com.universium.astranavis.Content;
 import com.universium.astranavis.block.AirBlock;
 import com.universium.astranavis.block.HelmBlock;
@@ -557,6 +561,10 @@ public final class Shipyard {
                 aboard.put(player, at);
             }
         }
+        Map<Entity, Vec3> others = new HashMap<>();
+        for (Entity other : others(entity)) {
+            others.put(other, entity.toShip(other.position()));
+        }
         List<BlockMover.Move> moves = new ArrayList<>();
         for (BlockPos local : ship.cells) {
             BlockPos to = helm.offset(local.rotate(out));
@@ -582,6 +590,11 @@ public final class Shipyard {
             player.teleportTo(level, helm.getX() + 0.5 + turned.x, helm.getY() + Math.max(0, at.y) + 0.05,
                     helm.getZ() + 0.5 + turned.z, Set.of(), player.getYRot(), player.getXRot(), true);
             player.resetFallDistance();
+        }
+        for (Map.Entry<Entity, Vec3> one : others.entrySet()) {
+            Vec3 turned = squared(one.getValue(), out);
+            one.getKey().setPos(helm.getX() + 0.5 + turned.x, helm.getY() + Math.max(0, one.getValue().y) + 0.05,
+                    helm.getZ() + 0.5 + turned.z);
         }
         level.playSound(null, helm, SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, 1.0F, 1.0F);
         return new Result(true, id, Component.translatable("astranavis.ship.disassembled", moves.size()));
@@ -644,6 +657,14 @@ public final class Shipyard {
         }
     }
 
+    /** What stands on a ship and is not a player. */
+    private static List<Entity> others(ShipEntity ship) {
+        return ship.level().getEntities(ship, ship.getBoundingBox().inflate(ship.radius() * 2 + 4),
+                other -> !(other instanceof Player) && !(other instanceof ShipEntity)
+                        && !(other instanceof Projectile) && !other.isPassenger()
+                        && ship.over(ship.toShip(other.position())));
+    }
+
     private void forget(ShipRecords.Ship ship) {
         space(ship.dimension).world.removeShip(ship.id);
         ShipEntity entity = awake.remove(ship.id);
@@ -663,14 +684,133 @@ public final class Shipyard {
      * the end of the ship.
      */
     public void hit(int id, BlockPos local) {
+        hit(id, List.of(local));
+    }
+
+    /** Breaks blocks off a ship at once; with the helm among them the ship is destroyed. */
+    public void hit(int id, List<BlockPos> blocks) {
         ShipRecords.Ship ship = record(id);
-        if (ship == null || !awake.containsKey(id) || !ship.cells.contains(local)) {
+        if (ship == null || !awake.containsKey(id)) {
             return;
         }
-        if (local.equals(BlockPos.ZERO)) {
+        Set<BlockPos> gone = new HashSet<>(blocks);
+        gone.retainAll(new HashSet<>(ship.cells));
+        if (gone.contains(BlockPos.ZERO)) {
             destroy(ship);
-        } else {
-            knockOut(server.getLevel(ship.dimension), ship, local);
+        } else if (!gone.isEmpty()) {
+            knockOut(server.getLevel(ship.dimension), ship, gone);
+        }
+    }
+
+    /** Called for every explosion: it breaks the blocks of ships near it, which are not in the world. */
+    public static void explosion(ServerLevel level, Vec3 center, float radius) {
+        Shipyard yard = OPEN.get(level.getServer());
+        if (yard != null) {
+            yard.blast(level, center, radius);
+        }
+    }
+
+    private void blast(ServerLevel level, Vec3 center, float radius) {
+        for (int id : List.copyOf(awake.keySet())) {
+            ShipEntity ship = awake.get(id);
+            if (ship == null || ship.level() != level
+                    || ship.position().distanceTo(center) > ship.radius() * 2 + radius + 1) {
+                continue;
+            }
+            Vec3 at = ship.toShip(center);
+            List<BlockPos> near = ship.blocks().keySet().stream()
+                    .filter(block -> Vec3.atCenterOf(block).distanceTo(at) <= radius)
+                    .sorted(java.util.Comparator.comparingDouble(block -> Vec3.atCenterOf(block).distanceToSqr(at)))
+                    .toList();
+            if (near.isEmpty()) {
+                continue;
+            }
+            // Shields take it first.
+            double left = space(record(id).dimension).world.damage(id, radius * SHOT);
+            if (left > 0) {
+                hit(id, near.subList(0, Math.min(near.size(), Math.min(MOST_BROKEN, (int) Math.ceil(left / SHOT)))));
+            }
+        }
+    }
+
+    /** What moves what is not a player on a server: the blocks of the ships around stop it. */
+    public static Vec3 collide(Entity entity, Vec3 movement) {
+        if (!(entity.level() instanceof ServerLevel level) || entity instanceof Player || entity instanceof ShipEntity
+                || entity instanceof Projectile || entity.isPassenger() || entity.noPhysics) {
+            return movement;
+        }
+        Shipyard yard = OPEN.get(level.getServer());
+        if (yard != null) {
+            for (ShipEntity ship : yard.awake.values()) {
+                if (ship.level() == level && ship.position().distanceTo(entity.position()) < ship.radius() * 2 + 4) {
+                    movement = Hull.collide(ship, entity, movement);
+                }
+            }
+        }
+        return movement;
+    }
+
+    /** Takes along what stands on a ship and is not a player: a client moves its own. */
+    private void carry(ShipEntity ship, Past before) {
+        AABB around = ship.getBoundingBox().inflate(ship.radius() * 2 + 4);
+        for (Entity entity : ship.level().getEntities(ship, around, other -> !(other instanceof Player)
+                && !(other instanceof ShipEntity) && !(other instanceof Projectile) && !other.isPassenger()
+                && !other.noPhysics)) {
+            Vec3 local = ship.toShip(entity.position(), before.origin(), before.turn());
+            if (ship.over(local)) {
+                Vec3 to = ship.toWorld(local, ship.position(), ship.turning());
+                entity.setPos(to.x, to.y, to.z);
+                entity.resetFallDistance();
+            }
+        }
+    }
+
+    /**
+     * Stops what is shot at a ship on its hull. Looked at before the shot moves in the next tick; one that would
+     * reach somebody in front of the hull is left to hit them.
+     */
+    private void shields(ShipEntity ship, Vec3 moved) {
+        ServerLevel level = (ServerLevel) ship.level();
+        AABB around = ship.getBoundingBox().inflate(ship.radius() * 2 + 8);
+        for (Projectile shot : level.getEntitiesOfClass(Projectile.class, around)) {
+            // As the ship sees it coming.
+            Vec3 way = shot.getDeltaMovement().subtract(moved);
+            if (shot.getDeltaMovement().lengthSqr() < 0.01) {
+                continue;
+            }
+            Vec3 from = shot.position();
+            Vec3 met = null;
+            int steps = (int) Math.ceil(way.length() / 0.2);
+            for (int i = 1; i <= steps && met == null; i++) {
+                Vec3 at = from.add(way.scale((double) i / steps));
+                Vec3 local = ship.toShip(at);
+                BlockState state = ship.blocks().get(BlockPos.containing(local));
+                if (state != null && !state.getCollisionShape(level, BlockPos.ZERO).isEmpty()) {
+                    met = at;
+                }
+            }
+            if (met == null) {
+                continue;
+            }
+            Vec3 end = met;
+            boolean somebody = !level.getEntities(shot, new AABB(from, end).inflate(1), other -> other.isPickable()
+                    && !(other instanceof ShipEntity) && other != shot.getOwner()
+                    && other.getBoundingBox().inflate(0.3).clip(from, end).isPresent()).isEmpty();
+            if (somebody) {
+                continue;
+            }
+            if (shot instanceof AbstractHurtingProjectile) {
+                level.explode(shot.getOwner(), end.x, end.y, end.z, 1.0F, Level.ExplosionInteraction.MOB);
+            } else {
+                level.playSound(null, end.x, end.y, end.z, SoundEvents.ARROW_HIT, SoundSource.NEUTRAL, 1.0F, 1.0F);
+                if (shot instanceof AbstractArrow arrow && arrow.pickup == AbstractArrow.Pickup.ALLOWED) {
+                    ItemStack item = arrow.getPickResult();
+                    if (item != null && !item.isEmpty()) {
+                        level.addFreshEntity(new ItemEntity(level, end.x, end.y, end.z, item));
+                    }
+                }
+            }
+            shot.discard();
         }
     }
 
@@ -698,8 +838,7 @@ public final class Shipyard {
                 .toList();
         server.getLevel(ship.dimension).playSound(null, entity.blockPosition(), SoundEvents.ANVIL_LAND,
                 SoundSource.BLOCKS, 1.0F, 0.6F);
-        // Through the helm it is destroyed, and the rest of the blows have nothing to fall on.
-        struck.forEach(at -> hit(id, at));
+        hit(id, struck);
     }
 
     /**
@@ -1009,27 +1148,28 @@ public final class Shipyard {
         }
     }
 
-    private void knockOut(ServerLevel level, ShipRecords.Ship ship, BlockPos local) {
+    private void knockOut(ServerLevel level, ShipRecords.Ship ship, java.util.Collection<BlockPos> gone) {
         int id = ship.id;
         ShipEntity entity = awake.get(id);
         ServerLevel shipyard = server.getLevel(Content.SHIPYARD);
-        BlockPos kept = plot(id).offset(local);
         if (shipyard == null) {
             return;
         }
-        spill(level, BlockPos.containing(entity.toWorld(Vec3.atCenterOf(local),
-                entity.position(), entity.turning())), shipyard, kept);
         ShipWorld world = space(ship.dimension).world;
-        world.removeBlock(id, local.getX(), local.getY(), local.getZ());
+        for (BlockPos local : gone) {
+            spill(level, BlockPos.containing(entity.toWorld(Vec3.atCenterOf(local),
+                    entity.position(), entity.turning())), shipyard, plot(id).offset(local));
+            world.removeBlock(id, local.getX(), local.getY(), local.getZ());
+        }
         world.rebuild(id);
-        ship.cells = ship.cells.stream().filter(cell -> !cell.equals(local)).toList();
-        entity.parts(entity.parts().stream().filter(part -> !part.at().equals(local)).toList());
+        ship.cells = ship.cells.stream().filter(cell -> !gone.contains(cell)).toList();
+        entity.parts(entity.parts().stream().filter(part -> !gone.contains(part.at())).toList());
         holders.put(id, holders(ship, entity.parts()));
         keep(ship, world);
-        ShipBlocks gone = ShipBlocks.gone(entity.getId(),
-                List.of(new ShipBlocks.Part(local, Blocks.AIR.defaultBlockState())));
+        ShipBlocks told = ShipBlocks.gone(entity.getId(), gone.stream()
+                .map(local -> new ShipBlocks.Part(local, Blocks.AIR.defaultBlockState())).toList());
         for (ServerPlayer player : level.players()) {
-            network.accept(player, gone);
+            network.accept(player, told);
         }
     }
 
@@ -1076,11 +1216,16 @@ public final class Shipyard {
         if (pilot != null) {
             pilot.stopRiding();
         }
+        List<Entity> others = others(old);
         from.removeShip(id);
         old.discard();
         ship.dimension = to;
         keep(ship, target);
         awake.put(id, spawn(level, ship, target.state(id)));
+        for (Entity other : others) {
+            other.teleportTo(level, other.getX(), other.getY() + rise + 0.1, other.getZ(), Set.of(),
+                    other.getYRot(), other.getXRot(), true);
+        }
         for (ServerPlayer player : aboard) {
             player.teleportTo(level, player.getX(), player.getY() + rise + 0.1, player.getZ(), Set.of(),
                     player.getYRot(), player.getXRot(), true);
@@ -1322,6 +1467,13 @@ public final class Shipyard {
         awake.forEach((id, entity) -> {
             place(entity, space(record(id).dimension).world.state(id).pose());
             ArrayDeque<Past> was = history.computeIfAbsent(id, key -> new ArrayDeque<>());
+            Past before = was.peekFirst();
+            if (before != null) {
+                carry(entity, before);
+                shields(entity, entity.position().subtract(before.origin()));
+            } else {
+                shields(entity, Vec3.ZERO);
+            }
             was.addFirst(new Past(entity.position(), entity.turning()));
             while (was.size() > MOST_LAG + 1) {
                 was.removeLast();

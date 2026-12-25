@@ -53,6 +53,12 @@ A ship that loses 12 or more blocks a second at once has crashed: each block a s
 shields take it first, and every 10 that reaches the hull breaks a block off the side that struck, at most 16. The
 helm destroys the ship. The ground is not harmed.
 
+## The hull
+
+What is not a player stands on a ship and travels with it too. Arrows and other shots stop on the hull without harm,
+unless they reach somebody in front of it. Fireballs blow up on it. Explosions break the blocks of a ship: shields
+take 10 for each block of their radius first, and every 10 that reaches the hull breaks one of the nearest blocks.
+
 ## Blocks and air
 
 `fill` finds the blocks that make up a ship (those that touch by a face or an edge, up to a limit) and the air closed in around a
@@ -138,7 +144,7 @@ under `dimensions`; the config goes before it.
 ## Not done
 
 - Horizon has the physics but nothing of the game is connected to it yet.
-- Walking on a flying ship is for players only; other entities fall through it. It takes the deck to be about level.
+- Walking on a flying ship takes the deck to be about level.
   Two players on a NeoForge 26.3 server have been tried, one of them joining a ship in flight.
 - Words on signs and other things only a block entity draws are not drawn on a flying ship. Blocks of a flying ship do
   not tick and cannot be used.
