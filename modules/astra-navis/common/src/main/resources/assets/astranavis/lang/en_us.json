@@ -61,5 +61,9 @@
   "astranavis.hud.air": "Air running %s/%s",
   "astranavis.hud.travel": "Travel drive %s%%",
   "astranavis.hud.cannons": "Cannons %s",
-  "astranavis.hud.lost": "Parts lost: %s"
+  "astranavis.hud.lost": "Parts lost: %s",
+  "astranavis.compass": "Ship compass",
+  "astranavis.compass.gone": "That ship is gone",
+  "astranavis.compass.elsewhere": "Your ship is in %s",
+  "astranavis.compass.at": "Ship %s blocks away, %s up"
 }
