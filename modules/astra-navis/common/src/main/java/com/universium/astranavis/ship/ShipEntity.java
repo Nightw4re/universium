@@ -27,6 +27,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -73,6 +75,11 @@ public class ShipEntity extends Entity {
 
     /** Takes one message of the blocks, on a client. */
     public void receive(ShipBlocks piece) {
+        if (piece.from() < 0) {
+            Set<BlockPos> gone = piece.parts().stream().map(ShipBlocks.Part::at).collect(Collectors.toSet());
+            parts(parts.stream().filter(part -> !gone.contains(part.at())).toList());
+            return;
+        }
         if (piece.from() == 0) {
             arriving.clear();
         }

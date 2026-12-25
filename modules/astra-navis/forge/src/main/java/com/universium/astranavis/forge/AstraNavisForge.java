@@ -25,6 +25,7 @@ public final class AstraNavisForge {
         Setup.register(registration);
         registration.register(modBus);
         Network.register();
+        Shipyard.network((player, message) -> Network.send(player, message));
         TickEvent.ServerTickEvent.Post.BUS.addListener(event -> {
             Shipyard.tick(event.server());
             Breathing.tick(event.server());

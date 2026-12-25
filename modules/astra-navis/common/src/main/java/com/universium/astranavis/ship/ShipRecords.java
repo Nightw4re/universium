@@ -20,7 +20,7 @@ final class ShipRecords extends SavedData {
     static final class Ship {
         final int id;
         ResourceKey<Level> dimension;
-        final List<BlockPos> cells;
+        List<BlockPos> cells;
         byte[] state;
         /** The box around the ship where it was last: least and greatest x, then z. Empty when not known. */
         List<Double> around = List.of();
