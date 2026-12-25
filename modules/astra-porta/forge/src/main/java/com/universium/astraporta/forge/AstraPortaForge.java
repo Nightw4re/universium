@@ -37,6 +37,17 @@ public final class AstraPortaForge implements Platform {
         ForgePorts.register();
         TickEvent.ServerTickEvent.Post.BUS.addListener(event -> AstraPorta.serverTick(event.server()));
         ServerStoppingEvent.BUS.addListener(event -> AstraPorta.serverStopping(event.getServer()));
+        com.universium.astraporta.gate.Claims.add((level, pos, player) -> {
+            var state = level.getBlockState(pos);
+            // Forge has no fake player of its own: without a player only the placing can be announced.
+            return (player == null || !net.minecraftforge.event.level.BlockEvent.BreakEvent.BUS.post(
+                    new net.minecraftforge.event.level.BlockEvent.BreakEvent(level, pos, state, player,
+                            net.minecraftforge.common.util.Result.DEFAULT)))
+                    && !net.minecraftforge.event.level.BlockEvent.EntityPlaceEvent.BUS.post(
+                            new net.minecraftforge.event.level.BlockEvent.EntityPlaceEvent(
+                                    net.minecraftforge.common.util.BlockSnapshot.create(level.dimension(), level, pos),
+                                    state, player));
+        });
         EntityJoinLevelEvent.BUS.addListener((EntityJoinLevelEvent event) -> {
             CoreItem.protect(event.getEntity());
         });

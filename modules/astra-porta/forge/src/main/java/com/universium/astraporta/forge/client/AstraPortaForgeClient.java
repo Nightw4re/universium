@@ -10,6 +10,7 @@ public final class AstraPortaForgeClient {
 
     public static void register(BusGroup modBus) {
         ClientGates.toServer = Network::toServer;
+        com.universium.astraporta.item.CoreStatus.toServer = ClientGates.toServer;
         RendererRegistration.register(modBus);
         ScreenRegistration.register(modBus);
     }

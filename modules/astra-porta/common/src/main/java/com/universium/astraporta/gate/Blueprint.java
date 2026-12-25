@@ -57,7 +57,8 @@ public record Blueprint(GateRecord.Place home, List<Part> parts) {
             return ScanResult.Status.OK;
         }
         ScanResult scan = Gates.scan(level, record.pos());
-        if (!scan.ok()) {
+        // Something that grew into the opening does not change what the gate is.
+        if (!scan.ok() && scan.status() != ScanResult.Status.OBSTRUCTED) {
             return scan.status();
         }
         GateShape shape = scan.shape();

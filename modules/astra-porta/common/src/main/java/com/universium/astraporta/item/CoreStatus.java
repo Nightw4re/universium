@@ -1,7 +1,9 @@
 package com.universium.astraporta.item;
 
 import com.universium.astraporta.AstraPorta;
-import com.universium.astraporta.client.ClientGates;
+import java.util.function.Consumer;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import org.jspecify.annotations.Nullable;
 import com.universium.astraporta.gate.GateRecord;
 import com.universium.astraporta.gate.GateRef;
 import com.universium.astraporta.gate.GateRegistry;
@@ -25,6 +27,8 @@ public final class CoreStatus {
 
     private static final long AGAIN_MILLIS = 5_000;
     private static final Map<Key, Answer> ANSWERS = new ConcurrentHashMap<>();
+    /** Set by the client of a loader; this class must load where there is no client at all. */
+    public static volatile @Nullable Consumer<CustomPacketPayload> toServer;
 
     private CoreStatus() {
     }
@@ -34,10 +38,11 @@ public final class CoreStatus {
         Key key = new Key(ref.id(), ref.core());
         Answer answer = ANSWERS.get(key);
         long now = System.currentTimeMillis();
-        if (ClientGates.toServer != null && (answer == null || now - answer.asked() > AGAIN_MILLIS)) {
+        Consumer<CustomPacketPayload> send = toServer;
+        if (send != null && (answer == null || now - answer.asked() > AGAIN_MILLIS)) {
             answer = new Answer(answer == null || answer.valid(), now);
             ANSWERS.put(key, answer);
-            ClientGates.toServer.accept(new CoreQueryPayload(ref.id(), ref.core()));
+            send.accept(new CoreQueryPayload(ref.id(), ref.core()));
         }
         return answer != null && !answer.valid();
     }

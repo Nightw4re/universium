@@ -50,6 +50,11 @@ import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import com.universium.astraporta.Option;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.block.state.BlockState;
 import com.universium.astraporta.core.geometry.ScanResult;
 import com.universium.astraporta.gate.Blueprint;
 import com.universium.astraporta.item.CoreStatus;
@@ -111,7 +116,11 @@ public final class AstraPortaGameTests {
             "dialing_corrects_the_registry_to_the_world",
             "a_core_moved_while_its_place_is_unloaded_is_verified_on_use",
             "a_gate_the_registry_believes_carried_is_found_by_dialing", "a_gate_taken_apart_is_only_unavailable",
-            "nothing_but_the_void_destroys_a_core_item");
+            "nothing_but_the_void_destroys_a_core_item", "explosions_leave_a_gate_standing",
+            "frame_and_nodes_need_silk_touch", "settings_protect_gates_of_the_world",
+            "a_claim_stops_a_restore_and_keeps_the_old_core", "a_gate_rebuilt_larger_and_broken_is_made_again",
+            "something_in_the_opening_does_not_cost_the_blueprint",
+            "a_default_gate_can_be_dialed_broken_and_dialed_again");
 
     /** Run by themselves, so that their connections and gates get in nobody's way. */
     private static final Set<String> CROWD = Set.of("several_connections_at_once", "rebuilding_again_and_again");
@@ -129,6 +138,13 @@ public final class AstraPortaGameTests {
         test("a_generated_core_stays_in_its_dimension", 100, AstraPortaGameTests::ownDimension);
         test("every_dimension_has_a_generated_gate", 100, AstraPortaGameTests::defaults);
         test("every_ruin_is_a_generated_gate", 200, AstraPortaGameTests::everyRuin);
+        test("explosions_leave_a_gate_standing", 100, AstraPortaGameTests::explosions);
+        test("frame_and_nodes_need_silk_touch", 100, AstraPortaGameTests::silkTouch);
+        test("settings_protect_gates_of_the_world", 100, AstraPortaGameTests::locked);
+        test("a_claim_stops_a_restore_and_keeps_the_old_core", 900, AstraPortaGameTests::claimed);
+        test("a_gate_rebuilt_larger_and_broken_is_made_again", 900, AstraPortaGameTests::larger);
+        test("something_in_the_opening_does_not_cost_the_blueprint", 100, AstraPortaGameTests::overgrown);
+        test("a_default_gate_can_be_dialed_broken_and_dialed_again", 900, AstraPortaGameTests::defaultRestored);
         test("nothing_but_the_void_destroys_a_core_item", 200, AstraPortaGameTests::coreItem);
         test("a_core_moved_by_a_mod_keeps_its_address", 100, AstraPortaGameTests::movedByMod);
         test("a_copied_core_is_worth_nothing", 100, AstraPortaGameTests::copiedByMod);
@@ -677,6 +693,175 @@ public final class AstraPortaGameTests {
                         check(helper, record.kind() == GateRecord.Kind.GENERATED && record.blueprint() != null,
                                 "generated, with a blueprint: " + Gates.scan(level, core.getBlockPos()).status());
                     }
+                })
+                .thenSucceed();
+    }
+
+    // Protection and settings.
+
+    private static List<BlockPos> blocksOf(ServerLevel level, BlockPos core) {
+        return BlockPos.betweenClosedStream(core.offset(-2, 0, 0), core.offset(2, 4, 0)).map(BlockPos::immutable)
+                .filter(pos -> level.getBlockState(pos).getBlock() instanceof GateBlock).toList();
+    }
+
+    private static void explosions(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos core = gate(helper, 0).pos();
+        List<BlockPos> blocks = blocksOf(level, core);
+        level.explode(null, core.getX() + 0.5, core.getY() + 2.5, core.getZ() + 0.5, 10.0F,
+                Level.ExplosionInteraction.TNT);
+        check(helper, blocks.size() > 8 && blocksOf(level, core).equals(blocks), "TNT takes nothing");
+        for (BlockPos pos : blocks) {
+            BlockState state = level.getBlockState(pos);
+            check(helper, state.is(BlockTags.WITHER_IMMUNE) && state.is(BlockTags.DRAGON_IMMUNE)
+                    && state.getDestroySpeed(level, pos) == 50 && state.getBlock().getExplosionResistance() == 1200,
+                    "protected: " + state);
+        }
+        helper.succeed();
+    }
+
+    private static void silkTouch(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos core = gate(helper, 0).pos();
+        ItemStack plain = new ItemStack(Items.NETHERITE_PICKAXE);
+        ItemStack silk = plain.copy();
+        silk.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(Enchantments.SILK_TOUCH), 1);
+        for (BlockPos pos : blocksOf(level, core)) {
+            BlockState state = level.getBlockState(pos);
+            if (state.is(Content.core.get())) {
+                continue;
+            }
+            check(helper, Block.getDrops(state, level, pos, level.getBlockEntity(pos), null, plain).isEmpty(),
+                    "nothing without Silk Touch: " + state);
+            check(helper, Block.getDrops(state, level, pos, level.getBlockEntity(pos), null, silk).size() == 1,
+                    "itself with Silk Touch: " + state);
+        }
+        helper.succeed();
+    }
+
+    private static void locked(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord record = generatedGate(helper, 0);
+        GateRecord own = gate(helper, 14);
+        BlockPos core = record.pos();
+        BlockPos frame = core.offset(1, 0, 0);
+        ServerPlayer player = standAt(helper, core);
+        Function<BlockPos, Float> progress = pos ->
+                level.getBlockState(pos).getDestroyProgress(player, level, pos);
+        check(helper, progress.apply(frame) > 0 && progress.apply(core) > 0, "breakable as shipped");
+        Runnable back = loader.option(Option.BREAKABLE, 0);
+        check(helper, progress.apply(frame) == 0 && progress.apply(core) == 0, "not breakable");
+        check(helper, progress.apply(own.pos().offset(1, 0, 0)) > 0, "a player's gate is nobody's business");
+        back.run();
+        back = loader.option(Option.EDITABLE, 0);
+        check(helper, progress.apply(frame) == 0 && progress.apply(core) > 0, "the Core may still be taken");
+        BlockState state = level.getBlockState(frame);
+        state.useItemOn(new ItemStack(Items.STONE), level, player, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(frame), Direction.UP, frame, false));
+        check(helper, !level.getBlockState(frame).getValue(GateBlock.CAMO), "and its look stays");
+        back.run();
+        level.destroyBlock(core, true);
+        ItemEntity drop = coreDrop(level, core);
+        ItemStack stack = drop.getItem().copy();
+        drop.discard();
+        back = loader.option(Option.MOVABLE, 0);
+        BlockPos floor = core.offset(0, 8, 0);
+        check(helper, place(level, player, stack, floor) == InteractionResult.FAIL
+                && level.getBlockState(floor.above()).isAir(), "not placed elsewhere");
+        CompoundTag moved = level.getBlockEntity(own.pos()).saveWithFullMetadata(level.registryAccess());
+        moved.store("gate", UUIDUtil.CODEC, stack.get(Content.gateRef.get()).id());
+        moved.store("core", UUIDUtil.CODEC, stack.get(Content.gateRef.get()).core());
+        CoreEntity carried = paste(level, floor.above(3), moved);
+        check(helper, carried.resolve() == CoreEntity.Standing.FIXED, "nor moved there by a mod");
+        back.run();
+        helper.succeed();
+    }
+
+    private static void claimed(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord from = gate(helper, 0);
+        GateRecord record = generatedGate(helper, 14);
+        BlockPos frame = record.pos().offset(1, 0, 0);
+        UUID valid = record.core();
+        level.setBlock(frame, Blocks.AIR.defaultBlockState(), 3);
+        Runnable free = loader.claim(frame);
+        from.energy.add(40_000_000);
+        check(helper, connections(helper).dial(from, record.address, null) == Connections.Result.OK, "dialing");
+        helper.startSequence()
+                .thenWaitUntil(() -> paced(helper, state(helper, from) == Link.State.IDLE, "still dialing"))
+                .thenExecute(() -> {
+                    free.run();
+                    check(helper, level.getBlockState(frame).isAir() && record.core().equals(valid)
+                            && level.getBlockState(record.pos()).is(Content.core.get()), "nothing changed");
+                })
+                .thenSucceed();
+    }
+
+    private static void larger(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord from = gate(helper, 0);
+        GateRecord record = generatedGate(helper, 14);
+        BlockPos core = record.pos();
+        blocksOf(level, core).stream().filter(pos -> !pos.equals(core))
+                .forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3));
+        // A ring two blocks wider than the old one, around the same Core.
+        String[] wide = {".FNNNF.", "N.....N", "N.....N", "N.....N", "F.....F", "FFFCFFF"};
+        for (int row = 0; row < wide.length; row++) {
+            for (int column = 0; column < wide[row].length(); column++) {
+                Block block = switch (wide[row].charAt(column)) {
+                    case 'N' -> Content.node.get();
+                    case 'F' -> Content.frame.get();
+                    default -> null;
+                };
+                if (block != null) {
+                    level.setBlock(core.offset(column - 3, wide.length - 1 - row, 0), block.defaultBlockState(), 3);
+                }
+            }
+        }
+        BlockPos broken = core.offset(-3, 2, 0);
+        level.setBlock(broken, Blocks.AIR.defaultBlockState(), 3);
+        check(helper, !Gates.scan(level, core).ok(), "broken");
+        thenDials(helper, from, record, () ->
+                check(helper, Gates.scan(level, core).ok() && record.pos().equals(core), "made again"));
+    }
+
+    private static void overgrown(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord record = gate(helper, 0);
+        level.setBlock(record.pos().offset(0, 2, 0), Blocks.DIRT.defaultBlockState(), 3);
+        record.kind(GateRecord.Kind.GENERATED);
+        Blueprint.capture(level, record);
+        check(helper, record.blueprint() != null, "blueprint kept");
+        helper.succeed();
+    }
+
+    private static void defaultRestored(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        GateRegistry registry = GateRegistry.get(server);
+        ReservedGates.register(server, registry);
+        ServerLevel end = server.getLevel(Level.END);
+        GateRecord from = gate(helper, 0);
+        GateRecord record = registry.all().stream()
+                .filter(g -> g.definition.equals("astraporta:default/minecraft:the_end")).findFirst().orElseThrow();
+        from.energy.add(40_000_000);
+        check(helper, record.pos().getX() >= 3_000, "far from the entrance");
+        check(helper, connections(helper).dial(from, record.address, null) == Connections.Result.OK, "dialing");
+        helper.startSequence()
+                .thenWaitUntil(() -> paced(helper, state(helper, from) == Link.State.OUTGOING,
+                        "not open: " + state(helper, from)))
+                .thenExecute(() -> {
+                    connections(helper).close(from);
+                    end.setBlock(record.pos().offset(1, 0, 0), Blocks.AIR.defaultBlockState(), 3);
+                    from.energy.add(40_000_000);
+                    check(helper, connections(helper).dial(from, record.address, null) == Connections.Result.OK,
+                            "dialing again");
+                })
+                .thenWaitUntil(() -> paced(helper, state(helper, from) == Link.State.OUTGOING,
+                        "not open again: " + state(helper, from)))
+                .thenExecute(() -> {
+                    check(helper, end.getBlockState(record.pos().offset(1, 0, 0)).is(Content.frame.get()), "restored");
+                    connections(helper).close(from);
                 })
                 .thenSucceed();
     }
@@ -1470,8 +1655,8 @@ public final class AstraPortaGameTests {
                         .byKey(ResourceKey.create(Registries.RECIPE, id)).isPresent(), "a recipe for " + id);
             }
         }
-        for (Block block : List.of(Content.frame.get(), Content.node.get(), Content.gateInterface.get(),
-                Content.console.get())) {
+        // Frame and nodes need Silk Touch; a test of their own checks that.
+        for (Block block : List.of(Content.gateInterface.get(), Content.console.get())) {
             List<ItemStack> drops = block.defaultBlockState().getDrops(new LootParams.Builder(level)
                     .withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(helper.absolutePos(BlockPos.ZERO)))
                     .withParameter(LootContextParams.TOOL, new ItemStack(Items.IRON_PICKAXE)));

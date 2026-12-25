@@ -20,6 +20,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import org.jspecify.annotations.Nullable;
@@ -67,8 +68,12 @@ public final class ReservedGates {
     private static final List<String> DEFAULT_ROWS = List.of(" NNN ", "N...N", "N...N", "N...F", " FCF ");
     private static final int DEFAULT_ROOM = 4;
     private static final long DEFAULT_ENERGY = 40_000_000;
-    /** Away from the point where dimensions tend to put their entrance. */
-    private static final int DEFAULT_AWAY = 64;
+    /** Far from the point where dimensions put their entrance and players their first base. */
+    private static final int DEFAULT_AWAY = 3_000;
+    private static final int DEFAULT_HEIGHT = 64;
+    /** A chunk players spent this long in may hold something of theirs. */
+    private static final long USED_TICKS = 1_200;
+    private static final int STEP_ASIDE = 512;
 
     private ReservedGates() {
     }
@@ -114,10 +119,36 @@ public final class ReservedGates {
             record.definition = id;
             record.kind(GateRecord.Kind.GENERATED);
             record.access.open(true);
-            int height = Math.clamp(DEFAULT_AWAY, level.getMinY() + 8, level.getMaxY() - 16);
-            record.place(dimension, new BlockPos(DEFAULT_AWAY, height, DEFAULT_AWAY));
+            WorldBorder border = level.getWorldBorder();
+            int x = (int) Math.max(border.getMinX() + 64, Math.min(border.getMaxX() - 64, DEFAULT_AWAY));
+            int z = (int) Math.max(border.getMinZ() + 64, Math.min(border.getMaxZ() - 64, DEFAULT_AWAY));
+            int height = Math.clamp(DEFAULT_HEIGHT, level.getMinY() + 8, level.getMaxY() - 16);
+            record.place(dimension, new BlockPos(x, height, z));
             record.state(GateRecord.State.RESERVED);
         }
+    }
+
+    private static boolean used(ServerLevel level, Definition definition) {
+        BlockPos from = definition.origin().offset(-1, 0, -definition.room() - 1);
+        BlockPos to = definition.origin().offset(5, 0, definition.room() + 1);
+        for (int x = from.getX() >> 4; x <= to.getX() >> 4; x++) {
+            for (int z = from.getZ() >> 4; z <= to.getZ() >> 4; z++) {
+                if (level.getChunk(x, z).getInhabitedTime() > USED_TICKS) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static void stepAside(ServerLevel level, GateRecord record) {
+        WorldBorder border = level.getWorldBorder();
+        int x = record.pos().getX() + STEP_ASIDE;
+        if (x > border.getMaxX() - 64) {
+            x = (int) border.getMinX() + 64;
+        }
+        record.place(record.dimension(), new BlockPos(x, record.pos().getY(), record.pos().getZ()));
+        record.state(GateRecord.State.RESERVED);
     }
 
     private static @Nullable Definition definitionOf(GateRecord record) {
@@ -180,6 +211,10 @@ public final class ReservedGates {
             }
         }
         BlockPos core = definition.core();
+        if (record.definition.startsWith(DEFAULT) && used(level, definition)) {
+            stepAside(level, record);
+            return false;
+        }
         if (definition.room() > 0 && !definition.plane().equals("xz") && !room(level, definition)) {
             return false;
         }

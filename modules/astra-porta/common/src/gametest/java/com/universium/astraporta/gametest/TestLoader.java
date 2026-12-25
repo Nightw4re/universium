@@ -32,6 +32,12 @@ public interface TestLoader {
     /** Widens the size limits and returns how to take that back. */
     Runnable supergates();
 
+    /** Sets one number of the configuration; returns how to take that back. */
+    Runnable option(com.universium.astraporta.Option option, int value);
+
+    /** Refuses placing and breaking at this block the way a claim mod would; returns how to stop. */
+    Runnable claim(BlockPos pos);
+
     /** Links the tablet to an AE2 network; only called where AE2 is in the run. */
     default void linkAe2(net.minecraft.world.item.ItemStack tablet, net.minecraft.core.GlobalPos accessPoint) {
         throw new UnsupportedOperationException("no AE2 on this loader");

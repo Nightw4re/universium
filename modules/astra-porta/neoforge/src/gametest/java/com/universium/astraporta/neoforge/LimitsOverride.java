@@ -21,6 +21,13 @@ public final class LimitsOverride {
         return () -> ServerConfig.integer(Option.CHUNKS).set(before);
     }
 
+    /** Sets one number; returns how to take that back. */
+    public static Runnable option(Option option, int value) {
+        int before = ServerConfig.integer(option).get();
+        ServerConfig.integer(option).set(value);
+        return () -> ServerConfig.integer(option).set(before);
+    }
+
     /** Widens the size limits and returns how to take that back. */
     public static Runnable supergates() {
         int span = ServerConfig.integer(Option.SPAN).get();

@@ -113,6 +113,11 @@ public final class AstraPortaFabric implements ModInitializer, Platform {
         ServerLifecycleEvents.SERVER_STARTING.register(server -> SETTINGS.load());
         ServerTickEvents.END_SERVER_TICK.register(AstraPorta::serverTick);
         ServerEntityEvents.ENTITY_LOAD.register(Views::loaded);
+        // Fabric announces no placing, only breaking; claim mods guard a place with it.
+        com.universium.astraporta.gate.Claims.add((level, pos, player) ->
+                net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(level,
+                        player != null ? player : net.fabricmc.fabric.api.entity.FakePlayer.get(level), pos,
+                        level.getBlockState(pos), level.getBlockEntity(pos)));
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) ->
                 com.universium.astraporta.item.CoreItem.protect(entity));
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> Views.stopped());

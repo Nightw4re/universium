@@ -41,8 +41,10 @@ public class CoreItem extends BlockItem {
                 tell(context.getPlayer(), "astraporta.core.recreated");
                 return InteractionResult.SUCCESS;
             }
-            if (record != null && CoreRules.foreign(record, level.dimension().identifier().toString())) {
-                tell(context.getPlayer(), "astraporta.core.foreign");
+            String refusal = record == null ? null : CoreRules.refusal(record,
+                    level.dimension().identifier().toString(), context.getClickedPos());
+            if (refusal != null) {
+                tell(context.getPlayer(), "astraporta.core." + refusal);
                 if (context.getPlayer() instanceof ServerPlayer player) {
                     // The client has taken it out of the hand already.
                     player.containerMenu.sendAllDataToRemote();

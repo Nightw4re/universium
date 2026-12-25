@@ -10,6 +10,7 @@ import com.universium.astraporta.core.geometry.ScanResult;
 import com.universium.astraporta.gate.Blueprint;
 import com.universium.astraporta.gate.CoreCheck;
 import com.universium.astraporta.gate.CoreRules;
+import java.util.Locale;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import net.minecraft.server.MinecraftServer;
@@ -58,11 +59,16 @@ public class CoreEntity extends CamoEntity {
         /** Its gate was elsewhere, in a place that is not loaded; dialing decides. */
         UNVERIFIED,
         /** A Core of the world outside its dimension. */
-        FOREIGN
+        FOREIGN,
+        /** A Core of the world away from its place, on a server that does not let such Cores move. */
+        FIXED
     }
 
     /** Cores that appeared in a world and wait for the end of the tick; a chunk must not be read while it loads. */
     private static final Queue<CoreEntity> APPEARED = new ConcurrentLinkedQueue<>();
+    /** Cores of generated gates whose chunks were not all there to take the blueprint; tried again now and then. */
+    private static final Queue<CoreEntity> UNREAD = new ConcurrentLinkedQueue<>();
+    private static final int READ_AGAIN = 100;
 
     private @Nullable UUID gate;
     private @Nullable UUID core;
@@ -147,8 +153,9 @@ public class CoreEntity extends CamoEntity {
         if (!record.core().equals(core)) {
             return Standing.REVOKED;
         }
-        if (CoreRules.foreign(record, dimension())) {
-            return Standing.FOREIGN;
+        String refusal = CoreRules.refusal(record, dimension(), worldPosition);
+        if (refusal != null) {
+            return Standing.valueOf(refusal.toUpperCase(Locale.ROOT));
         }
         if (record.at(dimension(), worldPosition)) {
             return Standing.VALID;
@@ -247,6 +254,16 @@ public class CoreEntity extends CamoEntity {
      * from before a restart.
      */
     public static void checkAppeared(MinecraftServer server) {
+        if (server.getTickCount() % READ_AGAIN == 0) {
+            for (int left = UNREAD.size(); left > 0; left--) {
+                CoreEntity entity = UNREAD.poll();
+                if (entity != null && !entity.isRemoved() && entity.level instanceof ServerLevel level
+                        && level.getServer() == server && entity.bound() instanceof GateRecord record
+                        && Blueprint.capture(level, record) == ScanResult.Status.UNAVAILABLE) {
+                    UNREAD.add(entity);
+                }
+            }
+        }
         for (int left = APPEARED.size(); left > 0; left--) {
             CoreEntity entity = APPEARED.poll();
             if (entity == null || entity.isRemoved() || !(entity.level instanceof ServerLevel level)
@@ -264,8 +281,7 @@ public class CoreEntity extends CamoEntity {
             if (record != null) {
                 GateRegistry.get(server).connections(server).settle(record, entity);
                 if (Blueprint.capture(level, record) == ScanResult.Status.UNAVAILABLE) {
-                    // The rest of a generated gate is not there yet.
-                    APPEARED.add(entity);
+                    UNREAD.add(entity);
                 }
             } else if (entity.surface != null) {
                 entity.surface(null);

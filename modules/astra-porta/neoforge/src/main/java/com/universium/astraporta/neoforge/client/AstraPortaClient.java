@@ -28,6 +28,7 @@ public final class AstraPortaClient {
         modBus.addListener(AstraPortaClient::payloads);
         ScreenRegistration.register(modBus);
         ClientGates.toServer = payload -> ClientPacketDistributor.sendToServer(payload);
+        com.universium.astraporta.item.CoreStatus.toServer = ClientGates.toServer;
         RendererRegistration.register(modBus);
     }
 

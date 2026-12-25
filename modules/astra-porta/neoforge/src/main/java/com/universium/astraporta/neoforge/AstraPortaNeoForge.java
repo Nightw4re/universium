@@ -16,6 +16,11 @@ import com.universium.astraporta.Platform;
 import com.universium.astraporta.Settings;
 import com.universium.astraporta.block.InterfaceBlock;
 import com.universium.astraporta.item.CoreItem;
+import com.universium.astraporta.gate.Claims;
+import net.neoforged.neoforge.common.util.BlockSnapshot;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import com.universium.astraporta.item.CoreStatus;
 import com.universium.astraporta.ui.CoreQueryPayload;
 import com.universium.astraporta.ui.CoreStatusPayload;
@@ -69,6 +74,13 @@ public final class AstraPortaNeoForge implements Platform {
             }
         });
         NeoForge.EVENT_BUS.addListener(EntityJoinLevelEvent.class, ViewFilter::join);
+        Claims.add((level, pos, player) -> {
+            var actor = player != null ? player : FakePlayerFactory.getMinecraft(level);
+            var state = level.getBlockState(pos);
+            return !NeoForge.EVENT_BUS.post(new BreakBlockEvent(level, pos, state, actor)).isCanceled()
+                    && !NeoForge.EVENT_BUS.post(new BlockEvent.EntityPlaceEvent(
+                            BlockSnapshot.create(level.dimension(), level, pos), state, actor)).isCanceled();
+        });
         NeoForge.EVENT_BUS.addListener(EntityJoinLevelEvent.class, event -> CoreItem.protect(event.getEntity()));
         NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class,
                 event -> GateCommand.register(event.getDispatcher()));

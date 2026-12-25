@@ -105,6 +105,26 @@ public final class ForgeGameTests implements TestLoader {
     }
 
     @Override
+    public Runnable option(Option option, int value) {
+        return change(new Option[]{option}, new int[]{value});
+    }
+
+    private static final java.util.Set<BlockPos> CLAIMED = new java.util.HashSet<>();
+    private static boolean listening;
+
+    @Override
+    public Runnable claim(BlockPos pos) {
+        if (!listening) {
+            listening = true;
+            net.minecraftforge.event.level.BlockEvent.EntityPlaceEvent.BUS.addListener(
+                    (java.util.function.Predicate<net.minecraftforge.event.level.BlockEvent.EntityPlaceEvent>)
+                            event -> CLAIMED.contains(event.getPos()));
+        }
+        CLAIMED.add(pos);
+        return () -> CLAIMED.remove(pos);
+    }
+
+    @Override
     public Runnable chunks(int most) {
         return change(new Option[]{Option.CHUNKS}, new int[]{most});
     }

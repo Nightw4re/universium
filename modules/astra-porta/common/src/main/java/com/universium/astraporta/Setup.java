@@ -49,7 +49,7 @@ public final class Setup {
 
     private static BlockBehaviour.Properties gate(BlockBehaviour.Properties properties) {
         // Not indestructible, only sturdy. Pistons must not move parts of a gate.
-        return properties.strength(5.0F, 12.0F).pushReaction(PushReaction.IMMOVEABLE).noOcclusion()
+        return properties.strength(50.0F, 1200.0F).pushReaction(PushReaction.IMMOVEABLE).noOcclusion()
                 .lightLevel(state -> state.getValue(GateBlock.LIGHT));
     }
 

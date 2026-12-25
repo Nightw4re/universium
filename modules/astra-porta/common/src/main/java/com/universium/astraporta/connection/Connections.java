@@ -48,7 +48,7 @@ import org.jspecify.annotations.Nullable;
 public final class Connections {
     public enum Result {
         OK, BUSY, BAD_ADDRESS, UNKNOWN_ADDRESS, NOT_A_GATE, BLOCKED, NO_ENERGY, UNAVAILABLE, LIMIT, NOT_CONNECTED,
-        NOT_YET
+        NOT_YET, PROTECTED
     }
 
     private static final int LOAD_TIMEOUT = 600;
@@ -425,8 +425,10 @@ public final class Connections {
             end(own, CloseReason.DAMAGED);
         }
         unlight(destination);
-        if (!Restoration.restore(level, destination, plan)) {
-            fail(session, Result.UNAVAILABLE);
+        ServerPlayer actor = session.actor == null ? null : server.getPlayerList().getPlayer(session.actor);
+        Restoration.Outcome outcome = Restoration.restore(level, destination, plan, actor);
+        if (outcome != Restoration.Outcome.DONE) {
+            fail(session, outcome == Restoration.Outcome.REFUSED ? Result.PROTECTED : Result.UNAVAILABLE);
         } else if (!hold(session, destination, 1)) {
             fail(session, Result.LIMIT);
         }

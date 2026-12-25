@@ -98,6 +98,23 @@ public final class NeoForgeGameTests implements TestLoader {
     }
 
     @Override
+    public Runnable option(com.universium.astraporta.Option option, int value) {
+        return LimitsOverride.option(option, value);
+    }
+
+    @Override
+    public Runnable claim(BlockPos pos) {
+        Consumer<net.neoforged.neoforge.event.level.block.BreakBlockEvent> refuse = event -> {
+            if (event.getPos().equals(pos)) {
+                event.setCanceled(true);
+            }
+        };
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                net.neoforged.neoforge.event.level.block.BreakBlockEvent.class, refuse);
+        return () -> net.neoforged.neoforge.common.NeoForge.EVENT_BUS.unregister(refuse);
+    }
+
+    @Override
     public Runnable supergates() {
         return LimitsOverride.supergates();
     }

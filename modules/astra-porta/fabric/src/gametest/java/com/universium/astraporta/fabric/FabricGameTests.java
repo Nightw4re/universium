@@ -107,6 +107,24 @@ public final class FabricGameTests implements ModInitializer, TestLoader {
     }
 
     @Override
+    public Runnable option(Option option, int value) {
+        return change(option, value);
+    }
+
+    /** Fabric events cannot be unregistered, so one listener refuses what is listed. */
+    private static final java.util.Set<BlockPos> CLAIMED = new java.util.HashSet<>();
+    static {
+        net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.register(
+                (level, player, pos, state, entity) -> !CLAIMED.contains(pos));
+    }
+
+    @Override
+    public Runnable claim(BlockPos pos) {
+        CLAIMED.add(pos);
+        return () -> CLAIMED.remove(pos);
+    }
+
+    @Override
     public Runnable supergates() {
         List<Runnable> back = List.of(change(Option.SPAN, 128), change(Option.AREA, 20_000),
                 change(Option.BLOCKS, 1_000));

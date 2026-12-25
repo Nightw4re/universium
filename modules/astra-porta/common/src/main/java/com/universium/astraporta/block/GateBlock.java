@@ -4,7 +4,11 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.util.RandomSource;
 import net.minecraft.core.particles.ParticleTypes;
 import com.universium.astraporta.gate.GateRegistry;
+import com.universium.astraporta.gate.GeneratedRules;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -79,7 +83,7 @@ public class GateBlock extends BaseEntityBlock {
             return InteractionResult.TRY_WITH_EMPTY_HAND;
         }
         boolean lit = player.getOffhandItem().is(Items.GLOWSTONE_DUST);
-        if (!level.isClientSide()) {
+        if (!level.isClientSide() && !locked(level, pos, player)) {
             camo.look(lit, look);
         }
         return InteractionResult.SUCCESS;
@@ -90,12 +94,28 @@ public class GateBlock extends BaseEntityBlock {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
                                                BlockHitResult hit) {
         if (player.isShiftKeyDown() && level.getBlockEntity(pos) instanceof CamoEntity camo) {
-            if (!level.isClientSide()) {
+            if (!level.isClientSide() && !locked(level, pos, player)) {
                 camo.clearLooks();
             }
             return InteractionResult.SUCCESS;
         }
         return InteractionResult.PASS;
+    }
+
+    private static boolean locked(Level level, BlockPos pos, Player player) {
+        boolean locked = level instanceof ServerLevel server && GeneratedRules.unchangeable(server, pos);
+        if (locked && player instanceof ServerPlayer serverPlayer) {
+            serverPlayer.sendOverlayMessage(Component.translatable("astraporta.gate.locked"));
+        }
+        return locked;
+    }
+
+    /** The server's settings can make a gate of the world impossible to break. */
+    @Override
+    protected float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
+        return level instanceof ServerLevel server
+                && GeneratedRules.unbreakable(server, pos, this instanceof CoreBlock)
+                ? 0 : super.getDestroyProgress(state, player, level, pos);
     }
 
     @Override

@@ -2,6 +2,9 @@ package com.universium.astraporta.world;
 
 import com.universium.astraporta.block.CoreEntity;
 import com.universium.astraporta.gate.Blueprint;
+import com.universium.astraporta.gate.Claims;
+import net.minecraft.server.level.ServerPlayer;
+import org.jspecify.annotations.Nullable;
 import com.universium.astraporta.gate.GateRecord;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -18,14 +21,29 @@ public final class Restoration {
     private Restoration() {
     }
 
-    /** The chunks of the whole blueprint must be loaded. False when it cannot be built. */
-    public static boolean restore(ServerLevel level, GateRecord record, Blueprint plan) {
+    public enum Outcome {
+        DONE,
+        /** Somebody's claim is in the way; nothing was changed. */
+        REFUSED,
+        IMPOSSIBLE
+    }
+
+    /** The chunks of the whole blueprint must be loaded. */
+    public static Outcome restore(ServerLevel level, GateRecord record, Blueprint plan,
+                                  @Nullable ServerPlayer player) {
         for (Blueprint.Part part : plan.parts()) {
             if (!level.isLoaded(plan.at(part)) || level.isOutsideBuildHeight(plan.at(part))) {
-                return false;
+                return Outcome.IMPOSSIBLE;
             }
         }
         BlockPos core = plan.home().pos();
+        // Every change has to be allowed before the first one, or the gate would lose its Core for nothing.
+        for (Blueprint.Part part : plan.parts()) {
+            if (differs(level.getBlockState(plan.at(part)), part.block())
+                    && !Claims.allows(level, plan.at(part), player)) {
+                return Outcome.REFUSED;
+            }
+        }
         // From here on every older Core is worthless, also one that is still standing somewhere.
         record.renew();
         // The Core of another gate is taken out the usual way, so that its owner gets it back.
@@ -34,18 +52,20 @@ public final class Restoration {
         }
         for (Blueprint.Part part : plan.parts()) {
             BlockPos pos = plan.at(part);
-            BlockState state = level.getBlockState(pos);
-            Block wanted = part.block();
             // A block that is right already stays, with its camouflage.
-            if (wanted == Blocks.AIR ? !state.isAir() : !state.is(wanted)) {
-                level.setBlock(pos, wanted.defaultBlockState(), Block.UPDATE_ALL);
+            if (differs(level.getBlockState(pos), part.block())) {
+                level.setBlock(pos, part.block().defaultBlockState(), Block.UPDATE_ALL);
             }
         }
         if (!(level.getBlockEntity(core) instanceof CoreEntity entity)) {
-            return false;
+            return Outcome.IMPOSSIBLE;
         }
         record.place(plan.home().dimension(), core);
         entity.take(record);
-        return true;
+        return Outcome.DONE;
+    }
+
+    private static boolean differs(BlockState state, Block wanted) {
+        return wanted == Blocks.AIR ? !state.isAir() : !state.is(wanted);
     }
 }
