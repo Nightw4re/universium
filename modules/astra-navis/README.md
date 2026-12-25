@@ -7,12 +7,13 @@ monorepo, beside [Astra Porta](../astra-porta/README.md), and does not depend on
 **Status:** early. On NeoForge, Fabric and Forge a ship can be built, put together, flown, taken to space and set
 down again; cannons and shields work in a simple form. Ships of a quarter of a million blocks fly (tried on NeoForge
 26.3, see [large ships](docs/LARGE-SHIPS.md)). See [ships](docs/SHIPS.md) for what is missing. On Horizon only the
-physics is there. Nothing has been tried on a dedicated server or with more than one player.
+physics is there. On a dedicated server only NeoForge 26.3 has been tried, with two players (see
+[testing](docs/TESTING.md)).
 
 ## Flying a ship
 
-1. Build from any blocks, apart from the ground: everything that touches the helm face to face is the ship, up to 4096
-   blocks. The front of the ship is where you look when you place the helm. A ship needs a reactor, lift blocks to hang
+1. Build from any blocks, apart from the ground: everything that touches the helm by a face or an edge is the ship, up to
+   300,000 blocks. The front of the ship is where you look when you place the helm. A ship needs a reactor, lift blocks to hang
    in the air and engines; an engine pushes the way you look when you place it.
 2. Use the helm to put the ship together, then use the ship where the helm is to sit down at it.
 3. Forward and back drive the engines, left and right turn, jump climbs, sprint descends. Sneak gets you up.
