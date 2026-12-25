@@ -20,5 +20,8 @@
   on it, and sees their air and warmth go in space. Both write `SMOKE PASSED` or `SMOKE FAILED`. On the way the pilot shoots a block off
   a second ship, and the watcher sees it go.
 - A large ship on the same server: with a saved world that holds one, `-Prole=Big "-Pship=x y z"` joins, takes the helm
-  and flies. Tried with 250,884 blocks. Joining a ship in flight and a restart of the server are not covered, and no
-  other loader or version was tried on a server.
+  and flies. Tried with 250,884 blocks. A restart of the server is not covered, and no other loader or version was
+  tried on a server.
+- Leaving and coming back: `-Prole=Captain -Pname=Captain` builds and flies, while a guest joins five times with
+  `-Pname=Guest` and the roles `Board`, `Rejoin`, `Sit`, `Seat` and, once the captain is done, `Wreck`. The guest comes
+  back to a ship that has flown on, is seated again, and appears at the spawn once the ship is set down.
