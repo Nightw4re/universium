@@ -645,3 +645,50 @@ fn speed_carries_a_plane_and_without_it_the_plane_sinks() {
     run(&mut ship, Input::default(), 400);
     assert!(ship.state().position[1] < flying.position[1] - 3.0, "sank: {:?}", ship.state());
 }
+
+#[test]
+fn a_spinning_ship_does_not_wind_up_and_stops_when_let_go() {
+    let mut ship = astern(&[(-2, 90.0), (-3, 90.0)]);
+    run(&mut ship, FORWARD, 400);
+    let spin = ship.state().spin[1];
+    assert!(spin > 0.3 && spin < 1.2, "{spin}");
+    run(&mut ship, Input::default(), 100);
+    assert!(ship.state().spin[1].abs() < 0.05, "{:?}", ship.state().spin);
+}
+
+#[test]
+fn a_sideways_engine_at_one_end_helps_to_turn() {
+    let mut ship = astern(&[(0, 90.0)]);
+    assert!(after(astern(&[(0, 90.0)]), TURN).1.abs() < 0.01, "one engine in the middle cannot turn");
+    ship.fit(Module::new(9, ENGINE, [0, 0, 1], Facing::East));
+    ship.set_block([0, 0, 4], 1.0);
+    ship.fit(Module::new(10, ENGINE, [0, 0, 4], Facing::East));
+    ship.rebuild();
+    assert!(after(ship, TURN).1 > 0.1);
+}
+
+#[test]
+fn turning_takes_energy() {
+    let spent = |input: Input| {
+        let mut ship = astern(&[(-2, 90.0), (2, 90.0)]);
+        ship.fit(Module::new(1, Kind::Power { output: 10.0, storage: 1000.0 }, [0, 0, 0], Facing::Up));
+        run(&mut ship, input, 1);
+        ship.state().energy
+    };
+    assert!(spent(TURN) < spent(Input::default()));
+}
+
+#[test]
+fn a_ship_slides_over_ground_of_single_blocks() {
+    let mut ship = deck(Environment { gravity: 9.81, drag: 0.1 }, [0.0; 3]);
+    ship.fit(Module::new(3, Kind::Engine { thrust: 150.0, ramp: 1.0, power: 1.0 }, [0, 0, -1], Facing::South));
+    let mut key = 0;
+    for x in -4..=4 {
+        for z in -4..60 {
+            ship.0.add_terrain(key, [x as f64, -1.0, z as f64], [x as f64 + 1.0, 0.0, z as f64 + 1.0]);
+            key += 1;
+        }
+    }
+    run(&mut ship, FORWARD, 60);
+    assert!(ship.state().velocity[2] > 10.0, "{:?}", ship.state());
+}

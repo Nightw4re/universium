@@ -15,7 +15,8 @@ physics is there. On a dedicated server only NeoForge 26.3 has been tried, with 
 1. Build from any blocks, apart from the ground: everything that touches the helm by a face or an edge is the ship, up to
    300,000 blocks. The front of the ship is where you look when you place the helm. A ship needs a reactor and engines.
    An engine pushes either way along the line you look when you place it: placed looking down or up it holds the ship
-   in the air, placed level it drives it. Engines have to be on both sides of the middle, or in the middle.
+   in the air, placed level it drives it. Engines have to be on both sides of the middle, or in the middle;
+   a single one in the middle drives but cannot turn.
 2. Use the helm to put the ship together, then use the ship where the helm is to sit down at it.
 3. Forward and back drive the engines, left and right turn, jump climbs, sprint descends. Sneak gets you up.
 4. Sneak and use the helm to set the ship down as blocks, turned to the nearest quarter.

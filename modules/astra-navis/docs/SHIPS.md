@@ -13,7 +13,7 @@ A kind is code; a variant of it is only numbers, so a second engine needs no new
 | Kind | Numbers | What it does |
 | --- | --- | --- |
 | Power | output, storage | Produces power and stores it. |
-| Helm | turn, level, power | The control panel. Without a powered one the ship takes no orders. Turns the ship and holds it level. |
+| Helm | turn, level, power | The control panel. Without a powered one the ship takes no orders. Holds it level and stops it turning; engines turn it. |
 | Engine | thrust, ramp, power, hover, hover_power | Pushes either way along the line it faces. Standing upright it holds the ship with `hover`. See Engines below. |
 | Shield | capacity, recharge, power | Takes damage before the hull. |
 | Weapon | cooldown, energy, recoil | Raises a `Fire` event with a place and a direction, and pushes the ship back. |
@@ -40,7 +40,7 @@ block from the middle are in the middle.
 - **Ahead and astern:** engines on both sides drive and turn the ship, more and further out turn it faster. With one
   side left and one in the middle only the middle one works: ahead and back, no turning. With one side left and
   nothing in the middle the ship only spins.
-- **Sideways:** the same, front to back.
+- **Sideways:** balanced the same way, front to back. To turn, one at either end already helps.
 - **Upright:** they hold the ship, left to right and front to back. With nothing under one side the ship goes down,
   that side first; on the ground it settles level again, so that it can be set down and repaired.
 - **Without upright engines:** in air, speed ahead carries a ship, all of its weight at 14 blocks a second, so a plane

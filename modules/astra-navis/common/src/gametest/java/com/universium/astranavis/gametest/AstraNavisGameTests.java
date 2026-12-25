@@ -72,6 +72,7 @@ public final class AstraNavisGameTests {
         BODIES.put("a_ship_travels_to_space_and_back", AstraNavisGameTests::travels);
         BODIES.put("shields_take_shots_until_they_are_spent", AstraNavisGameTests::combat);
         BODIES.put("a_ship_lands_and_rests", AstraNavisGameTests::lands);
+        BODIES.put("a_plane_takes_off_by_its_speed", AstraNavisGameTests::takesOff);
         BODIES.put("a_crippled_ship_comes_down_and_can_be_repaired", AstraNavisGameTests::crippled);
         BODIES.put("a_destroyed_ship_leaves_its_blocks", AstraNavisGameTests::wrecked);
         BODIES.put("what_is_knocked_off_in_space_stays_there", AstraNavisGameTests::adrift);
@@ -531,6 +532,49 @@ public final class AstraNavisGameTests {
                     check(helper, down.done(), "set down: " + down.message().getString() + " at "
                             + yard.state(made.ship()));
                 })
+                .thenSucceed();
+    }
+
+    /** A small plane of real blocks with one engine astern gets off a runway by its speed alone. */
+    private static void takesOff(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos start = new BlockPos(2400, 100, 2400);
+        for (int x = (start.getX() - 16) >> 4; x <= (start.getX() + 16) >> 4; x++) {
+            for (int z = (start.getZ() - 16) >> 4; z <= (start.getZ() + 400) >> 4; z++) {
+                level.setChunkForced(x, z, true);
+                level.getChunk(x, z);
+            }
+        }
+        for (int x = -6; x <= 6; x++) {
+            for (int z = -8; z <= 380; z++) {
+                level.setBlockAndUpdate(start.offset(x, -1, z), Blocks.STONE.defaultBlockState());
+                for (int y = 0; y < 3; y++) {
+                    level.setBlockAndUpdate(start.offset(x, y, z), Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        // A body of five, wings across the middle and a tail. A block above the runway, or the two would be one build.
+        for (int z = -2; z <= 2; z++) {
+            level.setBlockAndUpdate(start.offset(0, 1, z), Blocks.OAK_PLANKS.defaultBlockState());
+        }
+        for (int x = -3; x <= 3; x++) {
+            level.setBlockAndUpdate(start.offset(x, 1, 0), Blocks.OAK_PLANKS.defaultBlockState());
+        }
+        BlockPos helm = start.above(2);
+        level.setBlockAndUpdate(helm, module("helm", Direction.SOUTH));
+        level.setBlockAndUpdate(helm.offset(0, 0, 1), module("reactor", Direction.UP));
+        level.setBlockAndUpdate(helm.offset(0, 0, -2), module("engine", Direction.SOUTH));
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = yard.assemble(level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        ShipEntity plane = yard.entity(made.ship());
+        double[] from = {plane.getY(), plane.getZ()};
+        helper.startSequence()
+                .thenIdle(40)
+                .thenExecute(() -> yard.steer(made.ship(), new ShipWorld.Input(1, 0, 1, 0, false, false)))
+                .thenIdle(200)
+                .thenExecute(() -> check(helper, plane.getY() > from[0] + 3,
+                        "it took off: rose " + (plane.getY() - from[0]) + ", ran " + (plane.getZ() - from[1])))
                 .thenSucceed();
     }
 
