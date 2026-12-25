@@ -1,5 +1,6 @@
 package com.universium.astranavis.ship;
 
+import net.minecraft.world.item.Items;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -243,9 +244,11 @@ public class ShipEntity extends Entity {
     /** Used, the player takes the helm; used while sneaking, the ship is set down as blocks again. */
     @Override
     public InteractionResult interact(Player player, InteractionHand hand, Vec3 hit) {
-        if (level() instanceof ServerLevel level && player instanceof ServerPlayer) {
+        if (level() instanceof ServerLevel level && player instanceof ServerPlayer one) {
             if (player.isSecondaryUseActive()) {
                 player.sendOverlayMessage(Shipyard.of(level.getServer()).disassemble(ship()).message());
+            } else if (player.getItemInHand(hand).is(Items.COMPASS)) {
+                ShipCompass.bind(player.getItemInHand(hand).split(1), ship(), one);
             } else {
                 player.startRiding(this);
             }

@@ -26,6 +26,11 @@ gone, you appear where you would respawn.
 
 What is in chests and on signs travels with the ship. Containers cannot be opened while it flies.
 
+## The ship compass
+
+Use an ordinary compass on a ship. Its needle then points at that ship, and while you hold it you read how far it is
+and how much higher. Take one along: it is the way back to a ship that flew off without you.
+
 ## The display and the view
 
 Seated at the helm, the top left corner shows energy (stored, made and used a second), height, speed, how hard the

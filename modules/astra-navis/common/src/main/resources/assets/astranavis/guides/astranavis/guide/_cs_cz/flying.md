@@ -26,6 +26,11 @@ spawnu.
 
 Obsah truhel a nápisy cestují s lodí. Za letu truhly otevřít nejde.
 
+## Lodní kompas
+
+Použij obyčejný kompas na loď. Ručička pak ukazuje na tuhle loď a když ho držíš, vidíš, jak je daleko a o kolik
+výš. Měj ho u sebe: je to cesta zpátky k lodi, která uletěla bez tebe.
+
 ## Údaje a pohled
 
 U kormidla se vlevo nahoře ukazuje energie (zásoba, výroba a spotřeba za sekundu), výška, rychlost, vytížení

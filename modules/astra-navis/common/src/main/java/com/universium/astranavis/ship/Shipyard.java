@@ -25,6 +25,7 @@ import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -1083,6 +1084,22 @@ public final class Shipyard {
                 (float) report.charge(), lost, airOn, air.size());
     }
 
+    /** Where a ship is, also one away from everybody; null when there is no such ship. */
+    public GlobalPos whereabouts(int id) {
+        ShipRecords.Ship ship = record(id);
+        if (ship == null) {
+            return null;
+        }
+        ShipEntity entity = awake.get(id);
+        if (entity != null) {
+            return GlobalPos.of(ship.dimension, entity.blockPosition());
+        }
+        // Away from everybody only the box it takes up is known, without its height.
+        List<Double> around = ship.around;
+        return around.size() < 4 ? null : GlobalPos.of(ship.dimension, BlockPos.containing(
+                (around.get(0) + around.get(2)) / 2, 0, (around.get(1) + around.get(3)) / 2));
+    }
+
     /** Whether a ship holds air at a point of a dimension: in a ball with {@code bubble}, else in a sealed room. */
     public boolean air(ServerLevel level, Vec3 point, boolean bubble) {
         for (Map.Entry<Integer, ShipEntity> entry : awake.entrySet()) {
@@ -1527,6 +1544,9 @@ public final class Shipyard {
         travelling.forEach(this::travel);
         arrive();
         fallen();
+        if (ticks % 20 == 0) {
+            server.getPlayerList().getPlayers().forEach(player -> ShipCompass.tell(this, player));
+        }
         if (ticks % 10 == 0) {
             awake.forEach((id, entity) -> {
                 if (entity.getFirstPassenger() instanceof ServerPlayer pilot) {

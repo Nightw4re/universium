@@ -28,6 +28,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.Container;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -757,6 +758,11 @@ public final class AstraNavisGameTests {
                     Vec3 beside = ship.toWorld(new Vec3(3.4, 1.5, -1.5), ship.position(), ship.turning());
                     level.explode(null, beside.x, beside.y, beside.z, 2.0F, Level.ExplosionInteraction.TNT);
                     check(helper, ship.parts().size() < whole[0], "a blast breaks the hull: " + ship.parts().size());
+                })
+                .thenExecute(() -> {
+                    GlobalPos found = yard.whereabouts(made.ship());
+                    check(helper, found != null && found.pos().distSqr(ship.blockPosition()) == 0, "found: " + found);
+                    check(helper, yard.whereabouts(made.ship() + 1000) == null, "no other ship");
                 })
                 .thenSucceed();
     }

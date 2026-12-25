@@ -61,5 +61,9 @@
   "astranavis.hud.air": "Vzduch běží %s/%s",
   "astranavis.hud.travel": "Cestovní pohon %s%%",
   "astranavis.hud.cannons": "Děla %s",
-  "astranavis.hud.lost": "Ztracené díly: %s"
+  "astranavis.hud.lost": "Ztracené díly: %s",
+  "astranavis.compass": "Lodní kompas",
+  "astranavis.compass.gone": "Tahle loď už není",
+  "astranavis.compass.elsewhere": "Tvoje loď je v dimenzi %s",
+  "astranavis.compass.at": "Loď je %s bloků daleko, %s nahoru"
 }
