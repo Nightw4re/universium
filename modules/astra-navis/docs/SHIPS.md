@@ -74,6 +74,11 @@ harm. Recoil of a cannon off the middle line turns the ship a little, and nothin
 What is in containers and on signs travels with the ship and is there when it is set down. Containers cannot be opened
 while the ship flies.
 
+## Leaving and coming back
+
+A player who leaves the game while on a ship, standing or at the helm, comes back to the same place aboard, wherever the
+ship is by then. When the ship is no more, they appear where they would respawn.
+
 ## Air and cold
 
 A player in a place without air loses the air bubbles as under water, lasts as long, and then drowns. In a cold place

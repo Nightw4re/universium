@@ -5,14 +5,19 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.universium.astranavis.Content;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
+import net.minecraft.world.phys.Vec3;
 
 /** The ships of a world as they are saved. Their blocks are in the shipyard dimension. */
 final class ShipRecords extends SavedData {
@@ -51,9 +56,21 @@ final class ShipRecords extends SavedData {
         }));
     }
 
+    /** A player on a ship: where aboard, in the grid of its blocks, and whether at the helm. */
+    record Aboard(UUID player, int ship, Vec3 at, boolean seated) {
+        static final Codec<Aboard> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                UUIDUtil.CODEC.fieldOf("player").forGetter(Aboard::player),
+                Codec.INT.fieldOf("ship").forGetter(Aboard::ship),
+                Vec3.CODEC.fieldOf("at").forGetter(Aboard::at),
+                Codec.BOOL.fieldOf("seated").forGetter(Aboard::seated)
+        ).apply(instance, Aboard::new));
+    }
+
     private static final Codec<ShipRecords> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("next").forGetter(records -> records.next),
-            Ship.CODEC.listOf().fieldOf("ships").forGetter(records -> records.ships)
+            Ship.CODEC.listOf().fieldOf("ships").forGetter(records -> records.ships),
+            Aboard.CODEC.listOf().optionalFieldOf("aboard", List.of())
+                    .forGetter(records -> List.copyOf(records.aboard.values()))
     ).apply(instance, ShipRecords::new));
 
     static final SavedDataType<ShipRecords> TYPE = new SavedDataType<>(Content.id("ships"), ShipRecords::new, CODEC,
@@ -62,12 +79,15 @@ final class ShipRecords extends SavedData {
     /** The number of the next ship; a number is never used twice, so that no two ships share a plot. */
     int next = 1;
     final List<Ship> ships = new ArrayList<>();
+    /** Kept for those who left while aboard, so that they come back to the ship wherever it has gone. */
+    final Map<UUID, Aboard> aboard = new HashMap<>();
 
     ShipRecords() {
     }
 
-    private ShipRecords(int next, List<Ship> ships) {
+    private ShipRecords(int next, List<Ship> ships, List<Aboard> aboard) {
         this.next = next;
         this.ships.addAll(ships);
+        aboard.forEach(entry -> this.aboard.put(entry.player(), entry));
     }
 }

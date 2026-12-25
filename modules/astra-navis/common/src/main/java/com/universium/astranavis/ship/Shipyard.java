@@ -8,6 +8,7 @@ import com.universium.astranavis.core.ModuleKind;
 import com.universium.astranavis.core.ShipWorld;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -40,6 +41,7 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -105,6 +107,23 @@ public final class Shipyard {
     /** The air holders of the ships that are awake. */
     private final Map<Integer, List<Holder>> holders = new HashMap<>();
     private int ticks;
+    /** The players seen last tick; one who was not has just joined. */
+    private Set<UUID> online = Set.of();
+    /** Those who joined and are being put back aboard. */
+    private final Map<UUID, Return> returning = new HashMap<>();
+    /** How long one who came back is held in place while their client learns the blocks of the ship. */
+    private static final int SETTLE = 60;
+    private static final int GIVE_UP = 600;
+    /** A client shows a ship about this many ticks after the server has it there; more for a slow connection. */
+    private static final int LAG = 3;
+    private static final int MOST_LAG = 8;
+
+    /** Where the entity of a ship stood and how it was turned. */
+    private record Past(Vec3 origin, Quaternionf turn) {
+    }
+
+    /** The latest places of the ships, newest first. */
+    private final Map<Integer, ArrayDeque<Past>> history = new HashMap<>();
     /** Pilots who travelled with their ship and take the helm again once they have arrived. */
     private final Map<UUID, Arrival> arriving = new HashMap<>();
     /** Orders for ships nobody sits at, such as from a test. */
@@ -178,6 +197,144 @@ public final class Shipyard {
     }
 
     private record Arrival(int ship, int since) {
+    }
+
+    /** Since when one is coming back, and since when the ship has been there for them; -1 while it is not. */
+    private record Return(int since, int there) {
+    }
+
+    /**
+     * Notes who is on which ship, and puts those who join again back where they were aboard, wherever the ship is
+     * now. When the ship is no more, they go where they would respawn.
+     */
+    private void passengers() {
+        List<ServerPlayer> players = server.getPlayerList().getPlayers();
+        Set<UUID> now = new HashSet<>();
+        for (ServerPlayer player : players) {
+            UUID id = player.getUUID();
+            now.add(id);
+            if (!online.contains(id) && records.aboard.containsKey(id)) {
+                returning.put(id, new Return(ticks, -1));
+            }
+            if (returning.containsKey(id)) {
+                bring(player);
+            } else if (!arriving.containsKey(id)) {
+                note(player);
+            }
+        }
+        returning.keySet().retainAll(now);
+        online = now;
+    }
+
+    private void note(ServerPlayer player) {
+        ShipRecords.Aboard found = null;
+        if (player.isAlive() && player.getVehicle() instanceof ShipEntity ship) {
+            found = new ShipRecords.Aboard(player.getUUID(), ship.ship(), ship.toShip(player.position()), true);
+        } else if (player.isAlive() && !player.isSpectator() && !player.getAbilities().flying) {
+            for (Map.Entry<Integer, ShipEntity> entry : awake.entrySet()) {
+                Vec3 at = entry.getValue().level() == player.level() ? standing(entry.getKey(), player) : null;
+                if (at != null) {
+                    found = new ShipRecords.Aboard(player.getUUID(), entry.getKey(), at, false);
+                    break;
+                }
+            }
+        }
+        ShipRecords.Aboard before = found == null ? records.aboard.remove(player.getUUID())
+                : records.aboard.put(player.getUUID(), found);
+        if (!java.util.Objects.equals(before, found)) {
+            records.setDirty();
+        }
+    }
+
+    /**
+     * Where on a ship a player stands, or null when not on it. Their position is where their client has the ship, which
+     * is behind where it is here: on a fast ship by blocks. So the places where the ship just was count as well.
+     */
+    private Vec3 standing(int id, ServerPlayer player) {
+        ShipEntity ship = awake.get(id);
+        Vec3 sunk = null;
+        for (Past past : history.getOrDefault(id, new ArrayDeque<>())) {
+            Vec3 at = ship.toShip(player.position(), past.origin(), past.turn());
+            if (ship.over(at)) {
+                // The latest in which they are not under the deck.
+                if (at.y > -0.1) {
+                    return at;
+                }
+                sunk = sunk == null ? at : sunk;
+            }
+        }
+        return sunk;
+    }
+
+    private void bring(ServerPlayer player) {
+        UUID id = player.getUUID();
+        Return back = returning.get(id);
+        ShipRecords.Aboard place = records.aboard.get(id);
+        ShipRecords.Ship ship = place == null ? null : record(place.ship());
+        ServerLevel level = ship == null ? null : server.getLevel(ship.dimension);
+        if (level == null) {
+            returning.remove(id);
+            if (place != null) {
+                records.aboard.remove(id);
+                records.setDirty();
+                player.teleport(player.findRespawnPositionAndUseSpawnBlock(false, TeleportTransition.DO_NOTHING));
+                player.resetFallDistance();
+                player.sendSystemMessage(Component.translatable("astranavis.ship.gone"));
+            }
+            return;
+        }
+        ShipEntity entity = awake.get(ship.id);
+        int there = entity == null ? -1 : back.there() < 0 ? ticks : back.there();
+        ShipWorld.Pose pose = pose(ship);
+        if (pose == null) {
+            returning.remove(id);
+            return;
+        }
+        Quaterniond rotation = new Quaterniond(pose.qx(), pose.qy(), pose.qz(), pose.qw());
+        Vector3d seen = new Vector3d(pose.x(), pose.y(), pose.z());
+        // Where their client is going to see the ship.
+        Past past = history.getOrDefault(ship.id, new ArrayDeque<>()).stream().limit(LAG + 1).reduce((a, b) -> b)
+                .orElse(null);
+        if (entity != null && past != null) {
+            rotation = new Quaterniond(past.turn());
+            Vector3d corner = rotation.transform(new Vector3d(0.5, 0.0, 0.5));
+            seen = new Vector3d(past.origin().x, past.origin().y, past.origin().z).sub(corner);
+        }
+        // A little up, not to start inside the deck.
+        Vector3d to = rotation.transform(new Vector3d(place.at().x, place.at().y + 0.05, place.at().z)).add(seen);
+        Vector3d is = rotation.conjugate(new Quaterniond())
+                .transform(new Vector3d(player.getX() - seen.x, player.getY() - seen.y, player.getZ() - seen.z));
+        // Until their client knows the blocks they fall; put them back when they have got away from the place.
+        if (player.level() != level || is.y < place.at().y - 0.5
+                || Math.hypot(is.x - place.at().x, is.z - place.at().z) > 2) {
+            player.teleportTo(level, to.x, to.y, to.z, Set.of(), player.getYRot(), player.getXRot(), true);
+        }
+        player.resetFallDistance();
+        player.connection.resetFlyingTicks();
+        if (there >= 0 && ticks - there >= SETTLE) {
+            returning.remove(id);
+            if (place.seated() && entity.getPassengers().isEmpty()) {
+                player.startRiding(entity);
+            }
+        } else if (ticks - back.since() > GIVE_UP) {
+            returning.remove(id);
+        } else {
+            returning.put(id, new Return(back.since(), there));
+        }
+    }
+
+    /** Where a ship is, also while it rests because nothing around it is loaded; null when its state is unreadable. */
+    private ShipWorld.Pose pose(ShipRecords.Ship ship) {
+        ShipWorld world = space(ship.dimension).world;
+        if (awake.containsKey(ship.id)) {
+            return world.state(ship.id).pose();
+        }
+        if (!world.load(ship.id, ship.state)) {
+            return null;
+        }
+        ShipWorld.Pose pose = world.state(ship.id).pose();
+        world.removeShip(ship.id);
+        return pose;
     }
 
     private static BlockPos plot(int id) {
@@ -453,6 +610,7 @@ public final class Shipyard {
                 .map(cell -> new ShipBlocks.Part(cell, shipyard.getBlockState(plot.offset(cell))))
                 .toList());
         holders.put(ship.id, holders(entity.parts()));
+        history.remove(ship.id);
         place(entity, state.pose());
         level.addFreshEntity(entity);
         return entity;
@@ -794,7 +952,7 @@ public final class Shipyard {
     }
 
     private void tick() {
-        if (records.ships.isEmpty()) {
+        if (records.ships.isEmpty() && records.aboard.isEmpty()) {
             return;
         }
         ticks++;
@@ -827,6 +985,11 @@ public final class Shipyard {
         arrive();
         awake.forEach((id, entity) -> {
             place(entity, space(record(id).dimension).world.state(id).pose());
+            ArrayDeque<Past> was = history.computeIfAbsent(id, key -> new ArrayDeque<>());
+            was.addFirst(new Past(entity.position(), entity.turning()));
+            while (was.size() > MOST_LAG + 1) {
+                was.removeLast();
+            }
             // Now, and not when the entity ticks: a fast ship may stand where entities do not tick yet, and the
             // pilot has to get there for them to start.
             entity.getPassengers().forEach(entity::positionRider);
@@ -834,11 +997,12 @@ public final class Shipyard {
         // Standing on a ship looks like floating to the server, which does not know its blocks.
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             awake.forEach((id, entity) -> {
-                if (entity.level() == player.level() && entity.over(entity.toShip(player.position()))) {
+                if (entity.level() == player.level() && standing(id, player) != null) {
                     player.connection.resetFlyingTicks();
                 }
             });
         }
+        passengers();
         if (ticks % 20 == 0) {
             remember();
         }
