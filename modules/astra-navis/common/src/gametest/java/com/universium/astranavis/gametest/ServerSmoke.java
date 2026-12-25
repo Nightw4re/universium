@@ -101,9 +101,20 @@ public final class ServerSmoke {
         return found;
     }
 
+    /** The ship with the cannon is the one that flies, the other one is its target. */
+    private static ShipEntity ship(Minecraft minecraft, boolean armed) {
+        for (ShipEntity ship : ships(minecraft)) {
+            boolean cannon = ship.parts().stream().anyMatch(part -> BuiltInRegistries.BLOCK
+                    .getKey(part.state().getBlock()).getPath().equals("cannon"));
+            if (cannon == armed) {
+                return ship;
+            }
+        }
+        return null;
+    }
+
     private static ShipEntity ship(Minecraft minecraft) {
-        List<ShipEntity> found = ships(minecraft);
-        return found.isEmpty() ? null : found.get(0);
+        return ship(minecraft, true);
     }
 
     private static boolean present(Minecraft minecraft, String name) {
@@ -136,9 +147,6 @@ public final class ServerSmoke {
         module(minecraft, helm, "helm", Direction.SOUTH);
         module(minecraft, helm.offset(1, 0, 0), "reactor", Direction.UP);
         module(minecraft, helm.offset(-1, 0, 0), "lift", Direction.UP);
-        module(minecraft, helm.offset(0, 0, -3), "engine", Direction.SOUTH);
-        // Not for flying: it is what takes the ship to another dimension.
-        module(minecraft, helm.offset(2, 0, 3), "travel_drive", Direction.UP);
     }
 
     private static void press(Minecraft minecraft, BlockPos at) {
@@ -167,6 +175,16 @@ public final class ServerSmoke {
                 command(minecraft, "gamemode creative");
                 helm = minecraft.player.blockPosition().offset(0, 8, 10);
                 deck(minecraft, helm);
+                module(minecraft, helm.offset(0, 0, -3), "engine", Direction.SOUTH);
+                module(minecraft, helm.above(), "cannon", Direction.SOUTH);
+                // Not for flying: it is what takes the ship to another dimension.
+                module(minecraft, helm.offset(2, 0, 3), "travel_drive", Direction.UP);
+                // Ahead of the cannon, a second ship with a wall to hit.
+                BlockPos other = helm.offset(0, -1, 20);
+                deck(minecraft, other);
+                for (int y = 0; y < 4; y++) {
+                    block(minecraft, other.offset(0, y, -2), "minecraft:oak_planks");
+                }
                 teleport(minecraft, Vec3.atBottomCenterOf(helm.offset(0, 1, -2)));
                 minecraft.player.getAbilities().flying = true;
                 next(60);
@@ -179,40 +197,65 @@ public final class ServerSmoke {
             }
             case 3 -> {
                 check(ship(minecraft) != null, "using the helm made a ship");
+                teleport(minecraft, Vec3.atBottomCenterOf(helm.offset(2, 0, 19)));
+                next(40);
+            }
+            case 4 -> {
+                press(minecraft, helm.offset(0, -1, 20));
+                next(60);
+            }
+            case 5 -> {
+                check(ships(minecraft).size() == 2, "both ships assembled: " + ships(minecraft).size());
+                teleport(minecraft, Vec3.atBottomCenterOf(helm.offset(0, 1, -2)));
+                next(40);
+            }
+            case 6 -> {
                 minecraft.player.getAbilities().flying = false;
                 minecraft.player.onUpdateAbilities();
                 sit(minecraft, ship(minecraft));
                 next(40);
             }
-            case 4 -> {
+            case 7 -> {
                 check(minecraft.player.getVehicle() instanceof ShipEntity, "using the ship seats the player");
                 if (present(minecraft, "Watcher")) {
+                    blocks = ship(minecraft, false).parts().size();
                     // Until the other one stands on the deck.
                     next(400);
                 }
             }
-            case 5 -> {
+            case 8 -> {
+                // Ahead and back at once fires.
+                minecraft.options.keyUp.setDown(true);
+                minecraft.options.keyDown.setDown(true);
+                if (ship(minecraft, false).parts().size() < blocks) {
+                    minecraft.options.keyUp.setDown(false);
+                    minecraft.options.keyDown.setDown(false);
+                    LOG.info("Smoke: shot off, {} of {} left", ship(minecraft, false).parts().size(), blocks);
+                    next(100);
+                }
+            }
+            case 9 -> {
                 climbAndTurn(minecraft, true);
                 next(120);
             }
-            case 6 -> {
+            case 10 -> {
                 climbAndTurn(minecraft, false);
                 // The other one walks meanwhile.
                 next(600);
             }
-            case 7 -> {
+            case 11 -> {
                 drive(minecraft, true);
                 if (minecraft.level.dimension() == Content.SPACE) {
                     drive(minecraft, false);
                     next(200);
                 }
             }
-            case 8 -> {
+            case 12 -> {
                 check(minecraft.player.getVehicle() instanceof ShipEntity, "still at the helm in space");
                 check(ship(minecraft) != null, "the client has the ship in space");
                 next(600);
             }
-            case 9 -> {
+            case 13 -> {
                 if (minecraft.level.dimension() == Content.SPACE) {
                     drive(minecraft, true);
                     return;
@@ -229,14 +272,15 @@ public final class ServerSmoke {
     private void watcher(Minecraft minecraft) {
         switch (step) {
             case 1 -> {
-                if (ship(minecraft) == null) {
+                if (ships(minecraft).size() < 2) {
                     command(minecraft, "gamemode creative");
                     command(minecraft, "tp @s @a[name=Pilot,limit=1]");
                     wait = 40;
                     return;
                 }
-                check(ship(minecraft).parts().size() == 40, "told the blocks: " + ship(minecraft).parts().size());
+                check(ship(minecraft).parts().size() == 41, "told the blocks: " + ship(minecraft).parts().size());
                 check(ShipRenderer.drawn > 0, "they were drawn");
+                blocks = ship(minecraft, false).parts().size();
                 board(minecraft);
                 next(100);
             }
@@ -247,6 +291,13 @@ public final class ServerSmoke {
                 next(0);
             }
             case 3 -> {
+                if (ship(minecraft, false).parts().size() < blocks) {
+                    LOG.info("Smoke: sees the block gone, {} of {} left", ship(minecraft, false).parts().size(), blocks);
+                    left = ship(minecraft).position();
+                    next(0);
+                }
+            }
+            case 4 -> {
                 // Ahead, not only up: that takes the engine.
                 if (ship(minecraft).position().multiply(1, 0, 1).distanceTo(left.multiply(1, 0, 1)) > 5) {
                     next(200);
@@ -254,7 +305,7 @@ public final class ServerSmoke {
                 tilt = Math.max(tilt, Math.toDegrees(ship(minecraft).turning()
                         .transform(new org.joml.Vector3f(0, 1, 0)).angle(new org.joml.Vector3f(0, 1, 0))));
             }
-            case 4 -> {
+            case 5 -> {
                 Vec3 now = onDeck(minecraft);
                 LOG.info("Smoke: deck tilted up to {} degrees on the way", tilt);
                 check(minecraft.player.onGround() && now.distanceTo(local) < 0.8,
@@ -262,16 +313,16 @@ public final class ServerSmoke {
                 walk(minecraft, now);
                 next(8);
             }
-            case 5 -> {
+            case 6 -> {
                 walked(minecraft, "over the overworld");
                 next(0);
             }
-            case 6 -> {
+            case 7 -> {
                 if (minecraft.level.dimension() == Content.SPACE && ship(minecraft) != null) {
                     next(100);
                 }
             }
-            case 7 -> {
+            case 8 -> {
                 // No air and no warmth in space: the bubbles go down and frost comes over, as the HUD shows them.
                 check(minecraft.player.getAirSupply() < minecraft.player.getMaxAirSupply(),
                         "air runs out: " + minecraft.player.getAirSupply());
@@ -285,22 +336,22 @@ public final class ServerSmoke {
                 walk(minecraft, now);
                 next(8);
             }
-            case 8 -> {
+            case 9 -> {
                 walked(minecraft, "in space");
                 next(0);
             }
-            case 9 -> {
+            case 10 -> {
                 if (minecraft.level.dimension() != Content.SPACE && ship(minecraft) != null) {
                     next(100);
                 }
             }
-            case 10 -> {
+            case 11 -> {
                 Vec3 now = onDeck(minecraft);
                 check(minecraft.player.onGround() && now.distanceTo(local) < 2, "came home on the deck: " + now);
                 walk(minecraft, now);
                 next(8);
             }
-            case 11 -> {
+            case 12 -> {
                 walked(minecraft, "back home");
                 check(minecraft.player.getHealth() == minecraft.player.getMaxHealth(), "no harm done");
                 next(20);
