@@ -71,7 +71,7 @@ import java.util.Optional;
  * else comes from the server's files, so editing a file changes the creatures already in the world.
  */
 public class AdditumMob extends PathfinderMob implements RangedAttackMob, Merchant {
-    /** What a client draws: "entity:<id>" or "block:<id>"; empty until the definition is applied. */
+    /** What a client draws: "entity:<id>", "block:<id>" or "companion:<id>"; empty until the definition is applied. */
     private static final EntityDataAccessor<String> LOOK =
             SynchedEntityData.defineId(AdditumMob.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Boolean> BABY =
@@ -172,6 +172,8 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
             }
         } else if (look.startsWith("block:")) {
             return EntityDimensions.scalable(1, 1);
+        } else if (look.startsWith("companion:")) {
+            return EntityDimensions.scalable(Mobs.COMPANION_SIZE, Mobs.COMPANION_SIZE);
         }
         return super.getDefaultDimensions(pose);
     }
@@ -181,7 +183,8 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
         applied = true;
         if (home == null) home = blockPosition();
         MobDef.Look look = def.lookIn(phase);
-        entityData.set(LOOK, look.entity != null ? "entity:" + look.entity : "block:" + look.block);
+        entityData.set(LOOK, look.entity != null ? "entity:" + look.entity
+                : look.block != null ? "block:" + look.block : "companion:" + look.companion);
         entityData.set(BABY, look.baby);
         entityData.set(TRADES, !def.trades.isEmpty());
         var values = def.attributesIn(phase);

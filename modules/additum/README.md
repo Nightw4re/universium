@@ -52,8 +52,8 @@ an entity or block of the game. The shipped pets and orbs use `"place": {"keys":
 ## Creatures (mobs and bosses)
 
 `config/additum/entities/<name>.json` makes a creature: friendly or hostile, with its own behaviour, trades, abilities
-and phases. Nothing ships by default. Three to copy are in `examples/config/entities/`: a trader, a hostile brute and a
-boss with three phases. Get one with its spawn egg (creative tab, or
+and phases. Nothing ships by default. Four to copy are in `examples/config/entities/`: a trader, a hostile brute, a
+boss with three phases and a wild capybara, which needs a companion `kapybara` with its model. Get one with its spawn egg (creative tab, or
 `/give @p additum:mob_egg[additum:definition="storm_warden"]`) or with
 `/summon additum:hostile_mob ~ ~ ~ {definition:"storm_warden"}` (`additum:mob` for a friendly one).
 The files stay on the server: players are told only what a creature looks like.
@@ -62,7 +62,7 @@ The files stay on the server: players are told only what a creature looks like.
 |---|---|---|
 | `id`, `name` | definition name and names by language | required, the id |
 | `hostile` | a monster: gone on peaceful, golems attack it | `false` |
-| `look` | `entity` or `block` of the game or of another mod, `scale`, `baby` | required |
+| `look` | `entity` or `block` of the game or of another mod, or `companion` (the `.glb` model and animations of an Additum companion), `scale`, `baby` (not for a companion) | required |
 | `attributes` | `max_health` (up to 1024), `movement_speed`, `attack_damage`, `attack_knockback`, `armor`, `follow_range`, `knockback_resistance` | a villager-sized mob |
 | `ai` | see below | a hostile one hunts players, a friendly one wanders |
 | `abilities` | `area`, `shoot`, `dash`, `effect`, `summon`, `heal`; used on its target every `every` seconds within `range` | none |
@@ -82,7 +82,7 @@ whole; in a phase it replaces the one before.
 Editing a file changes the creatures already in the world after a restart. Removing a file leaves them standing,
 inert, until the file returns. A wrong id of an item, entity or effect stops the server with its name.
 
-Not yet: models from `.glb` files for creatures, the swing of an attacking arm, dialogue; see the
+Not yet: `.glb` models of their own for creatures (only a companion's), the swing of an attacking arm, dialogue; see the
 [roadmap](docs/roadmap.md).
 
 ## Build and test
