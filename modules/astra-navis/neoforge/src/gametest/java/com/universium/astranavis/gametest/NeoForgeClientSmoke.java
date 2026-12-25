@@ -15,5 +15,10 @@ public final class NeoForgeClientSmoke {
             ClientSmoke smoke = new ClientSmoke();
             NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> smoke.tick(Minecraft.getInstance()));
         }
+        String role = System.getProperty("astranavis.role");
+        if (role != null) {
+            ServerSmoke smoke = new ServerSmoke(role);
+            NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> smoke.tick(Minecraft.getInstance()));
+        }
     }
 }
