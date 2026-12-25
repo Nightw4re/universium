@@ -331,17 +331,29 @@ public final class Shipyard {
         }
     }
 
+    /** Where a resting ship is, and the saved state that was read from. */
+    private record Resting(Object state, ShipWorld.Pose pose) {
+    }
+
+    private final Map<Integer, Resting> resting = new HashMap<>();
+
     /** Where a ship is, also while it rests because nothing around it is loaded; null when its state is unreadable. */
     private ShipWorld.Pose pose(ShipRecords.Ship ship) {
         ShipWorld world = space(ship.dimension).world;
         if (awake.containsKey(ship.id)) {
             return world.state(ship.id).pose();
         }
+        // Reading a big ship takes long, and this is asked every tick while someone is coming back to it.
+        Resting known = resting.get(ship.id);
+        if (known != null && known.state() == ship.state) {
+            return known.pose();
+        }
         if (!world.load(ship.id, ship.state)) {
             return null;
         }
         ShipWorld.Pose pose = world.state(ship.id).pose();
         world.removeShip(ship.id);
+        resting.put(ship.id, new Resting(ship.state, pose));
         return pose;
     }
 
@@ -526,6 +538,7 @@ public final class Shipyard {
             entity.discard();
         }
         history.remove(ship.id);
+        resting.remove(ship.id);
         holders.remove(ship.id);
         helm.remove(ship.id);
         records.ships.remove(ship);
