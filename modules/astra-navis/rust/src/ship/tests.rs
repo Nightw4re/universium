@@ -716,3 +716,18 @@ fn a_hard_landing_is_told_of_and_a_soft_one_is_not() {
     assert!(!hard.is_empty());
     assert!(hard[0].1[1] < -0.9, "hit below: {:?}", hard[0]);
 }
+
+#[test]
+fn a_ship_reports_what_holds_and_drives_it() {
+    let mut ship = deck(EARTH, [0.0, 100.0, 0.0]);
+    ship.fit(Module::new(3, LIFTER, [0, 0, 0], Facing::Up));
+    ship.fit(Module::new(4, ENGINE, [1, 0, 0], Facing::South));
+    let report = ship.0.report(1).unwrap();
+    assert_eq!((report.mass, report.lift, report.upright, report.supply), (9.0, 500.0, 500.0, 1000.0));
+    assert!(report.drive_one_sided && !report.upright_one_sided);
+    ship.set_enabled(3, false);
+    ship.fit(Module::new(5, LIFTER, [1, 0, 1], Facing::Up));
+    let report = ship.0.report(1).unwrap();
+    assert!(report.upright_one_sided);
+    assert_eq!(report.lift, 0.0);
+}

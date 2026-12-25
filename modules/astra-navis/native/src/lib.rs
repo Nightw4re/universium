@@ -259,6 +259,30 @@ pub unsafe extern "C" fn an_ship_state(world: *mut World, id: u32, out: *mut f64
     }
 }
 
+/// Writes 16 numbers of a `Report` in the order of its fields, the two flags as 0 or 1, then a spare.
+/// Returns 0 when there is no such ship.
+///
+/// # Safety
+/// As `with`; `out` has room for 16 numbers.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_ship_report(world: *mut World, id: u32, out: *mut f64) -> u32 {
+    if out.is_null() {
+        return 0;
+    }
+    let out = unsafe { std::slice::from_raw_parts_mut(out, 16) };
+    unsafe {
+        with(world, 0, |w| {
+            let Some(r) = w.report(id) else { return 0 };
+            let flag = |set: bool| if set { 1.0 } else { 0.0 };
+            out.copy_from_slice(&[
+                r.mass, r.energy, r.storage, r.made, r.used, r.supply, r.need, r.upright, r.lift, r.drive,
+                flag(r.upright_one_sided), flag(r.drive_one_sided), r.shield, r.shield_capacity, r.charge, 0.0,
+            ]);
+            1
+        })
+    }
+}
+
 /// Whether an air holding module has its power.
 ///
 /// # Safety

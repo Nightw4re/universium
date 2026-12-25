@@ -19,9 +19,13 @@ public class HelmBlock extends ModuleBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
                                                BlockHitResult hit) {
-        if (level instanceof ServerLevel server && player instanceof ServerPlayer) {
-            Shipyard.Result result = Shipyard.of(server.getServer()).assemble(server, pos);
+        if (level instanceof ServerLevel server && player instanceof ServerPlayer one) {
+            Shipyard yard = Shipyard.of(server.getServer());
+            Shipyard.Result result = yard.assemble(server, pos);
             player.sendOverlayMessage(result.message());
+            if (result.done()) {
+                yard.assemblyReport(result.ship()).forEach(one::sendSystemMessage);
+            }
         }
         return InteractionResult.SUCCESS;
     }

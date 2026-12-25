@@ -1,5 +1,6 @@
 package com.universium.astranavis.gametest;
 
+import net.minecraft.network.chat.contents.TranslatableContents;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import com.universium.astranavis.Content;
@@ -720,6 +721,10 @@ public final class AstraNavisGameTests {
         Shipyard yard = Shipyard.of(level.getServer());
         Shipyard.Result made = yard.assemble(level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
+        List<String> report = yard.assemblyReport(made.ship()).stream()
+                .map(said -> ((TranslatableContents) said.getContents()).getKey()).toList();
+        // One upright engine of 1500 holds these; its one driving engine is astern in the middle.
+        check(helper, report.equals(List.of("astranavis.report.mass")), "a sound ship is only weighed: " + report);
         ShipEntity ship = yard.entity(made.ship());
         int[] whole = {ship.parts().size()};
         Vec3[] local = new Vec3[1];
