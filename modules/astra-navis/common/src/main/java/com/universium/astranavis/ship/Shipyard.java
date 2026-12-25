@@ -26,6 +26,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.util.Mth;
@@ -499,6 +501,7 @@ public final class Shipyard {
         records.ships.add(ship);
         records.setDirty();
         awake.put(id, spawn(level, ship, space.world.state(id)));
+        level.playSound(null, helm, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.0F, 1.3F);
         return new Result(true, id, Component.translatable("astranavis.ship.assembled", cells.size()));
     }
 
@@ -553,6 +556,7 @@ public final class Shipyard {
             }
         }
         forget(ship);
+        level.playSound(null, helm, SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, 1.0F, 1.0F);
         return new Result(true, id, Component.translatable("astranavis.ship.disassembled", moves.size()));
     }
 

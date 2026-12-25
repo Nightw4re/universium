@@ -145,7 +145,14 @@ public class ShipEntity extends Entity {
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         super.onSyncedDataUpdated(accessor);
         if (accessor == ROTATION && level() != null && level().isClientSide()) {
-            turning = 3;
+            if (firstTick) {
+                // A ship seen for the first time is as it is turned. Turning up to it would take whoever stands on it
+                // around the helm.
+                turned.set(rotation());
+                turnedBefore.set(rotation());
+            } else {
+                turning = 3;
+            }
         }
     }
 

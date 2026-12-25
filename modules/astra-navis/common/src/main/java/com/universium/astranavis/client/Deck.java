@@ -37,13 +37,39 @@ public final class Deck {
     }
 
     private static boolean loose(Player player) {
-        return player.isPassenger() || player.isSpectator() || player.getAbilities().flying || player.noPhysics;
+        return player.isPassenger() || player.isSpectator() || player.noPhysics;
+    }
+
+    /** Whether there is a block of a ship in the grid within reach of a player at {@code local}. */
+    private static boolean near(ShipEntity found, Vec3 local, int below) {
+        BlockPos feet = BlockPos.containing(local);
+        for (BlockPos at : BlockPos.betweenClosed(feet.offset(-1, -below, -1), feet.offset(1, 2, 1))) {
+            if (found.blocks().containsKey(at)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether the ship takes a player at {@code local} along: one standing or jumping above its deck, one who flies
+     * only when just above it.
+     */
+    private static boolean aboard(ShipEntity found, Player player, Vec3 local) {
+        return player.getAbilities().flying ? near(found, local, 1) : found.over(local);
     }
 
     private static ShipEntity under(Player player) {
         for (ShipEntity found : player.level().getEntitiesOfClass(ShipEntity.class,
                 player.getBoundingBox().inflate(96))) {
-            if (found.over(found.toShip(player.position()))) {
+            if (aboard(found, player, found.toShip(player.position()))) {
+                return found;
+            }
+        }
+        // Beside a ship, or under it: not taken along, but its blocks still stop them.
+        for (ShipEntity found : player.level().getEntitiesOfClass(ShipEntity.class,
+                player.getBoundingBox().inflate(96))) {
+            if (near(found, found.toShip(player.position()), 1)) {
                 return found;
             }
         }
@@ -63,7 +89,7 @@ public final class Deck {
         }
         if (ship != null && !ship.isRemoved() && ship.level() == player.level()) {
             Vec3 local = ship.toShip(player.position(), origin, turn);
-            if (ship.over(local)) {
+            if (aboard(ship, player, local)) {
                 Vec3 to = ship.toWorld(local, ship.position(), ship.turning());
                 player.setPos(to.x, to.y, to.z);
                 player.setYRot(player.getYRot() - (float) Math.toDegrees(yaw(ship.turning()) - yaw(turn)));

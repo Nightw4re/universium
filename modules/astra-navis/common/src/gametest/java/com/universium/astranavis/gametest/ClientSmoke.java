@@ -170,6 +170,8 @@ public final class ClientSmoke {
     /** Whether the server was told of a key of the mod. */
     private volatile boolean heard;
 
+    private Vec3 before;
+
     private void run(Minecraft minecraft) {
         switch (step) {
             case 0 -> {
@@ -458,6 +460,51 @@ public final class ClientSmoke {
                 check(seen(minecraft) == null, "sneaking and using the ship set it down");
                 picture(minecraft, "7-set-down");
                 next(40);
+            }
+            case 34 -> {
+                // A second ship whose bow is north, with the player on its deck as it is assembled.
+                onServer(minecraft, () -> {
+                    ServerPlayer player = player(minecraft);
+                    BlockPos deck = player.blockPosition().offset(0, 20, 40);
+                    for (int x = -2; x <= 2; x++) {
+                        for (int z = -4; z <= 4; z++) {
+                            player.level().setBlockAndUpdate(deck.offset(x, 0, z), Blocks.OAK_PLANKS.defaultBlockState());
+                        }
+                    }
+                    helm = deck.above();
+                    place(player.level(), helm, "helm", Direction.NORTH);
+                    place(player.level(), helm.east(), "reactor", Direction.UP);
+                    place(player.level(), helm.below(), "engine", Direction.UP);
+                    player.getAbilities().flying = false;
+                    player.onUpdateAbilities();
+                    player.teleportTo(helm.getX() + 0.5, helm.getY(), helm.getZ() + 2.5);
+                });
+                minecraft.player.getAbilities().flying = false;
+                next(40);
+            }
+            case 35 -> {
+                before = minecraft.player.position();
+                onServer(minecraft, () -> Shipyard.of(minecraft.getSingleplayerServer())
+                        .assemble(player(minecraft).level(), helm));
+                next(40);
+            }
+            case 36 -> {
+                check(seen(minecraft) != null, "the second ship is there");
+                check(minecraft.player.position().distanceTo(before) < 0.3,
+                        "assembling leaves the player in place: " + before + " then " + minecraft.player.position());
+                // Flying down onto the deck of the ship, which stops them.
+                minecraft.player.getAbilities().flying = true;
+                minecraft.player.setPos(minecraft.player.getX(), minecraft.player.getY() + 4,
+                        minecraft.player.getZ());
+                minecraft.options.keyShift.setDown(true);
+                next(30);
+            }
+            case 37 -> {
+                minecraft.options.keyShift.setDown(false);
+                Vec3 now = seen(minecraft).toShip(minecraft.player.position());
+                // The helm stands on the deck, which is one block below its floor.
+                check(now.y > -0.1, "the deck stops who flies down onto it: " + now);
+                next(1);
             }
             default -> finish(minecraft, "PASSED");
         }
