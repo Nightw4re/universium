@@ -51,6 +51,10 @@ neoForge {
             client()
             sourceSet = sourceSets.gametest
             systemProperty "astranavis.smoke", "true"
+            // -Pschematic=<file> flies the ship in a Sponge schematic instead; the file is only read.
+            if (providers.gradleProperty("schematic").present) {
+                systemProperty "astranavis.schematic", providers.gradleProperty("schematic").get()
+            }
             jvmArgument "--enable-native-access=ALL-UNNAMED"
         }
         gameTestServer {

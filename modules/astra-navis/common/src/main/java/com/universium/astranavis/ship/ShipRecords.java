@@ -22,6 +22,8 @@ final class ShipRecords extends SavedData {
         ResourceKey<Level> dimension;
         final List<BlockPos> cells;
         byte[] state;
+        /** The box around the ship where it was last: least and greatest x, then z. Empty when not known. */
+        List<Double> around = List.of();
 
         Ship(int id, ResourceKey<Level> dimension, List<BlockPos> cells, byte[] state) {
             this.id = id;
@@ -40,8 +42,13 @@ final class ShipRecords extends SavedData {
                 Codec.INT.fieldOf("id").forGetter(ship -> ship.id),
                 ResourceKey.codec(Registries.DIMENSION).fieldOf("dimension").forGetter(ship -> ship.dimension),
                 BlockPos.CODEC.listOf().fieldOf("cells").forGetter(ship -> ship.cells),
-                BYTES.fieldOf("state").forGetter(ship -> ship.state)
-        ).apply(instance, Ship::new));
+                BYTES.fieldOf("state").forGetter(ship -> ship.state),
+                Codec.DOUBLE.listOf().optionalFieldOf("around", List.of()).forGetter(ship -> ship.around)
+        ).apply(instance, (id, dimension, cells, state, around) -> {
+            Ship ship = new Ship(id, dimension, cells, state);
+            ship.around = around;
+            return ship;
+        }));
     }
 
     private static final Codec<ShipRecords> CODEC = RecordCodecBuilder.create(instance -> instance.group(

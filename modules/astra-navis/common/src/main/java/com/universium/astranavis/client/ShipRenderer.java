@@ -1,10 +1,15 @@
 package com.universium.astranavis.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.QuadInstance;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.universium.astranavis.ship.ShipBlocks;
 import com.universium.astranavis.ship.ShipEntity;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.WeakHashMap;
+import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.BlockModelRenderState;
 import net.minecraft.client.renderer.block.BlockModelResolver;
@@ -15,18 +20,22 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import org.joml.Vector3d;
 
 /**
- * Draws the blocks of a ship where its entity is, turned as it is, from their block models. What only a block entity
- * draws, such as the words on a sign, is not drawn yet.
+ * Draws the blocks of a ship where its entity is, turned as it is. Only faces that are open, in cubes the camera can
+ * see, and turned towards it go to the screen. Words on signs and what else only a block entity draws are not drawn.
  */
 public class ShipRenderer extends EntityRenderer<ShipEntity, ShipRenderState> {
     private static final BlockDisplayContext CONTEXT = BlockDisplayContext.create();
+    /** From the middle of a cube of 16 to past its corners. */
+    private static final double CUBE = 14;
 
-    /** The blocks drawn since the game started, so that a test can tell that any were. */
+    /** The faces and blocks drawn since the game started, so that a test can tell that any were. */
     public static long drawn;
 
     private final BlockModelResolver models;
+    private final Map<ShipEntity, ShipMesh> meshes = new WeakHashMap<>();
 
     public ShipRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -38,13 +47,23 @@ public class ShipRenderer extends EntityRenderer<ShipEntity, ShipRenderState> {
         return new ShipRenderState();
     }
 
+    private ShipMesh mesh(ShipEntity ship) {
+        ShipMesh mesh = meshes.get(ship);
+        if (mesh == null || mesh.of != ship.parts()) {
+            mesh = new ShipMesh(ship.parts(), ship.blocks());
+            meshes.put(ship, mesh);
+        }
+        return mesh;
+    }
+
     @Override
     public void extractRenderState(ShipEntity ship, ShipRenderState state, float partial) {
         super.extractRenderState(ship, state, partial);
         state.rotation.set(ship.rotation(partial));
+        state.mesh = mesh(ship);
         state.blocks.clear();
         Map<BlockState, BlockModelRenderState> resolved = new HashMap<>();
-        for (ShipBlocks.Part part : ship.parts()) {
+        for (ShipBlocks.Part part : state.mesh.others) {
             BlockModelRenderState model = resolved.computeIfAbsent(part.state(), block -> {
                 BlockModelRenderState made = new BlockModelRenderState();
                 models.update(made, block, CONTEXT);
@@ -56,11 +75,7 @@ public class ShipRenderer extends EntityRenderer<ShipEntity, ShipRenderState> {
 
     @Override
     protected AABB getBoundingBoxForCulling(ShipEntity ship, float partial) {
-        double reach = 1;
-        for (ShipBlocks.Part part : ship.parts()) {
-            reach = Math.max(reach, Math.sqrt(part.at().distSqr(net.minecraft.core.BlockPos.ZERO)) + 2);
-        }
-        return ship.getBoundingBox().inflate(reach);
+        return ship.getBoundingBox().inflate(mesh(ship).reach);
     }
 
     @Override
@@ -75,7 +90,58 @@ public class ShipRenderer extends EntityRenderer<ShipEntity, ShipRenderState> {
             pose.popPose();
             drawn++;
         }
+        pose.translate(-0.5F, 0.0F, -0.5F);
+        faces(state, pose, collector, camera);
         pose.popPose();
         super.submit(state, pose, collector, camera);
+    }
+
+    private void faces(ShipRenderState state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
+        // Where the camera is in the grid of the ship's blocks.
+        Vector3d eye = new Vector3d(camera.pos.x - state.x, camera.pos.y - state.y, camera.pos.z - state.z);
+        state.rotation.transformInverse(eye);
+        eye.add(0.5, 0, 0.5);
+        List<ShipMesh.Section> seen = state.mesh.sections.stream().filter(cube -> {
+            Vector3d middle = state.rotation.transform(new Vector3d(cube.x + 7.5, cube.y + 8, cube.z + 7.5))
+                    .add(state.x, state.y, state.z);
+            return camera.cullFrustum.isVisible(new AABB(middle.x - CUBE, middle.y - CUBE, middle.z - CUBE,
+                    middle.x + CUBE, middle.y + CUBE, middle.z + CUBE));
+        }).toList();
+        if (seen.isEmpty()) {
+            return;
+        }
+        int light = state.lightCoords;
+        collector.submitCustomGeometry(pose, Sheets.cutoutBlockItemSheet(),
+                (base, buffer) -> draw(base, buffer, seen, false, eye, light));
+        if (seen.stream().anyMatch(cube -> java.util.Arrays.stream(cube.clear).anyMatch(faces -> !faces.isEmpty()))) {
+            collector.submitCustomGeometry(pose, Sheets.translucentBlockItemSheet(),
+                    (base, buffer) -> draw(base, buffer, seen, true, eye, light));
+        }
+    }
+
+    private static void draw(PoseStack.Pose base, VertexConsumer buffer, List<ShipMesh.Section> seen, boolean clear,
+                             Vector3d eye, int light) {
+        QuadInstance instance = new QuadInstance();
+        instance.setLightCoords(light);
+        instance.setOverlayCoords(OverlayTexture.NO_OVERLAY);
+        PoseStack.Pose moved = base.copy();
+        for (ShipMesh.Section cube : seen) {
+            List<ShipMesh.Face>[] faces = clear ? cube.clear : cube.solid;
+            // Down, up, north, south, west, east: seen only from beyond the nearest face of its kind in the cube.
+            boolean[] turned = {eye.y < cube.y + 16, eye.y > cube.y, eye.z < cube.z + 16, eye.z > cube.z,
+                    eye.x < cube.x + 16, eye.x > cube.x, true};
+            for (int side = 0; side < 7; side++) {
+                if (!turned[side]) {
+                    continue;
+                }
+                for (ShipMesh.Face face : faces[side]) {
+                    moved.set(base);
+                    moved.translate(face.x(), face.y(), face.z());
+                    instance.setColor(face.color());
+                    buffer.putBakedQuad(moved, face.quad(), instance);
+                    drawn++;
+                }
+            }
+        }
     }
 }

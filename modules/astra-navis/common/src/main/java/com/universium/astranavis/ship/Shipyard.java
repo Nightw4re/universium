@@ -23,9 +23,11 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -56,6 +58,8 @@ public final class Shipyard {
     private static final int PLOT_HEIGHT = 256;
     /** How far around a ship the ground has to be loaded for it to move. */
     private static final int MARGIN = 8;
+    /** How far past a piloted ship chunks are asked for, so that they are there before it needs them. */
+    private static final int AHEAD = 32;
 
     private static final Map<MinecraftServer, Shipyard> OPEN = new HashMap<>();
 
@@ -437,12 +441,37 @@ public final class Shipyard {
         entity.rotation(new Quaternionf(rotation));
     }
 
+    private void keep(ShipRecords.Ship ship, ShipWorld world) {
+        ship.state = world.save(ship.id);
+        world.bounds(ship.id).ifPresent(box -> ship.around = List.of(box.minX(), box.minZ(), box.maxX(), box.maxZ()));
+        records.setDirty();
+    }
+
+    /**
+     * Keeps the chunks under a ship with a pilot loaded, and some way beyond, however far that is from them. The
+     * tickets run out by themselves shortly after the pilot stands up.
+     */
+    private void hold() {
+        awake.forEach((id, entity) -> {
+            if (!(entity.getFirstPassenger() instanceof ServerPlayer)) {
+                return;
+            }
+            ShipRecords.Ship ship = record(id);
+            ServerLevel level = server.getLevel(ship.dimension);
+            var box = space(ship.dimension).world.bounds(id).orElseThrow();
+            for (int x = Mth.floor(box.minX() - AHEAD) >> 4; x <= Mth.floor(box.maxX() + AHEAD) >> 4; x++) {
+                for (int z = Mth.floor(box.minZ() - AHEAD) >> 4; z <= Mth.floor(box.maxZ() + AHEAD) >> 4; z++) {
+                    level.getChunkSource().addTicketWithRadius(TicketType.ENDER_PEARL, new ChunkPos(x, z), 2);
+                }
+            }
+        });
+    }
+
     /** Keeps the latest state of the ships in what is saved. */
     private void remember() {
         for (ShipRecords.Ship ship : records.ships) {
             if (awake.containsKey(ship.id)) {
-                ship.state = space(ship.dimension).world.save(ship.id);
-                records.setDirty();
+                keep(ship, space(ship.dimension).world);
             }
         }
     }
@@ -472,11 +501,20 @@ public final class Shipyard {
                 if (ticks % 20 != 1) {
                     continue;
                 }
+                // A big ship is not read back only to learn that its surroundings are still away.
+                List<Double> around = ship.around;
+                if (around.size() == 4 && !loaded(level, around.get(0), around.get(1), around.get(2), around.get(3))) {
+                    continue;
+                }
                 if (!space.world.load(ship.id, ship.state)) {
                     continue;
                 }
                 var box = space.world.bounds(ship.id).orElse(null);
                 if (box == null || !loaded(level, box.minX(), box.minZ(), box.maxX(), box.maxZ())) {
+                    if (box != null) {
+                        ship.around = List.of(box.minX(), box.minZ(), box.maxX(), box.maxZ());
+                        records.setDirty();
+                    }
                     space.world.removeShip(ship.id);
                     continue;
                 }
@@ -485,8 +523,7 @@ public final class Shipyard {
             }
             var box = space.world.bounds(ship.id).orElseThrow();
             if (!loaded(level, box.minX(), box.minZ(), box.maxX(), box.maxZ())) {
-                ship.state = space.world.save(ship.id);
-                records.setDirty();
+                keep(ship, space.world);
                 space.world.removeShip(ship.id);
                 ShipEntity entity = awake.remove(ship.id);
                 entity.discard();
@@ -587,6 +624,9 @@ public final class Shipyard {
             return;
         }
         ticks++;
+        if (ticks % 20 == 0) {
+            hold();
+        }
         wake();
         for (Map.Entry<ResourceKey<Level>, Space> entry : spaces.entrySet()) {
             Space space = entry.getValue();
