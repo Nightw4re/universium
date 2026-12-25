@@ -93,4 +93,3 @@ seconds is hurt.
   harm a flying ship. Every hit on a very large ship makes the client find its faces anew, which stutters.
 - There are no planets: space lies between the overworld and itself only. Ships of other dimensions go to space.
 - Only players run out of air. A door does not seal a room.
-- Projectiles and the damage they do are the game's part.
