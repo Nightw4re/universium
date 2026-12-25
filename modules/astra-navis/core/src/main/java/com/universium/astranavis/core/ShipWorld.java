@@ -33,9 +33,12 @@ public final class ShipWorld implements AutoCloseable {
         public static final Input NONE = new Input(0, 0, 0, 0, false, false);
     }
 
-    public enum EventType { FIRE, TRAVEL, TOO_HEAVY }
+    public enum EventType { FIRE, TRAVEL, TOO_HEAVY, IMPACT }
 
-    /** For {@link EventType#FIRE} the position and direction are in the world; otherwise they are zero. */
+    /**
+     * For {@link EventType#FIRE} the position and direction are in the world. For {@link EventType#IMPACT} the speed
+     * lost is in {@code x} and the direction is where the ship hit. Otherwise they are zero.
+     */
     public record Event(int ship, EventType type, int module, double x, double y, double z,
                         double dx, double dy, double dz) {
     }

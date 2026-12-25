@@ -78,6 +78,7 @@ public final class AstraNavisGameTests {
         BODIES.put("the_first_ship_of_the_guide_flies", AstraNavisGameTests::guideShip);
         BODIES.put("a_tipped_ship_without_power_can_be_set_down", AstraNavisGameTests::tipped);
         BODIES.put("a_long_leaning_ship_can_be_set_down", AstraNavisGameTests::leaning);
+        BODIES.put("a_long_fall_breaks_what_struck_first", AstraNavisGameTests::crashes);
         BODIES.put("a_plane_takes_off_by_its_speed", AstraNavisGameTests::takesOff);
         BODIES.put("a_crippled_ship_comes_down_and_can_be_repaired", AstraNavisGameTests::crippled);
         BODIES.put("a_destroyed_ship_leaves_its_blocks", AstraNavisGameTests::wrecked);
@@ -656,6 +657,36 @@ public final class AstraNavisGameTests {
                     check(helper, upright < 0.999 && upright > 0.9, "not leaning a little: " + upright);
                     Shipyard.Result down = yard.disassemble(made.ship());
                     check(helper, down.done(), "set down: " + down.message().getString());
+                })
+                .thenSucceed();
+    }
+
+    private static void crashes(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos corner = helper.absolutePos(new BlockPos(0, 40, 0));
+        for (int x = -3; x <= 5; x++) {
+            for (int z = -3; z <= 7; z++) {
+                level.setBlockAndUpdate(corner.offset(x, -24, z), Blocks.STONE.defaultBlockState());
+            }
+        }
+        for (int x = 0; x <= 2; x++) {
+            for (int z = 0; z <= 4; z++) {
+                level.setBlockAndUpdate(corner.offset(x, 0, z), Blocks.OAK_PLANKS.defaultBlockState());
+            }
+        }
+        BlockPos helm = corner.offset(1, 1, 2);
+        level.setBlockAndUpdate(helm, module("helm", Direction.SOUTH));
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = yard.assemble(level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        ShipEntity ship = yard.entity(made.ship());
+        int whole = ship.parts().size();
+        helper.startSequence()
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    check(helper, ship.getY() < helm.getY() - 15, "it fell: " + ship.getY());
+                    check(helper, ship.parts().size() < whole, "blocks broke off: " + ship.parts().size() + " of " + whole);
+                    check(helper, !ship.isRemoved() && yard.state(made.ship()) != null, "the helm held");
                 })
                 .thenSucceed();
     }

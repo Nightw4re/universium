@@ -315,7 +315,7 @@ fn a_fast_ship_does_not_pass_through_a_wall() {
     for _ in 0..40 {
         world.tick();
     }
-    assert!(world.state(1).unwrap().pose.position[2] > 100.0, "{:?}", world.state(1));
+    assert!(world.state(1).unwrap().pose.position[2] > 60.0, "{:?}", world.state(1));
 }
 
 #[test]
@@ -691,4 +691,28 @@ fn a_ship_slides_over_ground_of_single_blocks() {
     }
     run(&mut ship, FORWARD, 60);
     assert!(ship.state().velocity[2] > 10.0, "{:?}", ship.state());
+}
+
+#[test]
+fn a_hard_landing_is_told_of_and_a_soft_one_is_not() {
+    let drop = |height: f64| {
+        let mut ship = deck(Environment { gravity: 9.81, drag: 0.0 }, [0.0, height + 1.0, 0.0]);
+        for x in -4..8_i32 {
+            for z in -4..8_i32 {
+                let at = [f64::from(x), 0.0, f64::from(z)];
+                ship.0.add_terrain((x + 100) as u64 * 1000 + (z + 100) as u64, at, [at[0] + 1.0, 1.0, at[2] + 1.0]);
+            }
+        }
+        run(&mut ship, Input::default(), 100)
+            .into_iter()
+            .filter_map(|event| match event {
+                Event::Impact { speed, direction } => Some((speed, direction)),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert!(drop(2.0).is_empty());
+    let hard = drop(20.0);
+    assert!(!hard.is_empty());
+    assert!(hard[0].1[1] < -0.9, "hit below: {:?}", hard[0]);
 }

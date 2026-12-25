@@ -225,6 +225,9 @@ pub unsafe extern "C" fn an_world_tick(world: *mut World, events: *mut f64, capa
                     }
                     Event::Travel { module } => slot[..2].copy_from_slice(&[1.0, module.into()]),
                     Event::TooHeavy { module } => slot[..2].copy_from_slice(&[2.0, module.into()]),
+                    Event::Impact { speed, direction } => {
+                        slot[..8].copy_from_slice(&[3.0, 0.0, speed, 0.0, 0.0, direction[0], direction[1], direction[2]]);
+                    }
                 }
                 slot[8] = ship.into();
             }

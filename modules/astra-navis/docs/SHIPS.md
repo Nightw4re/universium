@@ -46,6 +46,13 @@ block from the middle are in the middle.
 - **Without upright engines:** in air, speed ahead carries a ship, all of its weight at 14 blocks a second, so a plane
   takes off and sinks when it slows. It cannot hang in place. In space nothing has to be held.
 
+## Speed and crashes
+
+No ship goes faster than 30 blocks a second, and engines speed none up by more than 15 blocks a second each second.
+A ship that loses 12 or more blocks a second at once has crashed: each block a second above that does 5 damage,
+shields take it first, and every 10 that reaches the hull breaks a block off the side that struck, at most 16. The
+helm destroys the ship. The ground is not harmed.
+
 ## Blocks and air
 
 `fill` finds the blocks that make up a ship (those that touch by a face or an edge, up to a limit) and the air closed in around a
