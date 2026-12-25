@@ -19,9 +19,14 @@ public final class ShipView {
         return ship.toWorld(ship.middle(), ship.getPosition(partial), ship.rotation(partial));
     }
 
-    /** Far enough for a ball around the ship to fit the height of the screen. */
+    /**
+     * Far enough for a ball around the ship to fit the height of the screen, but not so far that the helm leaves what
+     * the client renders, which would hide the whole ship.
+     */
     public static float distance(ShipEntity ship) {
-        double half = Math.toRadians(Minecraft.getInstance().options.fov().get()) / 2;
-        return (float) Math.max(4, ship.radius() / Math.sin(half));
+        var options = Minecraft.getInstance().options;
+        double half = Math.toRadians(options.fov().get()) / 2;
+        double seen = options.getEffectiveRenderDistance() * 16 * 0.75 - ship.middle().length();
+        return (float) Math.max(4, Math.min(ship.radius() / Math.sin(half), seen));
     }
 }
