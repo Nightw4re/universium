@@ -2,9 +2,12 @@
   "required": true,
   "package": "com.universium.astranavis.forge.mixin",
   "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "EntityCollideMixin",
+    "ExplosionMixin"
+  ],
   "client": [
-    "CameraMixin",
-    "EntityCollideMixin"
+    "CameraMixin"
   ],
   "injectors": {
     "defaultRequire": 1
