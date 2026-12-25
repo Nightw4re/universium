@@ -51,6 +51,7 @@ public final class MobGameTests {
         TESTS.put("a_mob_without_its_file_is_kept", MobGameTests::orphan);
         TESTS.put("a_hit_trader_still_trades_and_rewards", MobGameTests::hitTrader);
         TESTS.put("natural_places_have_a_floor", MobGameTests::floors);
+        TESTS.put("a_summoned_mob_is_of_the_kind_of_its_file", MobGameTests::summonedKind);
         TESTS.put("a_mob_holds_what_its_file_says_and_keeps_it", MobGameTests::equipment);
     }
 
@@ -290,6 +291,31 @@ public final class MobGameTests {
                             "its sword is not dropped");
                     pig.discard();
                     boss.discard();
+                })
+                .thenSucceed();
+    }
+
+    private static void summonedKind(GameTestHelper helper) {
+        define();
+        for (int x = 0; x <= 4; x++) {
+            for (int z = 0; z <= 4; z++) helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+        }
+        var level = helper.getLevel();
+        // As /summon does: the command names the type, the data names the file.
+        AdditumMob wrong = Mobs.FRIENDLY.get().create(level, EntitySpawnReason.COMMAND);
+        wrong.define("grave_brute");
+        Vec3 at = helper.absoluteVec(new Vec3(2.5, 1, 2.5));
+        wrong.snapTo(at.x, at.y, at.z, 0, 0);
+        level.addFreshEntity(wrong);
+        var id = wrong.getUUID();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(level.getEntity(id) instanceof AdditumMob.Hostile,
+                        "still " + level.getEntity(id)))
+                .thenExecute(() -> {
+                    AdditumMob right = (AdditumMob) level.getEntity(id);
+                    helper.assertTrue(wrong.isRemoved() && right.definition().equals("grave_brute"), "replaced");
+                    helper.assertTrue(right.getHealth() == 40, "health " + right.getHealth());
+                    right.discard();
                 })
                 .thenSucceed();
     }
