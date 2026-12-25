@@ -83,5 +83,7 @@
   "astranavis.settings.shields": "Štíty jsou vidět: %s",
   "astranavis.settings.shields.hit": "při zásahu",
   "astranavis.settings.shields.always": "stále",
-  "astranavis.settings.shields.off": "nikdy"
+  "astranavis.settings.shields.off": "nikdy",
+  "block.astranavis.arrow_cannon": "Šípomet",
+  "block.astranavis.ammunition_store": "Zásobník munice"
 }

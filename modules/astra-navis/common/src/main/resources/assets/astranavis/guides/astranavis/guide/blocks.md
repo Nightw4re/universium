@@ -19,4 +19,6 @@ What each block of a ship does. Hold the guide key on a block to open its page.
 - [Containment Shield](block-containment-shield.md)
 - [Shield Generator](block-shield-generator.md)
 - [Cannon](block-cannon.md)
+- [Arrow Cannon](block-arrow-cannon.md)
+- [Ammunition Store](block-ammunition-store.md)
 

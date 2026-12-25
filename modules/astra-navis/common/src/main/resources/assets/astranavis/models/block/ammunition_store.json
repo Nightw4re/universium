@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "astranavis:block/ammunition_store",
+    "side": "astranavis:block/hull",
+    "top": "astranavis:block/ammunition_store"
+  }
+}

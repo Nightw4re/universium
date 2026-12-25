@@ -189,6 +189,10 @@ public final class ServerSmoke {
                 deck(minecraft, helm);
                 module(minecraft, helm.offset(0, 0, -3), "engine", Direction.SOUTH);
                 module(minecraft, helm.above(), "cannon", Direction.SOUTH);
+                BlockPos store = helm.offset(-1, 0, 0);
+                block(minecraft, store, "astranavis:ammunition_store");
+                command(minecraft, "item replace block " + store.getX() + " " + store.getY() + " " + store.getZ()
+                        + " container.0 with minecraft:firework_rocket 64");
                 // Not for flying: it is what takes the ship to another dimension.
                 module(minecraft, helm.offset(2, 0, 3), "travel_drive", Direction.UP);
                 // Ahead of the cannon, a second ship with a wall to hit.

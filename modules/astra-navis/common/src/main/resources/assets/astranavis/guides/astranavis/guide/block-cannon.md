@@ -14,9 +14,15 @@ item_ids:
   <BlockImage id="astranavis:cannon" scale="4" />
 </Row>
 
-Shoots the way you looked when you placed it. Press <KeyBind id="key.astranavis.fire" /> at the helm; all cannons fire.
+Shoots a fireball the way you looked when you placed it. Press <KeyBind id="key.astranavis.fire" /> at the helm.
 
-- Reaches 96 blocks. One shot a second, 20 power each. Without enough stored power it does not fire.
-- The recoil pushes the ship back a little. A cannon far from the middle also turns it.
+## Ammunition
 
-See [Shields, cannons and damage](combat.md).
+Firework rockets in an [ammunition store](block-ammunition-store.md) aboard; one a shot. No rocket, no shot.
+
+- Flight 1, 2 or 3 of the rocket makes a weak, middle or strong blast. A rocket with stars shows their colours.
+- The fireball flies until it meets something, as far as the world around is loaded. It blows up terrain too.
+
+## Power
+
+One shot a second, 20 power each. The recoil pushes the ship back a little.

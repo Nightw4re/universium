@@ -302,6 +302,12 @@ public class ShipEntity extends Entity {
         return true;
     }
 
+    // Its own shots start beside it; what hits a ship is found against its blocks.
+    @Override
+    public boolean canBeHitByProjectile() {
+        return false;
+    }
+
     @Override
     public boolean isPickable() {
         return true;

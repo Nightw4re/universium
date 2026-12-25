@@ -19,4 +19,6 @@ Co dělá který blok lodi. Když na bloku podržíš klávesu příručky, otev
 - [Zádržný štít](block-containment-shield.md)
 - [Generátor štítu](block-shield-generator.md)
 - [Dělo](block-cannon.md)
+- [Šípomet](block-arrow-cannon.md)
+- [Zásobník munice](block-ammunition-store.md)
 

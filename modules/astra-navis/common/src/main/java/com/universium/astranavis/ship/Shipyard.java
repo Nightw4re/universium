@@ -99,9 +99,7 @@ public final class Shipyard {
     private static final int SPACE_HEIGHT = 256;
     private static final int RETURN_HEIGHT = 200;
     /** How far a shot goes, what it takes from shields, and how large a hole it blows in the ground. */
-    private static final double RANGE = 96;
     private static final double SHOT = 10;
-    private static final float BLAST = 2.0F;
     /** How a message about the blocks of a ship reaches a player; each loader sets its own. */
     private static BiConsumer<ServerPlayer, CustomPacketPayload> network = (player, message) -> {
     };
@@ -138,6 +136,7 @@ public final class Shipyard {
     /** The ships whose body is in the physics now, with their entity. */
     private final Map<Integer, ShipEntity> awake = new HashMap<>();
     private final Cushions cushions = new Cushions();
+    private final Guns guns = new Guns();
     /** The most the shields of each ship hold, and whether its upright engines work, looked up now and then. */
     private final Map<Integer, double[]> looks = new HashMap<>();
     /** The air holders of the ships that are awake. */
@@ -831,6 +830,10 @@ public final class Shipyard {
         ServerLevel level = (ServerLevel) ship.level();
         AABB around = ship.getBoundingBox().inflate(ship.radius() * 2 + 8);
         for (Projectile shot : level.getEntitiesOfClass(Projectile.class, around)) {
+            int own = Guns.marked(shot, Guns.FROM, 0);
+            if (own == ship.ship() && shot.tickCount < 10) {
+                continue;
+            }
             // As the ship sees it coming.
             Vec3 way = shot.getDeltaMovement().subtract(moved);
             if (shot.getDeltaMovement().lengthSqr() < 0.01) {
@@ -858,7 +861,8 @@ public final class Shipyard {
                 continue;
             }
             if (shot instanceof AbstractHurtingProjectile) {
-                level.explode(shot.getOwner(), end.x, end.y, end.z, 1.0F, Level.ExplosionInteraction.MOB);
+                level.explode(shot.getOwner(), end.x, end.y, end.z, Guns.marked(shot, Guns.BLAST, 1),
+                        Level.ExplosionInteraction.MOB);
             } else {
                 level.playSound(null, end.x, end.y, end.z, SoundEvents.ARROW_HIT, SoundSource.NEUTRAL, 1.0F, 1.0F);
                 if (shot instanceof AbstractArrow arrow && arrow.pickup == AbstractArrow.Pickup.ALLOWED) {
@@ -1209,58 +1213,56 @@ public final class Shipyard {
         });
     }
 
-    /**
-     * Follows a shot until it meets a ship or the ground. A ship's shields take it first; what comes through knocks
-     * out the block that was hit, and through the helm destroys the ship. The ground is blown up.
-     */
+    /** A cannon fired: it takes its ammunition from the stores of the ship and sends it off. */
     private void shoot(ResourceKey<Level> dimension, ShipWorld.Event shot) {
-        ServerLevel level = server.getLevel(dimension);
+        ShipRecords.Ship ship = record(shot.ship());
+        ShipEntity entity = awake.get(shot.ship());
+        ServerLevel shipyard = server.getLevel(Content.SHIPYARD);
+        BlockPos local = ship == null ? null : ship.fitted.size() < shot.module() ? null
+                : ship.fitted.get(shot.module() - 1);
+        if (entity == null || shipyard == null || local == null || !entity.blocks().containsKey(local)) {
+            return;
+        }
+        boolean arrows = arrowCannon(entity.blocks().get(local));
+        ItemStack ammunition = Guns.ammunition(shipyard, plot(ship.id), ship.cells, arrows);
+        if (ammunition == null) {
+            return;
+        }
+        ShipWorld.Pose pose = space(dimension).world.state(ship.id).pose();
         Vec3 way = new Vec3(event(shot, 0), event(shot, 1), event(shot, 2)).normalize();
-        Vec3 from = new Vec3(shot.x(), shot.y(), shot.z());
-        for (double far = 0; far < RANGE; far += 0.25) {
-            Vec3 at = from.add(way.scale(far));
-            for (Map.Entry<Integer, ShipEntity> entry : awake.entrySet()) {
-                ShipEntity ship = entry.getValue();
-                if (ship.level() != level) {
-                    continue;
-                }
-                BlockPos local = BlockPos.containing(ship.toShip(at));
-                if (ship.blocks().containsKey(local)) {
-                    // A ship's own blocks stop its shot without harm.
-                    if (entry.getKey() != shot.ship()
-                            && space(dimension).world.damage(entry.getKey(), SHOT) > 0) {
-                        hit(entry.getKey(), local);
-                    }
-                    trail(level, from, at);
-                    return;
-                }
+        guns.shoot(server.getLevel(dimension), ship.id,
+                entity.pilot() instanceof ServerPlayer pilot ? pilot : null, ammunition,
+                new Vec3(shot.x(), shot.y(), shot.z()), way,
+                new Vec3(pose.vx(), pose.vy(), pose.vz()).scale(0.05));
+    }
+
+    private static boolean arrowCannon(BlockState state) {
+        return BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().equals("arrow_cannon");
+    }
+
+    /** A cannon without its ammunition aboard is not to shoot, and takes no power and no recoil for trying. */
+    private void load(ShipRecords.Ship ship, ShipEntity entity, ShipWorld world) {
+        ServerLevel shipyard = server.getLevel(Content.SHIPYARD);
+        Boolean rockets = null;
+        Boolean arrows = null;
+        for (int i = 0; i < ship.fitted.size(); i++) {
+            BlockState state = entity.blocks().get(ship.fitted.get(i));
+            if (state == null) {
+                continue;
             }
-            BlockPos pos = BlockPos.containing(at);
-            if (!level.isLoaded(pos)) {
-                break;
-            }
-            boolean struck = !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()
-                    || far > 1 && !level.getEntities((Entity) null, AABB.ofSize(at, 0.5, 0.5, 0.5),
-                            entity -> entity.isPickable() && !(entity instanceof ShipEntity)).isEmpty();
-            if (struck) {
-                level.explode(null, at.x, at.y, at.z, BLAST, Level.ExplosionInteraction.TNT);
-                trail(level, from, at);
-                return;
+            if (arrowCannon(state)) {
+                arrows = arrows != null ? arrows : Guns.ammunition(shipyard, plot(ship.id), ship.cells, true) != null;
+                world.setEnabled(ship.id, i + 1, arrows);
+            } else if (BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().equals("cannon")) {
+                rockets = rockets != null ? rockets
+                        : Guns.ammunition(shipyard, plot(ship.id), ship.cells, false) != null;
+                world.setEnabled(ship.id, i + 1, rockets);
             }
         }
-        trail(level, from, from.add(way.scale(RANGE)));
     }
 
     private static double event(ShipWorld.Event shot, int axis) {
         return axis == 0 ? shot.dx() : axis == 1 ? shot.dy() : shot.dz();
-    }
-
-    private static void trail(ServerLevel level, Vec3 from, Vec3 to) {
-        int dots = (int) from.distanceTo(to);
-        for (int i = 0; i <= dots; i++) {
-            Vec3 at = from.lerp(to, dots == 0 ? 0 : (double) i / dots);
-            level.sendParticles(ParticleTypes.END_ROD, at.x, at.y, at.z, 1, 0, 0, 0, 0);
-        }
     }
 
     private void knockOut(ServerLevel level, ShipRecords.Ship ship, java.util.Collection<BlockPos> gone) {
@@ -1562,6 +1564,11 @@ public final class Shipyard {
             ground(entry.getKey(), space);
             awake.forEach((id, entity) -> {
                 if (record(id).dimension == entry.getKey()) {
+                    ShipWorld.Input asked = entity.pilot() instanceof ServerPlayer
+                            ? orders(entity) : helm.getOrDefault(id, ShipWorld.Input.NONE);
+                    if (asked.fire()) {
+                        load(record(id), entity, space.world);
+                    }
                     space.world.setInput(id, entity.pilot() instanceof ServerPlayer
                             ? orders(entity) : helm.getOrDefault(id, ShipWorld.Input.NONE));
                 }
@@ -1579,6 +1586,7 @@ public final class Shipyard {
         // After the loop: going somewhere may open the physics of another dimension.
         shots.forEach(shot -> shoot(shot.getKey(), shot.getValue()));
         impacts.forEach(this::crash);
+        guns.tick();
         travelling.forEach(this::travel);
         arrive();
         fallen();

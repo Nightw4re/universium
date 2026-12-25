@@ -1,0 +1,6 @@
+{
+  "kind": "weapon",
+  "cooldown": 1,
+  "energy": 5,
+  "recoil": 0.2
+}

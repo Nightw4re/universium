@@ -1,5 +1,6 @@
 package com.universium.astranavis;
 
+import com.universium.astranavis.block.AmmoStoreBlockEntity;
 import com.universium.astranavis.ship.ShipEntity;
 import java.util.function.Supplier;
 import net.minecraft.core.registries.Registries;
@@ -9,11 +10,13 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 
 /** What the mod adds, once the loader has registered it. */
 public final class Content {
     public static Supplier<Block> helm;
     public static Supplier<EntityType<ShipEntity>> ship;
+    public static Supplier<BlockEntityType<AmmoStoreBlockEntity>> ammoStore;
 
     /** Blocks that stay behind when a ship is put together: the ground and what grows or flows on it. */
     public static final TagKey<Block> NOT_SHIP = TagKey.create(Registries.BLOCK, id("not_ship"));
