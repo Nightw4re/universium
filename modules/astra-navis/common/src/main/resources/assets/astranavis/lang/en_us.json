@@ -25,5 +25,10 @@
   "astranavis.ship.no_room": "No room at %s, %s, %s",
   "block.astranavis.gyroscope": "Gyroscope",
   "block.astranavis.stabiliser": "Stabiliser",
-  "astranavis.air.none": "No air to breathe"
+  "astranavis.air.none": "No air to breathe",
+  "block.astranavis.heavy_lift": "Heavy Lift",
+  "block.astranavis.heavy_reactor": "Heavy Reactor",
+  "block.astranavis.heavy_engine": "Heavy Engine",
+  "block.astranavis.heavy_gyroscope": "Heavy Gyroscope",
+  "block.astranavis.heavy_stabiliser": "Heavy Stabiliser"
 }

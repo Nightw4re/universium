@@ -2,7 +2,8 @@
   "values": [
     "#minecraft:dirt",
     "#minecraft:base_stone_overworld",
-    "#minecraft:base_stone_nether",
+    "minecraft:netherrack",
+    "minecraft:basalt",
     "#minecraft:sand",
     "#minecraft:replaceable",
     "minecraft:gravel",

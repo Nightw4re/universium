@@ -6,14 +6,15 @@ import com.universium.astranavis.block.HelmBlock;
 import com.universium.astranavis.block.ModuleBlock;
 import com.universium.astranavis.core.ModuleKind;
 import com.universium.astranavis.core.ShipWorld;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
-import it.unimi.dsi.fastutil.longs.LongSet;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -27,9 +28,12 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -43,11 +47,13 @@ import org.joml.Vector3d;
  */
 public final class Shipyard {
     /** The most blocks in one ship. */
-    public static final int MOST_BLOCKS = 4096;
+    public static final int MOST_BLOCKS = 300_000;
+    /** Past this much ground among what hangs together, the ship is taken to stand on the world. */
+    private static final int MOST_GROUND = 20_000;
     private static final double GRAVITY = 9.81;
     private static final double DRAG = 0.5;
     private static final int PLOT = 1024;
-    private static final int PLOT_HEIGHT = 128;
+    private static final int PLOT_HEIGHT = 256;
     /** How far around a ship the ground has to be loaded for it to move. */
     private static final int MARGIN = 8;
 
@@ -63,8 +69,8 @@ public final class Shipyard {
     /** The physics of one dimension. */
     private static final class Space {
         final ShipWorld world;
-        /** The blocks of the ground the physics knows about. */
-        LongSet ground = new LongOpenHashSet();
+        /** The blocks of the ground the physics knows about, with their shape. */
+        Long2ObjectMap<AABB> ground = new Long2ObjectOpenHashMap<>();
 
         Space(ShipWorld world) {
             this.world = world;
@@ -153,6 +159,42 @@ public final class Shipyard {
         return !state.isAir() && !(state.getBlock() instanceof LiquidBlock) && !state.is(Content.NOT_SHIP);
     }
 
+    private static List<ShipWorld.Cell> connected(ServerLevel level, BlockPos helm, boolean[] unloaded,
+                                                  Predicate<BlockPos> takes) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        return ShipWorld.Library.bundled().connected(helm.getX(), helm.getY(), helm.getZ(), MOST_BLOCKS, (x, y, z) -> {
+            pos.set(x, y, z);
+            if (level.isOutsideBuildHeight(pos)) {
+                return false;
+            }
+            if (!level.isLoaded(pos)) {
+                unloaded[0] = true;
+                return false;
+            }
+            return takes.test(pos);
+        });
+    }
+
+    /** Everything that hangs together with the helm, or nothing when that reaches the ground. */
+    private static List<ShipWorld.Cell> floating(ServerLevel level, BlockPos helm) {
+        boolean[] unloaded = {false};
+        int[] ground = {0};
+        List<ShipWorld.Cell> found = connected(level, helm, unloaded, pos -> {
+            if (ground[0] > MOST_GROUND) {
+                return false;
+            }
+            BlockState state = level.getBlockState(pos);
+            if (state.isAir() || state.is(Blocks.BEDROCK)) {
+                return false;
+            }
+            if (state.is(Content.NOT_SHIP)) {
+                ground[0]++;
+            }
+            return true;
+        });
+        return unloaded[0] || ground[0] > MOST_GROUND ? List.of() : found;
+    }
+
     /** Puts the blocks connected to the helm at {@code helm} together into a ship. */
     public Result assemble(ServerLevel level, BlockPos helm) {
         BlockState helmState = level.getBlockState(helm);
@@ -163,24 +205,17 @@ public final class Shipyard {
         if (shipyard == null) {
             return Result.refused("no_shipyard");
         }
-        boolean[] unloaded = {false};
-        List<ShipWorld.Cell> found = ShipWorld.Library.bundled().connected(helm.getX(), helm.getY(), helm.getZ(),
-                MOST_BLOCKS, (x, y, z) -> {
-                    BlockPos pos = new BlockPos(x, y, z);
-                    if (level.isOutsideBuildHeight(pos)) {
-                        return false;
-                    }
-                    if (!level.isLoaded(pos)) {
-                        unloaded[0] = true;
-                        return false;
-                    }
-                    return belongs(level.getBlockState(pos));
-                });
-        if (unloaded[0]) {
-            return Result.refused("unloaded");
-        }
+        // Whatever floats free is a ship as a whole, gardens, soil and pools included.
+        List<ShipWorld.Cell> found = floating(level, helm);
         if (found.isEmpty()) {
-            return Result.refused("too_large", MOST_BLOCKS);
+            boolean[] unloaded = {false};
+            found = connected(level, helm, unloaded, pos -> belongs(level.getBlockState(pos)));
+            if (unloaded[0]) {
+                return Result.refused("unloaded");
+            }
+            if (found.isEmpty()) {
+                return Result.refused("too_large", MOST_BLOCKS);
+            }
         }
         Direction front = helmState.getValue(ModuleBlock.FACING);
         // Within the ship the front is south; this is the turn from the ship to the world.
@@ -464,8 +499,7 @@ public final class Shipyard {
     /** Gives the physics the blocks ships could hit this tick. */
     private void ground(ResourceKey<Level> dimension, Space space) {
         ServerLevel level = server.getLevel(dimension);
-        LongSet near = new LongOpenHashSet();
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        Long2ObjectMap<AABB> near = new Long2ObjectOpenHashMap<>();
         for (ShipRecords.Ship ship : records.ships) {
             if (ship.dimension != dimension || !awake.containsKey(ship.id)) {
                 continue;
@@ -474,34 +508,66 @@ public final class Shipyard {
             var motion = space.world.state(ship.id).pose();
             int reach = 1 + Mth.ceil(Math.max(Math.abs(motion.vx()), Math.max(Math.abs(motion.vy()),
                     Math.abs(motion.vz()))) / 20);
-            for (int x = Mth.floor(box.minX()) - reach; x <= Mth.floor(box.maxX()) + reach; x++) {
-                for (int y = Mth.floor(box.minY()) - reach; y <= Mth.floor(box.maxY()) + reach; y++) {
-                    for (int z = Mth.floor(box.minZ()) - reach; z <= Mth.floor(box.maxZ()) + reach; z++) {
-                        pos.set(x, y, z);
-                        BlockState state = level.getBlockState(pos);
-                        if (state.isAir()) {
-                            continue;
+            around(level, new BoundingBox(
+                    Mth.floor(box.minX()) - reach, Math.max(level.getMinY(), Mth.floor(box.minY()) - reach),
+                    Mth.floor(box.minZ()) - reach, Mth.floor(box.maxX()) + reach,
+                    Math.min(level.getMaxY(), Mth.floor(box.maxY()) + reach), Mth.floor(box.maxZ()) + reach), near);
+        }
+        // Only what changed is told, a big ship over the ground has a lot of it below.
+        near.long2ObjectEntrySet().forEach(entry -> {
+            AABB solid = entry.getValue();
+            if (!solid.equals(space.ground.get(entry.getLongKey()))) {
+                space.world.addTerrain(entry.getLongKey(), solid.minX, solid.minY, solid.minZ,
+                        solid.maxX, solid.maxY, solid.maxZ);
+            }
+        });
+        space.ground.keySet().forEach((long key) -> {
+            if (!near.containsKey(key)) {
+                space.world.removeTerrain(key);
+            }
+        });
+        space.ground = near;
+    }
+
+    /** The solid blocks in a box that have an open side. Sections of nothing but air are passed over whole. */
+    private static void around(ServerLevel level, BoundingBox box, Long2ObjectMap<AABB> into) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int cx = box.minX() >> 4; cx <= box.maxX() >> 4; cx++) {
+            for (int cz = box.minZ() >> 4; cz <= box.maxZ() >> 4; cz++) {
+                LevelChunk chunk = level.getChunk(cx, cz);
+                for (int cy = box.minY() >> 4; cy <= box.maxY() >> 4; cy++) {
+                    if (chunk.getSection(level.getSectionIndexFromSectionY(cy)).hasOnlyAir()) {
+                        continue;
+                    }
+                    for (int x = Math.max(box.minX(), cx << 4); x <= Math.min(box.maxX(), (cx << 4) + 15); x++) {
+                        for (int y = Math.max(box.minY(), cy << 4); y <= Math.min(box.maxY(), (cy << 4) + 15); y++) {
+                            for (int z = Math.max(box.minZ(), cz << 4); z <= Math.min(box.maxZ(), (cz << 4) + 15); z++) {
+                                pos.set(x, y, z);
+                                BlockState state = level.getBlockState(pos);
+                                if (state.isAir()) {
+                                    continue;
+                                }
+                                VoxelShape shape = state.getCollisionShape(level, pos);
+                                if (!shape.isEmpty() && !buried(level, pos)) {
+                                    into.put(pos.asLong(), shape.bounds().move(x, y, z));
+                                }
+                            }
                         }
-                        VoxelShape shape = state.getCollisionShape(level, pos);
-                        if (shape.isEmpty()) {
-                            continue;
-                        }
-                        long key = pos.asLong();
-                        near.add(key);
-                        // Set each tick, so that a block changed in place gets its new shape.
-                        AABB solid = shape.bounds();
-                        space.world.addTerrain(key, x + solid.minX, y + solid.minY, z + solid.minZ,
-                                x + solid.maxX, y + solid.maxY, z + solid.maxZ);
                     }
                 }
             }
         }
-        for (long key : space.ground) {
-            if (!near.contains(key)) {
-                space.world.removeTerrain(key);
+    }
+
+    private static boolean buried(ServerLevel level, BlockPos pos) {
+        BlockPos.MutableBlockPos side = new BlockPos.MutableBlockPos();
+        for (Direction direction : Direction.values()) {
+            side.setWithOffset(pos, direction);
+            if (!level.getBlockState(side).isCollisionShapeFullBlock(level, side)) {
+                return false;
             }
         }
-        space.ground = near;
+        return true;
     }
 
     /** The orders of whoever sits at the helm: forward and back, turn left and right, jump up, sprint down. */

@@ -396,8 +396,11 @@ fn air_holders_work_only_with_power() {
 #[test]
 fn a_ship_is_the_blocks_that_touch_and_no_more_than_the_limit() {
     let line = |p: [i32; 3]| p[1] == 0 && p[2] == 0 && (0..5).contains(&p[0]) || p == [9, 0, 0] || p == [5, 1, 0];
-    assert_eq!(fill::connected([0, 0, 0], 100, line).unwrap().len(), 5);
-    assert!(fill::connected([0, 0, 0], 4, line).is_none());
+    // The block over the end of the line touches it by an edge, and belongs too.
+    assert_eq!(fill::connected([0, 0, 0], 100, line).unwrap().len(), 6);
+    assert!(fill::connected([0, 0, 0], 5, line).is_none());
+    let corner = |p: [i32; 3]| p == [0, 0, 0] || p == [1, 1, 1];
+    assert_eq!(fill::connected([0, 0, 0], 100, corner).unwrap().len(), 1);
     assert!(fill::connected([0, 5, 0], 100, line).is_none());
 }
 
