@@ -23,6 +23,8 @@ A draft from the owner's description. Details and numbers are not decided yet.
 13. Ships are made better with blocks. How those blocks are crafted is decided later.
 14. Running out of air works as under water, with its bubbles; space also freezes. Overworld, Nether and End stay as
     they are. Which dimensions and biomes lack air or warmth is set in a config.
+15. Whoever is aboard stays aboard, also after leaving and joining while the ship has moved on. If the ship is no more,
+    they appear at their spawn.
 
 ## Inspiration
 

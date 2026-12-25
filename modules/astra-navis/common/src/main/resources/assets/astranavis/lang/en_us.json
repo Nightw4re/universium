@@ -25,6 +25,7 @@
   "astranavis.ship.no_room": "No room at %s, %s, %s",
   "block.astranavis.gyroscope": "Gyroscope",
   "block.astranavis.stabiliser": "Stabiliser",
+  "astranavis.ship.gone": "The ship you were on is gone",
   "astranavis.air.cold": "It is freezing",
   "astranavis.air.none": "No air to breathe",
   "block.astranavis.heavy_lift": "Heavy Lift",

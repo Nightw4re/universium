@@ -98,9 +98,10 @@ public final class Deck {
         }
         // Sunk a little into the deck, such as when a ship comes up under the feet: stand on it.
         double lift = 0;
+        // Also by a hair, as rounding leaves it on a ship that climbs: a shape already overlapped stops nothing.
         for (VoxelShape shape : shapes) {
             AABB solid = shape.bounds();
-            if (solid.intersects(box.deflate(1.0E-4)) && solid.maxY - box.minY <= STEP) {
+            if (solid.intersects(box.deflate(1.0E-4, 0.0, 1.0E-4)) && solid.maxY - box.minY <= STEP) {
                 lift = Math.max(lift, solid.maxY - box.minY);
             }
         }

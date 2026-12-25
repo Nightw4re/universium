@@ -67,7 +67,7 @@ neoForge {
             if (providers.gradleProperty("ship").present) {
                 systemProperty "astranavis.ship", providers.gradleProperty("ship").get()
             }
-            programArguments.addAll "--username", role,
+            programArguments.addAll "--username", providers.gradleProperty("name").getOrElse(role),
                     "--quickPlayMultiplayer", providers.gradleProperty("server").getOrElse("127.0.0.1:25599")
             jvmArgument "--enable-native-access=ALL-UNNAMED"
         }
