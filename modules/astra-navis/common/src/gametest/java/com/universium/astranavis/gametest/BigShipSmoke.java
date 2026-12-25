@@ -20,6 +20,11 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -62,6 +67,9 @@ final class BigShipSmoke {
     private int placed;
     private int ship;
     private double[] start = {0, 0, 0};
+    private double[] left = {0, 0, 0};
+    private long opened;
+    private final List<BlockPos> forced = new ArrayList<>();
 
     BigShipSmoke(Path file) {
         this.file = file;
@@ -179,10 +187,10 @@ final class BigShipSmoke {
                         ? Direction.SOUTH : Direction.UP);
     }
 
-    /** Puts a helm on the highest block near the middle and swaps blocks around it for modules. */
+    /** Puts a helm on the highest block near the bow and swaps blocks around it for modules. */
     private void fit(Map<BlockPos, BlockState> blocks) {
         BlockPos middle = blocks.keySet().stream().min(java.util.Comparator
-                .<BlockPos>comparingDouble(at -> Math.hypot(at.getX() - wide / 2.0, at.getZ() - length / 2.0))
+                .<BlockPos>comparingDouble(at -> Math.hypot(at.getX() - wide / 2.0, at.getZ() - (length - 8.0)))
                 .thenComparingInt(at -> -at.getY())).orElseThrow();
         BlockPos at = middle.above();
         blocks.put(at, module("helm"));
@@ -221,10 +229,31 @@ final class BigShipSmoke {
         }
     }
 
+    private static double[] at(ShipEntity entity) {
+        check(entity != null, "the ship is still seen");
+        return new double[]{entity.getX(), entity.getY(), entity.getZ()};
+    }
+
+    private void report(Minecraft minecraft, String when) {
+        double[] now = at(seen(minecraft));
+        LOG.info("BIG: {}: {} fps, server tick {} ms, moved x {} y {} z {}", when, minecraft.getFps(),
+                minecraft.getSingleplayerServer().getAverageTickTimeNanos() / 1_000_000, Math.round(now[0] - start[0]),
+                Math.round(now[1] - start[1]), Math.round(now[2] - start[2]));
+    }
+
+    private static void use(Minecraft minecraft, ShipEntity entity) {
+        minecraft.gameMode.interact(minecraft.player, entity, new EntityHitResult(entity), InteractionHand.MAIN_HAND);
+    }
+
     private void run(Minecraft minecraft) {
         switch (step) {
             case 0 -> {
                 minecraft.options.pauseOnLostFocus = false;
+                // So that the frame rate says what a frame costs.
+                minecraft.options.enableVsync().set(false);
+                minecraft.options.framerateLimit().set(260);
+                // Nobody touches the test, and the game would slow itself to 30 frames for that.
+                minecraft.options.inactivityFpsLimit().set(net.minecraft.client.InactivityFpsLimit.MINIMIZED);
                 minecraft.options.getSoundSourceOptionInstance(SoundSource.MASTER).set(0.0);
                 LevelSettings settings = new LevelSettings(world, GameType.CREATIVE,
                         LevelSettings.DifficultySettings.DEFAULT, true, WorldDataConfiguration.DEFAULT);
@@ -247,6 +276,7 @@ final class BigShipSmoke {
                         for (int z = (corner.getZ() - 32) >> 4; z <= (corner.getZ() + length + 64) >> 4; z++) {
                             level.setChunkForced(x, z, true);
                             level.getChunk(x, z);
+                            forced.add(new BlockPos(x << 4, 0, z << 4));
                         }
                     }
                     long began = System.nanoTime();
@@ -284,35 +314,100 @@ final class BigShipSmoke {
                     return;
                 }
                 LOG.info("BIG: the client has {} blocks", entity.parts().size());
+                // From here the chunks are held by the players alone, as in a game.
+                onServer(minecraft, () -> {
+                    ServerPlayer player = player(minecraft);
+                    forced.forEach(at -> player.level().setChunkForced(at.getX() >> 4,
+                            at.getZ() >> 4, false));
+                });
                 next(200);
             }
             case 4 -> {
                 check(ShipRenderer.drawn > 0, "it was drawn");
                 LOG.info("BIG: {} fps over the ship at rest", minecraft.getFps());
                 picture(minecraft, "big-2-ship");
-                ShipEntity entity = seen(minecraft);
-                start = new double[]{entity.getX(), entity.getY(), entity.getZ()};
-                onServer(minecraft, () -> Shipyard.of(minecraft.getSingleplayerServer())
-                        .steer(ship, new ShipWorld.Input(1, 0, 0, 0, false, false)));
-                next(300);
+                onServer(minecraft, () -> player(minecraft).teleportTo(helm.getX() + 0.5, helm.getY() + 0.5,
+                        helm.getZ() - 1.5));
+                next(40);
             }
             case 5 -> {
-                ShipEntity entity = seen(minecraft);
-                LOG.info("BIG: {} fps in flight, server tick {} ms, moved x {} y {} z {}", minecraft.getFps(),
-                        minecraft.getSingleplayerServer().getAverageTickTimeNanos() / 1_000_000,
-                        entity.getX() - start[0], entity.getY() - start[1], entity.getZ() - start[2]);
-                picture(minecraft, "big-3-flying");
-                check(entity.getZ() - start[2] > 3, "it flew");
-                check(Math.abs(entity.getY() - start[1]) < 3, "it held its height");
-                onServer(minecraft, () -> Shipyard.of(minecraft.getSingleplayerServer())
-                        .steer(ship, ShipWorld.Input.NONE));
-                next(400);
+                use(minecraft, seen(minecraft));
+                next(40);
             }
             case 6 -> {
+                check(minecraft.player.getVehicle() instanceof ShipEntity, "the pilot sits");
+                start = at(seen(minecraft));
+                minecraft.player.setXRot(20);
+                minecraft.options.keyUp.setDown(true);
+                next(1000);
+            }
+            case 7 -> {
+                report(minecraft, "straight ahead");
+                picture(minecraft, "big-3-flying");
+                minecraft.options.keyLeft.setDown(true);
+                minecraft.options.keyJump.setDown(true);
+                next(200);
+            }
+            case 8 -> {
+                minecraft.options.keyLeft.setDown(false);
+                minecraft.options.keyJump.setDown(false);
+                report(minecraft, "turning and climbing");
+                next(1000);
+            }
+            case 9 -> {
+                report(minecraft, "after the turn");
+                picture(minecraft, "big-4-turned");
+                minecraft.options.keyUp.setDown(false);
+                double[] now = at(seen(minecraft));
+                check(Math.hypot(now[0] - start[0], now[2] - start[2]) > 100, "it flew far from where it was built");
+                check(now[1] - start[1] > 3, "it climbed");
+                check(minecraft.player.getVehicle() instanceof ShipEntity, "the pilot is still at the helm");
+                // Down again: a tall ship that climbed may stick out past the top of the world.
+                minecraft.options.keySprint.setDown(true);
+                next(250);
+            }
+            case 10 -> {
+                minecraft.options.keySprint.setDown(false);
+                report(minecraft, "after sinking");
+                next(400);
+            }
+            case 11 -> {
+                left = at(seen(minecraft));
+                minecraft.disconnectFromWorld(net.minecraft.network.chat.Component.literal("smoke"));
+                next(100);
+            }
+            case 12 -> {
+                opened = System.nanoTime();
+                minecraft.createWorldOpenFlows().openWorld(world, () -> finish(minecraft, "FAILED: not reopened"));
+                next(100);
+            }
+            case 13 -> {
+                var screen = minecraft.gui.screen();
+                if (screen != null && patience % 100 == 0) {
+                    for (var child : screen.children()) {
+                        if (child instanceof Button button && button.getMessage().getString()
+                                .toLowerCase(java.util.Locale.ROOT).contains("know what i")) {
+                            button.onPress(new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
+                            return;
+                        }
+                    }
+                }
+                ShipEntity entity = minecraft.player == null || screen != null ? null : seen(minecraft);
+                if (entity == null || entity.parts().isEmpty()) {
+                    return;
+                }
+                LOG.info("BIG: the ship is back after {} ms with {} blocks", since(opened), entity.parts().size());
+                double[] now = at(entity);
+                check(Math.hypot(now[0] - left[0], now[2] - left[2]) < 4, "where it was left");
+                next(200);
+            }
+            case 14 -> {
+                LOG.info("BIG: {} fps after the restart", minecraft.getFps());
                 onServer(minecraft, () -> {
                     long began = System.nanoTime();
                     Shipyard.Result down = Shipyard.of(minecraft.getSingleplayerServer()).disassemble(ship);
                     LOG.info("BIG: set down {} in {} ms: {}", down.done(), since(began), down.message().getString());
+                    check(down.done(), "set down");
                 });
                 next(60);
             }
