@@ -21,7 +21,9 @@ import org.slf4j.LoggerFactory;
 /**
  * One of two clients on a dedicated server, joined with {@code --quickPlayMultiplayer}, flying a ship of a few blocks.
  * The property {@code astranavis.role} says which: Pilot builds and flies it, Watcher stands and walks on its deck,
- * while it moves, in space and back home. The players have to be operators. Writes SMOKE PASSED or FAILED.
+ * while it moves, in space and back home. Big instead joins a server whose world already holds a large ship, takes its
+ * helm and flies it; {@code astranavis.ship} says where, as {@code x y z}. The players have to be operators. Writes
+ * SMOKE PASSED or FAILED.
  */
 public final class ServerSmoke {
     private static final Logger LOG = LoggerFactory.getLogger(AstraNavis.MOD_ID);
@@ -64,6 +66,7 @@ public final class ServerSmoke {
             check(minecraft.player != null && minecraft.level != null, "still connected");
             switch (role) {
                 case "Pilot" -> pilot(minecraft);
+                case "Big" -> big(minecraft);
                 default -> watcher(minecraft);
             }
         } catch (Throwable e) {
@@ -355,6 +358,46 @@ public final class ServerSmoke {
                 walked(minecraft, "back home");
                 check(minecraft.player.getHealth() == minecraft.player.getMaxHealth(), "no harm done");
                 next(20);
+            }
+            default -> finish(minecraft, "PASSED");
+        }
+    }
+
+    private void big(Minecraft minecraft) {
+        ShipEntity ship = ships(minecraft).isEmpty() ? null : ships(minecraft).get(0);
+        switch (step) {
+            case 1 -> {
+                command(minecraft, "gamemode spectator");
+                command(minecraft, "tp @s " + System.getProperty("astranavis.ship"));
+                next(0);
+            }
+            case 2 -> {
+                if (ship != null) {
+                    LOG.info("Smoke: the client was told {} blocks, {} ticks after getting there", ship.parts().size(),
+                            4800 - patience);
+                    command(minecraft, "gamemode creative");
+                    teleport(minecraft, ship.position().add(0.0, 0.5, -1.5));
+                    minecraft.player.getAbilities().flying = true;
+                    minecraft.player.onUpdateAbilities();
+                    next(100);
+                }
+            }
+            case 3 -> {
+                sit(minecraft, ship);
+                next(60);
+            }
+            case 4 -> {
+                check(minecraft.player.getVehicle() instanceof ShipEntity, "seated at the helm of the large ship");
+                left = ship.position();
+                climbAndTurn(minecraft, true);
+                next(300);
+            }
+            case 5 -> {
+                climbAndTurn(minecraft, false);
+                check(ship.position().distanceTo(left) > 1, "it moved: " + ship.position().distanceTo(left));
+                LOG.info("Smoke: moved {} at {} fps", ship.position().distanceTo(left), minecraft.getFps());
+                command(minecraft, "tick query");
+                next(100);
             }
             default -> finish(minecraft, "PASSED");
         }
