@@ -74,19 +74,25 @@ public class GateBlock extends BaseEntityBlock {
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                           InteractionHand hand, BlockHitResult hit) {
         if (hand != InteractionHand.MAIN_HAND || !(stack.getItem() instanceof BlockItem item)
-                || item.getBlock() instanceof GateBlock || !(level.getBlockEntity(pos) instanceof CamoEntity camo)) {
+                || !(level.getBlockEntity(pos) instanceof CamoEntity camo)) {
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
+        }
+        if (!lends(item.getBlock())) {
             return InteractionResult.TRY_WITH_EMPTY_HAND;
         }
         BlockState look = item.getBlock().defaultBlockState();
-        if (look.getRenderShape() != RenderShape.MODEL
-                || !look.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
-        }
         boolean lit = player.getOffhandItem().is(Items.GLOWSTONE_DUST);
         if (!level.isClientSide() && !locked(level, pos, player)) {
             camo.look(lit, look);
         }
         return InteractionResult.SUCCESS;
+    }
+
+    /** Whether a gate block can borrow the look of this block: a full block that is not itself part of gates. */
+    public static boolean lends(Block block) {
+        BlockState look = block.defaultBlockState();
+        return !(block instanceof GateBlock) && look.getRenderShape() == RenderShape.MODEL
+                && look.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
     }
 
     /** Sneaking with an empty hand gives the block its own look back. */

@@ -20,6 +20,8 @@ item_ids:
 * **Portal Interface**: part of the ring. Takes energy; a comparator reads 15 while connected; redstone power closes the
   outgoing connection; with an Automation Module machines can dial.
 
+The Core's *Look* page has three slots for the look of the ring, the locks and the lit locks: drag a block onto one.
+
 ## Typing and copying addresses
 
 In the Console and the Tablet just type on your keyboard; letters become capitals. **Enter** dials, **Ctrl+V** pastes a

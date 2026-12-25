@@ -29,6 +29,7 @@ import net.minecraft.world.level.block.entity.BrushableBlockEntity;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.Direction;
 import com.universium.astraporta.AstraPorta;
+import com.universium.astraporta.ui.GateSkins;
 import com.universium.astraporta.Content;
 import com.universium.astraporta.block.CoreEntity;
 import com.universium.astraporta.block.GateBlock;
@@ -161,6 +162,7 @@ public final class AstraPortaGameTests {
         test("dialing_corrects_the_registry_to_the_world", 900, AstraPortaGameTests::corrected);
         test("a_core_moved_while_its_place_is_unloaded_is_verified_on_use", 900, AstraPortaGameTests::movedUnseen);
         test("a_gate_the_registry_believes_carried_is_found_by_dialing", 900, AstraPortaGameTests::foundAgain);
+        test("a_whole_gate_borrows_looks_at_once", 100, AstraPortaGameTests::skins);
         test("energy_port", 100, AstraPortaGameTests::energyPort);
         test("creative_source_fills_the_core_it_touches", 100, AstraPortaGameTests::sourceAtCore);
         test("creative_source_fills_through_an_interface", 100, AstraPortaGameTests::sourceAtInterface);
@@ -1045,6 +1047,25 @@ public final class AstraPortaGameTests {
         check(helper, port.insert(1, true) == 0, "limit counts once per tick");
         check(helper, port.extract(1000) == 0, "nothing can be taken out");
         check(helper, record.energy.amount() == 1_000_000, "committed energy stays");
+        helper.succeed();
+    }
+
+    private static void skins(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord record = gate(helper, 0);
+        var shape = Gates.scan(level, record.pos()).shape();
+        CamoEntity node = (CamoEntity) level.getBlockEntity(Gates.block(shape.nodes().getFirst()));
+        CamoEntity core = (CamoEntity) level.getBlockEntity(record.pos());
+        GateSkins.apply(level, record, "frame minecraft:stone");
+        GateSkins.apply(level, record, "node_lit minecraft:glowstone");
+        check(helper, core.own(false) != null && core.own(false).is(Blocks.STONE), "the ring");
+        check(helper, node.own(false) == null, "nodes keep their look");
+        check(helper, node.own(true) != null && node.own(true).is(Blocks.GLOWSTONE), "lit nodes");
+        GateSkins.apply(level, record, "frame minecraft:torch");
+        GateSkins.apply(level, record, "frame astraporta:portal_frame");
+        check(helper, core.own(false).is(Blocks.STONE), "only full blocks of other kinds");
+        GateSkins.apply(level, record, "frame");
+        check(helper, core.own(false) == null, "cleared");
         helper.succeed();
     }
 

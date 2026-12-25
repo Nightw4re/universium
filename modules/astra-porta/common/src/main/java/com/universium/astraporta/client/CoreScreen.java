@@ -8,6 +8,7 @@ import static com.universium.astraporta.client.Words.strings;
 import com.universium.astraporta.ui.CoreMenu;
 import com.universium.astraporta.ui.GateActionPayload;
 import com.universium.astraporta.ui.GateControl;
+import com.universium.astraporta.ui.GateSkins;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -15,6 +16,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -34,6 +36,7 @@ public final class CoreScreen extends LayeredContainerScreen<CoreMenu> {
     private CompoundTag view = new CompoundTag();
     private String layout = "";
     private String text = "";
+    private final List<SkinSlot> skins = new ArrayList<>();
     private int page;
     private int age;
     private @org.jspecify.annotations.Nullable EditBox textBox;
@@ -56,13 +59,15 @@ public final class CoreScreen extends LayeredContainerScreen<CoreMenu> {
                 view.getIntOr("exitSide", 0) + "", view.getIntOr("entrySide", 0) + "",
                 view.getBooleanOr("lookThrough", true) + "", view.getBooleanOr("viewable", true) + "",
                 view.getBooleanOr("vision", false) + "", view.getCompoundOrEmpty("appearance").toString(),
-                view.getListOrEmpty("upgrades").toString(), view.getStringOr("address", ""));
+                view.getListOrEmpty("upgrades").toString(), view.getStringOr("skin_frame", ""),
+                view.getStringOr("skin_node", ""), view.getStringOr("skin_node_lit", ""), view.getStringOr("address", ""));
     }
 
     @Override
     protected void init() {
         super.init();
         textBox = null;
+        skins.clear();
         menu.shown = page == 0;
         for (int i = 0; i < PAGES.length; i++) {
             int at = i;
@@ -116,8 +121,15 @@ public final class CoreScreen extends LayeredContainerScreen<CoreMenu> {
                     Component.translatable("astraporta.screen.look." + setting, value), () -> send("look", setting));
         }
         button(89, 34 + 3 * 18, 79, Component.translatable("astraporta.screen.color"), this::nextColour);
-        textBox = box(8, 108, 100, "astraporta.screen.tint_text");
-        button(110, 108, 58, Component.translatable("astraporta.screen.look.tint"), () -> send("look",
+        skins.clear();
+        for (int i = 0; i < GateSkins.PARTS.size(); i++) {
+            String part = GateSkins.PARTS.get(i);
+            skins.add(addRenderableWidget(new SkinSlot(leftPos + 8 + i * 19, topPos + 106, part,
+                    view.getStringOr("skin_" + part, ""),
+                    block -> send("skin", block.isEmpty() ? part : part + " " + block))));
+        }
+        textBox = box(68, 107, 56, "astraporta.screen.tint_text");
+        button(126, 107, 42, Component.translatable("astraporta.screen.look.tint"), () -> send("look",
                 text.isBlank() ? "tint" : "tint " + text.strip()));
     }
 
@@ -171,6 +183,21 @@ public final class CoreScreen extends LayeredContainerScreen<CoreMenu> {
     private void send(String action, String argument) {
         ClientGates.toServer.accept(new GateActionPayload(GateControl.Source.CORE.ordinal(),
                 BlockPos.of(view.getLongOr("pos", 0)), view.getStringOr("address", ""), action, argument));
+    }
+
+    /** Where a block can be dropped to set a look; for mods that drag from their item lists. */
+    public List<SkinSlot> skinSlots() {
+        return List.copyOf(skins);
+    }
+
+    /** A block dragged from the inventory is dropped by letting go of the button. */
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (!menu.getCarried().isEmpty()) {
+            skins.stream().filter(slot -> slot.isMouseOver(event.x(), event.y())).findFirst()
+                    .ifPresent(slot -> slot.offer(menu.getCarried()));
+        }
+        return super.mouseReleased(event);
     }
 
     /** While a box is being typed into, the inventory key is a letter like any other. */

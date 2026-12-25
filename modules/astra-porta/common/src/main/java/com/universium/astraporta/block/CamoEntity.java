@@ -56,6 +56,11 @@ public class CamoEntity extends SyncedBlockEntity {
         return lit && active != null ? active : inactive;
     }
 
+    /** What was set for the unlit or the lit block, without one standing in for the other. */
+    public @Nullable BlockState own(boolean lit) {
+        return lit ? active : inactive;
+    }
+
     public void look(boolean lit, @Nullable BlockState look) {
         if (lit) {
             active = look;

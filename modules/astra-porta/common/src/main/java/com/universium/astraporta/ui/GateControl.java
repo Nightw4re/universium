@@ -12,6 +12,7 @@ import com.universium.astraporta.connection.Session;
 import com.universium.astraporta.core.security.Access.Permission;
 import com.universium.astraporta.core.security.RateLimit;
 import com.universium.astraporta.gate.GateRecord;
+import com.universium.astraporta.gate.GeneratedRules;
 import com.universium.astraporta.gate.GateRegistry;
 import com.universium.astraporta.gate.Gates;
 import com.universium.astraporta.gate.Upgrade;
@@ -296,6 +297,15 @@ public final class GateControl {
                     gate.changed();
                 }
             }
+            case "skin" -> {
+                if (allowed(player, gate, Permission.CONFIGURE)) {
+                    if (GeneratedRules.unchangeable(player.level(), gate.pos())) {
+                        say(player, "astraporta.gate.locked");
+                    } else {
+                        GateSkins.apply(player.level(), gate, argument);
+                    }
+                }
+            }
             case "create_key" -> createKey(player, registry, gate, argument);
             case "revoke_key" -> {
                 if (allowed(player, gate, Permission.KEYS) && gate.keys.revoke(argument)) {
@@ -442,6 +452,9 @@ public final class GateControl {
             tag.put("recent", recent);
             connection(player, gate, connections, tag);
             return tag;
+        }
+        if (source == Source.CORE) {
+            GateSkins.describe(player.level(), gate, tag);
         }
         tag.putLong("energy", gate.energy.amount());
         tag.putLong("capacity", gate.energy.capacity());
