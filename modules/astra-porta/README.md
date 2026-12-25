@@ -9,6 +9,8 @@ rendering run in an unattended client but have not been looked at by a person ye
 
 ## Playing
 
+The [player guide](docs/GUIDE.md) explains the mod. Every change a player can notice updates it in the same commit.
+
 1. Build a closed frame around an opening, standing or lying: one Portal Core and 8 Portal Nodes, the rest Portal
    Frame or Portal Interface. Corner blocks do not count. The smallest openings are 2x3 and 1x4.
 2. Give the Core energy (any cable or generator of the pack). Using the Core opens its modules as an inventory, with
@@ -66,6 +68,7 @@ The client smoke test opens the game, muted, plays by itself in a new world and 
 
 | Document | What it holds |
 | --- | --- |
+| [Player guide](docs/GUIDE.md) | How to use the mod. |
 | [Specification](docs/SPECIFICATION.md) | How the mod has to behave. |
 | [Architecture](docs/ARCHITECTURE.md) | How the code is laid out, and what is proposed for it. |
 | [Roadmap](docs/ROADMAP.md) | Stages of work, ticked off as they are done. |
