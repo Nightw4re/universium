@@ -32,6 +32,8 @@ public final class Deck {
     private static ShipEntity ship;
     private static Vec3 origin;
     private static Quaternionf turn;
+    /** Whether the player sat at a helm in the last tick. */
+    private static boolean seated;
 
     private Deck() {
     }
@@ -83,9 +85,30 @@ public final class Deck {
 
     /** Before the player moves: whoever stands on a ship goes where the ship went since the last tick. */
     public static void carry(Player player) {
+        if (player.getVehicle() instanceof ShipEntity ridden) {
+            // Kept track of while seated, so that the ship has them from the moment they stand up.
+            ship = ridden;
+            origin = ridden.position();
+            turn = ridden.turning();
+            seated = true;
+            return;
+        }
         if (loose(player)) {
             ship = null;
+            seated = false;
             return;
+        }
+        if (seated) {
+            seated = false;
+            if (ship != null && !ship.isRemoved() && ship.level() == player.level()) {
+                // By where this client has the ship: the server, which is ahead, would put them off a fast one.
+                Vec3 to = ship.toWorld(ship.standUp(), ship.position(), ship.turning());
+                player.setPos(to.x, to.y, to.z);
+                player.setDeltaMovement(Vec3.ZERO);
+                origin = ship.position();
+                turn = ship.turning();
+                return;
+            }
         }
         if (ship != null && !ship.isRemoved() && ship.level() == player.level()) {
             Vec3 local = ship.toShip(player.position(), origin, turn);
