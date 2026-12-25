@@ -7,6 +7,10 @@ import com.universium.astranavis.block.ModuleBlock;
 import com.universium.astranavis.core.ShipWorld;
 import com.universium.astranavis.ship.ShipEntity;
 import com.universium.astranavis.ship.Shipyard;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +29,7 @@ import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
@@ -59,6 +64,7 @@ public final class AstraNavisGameTests {
         BODIES.put("what_cannot_be_a_ship_is_left_alone", AstraNavisGameTests::refused);
         BODIES.put("air_is_held_by_rooms_and_shields", AstraNavisGameTests::air);
         BODIES.put("a_ship_keeps_its_air", AstraNavisGameTests::shipAir);
+        BODIES.put("a_biome_can_be_airless_and_cold", AstraNavisGameTests::climate);
         BODIES.put("a_tall_ship_is_refused_whole", AstraNavisGameTests::tall);
         BODIES.put("a_big_ship_flies", AstraNavisGameTests::big);
         BODIES.put("a_ship_travels_to_space_and_back", AstraNavisGameTests::travels);
@@ -309,6 +315,52 @@ public final class AstraNavisGameTests {
                     breathing.breathe(covered);
                     check(helper, covered.getAirSupply() == covered.getMaxAirSupply(), "it breathes under water");
                     pigs.forEach(Pig::discard);
+                })
+                .thenSucceed();
+    }
+
+    /** The config file gives a biome no air and cold, which a player would run out of and freeze in. */
+    private static void climate(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        MinecraftServer server = level.getServer();
+        Breathing breathing = Breathing.of(server);
+        BlockPos floor = helper.absolutePos(new BlockPos(0, 30, 0));
+        level.setBlockAndUpdate(floor, Blocks.STONE.defaultBlockState());
+        Pig pig = pig(level, floor.getX() + 0.5, floor.getY() + 1, floor.getZ() + 0.5);
+        String biome = level.getBiome(floor).unwrapKey().orElseThrow().identifier().toString();
+        Path file = server.getServerDirectory().resolve("config").resolve("astranavis.json");
+        String before;
+        try {
+            breathing.reread();
+            before = Files.readString(file);
+            check(helper, !breathing.airless(level, floor) && !breathing.cold(level, floor), "mild by default");
+            Files.writeString(file, "{\"dimensions\": {\"" + level.dimension().identifier()
+                    + "\": {\"air\": true, \"cold\": false}}, \"biomes\": {\"" + biome
+                    + "\": {\"air\": false, \"cold\": true}}}");
+            breathing.reread();
+            check(helper, breathing.airless(level, floor) && breathing.cold(level, floor), "the biome goes first");
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        float healthy = pig.getHealth();
+        helper.onEachTick(() -> {
+            if (pig.isAlive()) {
+                breathing.breathe(pig);
+            }
+        });
+        helper.startSequence()
+                .thenIdle(Breathing.BREATH + 50)
+                .thenExecute(() -> {
+                    check(helper, pig.getAirSupply() == 0, "out of air: " + pig.getAirSupply());
+                    check(helper, pig.isFullyFrozen(), "frozen through: " + pig.getTicksFrozen());
+                    check(helper, pig.getHealth() < healthy, "and it hurts: " + pig.getHealth());
+                    pig.discard();
+                    try {
+                        Files.writeString(file, before);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                    breathing.reread();
                 })
                 .thenSucceed();
     }

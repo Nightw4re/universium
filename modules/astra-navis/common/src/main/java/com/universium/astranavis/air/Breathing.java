@@ -28,12 +28,14 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Where there is air to breathe. Which dimensions have none is data: {@code data/<mod>/airless/*.json} lists them under
- * {@code dimensions}; every other one has air. Used from the server thread only.
+ * Where there is air to breathe and where it is cold. {@code config/astranavis.json} says it for dimensions and biomes,
+ * a biome before its dimension. Data may list airless dimensions too: {@code data/<mod>/airless/*.json} with a list
+ * under {@code dimensions}. Everywhere else has air and is not cold. Air held by a generator or a shield, in the world
+ * or on a ship, is also warm. Used from the server thread only.
  */
 public final class Breathing {
-    /** How long a player lasts without air before it hurts, in ticks. */
-    public static final int BREATH = 200;
+    /** How long a player lasts without air before it hurts, in ticks: as long as under water. */
+    public static final int BREATH = 300;
     private static final int REREAD = 200;
 
     private static final Map<MinecraftServer, Breathing> OPEN = new HashMap<>();
@@ -44,7 +46,10 @@ public final class Breathing {
 
     private final MinecraftServer server;
     private final Map<GlobalPos, Source> sources = new HashMap<>();
-    private final Map<UUID, Integer> holding = new HashMap<>();
+    /** The air left and the frost gathered by who is out in it; the game gives back both between our turns. */
+    private final Map<UUID, Integer> breath = new HashMap<>();
+    private final Map<UUID, Integer> frost = new HashMap<>();
+    private final Climate climate = new Climate();
     private final Set<String> airless = new HashSet<>();
     private Map<Identifier, ModuleKind> modules = Map.of();
     private long read = Long.MIN_VALUE;
@@ -61,8 +66,11 @@ public final class Breathing {
     public static void tick(MinecraftServer server) {
         Breathing breathing = of(server);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            if (!player.isCreative() && !player.isSpectator()) {
+            if (!player.isCreative() && !player.isSpectator() && player.isAlive()) {
                 breathing.breathe(player);
+            } else {
+                breathing.breath.remove(player.getUUID());
+                breathing.frost.remove(player.getUUID());
             }
         }
     }
@@ -78,6 +86,7 @@ public final class Breathing {
             return;
         }
         read = now;
+        reread();
         modules = ModuleData.read(server);
         airless.clear();
         server.getResourceManager().listResources("airless", id -> id.getPath().endsWith(".json"))
@@ -91,9 +100,34 @@ public final class Breathing {
                 });
     }
 
-    public boolean airless(ServerLevel level) {
+    /** Reads the config file now, and not only at the next look. */
+    public void reread() {
+        climate.read(server.getServerDirectory().resolve("config").resolve("astranavis.json"));
+    }
+
+    private static String biome(ServerLevel level, BlockPos pos) {
+        return level.getBiome(pos).unwrapKey().map(key -> key.identifier().toString()).orElse("");
+    }
+
+    /** Whether the place itself has no air. */
+    public boolean airless(ServerLevel level, BlockPos pos) {
         refresh();
-        return airless.contains(level.dimension().identifier().toString());
+        String dimension = level.dimension().identifier().toString();
+        Boolean air = climate.biome(biome(level, pos)).air();
+        if (air == null) {
+            air = climate.dimension(dimension).air();
+        }
+        return air == null ? airless.contains(dimension) : !air;
+    }
+
+    /** Whether the place itself is cold enough to freeze. */
+    public boolean cold(ServerLevel level, BlockPos pos) {
+        refresh();
+        Boolean cold = climate.biome(biome(level, pos)).cold();
+        if (cold == null) {
+            cold = climate.dimension(level.dimension().identifier().toString()).cold();
+        }
+        return cold != null && cold;
     }
 
     /** A block that holds air looks around again, or gives up when no reactor touches it. */
@@ -149,7 +183,10 @@ public final class Breathing {
         return Shipyard.of(server).air(level, at, false);
     }
 
-    /** One tick of breathing: under water inside a ball of air, and in a place without air outside any. */
+    /**
+     * One tick of breathing and of cold: under water inside a ball of air, and outside any held air in a place without
+     * air or in a cold one.
+     */
     public void breathe(LivingEntity entity) {
         if (!(entity.level() instanceof ServerLevel level)) {
             return;
@@ -158,16 +195,38 @@ public final class Breathing {
         if (entity.isEyeInFluid(FluidTags.WATER) && bubble(level, eye)) {
             entity.setAirSupply(entity.getMaxAirSupply());
         }
-        if (!airless(level) || room(level, eye) || bubble(level, eye)) {
-            holding.remove(entity.getUUID());
+        BlockPos at = BlockPos.containing(eye);
+        boolean airless = airless(level, at);
+        boolean cold = cold(level, at);
+        if ((!airless && !cold) || room(level, eye) || bubble(level, eye)) {
+            // The game itself fills the lungs again and thaws.
+            breath.remove(entity.getUUID());
+            frost.remove(entity.getUUID());
             return;
         }
-        int held = holding.merge(entity.getUUID(), 1, Integer::sum);
-        if (held % 20 == 1 && entity instanceof ServerPlayer player) {
-            player.sendOverlayMessage(Component.translatable("astranavis.air.none"));
+        UUID id = entity.getUUID();
+        if (airless) {
+            int left = breath.getOrDefault(id, entity.getAirSupply()) - 1;
+            if (left <= -20) {
+                left = 0;
+                entity.hurtServer(level, level.damageSources().drown(), 2.0F);
+            }
+            breath.put(id, left);
+            entity.setAirSupply(Math.max(left, 0));
+        } else {
+            breath.remove(id);
         }
-        if (held > BREATH && held % 20 == 0) {
-            entity.hurtServer(level, level.damageSources().drown(), 2.0F);
+        if (cold && entity.canFreeze()) {
+            // A little over frozen through: the game thaws by two before it looks whether to hurt.
+            int frozen = Math.min(frost.getOrDefault(id, entity.getTicksFrozen()) + 1,
+                    entity.getTicksRequiredToFreeze() + 2);
+            frost.put(id, frozen);
+            entity.setTicksFrozen(frozen);
+        } else {
+            frost.remove(id);
+        }
+        if (server.getTickCount() % 40 == 0 && entity instanceof ServerPlayer player) {
+            player.sendOverlayMessage(Component.translatable(airless ? "astranavis.air.none" : "astranavis.air.cold"));
         }
     }
 }

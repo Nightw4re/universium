@@ -13,4 +13,9 @@
   `SMOKE PASSED` or `SMOKE FAILED` to the log.
 - Fabric and Forge run the same game tests and client smoke: `runGameTestServer` and `runClientSmoke` of
   `modules/astra-navis/fabric` and `modules/astra-navis/forge`. All three loaders passed both on 26.3 and 26.4.1 on
-  2026-12-25. None of this was run on a dedicated server or with more than one player.
+  2026-12-25.
+- Two players on a dedicated server, NeoForge 26.3: start the server with the built jar, listening on 127.0.0.1 with
+  both players as operators, then `gradlew -p modules/astra-navis :neoforge:runJoin -Prole=Pilot` and, once it sits at
+  the helm, `-Prole=Watcher`. The pilot builds a small ship and flies it to space and back; the watcher stands and walks
+  on it, and sees their air and warmth go in space. Both write `SMOKE PASSED` or `SMOKE FAILED`. Weapons, large ships,
+  joining a flying ship and a restart of the server are not covered, and no other loader or version was tried this way.

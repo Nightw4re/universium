@@ -33,6 +33,7 @@ public final class ServerSmoke {
     private Vec3 local = Vec3.ZERO;
     private Vec3 left = Vec3.ZERO;
     private int blocks;
+    private double tilt;
 
     public ServerSmoke(String role) {
         this.role = role;
@@ -250,11 +251,12 @@ public final class ServerSmoke {
                 if (ship(minecraft).position().multiply(1, 0, 1).distanceTo(left.multiply(1, 0, 1)) > 5) {
                     next(200);
                 }
+                tilt = Math.max(tilt, Math.toDegrees(ship(minecraft).turning()
+                        .transform(new org.joml.Vector3f(0, 1, 0)).angle(new org.joml.Vector3f(0, 1, 0))));
             }
             case 4 -> {
                 Vec3 now = onDeck(minecraft);
-                LOG.info("Smoke: deck tilted {} degrees", Math.toDegrees(ship(minecraft).turning()
-                        .transform(new org.joml.Vector3f(0, 1, 0)).angle(new org.joml.Vector3f(0, 1, 0))));
+                LOG.info("Smoke: deck tilted up to {} degrees on the way", tilt);
                 check(minecraft.player.onGround() && now.distanceTo(local) < 0.8,
                         "carried by the moving ship: " + local + " then " + now);
                 walk(minecraft, now);
@@ -270,6 +272,14 @@ public final class ServerSmoke {
                 }
             }
             case 7 -> {
+                // No air and no warmth in space: the bubbles go down and frost comes over, as the HUD shows them.
+                check(minecraft.player.getAirSupply() < minecraft.player.getMaxAirSupply(),
+                        "air runs out: " + minecraft.player.getAirSupply());
+                check(minecraft.player.getTicksFrozen() > 0, "freezing: " + minecraft.player.getTicksFrozen());
+                LOG.info("Smoke: in space, air {} and frost {}", minecraft.player.getAirSupply(),
+                        minecraft.player.getTicksFrozen());
+                // Not survival any more, or the cold would get them before the trip is over.
+                command(minecraft, "gamemode creative");
                 Vec3 now = onDeck(minecraft);
                 check(minecraft.player.onGround() && now.distanceTo(local) < 2, "came to space on the deck: " + now);
                 walk(minecraft, now);
