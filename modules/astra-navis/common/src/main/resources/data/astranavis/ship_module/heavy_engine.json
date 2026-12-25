@@ -1,0 +1,6 @@
+{
+  "kind": "engine",
+  "thrust": 50000,
+  "ramp": 0.5,
+  "power": 1000
+}

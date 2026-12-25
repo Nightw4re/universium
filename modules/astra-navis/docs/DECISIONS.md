@@ -21,6 +21,11 @@
 | 2026-12-25 | Ships are improved with blocks; crafting them is left for later. | Owner. |
 | 2026-12-25 | Flying city and space ship schematics of the owner are the measure of the size a ship has to reach. | Owner. |
 | 2026-12-25 | Logs and leaves belong to a ship when they touch it, so that wooden ships and gardens fly. Soil, sand, stone and water still stay behind. | Provisional. |
+| 2026-12-25 | What floats free is a ship as a whole; what reaches the ground (more than 20,000 blocks of it) leaves the ground behind. Bedrock never moves. | Provisional. A small floating island of up to 300,000 blocks would be taken whole. |
+| 2026-12-25 | Blocks of a ship hang together over faces and edges; rooms of air over faces only. | Provisional; neither of the owner's ships holds together by faces alone. |
+| 2026-12-25 | Blackstone is no longer ground: of the Nether only netherrack and basalt are. | Provisional; a third of the space ship is blackstone. |
+| 2026-12-25 | A ship has at most 300,000 blocks and reaches 255 blocks above and below its helm. | Provisional. |
+| 2026-12-25 | Heavy reactor, lift, engine, gyroscope and stabiliser for large ships. | Provisional numbers. |
 
 ## Open questions
 

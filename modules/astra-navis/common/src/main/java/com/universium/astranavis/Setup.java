@@ -52,6 +52,10 @@ public final class Setup {
         block("containment_shield", AirBlock::new);
         block("gyroscope", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         block("stabiliser", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
+        for (String heavy : new String[] {"reactor", "lift", "gyroscope", "stabiliser"}) {
+            block("heavy_" + heavy, properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
+        }
+        block("heavy_engine", properties -> new ModuleBlock(properties, ModuleBlock.Aim.LOOK));
         Content.ship = registrar.add(Registries.ENTITY_TYPE, "ship",
                 key -> EntityType.Builder.<ShipEntity>of(ShipEntity::new, MobCategory.MISC)
                         .sized(1.0F, 1.0F).noSummon().clientTrackingRange(16).updateInterval(1).build(key));

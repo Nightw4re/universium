@@ -60,6 +60,7 @@ public final class AstraNavisGameTests {
         BODIES.put("air_is_held_by_rooms_and_shields", AstraNavisGameTests::air);
         BODIES.put("a_ship_keeps_its_air", AstraNavisGameTests::shipAir);
         BODIES.put("a_tall_ship_is_refused_whole", AstraNavisGameTests::tall);
+        BODIES.put("a_big_ship_flies", AstraNavisGameTests::big);
         BODIES.put("a_ship_lands_and_rests", AstraNavisGameTests::lands);
     }
 
@@ -339,18 +340,84 @@ public final class AstraNavisGameTests {
 
     private static void tall(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 50, 0)), Direction.SOUTH);
-        for (int y = 1; y <= 135; y++) {
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, -45, 0)), Direction.SOUTH);
+        for (int y = 1; y <= 262; y++) {
             level.setBlock(helm.above(y), Blocks.OAK_PLANKS.defaultBlockState(), Block.UPDATE_CLIENTS);
         }
         Shipyard.Result made = Shipyard.of(level.getServer()).assemble(level, helm);
         check(helper, !made.done(), "too tall for a plot");
-        check(helper, level.getBlockState(helm.above(135)).is(Blocks.OAK_PLANKS), "the top is still there");
+        check(helper, level.getBlockState(helm.above(262)).is(Blocks.OAK_PLANKS), "the top is still there");
         check(helper, level.getBlockState(helm).is(block("helm")), "and the helm");
-        for (int y = 1; y <= 135; y++) {
+        for (int y = 1; y <= 262; y++) {
             level.setBlock(helm.above(y), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
         }
         helper.succeed();
+    }
+
+    /** A hull of thousands of blocks, of blackstone and planks, with the heavy modules such a ship takes. */
+    private static void big(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos corner = new BlockPos(600, 120, 600);
+        for (int x = (corner.getX() - 48) >> 4; x <= (corner.getX() + 80) >> 4; x++) {
+            for (int z = (corner.getZ() - 48) >> 4; z <= (corner.getZ() + 144) >> 4; z++) {
+                level.setChunkForced(x, z, true);
+                level.getChunk(x, z);
+            }
+        }
+        int wide = 31;
+        int high = 15;
+        int length = 61;
+        for (int x = 0; x < wide; x++) {
+            for (int y = 0; y < high; y++) {
+                for (int z = 0; z < length; z++) {
+                    if (x == 0 || y == 0 || z == 0 || x == wide - 1 || y == high - 1 || z == length - 1) {
+                        level.setBlock(corner.offset(x, y, z), y == 0 ? Blocks.BLACKSTONE.defaultBlockState()
+                                : Blocks.OAK_PLANKS.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    }
+                }
+            }
+        }
+        BlockPos helm = corner.offset(15, 1, 30);
+        level.setBlockAndUpdate(helm, module("helm", Direction.SOUTH));
+        level.setBlockAndUpdate(helm.offset(2, 0, 0), module("heavy_reactor", Direction.UP));
+        level.setBlockAndUpdate(helm.offset(-2, 0, 0), module("heavy_gyroscope", Direction.UP));
+        for (int i = 0; i < 3; i++) {
+            level.setBlockAndUpdate(helm.offset(i - 1, 0, 3), module("heavy_lift", Direction.UP));
+        }
+        level.setBlockAndUpdate(helm.offset(0, 0, -20), module("heavy_engine", Direction.SOUTH));
+        Shipyard yard = Shipyard.of(level.getServer());
+        long before = System.nanoTime();
+        Shipyard.Result made = yard.assemble(level, helm);
+        long assembled = System.nanoTime() - before;
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        ShipEntity ship = yard.entity(made.ship());
+        int blocks = ship.parts().size();
+        check(helper, blocks > 6000, "the whole hull: " + blocks);
+        check(helper, level.getBlockState(corner).isAir(), "the blackstone came along");
+        double[] start = {ship.getX(), ship.getY(), ship.getZ()};
+        long[] ticked = new long[2];
+        helper.startSequence()
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    check(helper, Math.abs(ship.getY() - start[1]) < 0.5, "it holds its height: " + ship.position());
+                    yard.steer(made.ship(), new ShipWorld.Input(1, 0, 0, 0, false, false));
+                    ticked[0] = System.nanoTime();
+                })
+                .thenIdle(100)
+                .thenExecute(() -> {
+                    ticked[1] = System.nanoTime();
+                    check(helper, ship.getZ() - start[2] > 3, "it flew ahead: " + ship.position());
+                    yard.steer(made.ship(), ShipWorld.Input.NONE);
+                })
+                .thenIdle(200)
+                .thenExecute(() -> {
+                    Shipyard.Result down = yard.disassemble(made.ship());
+                    check(helper, down.done(), "set down: " + down.message().getString() + " at "
+                            + yard.state(made.ship()));
+                    System.out.println("BIG SHIP " + blocks + " blocks, assembled in " + assembled / 1_000_000
+                            + " ms, 100 ticks in " + (ticked[1] - ticked[0]) / 1_000_000 + " ms");
+                })
+                .thenSucceed();
     }
 
     @SuppressWarnings("removal")
