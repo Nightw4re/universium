@@ -4,8 +4,10 @@ A Minecraft mod about player-built flying ships that can also travel through spa
 idea from Valkyrien Skies and similar mods, with its own code, assets and mechanics. It is part of the Universium
 monorepo, beside [Astra Porta](../astra-porta/README.md), and does not depend on it.
 
-**Status:** early. On NeoForge, Fabric and Forge a ship can be built, put together, flown and set down again; see
-[ships](docs/SHIPS.md) for what is missing. On Horizon only the physics is there.
+**Status:** early. On NeoForge, Fabric and Forge a ship can be built, put together, flown, taken to space and set
+down again; cannons and shields work in a simple form. Ships of a quarter of a million blocks fly (tried on NeoForge
+26.3, see [large ships](docs/LARGE-SHIPS.md)). See [ships](docs/SHIPS.md) for what is missing. On Horizon only the
+physics is there. Nothing has been tried on a dedicated server or with more than one player.
 
 ## Flying a ship
 
@@ -83,7 +85,7 @@ cargo test
 | [Specification](docs/SPECIFICATION.md) | What the mod has to do. |
 | [Architecture](docs/ARCHITECTURE.md) | How the code is laid out. |
 | [Ships](docs/SHIPS.md) | Ship physics and modules. |
-| [Large ships](docs/LARGE-SHIPS.md) | What flying cities need. |
+| [Large ships](docs/LARGE-SHIPS.md) | Measurements and limits of ships of a quarter million blocks. |
 | [Roadmap](docs/ROADMAP.md) | Stages of work. |
 | [Testing](docs/TESTING.md) | What is checked and how. |
 | [Decisions and open questions](docs/DECISIONS.md) | What was decided and what is still open. |
