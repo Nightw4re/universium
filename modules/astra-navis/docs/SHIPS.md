@@ -97,13 +97,16 @@ The plain travel drive carries ships of up to 500 mass, the heavy one up to 1,00
 
 ## Shields and weapons
 
-A pilot who holds the fire key (R) fires every cannon. A shot flies up to 96 blocks along the cannon. Another
-ship's shields take it first, 10 for each shot; what comes through knocks the block it hit off, which drops with what was in it. A shot through the helm destroys the
-ship: the rest stays where it was as blocks, turned to the nearest quarter, containers full as they were, and those
-aboard stay on it. The helm, and whatever has no room there, drops as items; in space they do not fall. A ship is never
-an item: only its blocks are, so it can be rebuilt and changed but not carried away. The
-ground, and whatever stands in the way, is blown up like by a small charge. A ship's own blocks stop its shot without
-harm. Recoil of a cannon off the middle line turns the ship a little, and nothing turns it back.
+A pilot who holds the fire key (R) fires every cannon that has ammunition. Another ship's shields take a blast first,
+10 for each block of its radius; what comes through knocks off the nearest blocks, which drop with what was in them.
+A cannon fires a fireball for a firework rocket (flight 1-3 is a blast of 2-4), an arrow cannon fires an arrow. Both
+take from the ammunition stores of the ship only. The shots are the game's own projectiles with the speed of the ship
+added; one passes its own ship for its first half second.
+
+A blast that reaches the helm destroys the ship: the rest stays where it was as blocks, turned to the nearest quarter,
+containers full as they were, and those aboard stay on it. The helm, and whatever has no room there, drops as items; in
+space they do not fall. A ship is never an item: only its blocks are, so it can be rebuilt and changed but not carried
+away. Recoil of a cannon off the middle line turns the ship a little, and nothing turns it back.
 
 Sneaking, using the ship sets it down as blocks, level and turned to the nearest quarter. A leaning ship may go to
 the nearest free place, up to 8 blocks aside or down and 32 up. A ship that lies leaning more than about 25 degrees

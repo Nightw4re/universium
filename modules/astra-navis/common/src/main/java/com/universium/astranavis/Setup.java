@@ -1,11 +1,14 @@
 package com.universium.astranavis;
 
 import com.universium.astranavis.block.AirBlock;
+import com.universium.astranavis.block.AmmoStoreBlock;
+import com.universium.astranavis.block.AmmoStoreBlockEntity;
 import com.universium.astranavis.block.HelmBlock;
 import com.universium.astranavis.block.ModuleBlock;
 import com.universium.astranavis.ship.ShipEntity;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraft.core.registries.Registries;
@@ -16,6 +19,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
 /** Everything the mod adds to the registries. */
@@ -46,6 +50,10 @@ public final class Setup {
         block("engine", properties -> new ModuleBlock(properties, ModuleBlock.Aim.LOOK));
         block("shield_generator", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         block("cannon", properties -> new ModuleBlock(properties, ModuleBlock.Aim.LOOK));
+        block("arrow_cannon", properties -> new ModuleBlock(properties, ModuleBlock.Aim.LOOK));
+        Supplier<Block> store = block("ammunition_store", AmmoStoreBlock::new);
+        Content.ammoStore = registrar.add(Registries.BLOCK_ENTITY_TYPE, "ammunition_store",
+                key -> new BlockEntityType<>(AmmoStoreBlockEntity::new, Set.of(store.get())));
         block("travel_drive", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         block("oxygen_generator", AirBlock::new);
         block("containment_shield", AirBlock::new);

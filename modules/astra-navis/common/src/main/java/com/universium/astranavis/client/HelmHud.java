@@ -64,7 +64,7 @@ public final class HelmHud {
             lines.add(line(PLAIN, "travel", round(100 * now.charge())));
         }
         long cannons = ship.parts().stream()
-                .filter(part -> BuiltInRegistries.BLOCK.getKey(part.state().getBlock()).getPath().equals("cannon"))
+                .filter(part -> BuiltInRegistries.BLOCK.getKey(part.state().getBlock()).getPath().endsWith("cannon"))
                 .count();
         if (cannons > 0) {
             lines.add(line(PLAIN, "cannons", cannons));

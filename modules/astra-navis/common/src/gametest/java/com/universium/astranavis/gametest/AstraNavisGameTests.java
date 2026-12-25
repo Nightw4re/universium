@@ -1,5 +1,8 @@
 package com.universium.astranavis.gametest;
 
+import net.minecraft.world.item.component.Fireworks;
+import net.minecraft.core.component.DataComponents;
+import com.universium.astranavis.block.AmmoStoreBlockEntity;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.entity.decoration.Cushion;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -89,6 +92,7 @@ public final class AstraNavisGameTests {
         BODIES.put("a_long_leaning_ship_can_be_set_down", AstraNavisGameTests::leaning);
         BODIES.put("a_long_fall_breaks_what_struck_first", AstraNavisGameTests::crashes);
         BODIES.put("others_stay_aboard_and_the_hull_stops_shots", AstraNavisGameTests::hull);
+        BODIES.put("an_arrow_cannon_shoots_what_its_store_holds", AstraNavisGameTests::arrows);
         BODIES.put("a_plane_takes_off_by_its_speed", AstraNavisGameTests::takesOff);
         BODIES.put("a_crippled_ship_comes_down_and_can_be_repaired", AstraNavisGameTests::crippled);
         BODIES.put("a_destroyed_ship_leaves_its_blocks", AstraNavisGameTests::wrecked);
@@ -792,6 +796,44 @@ public final class AstraNavisGameTests {
                 .thenSucceed();
     }
 
+    private static void arrows(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 50, 0)), Direction.SOUTH);
+        level.setBlockAndUpdate(helm.above(), module("arrow_cannon", Direction.SOUTH));
+        BlockPos at = helm.above().west();
+        level.setBlockAndUpdate(at, BuiltInRegistries.BLOCK.getValue(Content.id("ammunition_store")).defaultBlockState());
+        ((AmmoStoreBlockEntity) level.getBlockEntity(at)).setItem(4, new ItemStack(Items.ARROW, 2));
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = yard.assemble(level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        AABB ahead = new AABB(helm).inflate(48);
+        helper.startSequence()
+                .thenIdle(20)
+                .thenExecute(() -> yard.steer(made.ship(), new ShipWorld.Input(0, 0, 0, 0, true, false)))
+                .thenIdle(5)
+                .thenExecute(() -> check(helper, !level.getEntitiesOfClass(Arrow.class, ahead).isEmpty(),
+                        "an arrow is under way"))
+                // Time for more shots than there are arrows.
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    yard.steer(made.ship(), ShipWorld.Input.NONE);
+                    check(helper, level.getEntitiesOfClass(Arrow.class, ahead).size() <= 2, "no more than it held");
+                })
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    Shipyard.Result down = yard.disassemble(made.ship());
+                    check(helper, down.done(), "set down: " + down.message().getString());
+                    int left = 0;
+                    for (BlockPos pos : BlockPos.betweenClosed(helm.offset(-8, -8, -8), helm.offset(8, 8, 8))) {
+                        if (level.getBlockEntity(pos) instanceof AmmoStoreBlockEntity store) {
+                            left += store.countItem(Items.ARROW) + 1000;
+                        }
+                    }
+                    check(helper, left == 1000, "one store, emptied: " + left);
+                })
+                .thenSucceed();
+    }
+
     private static void takesOff(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos start = new BlockPos(2400, 100, 2400);
@@ -896,6 +938,20 @@ public final class AstraNavisGameTests {
         level.setBlockAndUpdate(other.offset(0, 0, -2), module("shield_generator", Direction.UP));
         // Something for the shot to meet, in line with the cannon.
         level.setBlockAndUpdate(other.offset(0, 1, -2), Blocks.OAK_PLANKS.defaultBlockState());
+        level.setBlockAndUpdate(helm.above().west(), BuiltInRegistries.BLOCK
+                .getValue(Content.id("ammunition_store")).defaultBlockState());
+        AmmoStoreBlockEntity store = (AmmoStoreBlockEntity) level.getBlockEntity(helm.above().west());
+        ItemStack rockets = new ItemStack(Items.FIREWORK_ROCKET, 64);
+        rockets.set(DataComponents.FIREWORKS, new Fireworks(1, List.of()));
+        store.setItem(0, rockets);
+        store.setItem(1, new ItemStack(Items.FIREWORK_ROCKET, 64));
+        // Shots are entities of the game: they fly only where the world ticks them, as it does around players.
+        for (int x = -16; x <= 16; x += 16) {
+            for (int z = -16; z <= 48; z += 16) {
+                BlockPos at = helm.offset(x, 0, z);
+                level.setChunkForced(at.getX() >> 4, at.getZ() >> 4, true);
+            }
+        }
         Shipyard yard = Shipyard.of(level.getServer());
         Shipyard.Result first = yard.assemble(level, helm);
         check(helper, first.done(), "assembled: " + first.message().getString());
@@ -907,13 +963,14 @@ public final class AstraNavisGameTests {
                 // The shield charges first.
                 .thenIdle(420)
                 .thenExecute(() -> yard.steer(first.ship(), fire))
-                .thenIdle(4)
+                // A fireball takes its time over twenty blocks.
+                .thenIdle(60)
                 .thenExecute(() -> {
                     check(helper, yard.state(second.ship()).shield() < 100, "the shield was hit: "
                             + yard.state(second.ship()).shield());
                     check(helper, yard.entity(second.ship()).parts().size() == blocks, "and held");
                 })
-                .thenIdle(450)
+                .thenIdle(370)
                 .thenExecute(() -> {
                     yard.steer(first.ship(), ShipWorld.Input.NONE);
                     check(helper, yard.entity(second.ship()).parts().size() < blocks, "a spent shield lets through: "

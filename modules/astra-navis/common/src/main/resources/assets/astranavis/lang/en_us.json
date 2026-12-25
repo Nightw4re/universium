@@ -83,5 +83,7 @@
   "astranavis.settings.shields": "Shields are seen: %s",
   "astranavis.settings.shields.hit": "when struck",
   "astranavis.settings.shields.always": "always",
-  "astranavis.settings.shields.off": "never"
+  "astranavis.settings.shields.off": "never",
+  "block.astranavis.arrow_cannon": "Arrow Cannon",
+  "block.astranavis.ammunition_store": "Ammunition Store"
 }

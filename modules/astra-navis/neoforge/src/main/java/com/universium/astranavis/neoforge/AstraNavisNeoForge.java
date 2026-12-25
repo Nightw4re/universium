@@ -1,6 +1,10 @@
 package com.universium.astranavis.neoforge;
 
 import com.universium.astranavis.AstraNavis;
+import com.universium.astranavis.Content;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
 import com.universium.astranavis.air.Breathing;
 import com.universium.astranavis.ship.ShipBlocks;
 import com.universium.astranavis.ship.ShipEntity;
@@ -23,6 +27,9 @@ public final class AstraNavisNeoForge {
     public AstraNavisNeoForge(IEventBus modBus) {
         AstraNavis.init();
         Registration.register(modBus);
+        // Pipes and other mods' transporters reach the store through this; hoppers need nothing.
+        modBus.addListener(RegisterCapabilitiesEvent.class, event -> event.registerBlockEntity(Capabilities.Item.BLOCK,
+                Content.ammoStore.get(), (store, side) -> VanillaContainerWrapper.of(store)));
         modBus.addListener(RegisterPayloadHandlersEvent.class, event -> event.registrar("1")
                 .playToClient(ShipBlocks.TYPE, ShipBlocks.CODEC)
                 .playToClient(ShipStatus.TYPE, ShipStatus.CODEC)
