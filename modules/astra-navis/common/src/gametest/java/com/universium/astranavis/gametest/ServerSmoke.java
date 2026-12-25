@@ -135,6 +135,7 @@ public final class ServerSmoke {
         module(minecraft, helm, "helm", Direction.SOUTH);
         module(minecraft, helm.offset(1, 0, 0), "reactor", Direction.UP);
         module(minecraft, helm.offset(-1, 0, 0), "lift", Direction.UP);
+        module(minecraft, helm.offset(0, 0, -3), "engine", Direction.SOUTH);
         // Not for flying: it is what takes the ship to another dimension.
         module(minecraft, helm.offset(2, 0, 3), "travel_drive", Direction.UP);
     }
@@ -149,6 +150,7 @@ public final class ServerSmoke {
     }
 
     private static void climbAndTurn(Minecraft minecraft, boolean on) {
+        minecraft.options.keyUp.setDown(on);
         minecraft.options.keyJump.setDown(on);
         minecraft.options.keyLeft.setDown(on);
     }
@@ -232,7 +234,7 @@ public final class ServerSmoke {
                     wait = 40;
                     return;
                 }
-                check(ship(minecraft).parts().size() == 39, "told the blocks: " + ship(minecraft).parts().size());
+                check(ship(minecraft).parts().size() == 40, "told the blocks: " + ship(minecraft).parts().size());
                 check(ShipRenderer.drawn > 0, "they were drawn");
                 board(minecraft);
                 next(100);
@@ -244,12 +246,15 @@ public final class ServerSmoke {
                 next(0);
             }
             case 3 -> {
-                if (ship(minecraft).position().distanceTo(left) > 3) {
+                // Ahead, not only up: that takes the engine.
+                if (ship(minecraft).position().multiply(1, 0, 1).distanceTo(left.multiply(1, 0, 1)) > 5) {
                     next(200);
                 }
             }
             case 4 -> {
                 Vec3 now = onDeck(minecraft);
+                LOG.info("Smoke: deck tilted {} degrees", Math.toDegrees(ship(minecraft).turning()
+                        .transform(new org.joml.Vector3f(0, 1, 0)).angle(new org.joml.Vector3f(0, 1, 0))));
                 check(minecraft.player.onGround() && now.distanceTo(local) < 0.8,
                         "carried by the moving ship: " + local + " then " + now);
                 walk(minecraft, now);
