@@ -13,5 +13,7 @@ public class ShipRenderState extends EntityRenderState {
     }
 
     final Quaternionf rotation = new Quaternionf();
+    /** The blocks drawn one by one, which the faces of the mesh do not show. */
     final List<Block> blocks = new ArrayList<>();
+    ShipMesh mesh;
 }

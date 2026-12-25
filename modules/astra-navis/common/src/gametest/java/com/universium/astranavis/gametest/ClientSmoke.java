@@ -40,6 +40,9 @@ import org.slf4j.LoggerFactory;
 public final class ClientSmoke {
     private static final Logger LOG = LoggerFactory.getLogger(AstraNavis.MOD_ID);
     private final String world = "smoke-" + UUID.randomUUID().toString().substring(0, 8);
+    /** With the property {@code astranavis.schematic} that ship is flown instead. */
+    private final BigShipSmoke big = System.getProperty("astranavis.schematic") == null ? null
+            : new BigShipSmoke(java.nio.file.Path.of(System.getProperty("astranavis.schematic")));
     private int step;
     private int wait = 100;
     private int patience = 2400;
@@ -52,6 +55,10 @@ public final class ClientSmoke {
 
     /** To be run at the end of every client tick. */
     public void tick(Minecraft minecraft) {
+        if (big != null) {
+            big.tick(minecraft);
+            return;
+        }
         if (step < 0) {
             return;
         }

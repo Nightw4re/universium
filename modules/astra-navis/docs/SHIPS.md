@@ -33,7 +33,7 @@ Power goes first to the helm and the gyroscopes, then the air holders, lift, shi
 
 ## Blocks and air
 
-`fill` finds the blocks that make up a ship (those that touch by a face, up to a limit) and the air closed in around a
+`fill` finds the blocks that make up a ship (those that touch by a face or an edge, up to a limit) and the air closed in around a
 generator. The game says which cells count; an empty answer means too large or leaking.
 
 ## Saving
@@ -42,6 +42,13 @@ generator. The game says which cells count; an empty answer means too large or l
 `World::load` refuses anything else. Orders are not saved.
 
 ## In Minecraft
+
+A build that floats free is taken whole, its soil and pools included. When what hangs together reaches the ground,
+the blocks of the tag below stay behind. A ship has at most 300,000 blocks and reaches 255 blocks above and below its
+helm. Heavy reactors, lifts, engines, gyroscopes and stabilisers are for large ships.
+
+A client draws a ship from its open faces, found once when the ship arrives, and each frame only those in view and
+turned towards the camera.
 
 What a block does comes from `data/<mod>/ship_module/<block>.json`, read when a ship is put together. Blocks in the tag
 `astranavis:not_ship` stay behind. While a ship flies its blocks wait in the `astranavis:shipyard` dimension, one plot

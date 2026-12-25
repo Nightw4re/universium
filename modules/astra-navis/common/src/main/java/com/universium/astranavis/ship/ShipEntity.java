@@ -23,9 +23,10 @@ import org.joml.Vector3d;
 import org.joml.Quaternionfc;
 import org.joml.Vector3f;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -61,7 +62,10 @@ public class ShipEntity extends Entity {
 
     public void parts(List<ShipBlocks.Part> parts) {
         this.parts = List.copyOf(parts);
-        this.blocks = parts.stream().collect(Collectors.toUnmodifiableMap(ShipBlocks.Part::at, ShipBlocks.Part::state));
+        // Not an immutable map of the JDK: positions in a grid collide so much there that a big ship takes minutes.
+        Map<BlockPos, BlockState> found = new HashMap<>(parts.size() * 2);
+        parts.forEach(part -> found.put(part.at(), part.state()));
+        this.blocks = Collections.unmodifiableMap(found);
     }
 
     /** The blocks of a ship that arrives in pieces, until the last one. */
@@ -182,6 +186,12 @@ public class ShipEntity extends Entity {
     @Override
     public boolean saveAsPassenger(ValueOutput output) {
         return false;
+    }
+
+    /** A ship is far larger than the box of its entity; it is seen as far as it is told of. */
+    @Override
+    public boolean shouldRenderAtSqrDistance(double distance) {
+        return true;
     }
 
     @Override
