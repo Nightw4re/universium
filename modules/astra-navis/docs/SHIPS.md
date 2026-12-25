@@ -65,7 +65,10 @@ The plain travel drive carries ships of up to 500 mass, the heavy one up to 1,00
 ## Shields and weapons
 
 A pilot who holds forward and back together fires every cannon. A shot flies up to 96 blocks along the cannon. Another
-ship's shields take it first, 10 for each shot; what comes through destroys the block it hit, never the helm. The
+ship's shields take it first, 10 for each shot; what comes through knocks the block it hit off, which drops with what was in it. A shot through the helm destroys the
+ship: the rest stays where it was as blocks, turned to the nearest quarter, containers full as they were, and those
+aboard stay on it. The helm, and whatever has no room there, drops as items; in space they do not fall. A ship is never
+an item: only its blocks are, so it can be rebuilt and changed but not carried away. The
 ground, and whatever stands in the way, is blown up like by a small charge. A ship's own blocks stop its shot without
 harm. Recoil of a cannon off the middle line turns the ship a little, and nothing turns it back.
 

@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.Container;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -70,6 +72,8 @@ public final class AstraNavisGameTests {
         BODIES.put("a_ship_travels_to_space_and_back", AstraNavisGameTests::travels);
         BODIES.put("shields_take_shots_until_they_are_spent", AstraNavisGameTests::combat);
         BODIES.put("a_ship_lands_and_rests", AstraNavisGameTests::lands);
+        BODIES.put("a_destroyed_ship_leaves_its_blocks", AstraNavisGameTests::wrecked);
+        BODIES.put("what_is_knocked_off_in_space_stays_there", AstraNavisGameTests::adrift);
     }
 
     private AstraNavisGameTests() {
@@ -409,6 +413,90 @@ public final class AstraNavisGameTests {
     }
 
     @SuppressWarnings("removal")
+    /** How many of an item lie about a place. */
+    private static int lying(ServerLevel level, BlockPos around, Item item) {
+        return level.getEntitiesOfClass(ItemEntity.class, new AABB(around).inflate(6)).stream()
+                .map(ItemEntity::getItem).filter(stack -> stack.is(item)).mapToInt(ItemStack::getCount).sum();
+    }
+
+    private static void fill(ServerLevel level, BlockPos pos, Block block, ItemStack what) {
+        level.setBlockAndUpdate(pos, block.defaultBlockState());
+        ((Container) level.getBlockEntity(pos)).setItem(0, what);
+    }
+
+    /** What shots knock off a ship lies there, and a ship shot through the helm stays as a wreck: nothing is lost. */
+    private static void wrecked(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 60, 0)), Direction.SOUTH);
+        BlockPos chest = new BlockPos(0, 0, -1);
+        BlockPos barrel = new BlockPos(1, 0, 1);
+        BlockPos plank = new BlockPos(-1, -1, 2);
+        BlockPos engine = new BlockPos(0, 0, 2);
+        fill(level, helm.offset(chest), Blocks.CHEST, new ItemStack(Items.DIAMOND, 5));
+        fill(level, helm.offset(barrel), Blocks.BARREL, new ItemStack(Items.EMERALD, 3));
+        level.setBlockAndUpdate(helm.offset(1, 0, -1), module("containment_shield", Direction.UP));
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = yard.assemble(level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        ServerPlayer pilot = helper.makeMockServerPlayerInLevel();
+        pilot.setGameMode(GameType.CREATIVE);
+        pilot.teleportTo(helm.getX() + 0.5, helm.getY(), helm.getZ() - 0.5);
+        check(helper, pilot.startRiding(yard.entity(made.ship())), "the pilot sits");
+
+        yard.hit(made.ship(), chest);
+        check(helper, lying(level, helm, Items.DIAMOND) == 5, "what was in the chest lies there: "
+                + lying(level, helm, Items.DIAMOND));
+        check(helper, lying(level, helm, Items.CHEST) == 1, "and the chest itself");
+        yard.hit(made.ship(), chest);
+        check(helper, lying(level, helm, Items.DIAMOND) == 5, "only once");
+        yard.hit(made.ship(), engine);
+        helper.startSequence()
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    check(helper, yard.air(level, Vec3.atCenterOf(helm.above()), true),
+                            "the shield still has air after other modules are gone");
+                    level.setBlockAndUpdate(helm.offset(plank), Blocks.STONE.defaultBlockState());
+                    yard.hit(made.ship(), BlockPos.ZERO);
+                    check(helper, !yard.ships().contains(made.ship()), "the ship is no more");
+                    check(helper, level.getBlockEntity(helm.offset(barrel)) instanceof Container kept
+                            && kept.getItem(0).is(Items.EMERALD) && kept.getItem(0).getCount() == 3,
+                            "the barrel stands full: " + level.getBlockState(helm.offset(barrel)));
+                    check(helper, level.getBlockState(helm.offset(0, -1, 0)).is(Blocks.OAK_PLANKS), "so does the deck");
+                    check(helper, level.getBlockState(helm.offset(plank)).is(Blocks.STONE)
+                            && lying(level, helm, Items.OAK_PLANKS) == 1, "what had no room dropped");
+                    check(helper, lying(level, helm, BuiltInRegistries.ITEM.getValue(Content.id("helm"))) == 1,
+                            "the helm dropped");
+                    check(helper, pilot.getVehicle() == null && pilot.position().distanceTo(Vec3.atCenterOf(helm)) < 3,
+                            "the pilot is on the wreck: " + pilot.position());
+                    level.getServer().getPlayerList().remove(pilot);
+                })
+                .thenSucceed();
+    }
+
+    /** In space there is nothing to fall onto, so what is knocked off stays where it is. */
+    private static void adrift(GameTestHelper helper) {
+        ServerLevel space = helper.getLevel().getServer().getLevel(Content.SPACE);
+        BlockPos corner = new BlockPos(1200, 120, 1200);
+        for (int x = (corner.getX() - 16) >> 4; x <= (corner.getX() + 16) >> 4; x++) {
+            for (int z = (corner.getZ() - 16) >> 4; z <= (corner.getZ() + 16) >> 4; z++) {
+                space.setChunkForced(x, z, true);
+                space.getChunk(x, z);
+            }
+        }
+        BlockPos helm = build(space, corner, Direction.SOUTH);
+        BlockPos chest = new BlockPos(0, 0, -1);
+        fill(space, helm.offset(chest), Blocks.CHEST, new ItemStack(Items.DIAMOND, 5));
+        Shipyard yard = Shipyard.of(space.getServer());
+        Shipyard.Result made = yard.assemble(space, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        yard.hit(made.ship(), chest);
+        helper.startSequence()
+                .thenIdle(100)
+                .thenExecute(() -> check(helper, lying(space, helm, Items.DIAMOND) == 5,
+                        "still there: " + lying(space, helm, Items.DIAMOND)))
+                .thenSucceed();
+    }
+
     private static void travels(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerLevel space = level.getServer().getLevel(Content.SPACE);

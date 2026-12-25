@@ -25,6 +25,8 @@ A draft from the owner's description. Details and numbers are not decided yet.
     they are. Which dimensions and biomes lack air or warmth is set in a config.
 15. Whoever is aboard stays aboard, also after leaving and joining while the ship has moved on. If the ship is no more,
     they appear at their spawn.
+16. A ship is built and changed, never carried in an inventory. When it is destroyed, its blocks and the containers and
+    things it carried are there to be taken.
 
 ## Inspiration
 

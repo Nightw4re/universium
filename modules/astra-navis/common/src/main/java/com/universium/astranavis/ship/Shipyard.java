@@ -29,7 +29,15 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.util.Mth;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.EmptyBlockGetter;
@@ -443,6 +451,7 @@ public final class Shipyard {
         Vector3d middle = rotation.transform(new Vector3d(0.5, 0.5, 0.5));
         space.world.addShip(id, helm.getX() + 0.5, helm.getY() + 0.5, helm.getZ() + 0.5);
         int module = 1;
+        List<BlockPos> fitted = new ArrayList<>();
         for (int i = 0; i < cells.size(); i++) {
             BlockPos at = cells.get(i);
             BlockState state = moves.get(i).state();
@@ -452,12 +461,14 @@ public final class Shipyard {
                 Direction facing = state.hasProperty(ModuleBlock.FACING) ? state.getValue(ModuleBlock.FACING)
                         : Direction.UP;
                 space.world.fit(id, module++, kind, at.getX(), at.getY(), at.getZ(), facing.get3DDataValue());
+                fitted.add(at);
             }
         }
         space.world.rebuild(id);
         space.world.setPose(id, new ShipWorld.Pose(helm.getX() + 0.5 - middle.x, helm.getY() + 0.5 - middle.y,
                 helm.getZ() + 0.5 - middle.z, 0, rotation.y, 0, rotation.w, 0, 0, 0, 0, 0, 0));
         ShipRecords.Ship ship = new ShipRecords.Ship(id, level.dimension(), cells, space.world.save(id));
+        ship.fitted = List.copyOf(fitted);
         records.ships.add(ship);
         records.setDirty();
         awake.put(id, spawn(level, ship, space.world.state(id)));
@@ -504,14 +515,146 @@ public final class Shipyard {
                 level.scheduleTick(move.to(), move.state().getBlock(), 1);
             }
         }
-        space(ship.dimension).world.removeShip(id);
-        ShipEntity entity = awake.remove(id);
+        forget(ship);
+        return new Result(true, id, Component.translatable("astranavis.ship.disassembled", moves.size()));
+    }
+
+    private void forget(ShipRecords.Ship ship) {
+        space(ship.dimension).world.removeShip(ship.id);
+        ShipEntity entity = awake.remove(ship.id);
         if (entity != null) {
             entity.discard();
         }
+        history.remove(ship.id);
+        holders.remove(ship.id);
+        helm.remove(ship.id);
         records.ships.remove(ship);
         records.setDirty();
-        return new Result(true, id, Component.translatable("astranavis.ship.disassembled", moves.size()));
+    }
+
+    /**
+     * A block of a flying ship that a shot got through to. It drops, with what was in it. When it is the helm, that is
+     * the end of the ship.
+     */
+    public void hit(int id, BlockPos local) {
+        ShipRecords.Ship ship = record(id);
+        if (ship == null || !awake.containsKey(id) || !ship.cells.contains(local)) {
+            return;
+        }
+        if (local.equals(BlockPos.ZERO)) {
+            destroy(ship);
+        } else {
+            knockOut(server.getLevel(ship.dimension), ship, local);
+        }
+    }
+
+    /**
+     * What is left of a destroyed ship stays where it was as blocks, turned to the nearest quarter, containers full as
+     * they were. The helm, and whatever has no room there, drops as items. Those aboard stay on the wreck.
+     */
+    private void destroy(ShipRecords.Ship ship) {
+        ShipEntity entity = awake.get(ship.id);
+        ServerLevel level = server.getLevel(ship.dimension);
+        ServerLevel shipyard = server.getLevel(Content.SHIPYARD);
+        if (shipyard == null) {
+            return;
+        }
+        ShipWorld.Pose pose = space(ship.dimension).world.state(ship.id).pose();
+        Quaterniond rotation = new Quaterniond(pose.qx(), pose.qy(), pose.qz(), pose.qw());
+        Vector3d ahead = rotation.transform(new Vector3d(0, 0, 1));
+        Rotation out = turn(Direction.getApproximateNearest(ahead.x, 0, ahead.z));
+        Vector3d middle = rotation.transform(new Vector3d(0.5, 0.5, 0.5)).add(pose.x(), pose.y(), pose.z());
+        BlockPos helm = BlockPos.containing(middle.x, middle.y, middle.z);
+        BlockPos plot = plot(ship.id);
+
+        Map<ServerPlayer, Vec3> aboard = new HashMap<>();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            Vec3 at = player.getVehicle() == entity ? entity.toShip(player.position())
+                    : player.level() == level && !player.getAbilities().flying ? standing(ship.id, player) : null;
+            if (at != null) {
+                aboard.put(player, at);
+            }
+        }
+
+        List<BlockMover.Move> moves = new ArrayList<>();
+        List<BlockPos> loose = new ArrayList<>();
+        for (BlockPos local : ship.cells) {
+            BlockPos to = helm.offset(local.rotate(out));
+            if (!local.equals(BlockPos.ZERO) && !level.isOutsideBuildHeight(to)
+                    && level.getChunk(to.getX() >> 4, to.getZ() >> 4).getBlockState(to).canBeReplaced()) {
+                BlockPos from = plot.offset(local);
+                moves.add(new BlockMover.Move(from, to, shipyard.getBlockState(from).rotate(out)));
+            } else {
+                loose.add(local);
+            }
+        }
+        if (BlockMover.move(shipyard, level, moves)) {
+            for (BlockMover.Move move : moves) {
+                if (move.state().getBlock() instanceof AirBlock) {
+                    level.scheduleTick(move.to(), move.state().getBlock(), 1);
+                }
+            }
+        } else {
+            // Nothing may be lost: what could not stand as blocks drops.
+            loose = ship.cells;
+        }
+        for (BlockPos local : loose) {
+            spill(level, helm.offset(local.rotate(out)), shipyard, plot.offset(local));
+        }
+        forget(ship);
+
+        aboard.forEach((player, at) -> {
+            // Where the same spot of the deck is now that the ship is squared up.
+            Vec3 from = new Vec3(at.x - 0.5, at.y, at.z - 0.5);
+            Vec3 turned = switch (out) {
+                case CLOCKWISE_90 -> new Vec3(-from.z, from.y, from.x);
+                case COUNTERCLOCKWISE_90 -> new Vec3(from.z, from.y, -from.x);
+                case CLOCKWISE_180 -> new Vec3(-from.x, from.y, -from.z);
+                default -> from;
+            };
+            player.stopRiding();
+            player.teleportTo(level, helm.getX() + 0.5 + turned.x, helm.getY() + turned.y + 0.1,
+                    helm.getZ() + 0.5 + turned.z, Set.of(), player.getYRot(), player.getXRot(), true);
+            player.resetFallDistance();
+            player.sendSystemMessage(Component.translatable("astranavis.ship.destroyed"));
+        });
+    }
+
+    /** Takes a block out of the shipyard and leaves it at a place as items, with what was in it. */
+    private static void spill(ServerLevel level, BlockPos at, ServerLevel shipyard, BlockPos from) {
+        BlockState state = shipyard.getBlockState(from);
+        BlockEntity kept = shipyard.getBlockEntity(from);
+        // The other half of a door or a bed gives no second one.
+        boolean half = state.getOptionalValue(BlockStateProperties.DOUBLE_BLOCK_HALF)
+                .filter(value -> value == DoubleBlockHalf.UPPER).isPresent()
+                || state.getOptionalValue(BlockStateProperties.BED_PART).filter(value -> value == BedPart.HEAD)
+                .isPresent();
+        ItemStack block = half ? ItemStack.EMPTY : new ItemStack(state.getBlock());
+        if (kept instanceof Container container && !(kept instanceof ShulkerBoxBlockEntity)) {
+            for (int slot = 0; slot < container.getContainerSize(); slot++) {
+                drop(level, at, container.getItem(slot).copy());
+            }
+        } else if (kept != null && !block.isEmpty()) {
+            // A shulker box keeps its contents, a banner its pattern.
+            block.applyComponents(kept.collectComponents());
+        }
+        drop(level, at, block);
+        shipyard.removeBlockEntity(from);
+        shipyard.setBlock(from, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE
+                | Block.UPDATE_SUPPRESS_DROPS);
+    }
+
+    private static void drop(ServerLevel level, BlockPos at, ItemStack stack) {
+        if (stack.isEmpty()) {
+            return;
+        }
+        ItemEntity item = new ItemEntity(level, at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5, stack);
+        // There is nothing under space to fall onto.
+        if (level.dimension() == Content.SPACE) {
+            item.setNoGravity(true);
+            item.setDeltaMovement(Vec3.ZERO);
+        }
+        level.addFreshEntity(item);
     }
 
     private static Rotation turn(Direction front) {
@@ -546,7 +689,10 @@ public final class Shipyard {
     }
 
     /** A flying ship does not change, so its rooms are found once. */
-    private List<Holder> holders(List<ShipBlocks.Part> parts) {
+    private List<Holder> holders(ShipRecords.Ship ship, List<ShipBlocks.Part> parts) {
+        // The numbers the physics knows them by; a module shot off leaves a gap.
+        Map<BlockPos, Integer> numbers = new HashMap<>();
+        ship.fitted.forEach(at -> numbers.put(at, numbers.size() + 1));
         var modules = ModuleData.read(server);
         Set<BlockPos> walls = new HashSet<>();
         for (ShipBlocks.Part part : parts) {
@@ -567,9 +713,9 @@ public final class Shipyard {
                 ShipWorld.Library.bundled().sealedRoom(at.getX(), at.getY(), at.getZ(), (int) oxygen.volume(),
                                 (x, y, z) -> !walls.contains(new BlockPos(x, y, z)))
                         .forEach(cell -> room.add(new BlockPos(cell.x(), cell.y(), cell.z())));
-                found.add(new Holder(module, at, room, 0));
+                found.add(new Holder(numbers.getOrDefault(at, module), at, room, 0));
             } else if (kind instanceof ModuleKind.Containment containment) {
-                found.add(new Holder(module, part.at(), Set.of(), containment.radius()));
+                found.add(new Holder(numbers.getOrDefault(part.at(), module), part.at(), Set.of(), containment.radius()));
             }
             module++;
         }
@@ -609,7 +755,7 @@ public final class Shipyard {
         entity.parts(ship.cells.stream()
                 .map(cell -> new ShipBlocks.Part(cell, shipyard.getBlockState(plot.offset(cell))))
                 .toList());
-        holders.put(ship.id, holders(entity.parts()));
+        holders.put(ship.id, holders(ship, entity.parts()));
         history.remove(ship.id);
         place(entity, state.pose());
         level.addFreshEntity(entity);
@@ -652,7 +798,7 @@ public final class Shipyard {
 
     /**
      * Follows a shot until it meets a ship or the ground. A ship's shields take it first; what comes through knocks
-     * out the block that was hit, never the helm. The ground is blown up.
+     * out the block that was hit, and through the helm destroys the ship. The ground is blown up.
      */
     private void shoot(ResourceKey<Level> dimension, ShipWorld.Event shot) {
         ServerLevel level = server.getLevel(dimension);
@@ -670,7 +816,7 @@ public final class Shipyard {
                     // A ship's own blocks stop its shot without harm.
                     if (entry.getKey() != shot.ship()
                             && space(dimension).world.damage(entry.getKey(), SHOT) > 0) {
-                        knockOut(level, entry.getKey(), local);
+                        hit(entry.getKey(), local);
                     }
                     trail(level, from, at);
                     return;
@@ -704,24 +850,22 @@ public final class Shipyard {
         }
     }
 
-    private void knockOut(ServerLevel level, int id, BlockPos local) {
-        ShipRecords.Ship ship = record(id);
+    private void knockOut(ServerLevel level, ShipRecords.Ship ship, BlockPos local) {
+        int id = ship.id;
         ShipEntity entity = awake.get(id);
         ServerLevel shipyard = server.getLevel(Content.SHIPYARD);
         BlockPos kept = plot(id).offset(local);
-        if (local.equals(BlockPos.ZERO) || shipyard == null) {
+        if (shipyard == null) {
             return;
         }
-        // Without drops: the block is destroyed, with what was in it.
-        shipyard.removeBlockEntity(kept);
-        shipyard.setBlock(kept, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE
-                | Block.UPDATE_SUPPRESS_DROPS);
+        spill(level, BlockPos.containing(entity.toWorld(Vec3.atCenterOf(local),
+                entity.position(), entity.turning())), shipyard, kept);
         ShipWorld world = space(ship.dimension).world;
         world.removeBlock(id, local.getX(), local.getY(), local.getZ());
         world.rebuild(id);
         ship.cells = ship.cells.stream().filter(cell -> !cell.equals(local)).toList();
         entity.parts(entity.parts().stream().filter(part -> !part.at().equals(local)).toList());
-        holders.put(id, holders(entity.parts()));
+        holders.put(id, holders(ship, entity.parts()));
         keep(ship, world);
         ShipBlocks gone = ShipBlocks.gone(entity.getId(),
                 List.of(new ShipBlocks.Part(local, Blocks.AIR.defaultBlockState())));
@@ -734,6 +878,10 @@ public final class Shipyard {
     private void travel(int id) {
         ShipRecords.Ship ship = record(id);
         ShipEntity old = awake.get(id);
+        if (ship == null) {
+            // Destroyed in the same tick.
+            return;
+        }
         ResourceKey<Level> to = ship.dimension == Content.SPACE ? Level.OVERWORLD : Content.SPACE;
         ServerLevel level = server.getLevel(to);
         if (old == null || level == null) {

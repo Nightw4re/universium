@@ -29,6 +29,8 @@ final class ShipRecords extends SavedData {
         byte[] state;
         /** The box around the ship where it was last: least and greatest x, then z. Empty when not known. */
         List<Double> around = List.of();
+        /** Where the modules were fitted, in the order of their numbers in the physics, also after some are gone. */
+        List<BlockPos> fitted = List.of();
 
         Ship(int id, ResourceKey<Level> dimension, List<BlockPos> cells, byte[] state) {
             this.id = id;
@@ -48,10 +50,12 @@ final class ShipRecords extends SavedData {
                 ResourceKey.codec(Registries.DIMENSION).fieldOf("dimension").forGetter(ship -> ship.dimension),
                 BlockPos.CODEC.listOf().fieldOf("cells").forGetter(ship -> ship.cells),
                 BYTES.fieldOf("state").forGetter(ship -> ship.state),
-                Codec.DOUBLE.listOf().optionalFieldOf("around", List.of()).forGetter(ship -> ship.around)
-        ).apply(instance, (id, dimension, cells, state, around) -> {
+                Codec.DOUBLE.listOf().optionalFieldOf("around", List.of()).forGetter(ship -> ship.around),
+                BlockPos.CODEC.listOf().optionalFieldOf("fitted", List.of()).forGetter(ship -> ship.fitted)
+        ).apply(instance, (id, dimension, cells, state, around, fitted) -> {
             Ship ship = new Ship(id, dimension, cells, state);
             ship.around = around;
+            ship.fitted = fitted;
             return ship;
         }));
     }
