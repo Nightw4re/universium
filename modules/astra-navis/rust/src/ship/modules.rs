@@ -37,9 +37,8 @@ pub enum Kind {
     /// The control panel: without a working one the ship takes no orders. It turns the ship and
     /// holds it level.
     Helm { turn: f64, level: f64, power: f64 },
-    /// Holds the ship's weight. `force` is the most it can push upwards.
-    Lift { force: f64, power: f64 },
-    /// Pushes the ship towards `facing`. `ramp` is the share of full thrust gained in a second.
+    /// Pushes the ship either way along the line of `facing`; standing upright it holds the ship's
+    /// weight. `ramp` is the share of full thrust gained in a second. Number 2 was a lift.
     Engine { thrust: f64, ramp: f64, power: f64 },
     /// Takes damage before the hull does.
     Shield { capacity: f64, recharge: f64, power: f64 },
@@ -66,7 +65,6 @@ impl Kind {
         Some(match (kind, p) {
             (0, &[output, storage]) => Kind::Power { output, storage },
             (1, &[turn, level, power]) => Kind::Helm { turn, level, power },
-            (2, &[force, power]) => Kind::Lift { force, power },
             (3, &[thrust, ramp, power]) => Kind::Engine { thrust, ramp, power },
             (4, &[capacity, recharge, power]) => Kind::Shield { capacity, recharge, power },
             (5, &[cooldown, energy, recoil]) => Kind::Weapon { cooldown, energy, recoil },
@@ -84,7 +82,6 @@ impl Kind {
         match self {
             Kind::Power { output, storage } => (0, vec![output, storage]),
             Kind::Helm { turn, level, power } => (1, vec![turn, level, power]),
-            Kind::Lift { force, power } => (2, vec![force, power]),
             Kind::Engine { thrust, ramp, power } => (3, vec![thrust, ramp, power]),
             Kind::Shield { capacity, recharge, power } => (4, vec![capacity, recharge, power]),
             Kind::Weapon { cooldown, energy, recoil } => (5, vec![cooldown, energy, recoil]),

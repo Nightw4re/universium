@@ -32,6 +32,9 @@
 | 2026-12-25 | By default only the mod's space is limited; dimensions of other mods are mild until listed. Held air is warm, and leather armour keeps the frost away. | Provisional. |
 | 2026-12-25 | A ship is never an inventory item. A destroyed ship leaves its blocks and what it carried. | Owner. |
 | 2026-12-25 | A ship is destroyed by a shot through its helm; the wreck stays where it was and does not fall. | Provisional. |
+| 2026-12-25 | No lift blocks: upright engines hold a ship, and without them it flies only by speed. | Owner. |
+| 2026-12-25 | Engines move a ship only balanced about its centre of mass; the stronger side holds back to the weaker. One side only spins the ship. | Owner. |
+| 2026-12-25 | Turning takes engines on both sides; one engine drives ahead and astern. Take-off speed 14 blocks a second, middle 0.6 block. | Provisional. |
 
 ## Open questions
 

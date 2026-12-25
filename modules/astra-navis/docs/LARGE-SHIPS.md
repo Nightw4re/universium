@@ -28,8 +28,8 @@ distance 16:
 | Heavy engine | 6 | 3 |
 | Heavy gyroscope | 4 | 4 |
 
-The test puts them inside the ship in place of blocks next to the helm. Lifts act at the centre of mass, so where
-they sit does not matter; an engine off the middle turns the ship.
+These counts are from before engines took over from lift blocks. The test now puts its engines in place of blocks
+about the middle of the hull, since they have to be on both sides of the centre of mass.
 
 ## Run it
 

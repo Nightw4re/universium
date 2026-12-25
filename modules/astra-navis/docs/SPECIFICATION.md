@@ -27,6 +27,8 @@ A draft from the owner's description. Details and numbers are not decided yet.
     they appear at their spawn.
 16. A ship is built and changed, never carried in an inventory. When it is destroyed, its blocks and the containers and
     things it carried are there to be taken.
+17. A ship moves as its engines allow: more and larger ones at the sides turn it faster, it needs engines on both sides
+    or in the middle to go straight, and upright ones to hang in the air. Without them it flies only by speed.
 
 ## Inspiration
 

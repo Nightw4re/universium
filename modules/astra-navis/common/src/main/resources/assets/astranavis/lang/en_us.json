@@ -1,7 +1,6 @@
 {
   "block.astranavis.helm": "Helm",
   "block.astranavis.reactor": "Reactor",
-  "block.astranavis.lift": "Lift Block",
   "block.astranavis.engine": "Engine",
   "block.astranavis.shield_generator": "Shield Generator",
   "block.astranavis.cannon": "Cannon",
@@ -29,7 +28,6 @@
   "astranavis.ship.gone": "The ship you were on is gone",
   "astranavis.air.cold": "It is freezing",
   "astranavis.air.none": "No air to breathe",
-  "block.astranavis.heavy_lift": "Heavy Lift",
   "block.astranavis.heavy_reactor": "Heavy Reactor",
   "block.astranavis.heavy_engine": "Heavy Engine",
   "block.astranavis.heavy_gyroscope": "Heavy Gyroscope",

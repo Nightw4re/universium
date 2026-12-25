@@ -197,23 +197,17 @@ final class BigShipSmoke {
         helm = at;
         int count = blocks.size();
         List<String> wanted = new ArrayList<>();
-        int lifts = (int) Math.ceil(count * 9.81 / 30_000 * 1.2);
+        int upright = (int) Math.ceil(count * 9.81 / 30_000 * 1.2);
         int engines = Math.max(2, count / 40_000);
         int gyroscopes = 4;
-        int reactors = (lifts * 200 + engines * 1000 + gyroscopes * 1000) / 4000 + 2;
+        int reactors = (upright * 200 + engines * 1000 + gyroscopes * 1000) / 4000 + 2;
         for (int i = 0; i < reactors; i++) {
             wanted.add("heavy_reactor");
         }
         for (int i = 0; i < gyroscopes; i++) {
             wanted.add("heavy_gyroscope");
         }
-        for (int i = 0; i < engines; i++) {
-            wanted.add("heavy_engine");
-        }
-        for (int i = 0; i < lifts; i++) {
-            wanted.add("heavy_lift");
-        }
-        LOG.info("BIG: {} blocks, {} reactors, {} lifts, {} engines", count, reactors, lifts, engines);
+        LOG.info("BIG: {} blocks, {} reactors, {} upright engines, {} others", count, reactors, upright, engines);
         Set<BlockPos> met = new HashSet<>(List.of(at, middle));
         ArrayDeque<BlockPos> open = new ArrayDeque<>(List.of(middle));
         int next = 0;
@@ -226,6 +220,19 @@ final class BigShipSmoke {
                     open.add(near.immutable());
                 }
             }
+        }
+        // Engines stand about the middle of the hull, on both sides of it, or they could not push it straight.
+        double x = blocks.keySet().stream().mapToInt(BlockPos::getX).average().orElseThrow();
+        double z = blocks.keySet().stream().mapToInt(BlockPos::getZ).average().orElseThrow();
+        List<BlockPos> middlemost = blocks.entrySet().stream()
+                .filter(entry -> !entry.getValue().getBlock().getDescriptionId().contains("astranavis"))
+                .map(java.util.Map.Entry::getKey)
+                .sorted(java.util.Comparator.<BlockPos>comparingDouble(o -> Math.hypot(o.getX() - x, o.getZ() - z))
+                        .thenComparingInt(BlockPos::getY))
+                .limit(upright + engines).toList();
+        for (int i = 0; i < middlemost.size(); i++) {
+            blocks.put(middlemost.get(i),
+                    module("heavy_engine").setValue(BlockStateProperties.FACING, i < upright ? Direction.UP : Direction.SOUTH));
         }
     }
 

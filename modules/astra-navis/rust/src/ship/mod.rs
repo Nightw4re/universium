@@ -22,6 +22,16 @@ const SUBSTEPS: u32 = 4;
 const STRIDE: f64 = 0.4;
 /// The most steps in a tick, whatever the speed.
 const MOST_SUBSTEPS: u32 = 64;
+/// Engines no further than this from the centre of mass, in blocks, are in the middle.
+const CENTRE: f64 = 0.6;
+/// The speed ahead at which air carries a ship's whole weight, in blocks a second.
+const TAKE_OFF: f64 = 14.0;
+/// The most air carries, in weights.
+const MOST_WING: f64 = 1.5;
+/// How far a ship with nothing under one side leans, as a slope.
+const LEAN: f64 = 0.35;
+/// How often the balancing of engines is gone over.
+const ROUNDS: u32 = 48;
 /// How soon the helm reaches the turning it wants, in seconds.
 const RESPONSE: f64 = 0.25;
 
@@ -452,7 +462,7 @@ fn steer(
             }
         }
     }
-    let helm = helm.map(|(turn, level, share)| (turn + gyroscopes, level + gyroscopes, share));
+    let helm = helm.map(|(turn, level, share)| (turn + gyroscopes, level + gyroscopes, share, gyroscopes));
 
     body.reset_forces(true);
     body.reset_torques(true);
@@ -461,27 +471,71 @@ fn steer(
     let speed_up = body.linvel().y;
     let spin = body.angvel();
 
-    // Who is fed first: lift, shields, engines, the drive, weapons; by id within a kind.
-    let order = |kind: &Kind| match kind {
+    // Where each engine is from the centre of mass, in the ship's frame.
+    let arm = |at: [i32; 3]| Vector::new(f64::from(at[0]) + 0.5, f64::from(at[1]) + 0.5, f64::from(at[2]) + 0.5) - blocks.local_com;
+    let engines = |axis: usize| -> Vec<(u32, f64, Vector)> {
+        cargo
+            .modules
+            .values()
+            .filter_map(|(m, _)| match m.kind {
+                Kind::Engine { thrust, .. } if m.enabled && m.facing.normal()[axis] != 0.0 => Some((m.id, thrust, arm(m.at))),
+                _ => None,
+            })
+            .collect()
+    };
+    // Sideways engines are balanced front to back, those ahead and astern left to right.
+    let sideways = balance(&engines(0), &[2]);
+    let standing = engines(1);
+    let mut upright = balance(&standing, &[0, 2]);
+    // Where they cannot hold the ship without tipping it over, they hold nothing.
+    let all: f64 = standing.iter().map(|(_, thrust, _)| thrust).sum();
+    if upright.one_sided || upright.strength < all * 0.05 {
+        let weighted = standing.iter().fold(Vector::ZERO, |sum, (_, thrust, at)| sum + *at * *thrust);
+        upright.missing = Vector::new(-weighted.x, 0.0, -weighted.z).try_normalize();
+        upright.strength = 0.0;
+        upright.factors.clear();
+    } else {
+        upright.missing = None;
+    }
+    let lengthwise = balance(&engines(2), &[0]);
+
+    // Who is fed first: air, upright engines, shields, the other engines, the drive, weapons; by id within a kind.
+    let order = |module: &Module| match module.kind {
         Kind::Oxygen { .. } | Kind::Containment { .. } => 0,
-        Kind::Lift { .. } => 1,
+        Kind::Engine { .. } if module.facing.normal()[1] != 0.0 => 1,
         Kind::Shield { .. } => 2,
         Kind::Engine { .. } => 3,
         Kind::Drive { .. } => 4,
         _ => 5,
     };
-    let mut ids: Vec<(u8, u32)> = cargo.modules.values().map(|(m, _)| (order(&m.kind), m.id)).collect();
+    let mut ids: Vec<(u8, u32)> = cargo.modules.values().map(|(m, _)| (order(m), m.id)).collect();
     ids.sort_unstable();
 
-    // What holding the weight and climbing as asked takes; each lift adds what it can.
+    // What holding the weight and climbing as asked takes.
     let climb = if piloted { axis(input.vertical) * 5.0 } else { 0.0 };
-    // Without gravity there is nothing to hold, and lifts push down as well as up.
     let weightless = environment.gravity <= 0.0;
-    let mut lift_wanted = if weightless {
+    let mut hold = if weightless {
         if piloted { mass * (climb - speed_up) * 2.0 } else { 0.0 }
     } else {
         (mass * (environment.gravity + (climb - speed_up) * 2.0)).max(0.0)
     };
+    // In air, speed ahead carries a ship, as much as its whole weight at `TAKE_OFF`.
+    if !weightless && environment.drag > 0.0 {
+        let ahead = body.linvel().dot(pose.rotation * Vector::Z).abs();
+        let wings = mass * environment.gravity * (ahead / TAKE_OFF).powi(2).min(MOST_WING);
+        let carried = hold.min(wings);
+        hold -= carried;
+        body.add_force(Vector::new(0.0, carried, 0.0), true);
+    }
+    // The share of their strength the upright engines give.
+    let lifting = if upright.strength > 0.0 {
+        (hold / upright.strength).clamp(if weightless { -1.0 } else { 0.0 }, 1.0)
+    } else {
+        0.0
+    };
+    // Force along the ship from the level engines, and the turning of those nothing balances.
+    let mut push = Vector::ZERO;
+    let mut unbalanced = 0.0;
 
     for (_, id) in ids {
         let Some((module, memory)) = cargo.modules.get_mut(&id) else { continue };
@@ -492,13 +546,6 @@ fn steer(
         let on = module.enabled;
         memory.cooldown = (memory.cooldown - TICK).max(0.0);
         match module.kind {
-            Kind::Lift { force, power } if on => {
-                let asked = lift_wanted.clamp(if weightless { -force } else { 0.0 }, force);
-                let share = draw(&mut energy, if force > 0.0 { power * TICK * asked.abs() / force } else { 0.0 });
-                lift_wanted -= asked * share;
-                // At the centre of mass, so that lift alone never tips a ship.
-                body.add_force(Vector::new(0.0, asked * share, 0.0), true);
-            }
             Kind::Shield { capacity, recharge, power } => {
                 if !on {
                     memory.shield = 0.0;
@@ -508,12 +555,25 @@ fn steer(
                 }
             }
             Kind::Engine { thrust, ramp, power } => {
-                // An engine answers the order along the side it faces.
-                let order = Vector::new(axis(input.strafe), axis(input.vertical), axis(input.forward));
-                let wanted = if on && piloted { normal.dot(order).clamp(0.0, 1.0) } else { 0.0 };
+                if normal.y != 0.0 {
+                    // Straight up and down through the centre of mass: the balance leaves no turning.
+                    let level = lifting * upright.factor(id);
+                    let share = draw(&mut energy, power * TICK * level.abs());
+                    body.add_force(Vector::new(0.0, thrust * level * share, 0.0), true);
+                    continue;
+                }
+                let along = if normal.x != 0.0 { Vector::X } else { Vector::Z };
+                let asked = Vector::new(axis(input.strafe), 0.0, axis(input.forward)).dot(along);
+                let wanted = if on && piloted { asked } else { 0.0 };
                 memory.throttle += (wanted - memory.throttle).clamp(-ramp * TICK, ramp * TICK);
-                let share = draw(&mut energy, power * TICK * memory.throttle);
-                body.add_force_at_point(toward * (thrust * memory.throttle * share), at, true);
+                let balanced = if normal.x != 0.0 { &sideways } else { &lengthwise };
+                let level = memory.throttle * balanced.factor(id);
+                let force = thrust * level * draw(&mut energy, power * TICK * level.abs());
+                if balanced.one_sided {
+                    unbalanced += arm(module.at).cross(along * force).y;
+                } else {
+                    push += along * force;
+                }
             }
             Kind::Stabiliser { force, power } if on && piloted && force > 0.0 => {
                 // Along each side of the ship nobody is ordering to move. Under gravity the lift sees to height.
@@ -556,22 +616,123 @@ fn steer(
         }
     }
     cargo.energy = energy.min(room);
+    // At the centre of mass, so that balanced engines never tip a ship.
+    body.add_force(pose.rotation * push, true);
+    body.add_torque(Vector::new(0.0, unbalanced, 0.0), true);
 
-    if let Some((turn, level, share)) = helm {
+    if let Some((turn, level, share, gyroscopes)) = helm {
         if share > 0.0 {
             let up = pose.rotation * Vector::Y;
+            let mut upward = Vector::Y;
+            // With nothing under one side, a ship in the air goes down leaning that way. On the ground it
+            // settles level again, so that it can be set down and repaired.
+            if !weightless && speed_up.abs() > 0.5 {
+                if let Some(missing) = upright.missing {
+                    let yaw = Rotation::from_rotation_y(f64::atan2((pose.rotation * Vector::Z).x, (pose.rotation * Vector::Z).z));
+                    upward = (Vector::Y + yaw * missing * LEAN).normalize();
+                }
+            }
             // Turning towards +x from +z is a positive rotation about +y, at most one radian a second.
             // Levelling turns back the way the ship leans, no faster than that either.
-            let lean = up.cross(Vector::Y).clamp_length_max(1.0);
-            let wanted = Vector::new(lean.x, axis(input.turn), lean.z);
+            let lean = up.cross(upward).clamp_length_max(1.0);
+            let order = axis(input.turn);
+            let wanted = Vector::new(lean.x, order, lean.z);
             // The torque that reaches the wanted turning in the response time, for this ship's inertia,
-            // as far as the helm is strong enough.
+            // as far as the helm and the engines are strong enough.
             let inertia = blocks.reconstruct_inertia_matrix();
             let change = pose.rotation.inverse() * ((wanted - spin) / RESPONSE);
             let torque = pose.rotation * (inertia * change);
-            let yaw = torque.y.clamp(-turn, turn);
+            // Turning as ordered takes engines on both sides. The helm can also stop a turn, but does not
+            // fight engines that nothing balances.
+            // Gyroscopes help them, and are no use without.
+            let engines = sideways.turning + lengthwise.turning;
+            let engines = if engines > 0.0 { engines + gyroscopes } else { 0.0 };
+            let most = if unbalanced != 0.0 {
+                if order == 0.0 { 0.0 } else { engines }
+            } else if order == 0.0 {
+                engines + turn
+            } else {
+                engines
+            };
+            let yaw = torque.y.clamp(-most, most);
             let flat = Vector::new(torque.x, 0.0, torque.z).clamp_length_max(level);
             body.add_torque(flat + Vector::new(0.0, yaw, 0.0), true);
         }
     }
+}
+
+/// Which share of its strength each engine of one line may give without turning the ship.
+#[derive(Default)]
+struct Balance {
+    factors: Vec<(u32, f64)>,
+    /// The strength of them all at those shares.
+    strength: f64,
+    /// The torque they can turn the ship with when asked, which takes engines on both sides.
+    turning: f64,
+    /// All on one side with nothing in the middle: they only turn the ship.
+    one_sided: bool,
+    /// The side that has none, in the ship's frame.
+    missing: Option<Vector>,
+}
+
+impl Balance {
+    fn factor(&self, id: u32) -> f64 {
+        self.factors.iter().find(|(engine, _)| *engine == id).map_or(0.0, |(_, factor)| *factor)
+    }
+}
+
+/// Holds engines back until what is left does not turn the ship about any of the `sides` axes, keeping as
+/// much as it can. An engine is its number, its thrust and where it is from the centre of mass.
+fn balance(engines: &[(u32, f64, Vector)], sides: &[usize]) -> Balance {
+    let mut found = Balance::default();
+    // How hard each engine turns the ship about each axis at full thrust; those in the middle do not.
+    let moments: Vec<Vec<f64>> = sides
+        .iter()
+        .map(|&side| {
+            let offset = |at: &Vector| at.to_array()[side];
+            engines.iter().map(|(_, thrust, at)| if offset(at).abs() <= CENTRE { 0.0 } else { thrust * offset(at) }).collect()
+        })
+        .collect();
+    for (row, &side) in moments.iter().zip(sides) {
+        let low: f64 = row.iter().filter(|m| **m < 0.0).map(|m| -m).sum();
+        let high: f64 = row.iter().filter(|m| **m > 0.0).sum();
+        found.turning += 2.0 * low.min(high);
+        if low.min(high) == 0.0 && low.max(high) > 0.0 && row.iter().all(|m| *m != 0.0) {
+            found.one_sided = true;
+            let mut missing = [0.0; 3];
+            missing[side] = if low > high { 1.0 } else { -1.0 };
+            found.missing = Some(Vector::from(missing));
+        }
+    }
+    // In turn onto the shares that do not turn the ship, and back within none to full.
+    let mut factors = vec![1.0; engines.len()];
+    if !found.one_sided {
+        // The rows made square to each other, so that taking them out one after another is exact.
+        let mut square: Vec<Vec<f64>> = Vec::new();
+        for row in &moments {
+            let mut row = row.clone();
+            for other in &square {
+                take_out(&mut row, other);
+            }
+            if row.iter().map(|m| m * m).sum::<f64>() > 1e-6 {
+                square.push(row);
+            }
+        }
+        for _ in 0..ROUNDS {
+            for row in &square {
+                take_out(&mut factors, row);
+            }
+            factors.iter_mut().for_each(|factor| *factor = factor.clamp(0.0, 1.0));
+        }
+    }
+    found.strength = engines.iter().zip(&factors).map(|((_, thrust, _), factor)| thrust * factor).sum();
+    found.factors = engines.iter().zip(&factors).map(|((id, _, _), factor)| (*id, *factor)).collect();
+    found
+}
+
+/// Removes from `from` what of it lies along `along`.
+fn take_out(from: &mut [f64], along: &[f64]) {
+    let length: f64 = along.iter().map(|v| v * v).sum();
+    let share = from.iter().zip(along).map(|(a, b)| a * b).sum::<f64>() / length;
+    from.iter_mut().zip(along).for_each(|(a, b)| *a -= share * b);
 }

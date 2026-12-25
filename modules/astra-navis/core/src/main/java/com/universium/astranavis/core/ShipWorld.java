@@ -269,10 +269,12 @@ public final class ShipWorld implements AutoCloseable {
     }
 
     public void fit(int ship, int module, ModuleKind kind, int x, int y, int z, int side) {
+        // The first two sides are down and up.
+        ModuleKind fitted = side < 2 && kind instanceof ModuleKind.Engine engine ? engine.upright() : kind;
         try (Arena arena = Arena.ofConfined()) {
-            double[] values = kind.parameters();
+            double[] values = fitted.parameters();
             MemorySegment parameters = arena.allocateFrom(JAVA_DOUBLE, values);
-            if ((int) call(library.fit, world(), ship, module, kind.code(), x, y, z, side, parameters,
+            if ((int) call(library.fit, world(), ship, module, fitted.code(), x, y, z, side, parameters,
                     (long) values.length) == 0) {
                 throw new IllegalArgumentException("Refused module " + kind + " on side " + side);
             }

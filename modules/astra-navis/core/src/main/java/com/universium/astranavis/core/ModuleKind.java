@@ -28,9 +28,8 @@ public sealed interface ModuleKind {
         ModuleKind made = switch (kind) {
             case "power" -> new Power(get.applyAsDouble("output"), get.applyAsDouble("storage"));
             case "helm" -> new Helm(get.applyAsDouble("turn"), get.applyAsDouble("level"), get.applyAsDouble("power"));
-            case "lift" -> new Lift(get.applyAsDouble("force"), get.applyAsDouble("power"));
             case "engine" -> new Engine(get.applyAsDouble("thrust"), get.applyAsDouble("ramp"),
-                    get.applyAsDouble("power"));
+                    get.applyAsDouble("power"), get.applyAsDouble("hover"), get.applyAsDouble("hover_power"));
             case "shield" -> new Shield(get.applyAsDouble("capacity"), get.applyAsDouble("recharge"),
                     get.applyAsDouble("power"));
             case "weapon" -> new Weapon(get.applyAsDouble("cooldown"), get.applyAsDouble("energy"),
@@ -109,17 +108,13 @@ public sealed interface ModuleKind {
         }
     }
 
-    record Lift(double force, double power) implements ModuleKind {
-        public int code() {
-            return 2;
+    /** Pushes along the line it faces. Standing upright it holds a ship up, with {@code hover} instead of thrust. */
+    record Engine(double thrust, double ramp, double power, double hover, double hoverPower) implements ModuleKind {
+        /** What it is when it stands upright. */
+        Engine upright() {
+            return new Engine(hover, ramp, hoverPower, hover, hoverPower);
         }
 
-        public double[] parameters() {
-            return new double[]{force, power};
-        }
-    }
-
-    record Engine(double thrust, double ramp, double power) implements ModuleKind {
         public int code() {
             return 3;
         }
