@@ -9,7 +9,9 @@ rendering run in an unattended client but have not been looked at by a person ye
 
 ## Playing
 
-The [player guide](docs/GUIDE.md) explains the mod. Every change a player can notice updates it in the same commit.
+The [player guide](docs/GUIDE.md) explains the mod. On NeoForge with [GuideME](https://github.com/AppliedEnergistics/GuideME) installed (optional) the same is readable in the game: craft a book
+with an iron ingot. Its pages are in `neoforge/src/main/resources/assets/astraporta/guides/`, Czech in `_cs_cz/`. Every
+change a player can notice updates the guide, the pages and the translation in the same commit.
 
 1. Build a closed frame around an opening, standing or lying: one Portal Core and 8 Portal Nodes, the rest Portal
    Frame or Portal Interface. Corner blocks do not count. The smallest openings are 2x3 and 1x4.

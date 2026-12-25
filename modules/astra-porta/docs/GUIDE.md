@@ -1,6 +1,6 @@
 # Astra Porta player guide
 
-Numbers are the defaults; a server can change them. Written from the code and the automated tests: the screens and
+On NeoForge with GuideME installed, craft a book with an iron ingot to read this in the game. Numbers are the defaults; a server can change them. Written from the code and the automated tests: the screens and
 messages have not yet been checked by a person in a game.
 
 ## In short
