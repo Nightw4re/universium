@@ -10,6 +10,7 @@ import com.universium.astranavis.core.ShipWorld;
 import com.universium.astranavis.ship.Shipyard;
 import com.universium.astranavis.ship.ShipEntity;
 import java.util.UUID;
+import org.lwjgl.sdl.SDLVideo;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -57,6 +58,8 @@ public final class ClientSmoke {
     private Vec3 local = Vec3.ZERO;
     private double[] left = {0, 0, 0};
 
+    private boolean hidden;
+
     /** To be run at the end of every client tick. */
     public void tick(Minecraft minecraft) {
         if (big != null) {
@@ -66,6 +69,12 @@ public final class ClientSmoke {
         if (step < 0) {
             return;
         }
+        if (!hidden) {
+            // The picture is taken from the game's own drawing, so nobody has to see the window.
+            hidden = SDLVideo.SDL_HideWindow(minecraft.getWindow().handle());
+        }
+        // A window that never had the focus is not told that it has none, and the game would take the mouse.
+        unfocus(minecraft);
         if (--patience < 0) {
             finish(minecraft, "FAILED: stuck at step " + step);
             return;
@@ -79,6 +88,16 @@ public final class ClientSmoke {
         } catch (Throwable e) {
             LOG.error("Smoke step " + step, e);
             finish(minecraft, "FAILED: " + e);
+        }
+    }
+
+    private static void unfocus(Minecraft minecraft) {
+        try {
+            var focused = minecraft.getWindow().getClass().getDeclaredField("focused");
+            focused.setAccessible(true);
+            focused.setBoolean(minecraft.getWindow(), false);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
         }
     }
 
@@ -218,6 +237,7 @@ public final class ClientSmoke {
             case 5 -> {
                 ShipEntity entity = seen(minecraft);
                 check(entity != null, "using the helm made a ship the client sees");
+                check(!minecraft.isWindowActive(), "the test window never takes the mouse");
                 check(entity.parts().size() > 30, "it was told the blocks: " + entity.parts().size());
                 check(ShipRenderer.drawn > 0, "they were drawn");
                 onServer(minecraft, () -> {

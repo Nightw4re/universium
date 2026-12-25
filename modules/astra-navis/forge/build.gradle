@@ -119,3 +119,10 @@ displayName="Astra Navis tests"
 tasks.withType(JavaCompile).configureEach {
     options.encoding = "UTF-8"
 }
+
+// The test must not take the mouse from whoever works at the machine: SDL reads these and opens the window without
+// focus, and the test hides it at once.
+tasks.withType(JavaExec).matching { smoke && it.name == "runClient" }.configureEach {
+    environment "SDL_WINDOW_ACTIVATE_WHEN_SHOWN", "0"
+    environment "SDL_WINDOW_ACTIVATE_WHEN_RAISED", "0"
+}

@@ -95,3 +95,10 @@ tasks.named("processResources", ProcessResources).configure {
         expand(metadata)
     }
 }
+
+// The test must not take the mouse from whoever works at the machine: SDL reads these and opens the window without
+// focus, and the test hides it at once.
+tasks.withType(JavaExec).matching { it.name == "runClientSmoke" }.configureEach {
+    environment "SDL_WINDOW_ACTIVATE_WHEN_SHOWN", "0"
+    environment "SDL_WINDOW_ACTIVATE_WHEN_RAISED", "0"
+}
