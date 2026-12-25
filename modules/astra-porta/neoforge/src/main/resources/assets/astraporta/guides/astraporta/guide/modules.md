@@ -68,6 +68,4 @@ once.
 
 <RecipeFor id="astraporta:automation_module" />
 
-<RecipeFor id="astraporta:vision_module" />
-
 <RecipeFor id="astraporta:memory_module" />

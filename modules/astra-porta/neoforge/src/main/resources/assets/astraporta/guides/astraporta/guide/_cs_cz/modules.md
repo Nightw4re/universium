@@ -67,6 +67,4 @@ Vkládají se do 8 slotů Core. Kromě kapacitorů, Input, Efficiency, Range a S
 
 <RecipeFor id="astraporta:automation_module" />
 
-<RecipeFor id="astraporta:vision_module" />
-
 <RecipeFor id="astraporta:memory_module" />

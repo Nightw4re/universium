@@ -99,18 +99,18 @@ public final class GateRenderer<T extends CamoEntity> implements BlockEntityRend
         if (dress != null && (dress.tint() >= 0 || dress.glow())) {
             int light = dress.glow() ? FULL_BRIGHT : state.lightCoords;
             int colour = (dress.tint() >= 0 ? 110 : 60) << 24 | (dress.tint() >= 0 ? dress.tint() : 0xFFFFFF);
-            collector.submitCustomGeometry(poseStack, dress.glow() ? RenderTypes.entityTranslucentEmissive(SURFACE)
-                    : RenderTypes.entityTranslucent(SURFACE), (pose, consumer) -> skin(pose, consumer, colour, light));
+            collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(SURFACE),
+                    (pose, consumer) -> skin(pose, consumer, colour, light));
         }
         CoreEntity.Surface surface = state.surface;
         if (surface != null && !(surface.clear() && ClientGates.portalView)) {
             BlockPos origin = state.origin;
             float time = state.time;
             float fade = state.fade;
-            boolean emissive = surface.look().emissive();
-            int light = emissive ? FULL_BRIGHT : state.lightCoords;
-            collector.submitCustomGeometry(poseStack, emissive ? RenderTypes.entityTranslucentEmissive(SURFACE)
-                            : RenderTypes.entityTranslucent(SURFACE),
+            int light = surface.look().emissive() ? FULL_BRIGHT : state.lightCoords;
+            // Not the emissive type, even for a glowing surface: that one writes no depth, and water and clouds
+            // behind the gate, drawn later, would be painted over it.
+            collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(SURFACE),
                     (pose, consumer) -> water(pose, consumer, surface, origin, time, fade, light));
             waterDrawn++;
         }
