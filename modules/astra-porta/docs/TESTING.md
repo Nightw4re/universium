@@ -53,7 +53,7 @@ A throwaway test, not part of the repository, with the jars from Modrinth:
 | --- | --- | --- |
 | Carry On 2.12.4 | picked a Core up and put it down, through its handlers, with a fake player | same gate at the new place |
 | WorldEdit 7.4.6 | copied and pasted a gate, through its API | the pasted Core is a copy, the original valid |
-| Open Parties and Claims 0.34.1 | another player's claim on a block a restore would write | restore refused |
+| Open Parties and Claims 0.34.1 | another player's claim on a block a restore would write | the check a restore makes says no; the refused restore itself is tested with a simulated claim only |
 | Sophisticated Storage 1.5.147.2288 | Core into a chest, chest saved and loaded, Core out | same item |
 
 Not tried: AE2 storage (26.3.3-alpha loads, nothing stored in it), Mekanism and Create (no 26.3 release found), Just

@@ -114,7 +114,8 @@ public final class AstraPortaGameTests {
             "a_generated_core_moved_out_of_a_frame_is_revoked", "restoring_gives_back_a_core_that_was_in_the_way",
             "a_generated_core_stays_in_its_dimension", "every_dimension_has_a_generated_gate",
             "every_ruin_is_a_generated_gate", "a_core_moved_by_a_mod_keeps_its_address",
-            "a_copied_core_is_worth_nothing", "an_unloaded_gate_stays_and_a_core_seen_meanwhile_waits",
+            "a_copied_core_is_worth_nothing", "a_copy_does_not_take_over_when_the_original_is_mined",
+            "a_core_pasted_before_the_old_one_is_removed_has_moved", "an_unloaded_gate_stays_and_a_core_seen_meanwhile_waits",
             "dialing_corrects_the_registry_to_the_world",
             "a_core_moved_while_its_place_is_unloaded_is_verified_on_use",
             "a_gate_the_registry_believes_carried_is_found_by_dialing", "a_gate_taken_apart_is_only_unavailable",
@@ -154,6 +155,8 @@ public final class AstraPortaGameTests {
         test("nothing_but_the_void_destroys_a_core_item", 200, AstraPortaGameTests::coreItem);
         test("a_core_moved_by_a_mod_keeps_its_address", 100, AstraPortaGameTests::movedByMod);
         test("a_copied_core_is_worth_nothing", 100, AstraPortaGameTests::copiedByMod);
+        test("a_copy_does_not_take_over_when_the_original_is_mined", 100, AstraPortaGameTests::copyOutlives);
+        test("a_core_pasted_before_the_old_one_is_removed_has_moved", 100, AstraPortaGameTests::pastedFirst);
         test("an_unloaded_gate_stays_and_a_core_seen_meanwhile_waits", 900, AstraPortaGameTests::unloaded);
         test("dialing_corrects_the_registry_to_the_world", 900, AstraPortaGameTests::corrected);
         test("a_core_moved_while_its_place_is_unloaded_is_verified_on_use", 900, AstraPortaGameTests::movedUnseen);
@@ -379,6 +382,39 @@ public final class AstraPortaGameTests {
                 "the original stays, and nothing new appears");
         level.destroyBlock(at, true);
         check(helper, record.state() == GateRecord.State.PLACED, "mining the copy leaves the gate alone");
+        helper.succeed();
+    }
+
+    private static void copyOutlives(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord record = gate(helper, 0);
+        BlockPos original = record.pos();
+        CoreEntity copy = paste(level, original.offset(0, 9, 0), data(level, original));
+        check(helper, copy.resolve() == CoreEntity.Standing.COPY, "a copy");
+        level.destroyBlock(original, true);
+        ItemStack stack = coreDrop(level, original).getItem().copy();
+        check(helper, copy.record() == null && copy.resolve() == CoreEntity.Standing.COPY
+                && record.state() == GateRecord.State.CARRIED, "it stays a copy");
+        BlockPos again = build(level, original.offset(-2, 16, 0));
+        level.removeBlock(again, false);
+        level.setBlock(again, Content.core.get().defaultBlockState(), 3);
+        Content.core.get().setPlacedBy(level, again, level.getBlockState(again), null, stack);
+        check(helper, gate(level, again) == record && record.pos().equals(again), "the original is the gate");
+        level.destroyBlock(copy.getBlockPos(), true);
+        ItemStack worthless = coreDrop(level, copy.getBlockPos()).getItem();
+        check(helper, !worthless.get(Content.gateRef.get()).core().equals(record.core()), "so is its item");
+        helper.succeed();
+    }
+
+    private static void pastedFirst(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord record = gate(helper, 0);
+        BlockPos from = record.pos();
+        CoreEntity moved = paste(level, from.offset(0, 9, 0), data(level, from));
+        check(helper, moved.resolve() == CoreEntity.Standing.COPY, "a copy while the old one stands");
+        level.removeBlockEntity(from);
+        level.setBlock(from, Blocks.AIR.defaultBlockState(), SILENTLY);
+        check(helper, moved.record() == record && record.pos().equals(moved.getBlockPos()), "then it has moved");
         helper.succeed();
     }
 

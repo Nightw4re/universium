@@ -277,7 +277,8 @@ progression. Use datapacks and loot tables where suitable.
 
 ### 6.4 Gates of the world stay available
 
-Gates of a definition, ruins and gates marked as such by another mod are gates of the world. Each dimension has at
+Gates of a definition, ruins and gates whose Core block entity another mod marks with the boolean field `generated` are
+gates of the world. Each dimension has at
 least one: a dimension no definition names gets one, far from its entrance, with a chamber and some energy.
 
 A player may rebuild such a gate, or move its Core into a prepared frame, while it works. If it lacks its Core or part

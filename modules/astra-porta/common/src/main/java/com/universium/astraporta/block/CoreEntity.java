@@ -76,6 +76,11 @@ public class CoreEntity extends CamoEntity {
     private @Nullable Surface surface;
     /** Set by structures: a gate made of this Core belongs to the world. */
     private boolean generated;
+    /**
+     * Seen while its gate stood elsewhere with the same Core. It does not take over when that one is mined; it is the
+     * gate again only if the other turns out to have been moved away.
+     */
+    private boolean copy;
     /** Upgrades a structure puts into a new gate, by id. */
     private String preinstalled = "";
     /** Client only: the game time the surface was first drawn at, for its fade in. */
@@ -158,7 +163,11 @@ public class CoreEntity extends CamoEntity {
             return Standing.valueOf(refusal.toUpperCase(Locale.ROOT));
         }
         if (record.at(dimension(), worldPosition)) {
+            copied(false);
             return Standing.VALID;
+        }
+        if (copy && record.state() != GateRecord.State.PLACED && !lastPlace(record)) {
+            return Standing.COPY;
         }
         if (record.state() == GateRecord.State.PLACED) {
             ServerLevel there = CoreCheck.level(server.getServer(), record.dimension());
@@ -169,13 +178,36 @@ public class CoreEntity extends CamoEntity {
                     return Standing.UNVERIFIED;
                 }
                 if (CoreCheck.holds(there, home, record)) {
+                    copied(true);
                     return Standing.COPY;
                 }
             }
             registry.connections(server.getServer()).removed(record);
         }
+        copied(false);
         record.place(dimension(), worldPosition);
         return Standing.VALID;
+    }
+
+    private boolean lastPlace(GateRecord record) {
+        return record.dimension().equals(dimension()) && record.pos().equals(worldPosition);
+    }
+
+    private void copied(boolean value) {
+        if (copy != value) {
+            copy = value;
+            setChanged();
+        }
+    }
+
+    /** Whether, taken away now, this would be a second Core of a gate that has its own. */
+    private boolean secondCore(GateRecord record) {
+        if (record.state() != GateRecord.State.PLACED) {
+            return copy && !lastPlace(record);
+        }
+        ServerLevel there = CoreCheck.level(((ServerLevel) level).getServer(), record.dimension());
+        return !lastPlace(record) && there != null && there.isLoaded(record.pos())
+                && CoreCheck.holds(there, new GateRecord.Place(record.dimension(), record.pos()), record);
     }
 
     /** Has the place of this Core's gate loaded, so that an unverified Core is decided about. */
@@ -195,7 +227,7 @@ public class CoreEntity extends CamoEntity {
 
     /** Whether this block holds the valid Core of that gate, wherever the registry has it. */
     public boolean is(GateRecord record) {
-        return !isRemoved() && record.id.equals(gate) && record.core().equals(core);
+        return !isRemoved() && record.id.equals(gate) && record.core().equals(core) && (!copy || lastPlace(record));
     }
 
     /** The gate this Core is now, or null. Asking changes nothing. */
@@ -301,21 +333,37 @@ public class CoreEntity extends CamoEntity {
         }
         GateRegistry registry = GateRegistry.get(server.getServer());
         GateRecord record = registry.byId(gate);
+        UUID dropped = core;
         if (record != null && record.core().equals(core)) {
             GateRecord.Place here = new GateRecord.Place(dimension(), pos.immutable());
             if (record.at(here.dimension(), pos)) {
                 registry.connections(server.getServer()).removed(record);
+                // A Core waiting to be verified was a copy, since the gate's own is only going now.
+                markCopy(server, record);
                 record.state(GateRecord.State.CARRIED);
             } else if (here.equals(record.pending())) {
                 record.pending(null);
+            } else if (secondCore(record)) {
+                // The item of a copy must not take the gate over either.
+                dropped = UUID.randomUUID();
             }
         }
         // Whatever it is worth, the player gets back what stood there; the registry judges it when it is placed.
         ItemStack stack = new ItemStack(Content.core.get());
-        stack.set(Content.gateRef.get(), new GateRef(gate, core, address));
+        stack.set(Content.gateRef.get(), new GateRef(gate, dropped, address));
         stack.set(DataComponents.LORE,
                 new ItemLore(List.of(Component.translatable("astraporta.item.address", address))));
         Block.popResource(server, pos, stack);
+    }
+
+    private void markCopy(ServerLevel server, GateRecord record) {
+        GateRecord.Place pending = record.pending();
+        ServerLevel there = pending == null ? null : CoreCheck.level(server.getServer(), pending.dimension());
+        if (there != null && there.isLoaded(pending.pos())
+                && there.getBlockEntity(pending.pos()) instanceof CoreEntity other && other.is(record)) {
+            other.copied(true);
+        }
+        record.pending(null);
     }
 
     /** Clients get the looks and the water surface; which gate this is stays on the server. */
@@ -325,6 +373,7 @@ public class CoreEntity extends CamoEntity {
         tag.remove("address");
         tag.remove("core");
         tag.remove("generated");
+        tag.remove("copy");
     }
 
     @Override
@@ -335,6 +384,9 @@ public class CoreEntity extends CamoEntity {
         output.putString("address", address);
         if (generated) {
             output.putBoolean("generated", true);
+        }
+        if (copy) {
+            output.putBoolean("copy", true);
         }
         if (!preinstalled.isEmpty()) {
             output.putString("preinstalled", preinstalled);
@@ -360,6 +412,7 @@ public class CoreEntity extends CamoEntity {
         core = input.read("core", UUIDUtil.CODEC).orElse(gate);
         address = input.getStringOr("address", "");
         generated = input.getBooleanOr("generated", false);
+        copy = input.getBooleanOr("copy", false);
         preinstalled = String.join(",", input.listOrEmpty("preinstalled", Codec.STRING).stream().toList());
         if (preinstalled.isEmpty()) {
             preinstalled = input.getStringOr("preinstalled", "");
