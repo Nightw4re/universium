@@ -11,6 +11,7 @@ import com.universium.astraporta.block.InterfaceBlock;
 import com.universium.astraporta.gate.GateRef;
 import com.universium.astraporta.gate.Upgrade;
 import com.universium.astraporta.item.AccessCardItem;
+import com.universium.astraporta.item.CoreItem;
 import com.universium.astraporta.item.TabletItem;
 import com.universium.astraporta.item.WritingItem;
 import java.util.ArrayList;
@@ -72,7 +73,11 @@ public final class Setup {
     private void all() {
         Supplier<GateBlock> frame = block("portal_frame", GateBlock::new, Setup::gate);
         Supplier<GateBlock> node = block("portal_node", GateBlock::new, Setup::gate);
-        Supplier<CoreBlock> core = block("portal_core", CoreBlock::new, Setup::gate);
+        Supplier<CoreBlock> core = registrar.add(Registries.BLOCK, "portal_core",
+                key -> new CoreBlock(gate(BlockBehaviour.Properties.of().setId(key))));
+        listed.add(registrar.add(Registries.ITEM, "portal_core",
+                key -> new CoreItem(core.get(), new Item.Properties().setId(key).useBlockDescriptionPrefix()
+                        .stacksTo(1).fireResistant())));
         Supplier<InterfaceBlock> gateInterface = block("portal_interface", InterfaceBlock::new, Setup::gate);
         Supplier<ConsoleBlock> console = block("dialing_console", ConsoleBlock::new,
                 properties -> properties.strength(3.0F).noOcclusion());

@@ -15,6 +15,7 @@ import com.universium.astraporta.Content;
 import com.universium.astraporta.Platform;
 import com.universium.astraporta.Settings;
 import com.universium.astraporta.block.InterfaceBlock;
+import com.universium.astraporta.item.CoreItem;
 import com.universium.astraporta.ui.GateActionPayload;
 import com.universium.astraporta.ui.GateControl;
 import com.universium.astraporta.ui.GateViewPayload;
@@ -65,6 +66,7 @@ public final class AstraPortaNeoForge implements Platform {
             }
         });
         NeoForge.EVENT_BUS.addListener(EntityJoinLevelEvent.class, ViewFilter::join);
+        NeoForge.EVENT_BUS.addListener(EntityJoinLevelEvent.class, event -> CoreItem.protect(event.getEntity()));
         NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class,
                 event -> GateCommand.register(event.getDispatcher()));
     }

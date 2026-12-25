@@ -97,6 +97,8 @@ public final class AstraPortaGameTests {
         test("several_connections_at_once", 900, AstraPortaGameTests::several);
         test("rebuilding_again_and_again", 100, AstraPortaGameTests::rebuilding);
         test("identity_survives_mining", 100, AstraPortaGameTests::identity);
+        test("a_gate_taken_apart_is_only_unavailable", 900, AstraPortaGameTests::takenApart);
+        test("nothing_but_the_void_destroys_a_core_item", 200, AstraPortaGameTests::coreItem);
         test("a_core_moved_by_a_mod_keeps_its_address", 100, AstraPortaGameTests::movedByMod);
         test("a_copied_core_is_worth_nothing", 100, AstraPortaGameTests::copiedByMod);
         test("an_unloaded_gate_stays_and_a_core_seen_meanwhile_waits", 900, AstraPortaGameTests::unloaded);
@@ -365,6 +367,66 @@ public final class AstraPortaGameTests {
         helper.startSequence()
                 .thenWaitUntil(() -> check(helper, state(helper, from) == Link.State.IDLE, "still dialing"))
                 .thenExecute(() -> check(helper, gone.state() == GateRecord.State.CARRIED, "now it does"))
+                .thenSucceed();
+    }
+
+    // Gates of players.
+
+    private static ItemEntity coreDrop(ServerLevel level, BlockPos near) {
+        return level.getEntitiesOfClass(ItemEntity.class, new AABB(near).inflate(3),
+                e -> e.getItem().has(Content.gateRef.get())).getFirst();
+    }
+
+    private static void takenApart(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord from = gate(helper, 0);
+        GateRecord record = gate(helper, 14);
+        BlockPos core = record.pos();
+        BlockPos frame = core.offset(1, 0, 0);
+        level.setBlock(frame, Blocks.AIR.defaultBlockState(), 3);
+        from.energy.add(40_000_000);
+        check(helper, connections(helper).dial(from, record.address, null) == Connections.Result.OK, "dialing");
+        helper.startSequence()
+                .thenWaitUntil(() -> check(helper, state(helper, from) == Link.State.IDLE, "still dialing"))
+                .thenExecute(() -> {
+                    check(helper, level.getBlockState(frame).isAir() && record.state() == GateRecord.State.PLACED,
+                            "an incomplete gate is refused, and nothing is made again");
+                    level.destroyBlock(core, true);
+                    ItemEntity drop = coreDrop(level, core);
+                    ItemStack stack = drop.getItem().copy();
+                    drop.discard();
+                    check(helper, record.state() == GateRecord.State.CARRIED && stack.getMaxStackSize() == 1,
+                            "a mined Core is one item");
+                    BlockPos corner = core.offset(-2, 10, 0);
+                    BlockPos again = build(level, corner);
+                    level.removeBlock(again, false);
+                    level.setBlock(again, Content.core.get().defaultBlockState(), 3);
+                    Content.core.get().setPlacedBy(level, again, level.getBlockState(again), null, stack);
+                    GateRecord placed = gate(level, again);
+                    check(helper, placed == record && Gates.scan(level, again).ok(), "the same gate elsewhere");
+                    check(helper, connections(helper).dial(from, record.address, null) == Connections.Result.OK,
+                            "dialing again");
+                })
+                .thenWaitUntil(() -> check(helper, state(helper, from) == Link.State.OUTGOING, "not open"))
+                .thenExecute(() -> connections(helper).close(from))
+                .thenSucceed();
+    }
+
+    private static void coreItem(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord record = gate(helper, 0);
+        BlockPos core = record.pos();
+        level.destroyBlock(core, true);
+        ItemEntity drop = coreDrop(level, core);
+        check(helper, drop.getAge() == -32768, "it never despawns");
+        drop.hurtServer(level, level.damageSources().inFire(), 100);
+        drop.hurtServer(level, level.damageSources().lava(), 100);
+        drop.hurtServer(level, level.damageSources().cactus(), 100);
+        drop.hurtServer(level, level.damageSources().explosion(null, null), 1000);
+        check(helper, !drop.isRemoved(), "nothing destroys it");
+        drop.setPos(drop.getX(), level.getMinY() - 100, drop.getZ());
+        helper.startSequence()
+                .thenWaitUntil(() -> check(helper, drop.isRemoved(), "the void takes it"))
                 .thenSucceed();
     }
 

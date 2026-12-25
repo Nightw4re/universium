@@ -107,6 +107,8 @@ public final class AstraPortaFabric implements ModInitializer, Platform {
         ServerLifecycleEvents.SERVER_STARTING.register(server -> SETTINGS.load());
         ServerTickEvents.END_SERVER_TICK.register(AstraPorta::serverTick);
         ServerEntityEvents.ENTITY_LOAD.register(Views::loaded);
+        ServerEntityEvents.ENTITY_LOAD.register((entity, level) ->
+                com.universium.astraporta.item.CoreItem.protect(entity));
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> Views.stopped());
         ServerLifecycleEvents.SERVER_STOPPING.register(AstraPorta::serverStopping);
         CommandRegistrationCallback.EVENT.register(
