@@ -16,7 +16,7 @@ item_ids:
   <BlockImage id="astranavis:heavy_travel_drive" scale="4" />
 </Row>
 
-Přenese loď do vesmíru, nebo z vesmíru zpět do overworldu. Drž skok a sprint zároveň, dokud se nenabije.
+Přenese loď do vesmíru, nebo z vesmíru zpět do overworldu. U kormidla drž <KeyBind id="key.astranavis.travel" />, dokud se nenabije.
 
 | | Unese | Nabíjení | Energie za sekundu | Pauza potom |
 | --- | --- | --- | --- | --- |

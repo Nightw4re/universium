@@ -2,6 +2,12 @@ package com.universium.astranavis.neoforge.client;
 
 import com.universium.astranavis.AstraNavis;
 import com.universium.astranavis.client.Deck;
+import com.universium.astranavis.client.Keys;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.universium.astranavis.ship.ShipBlocks;
 import net.minecraft.client.player.LocalPlayer;
 import net.neoforged.neoforge.common.NeoForge;
@@ -16,6 +22,17 @@ import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlers
 public final class AstraNavisNeoForgeClient {
     public AstraNavisNeoForgeClient(IEventBus modBus) {
         RendererRegistration.register(modBus);
+        modBus.addListener(RegisterKeyMappingsEvent.class, event -> {
+            KeyMapping.Category category = new KeyMapping.Category(Keys.CATEGORY);
+            event.registerCategory(category);
+            Keys.all(category).forEach(event::register);
+        });
+        NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> {
+            LocalPlayer player = Minecraft.getInstance().player;
+            if (player != null) {
+                Keys.tick(player, ClientPacketDistributor::sendToServer);
+            }
+        });
         NeoForge.EVENT_BUS.addListener(PlayerTickEvent.Pre.class, event -> {
             if (event.getEntity() instanceof LocalPlayer player) {
                 Deck.carry(player);

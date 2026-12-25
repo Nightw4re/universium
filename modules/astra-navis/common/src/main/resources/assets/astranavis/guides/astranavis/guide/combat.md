@@ -7,7 +7,7 @@ navigation:
 
 # Shields, cannons and damage
 
-A <ItemLink id="astranavis:cannon" /> shoots the way it faces, up to 96 blocks. Press forward and back together.
+A <ItemLink id="astranavis:cannon" /> shoots the way it faces, up to 96 blocks. Press <KeyBind id="key.astranavis.fire" />.
 
 A <ItemLink id="astranavis:shield_generator" /> takes hits before the hull does and recharges. It holds ten shots.
 

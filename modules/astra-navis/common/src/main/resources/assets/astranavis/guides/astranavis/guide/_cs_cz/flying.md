@@ -14,8 +14,8 @@ navigation:
 | <KeyBind id="key.jump" /> | stoupání |
 | <KeyBind id="key.sprint" /> | klesání |
 | <KeyBind id="key.sneak" /> | vstát |
-| dopředu a dozadu zároveň | palba z děl |
-| skok a sprint zároveň | nabíjení cestovního pohonu |
+| <KeyBind id="key.astranavis.fire" /> | palba z děl |
+| <KeyBind id="key.astranavis.travel" /> | nabíjení cestovního pohonu |
 
 V pohledu třetí osoby (<KeyBind id="key.togglePerspective" />) ukazuje kamera u kormidla celou loď. Velmi velká loď se vejde celá jen s dlouhým dohledem.
 

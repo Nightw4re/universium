@@ -9,8 +9,7 @@ navigation:
 
 ## Jak se tam dostat
 
-<ItemLink id="astranavis:travel_drive" /> přenese loď do vesmíru, nebo z vesmíru zpět do overworldu. Drž skok a sprint
-zároveň, dokud se nenabije. Obyčejný pohon unese hmotnost 500, tedy asi 500 bloků; větší lodě potřebují
+<ItemLink id="astranavis:travel_drive" /> přenese loď do vesmíru, nebo z vesmíru zpět do overworldu. Drž <KeyBind id="key.astranavis.travel" />, dokud se nenabije. Obyčejný pohon unese hmotnost 500, tedy asi 500 bloků; větší lodě potřebují
 <ItemLink id="astranavis:heavy_travel_drive" />.
 
 ## Vzduch a mráz

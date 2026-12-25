@@ -1,5 +1,6 @@
 package com.universium.astranavis.gametest;
 
+import com.universium.astranavis.client.Keys;
 import com.universium.astranavis.client.ShipView;
 import com.universium.astranavis.AstraNavis;
 import com.universium.astranavis.Content;
@@ -166,6 +167,9 @@ public final class ClientSmoke {
                 .setValue(BlockStateProperties.FACING, facing));
     }
 
+    /** Whether the server was told of a key of the mod. */
+    private volatile boolean heard;
+
     private void run(Minecraft minecraft) {
         switch (step) {
             case 0 -> {
@@ -232,11 +236,18 @@ public final class ClientSmoke {
                 minecraft.options.setCameraType(CameraType.THIRD_PERSON_BACK);
                 minecraft.options.keyUp.setDown(true);
                 minecraft.options.keyLeft.setDown(true);
+                Keys.fire.setDown(true);
                 next(50);
             }
             case 7 -> {
+                onServer(minecraft, () -> {
+                    ServerPlayer player = player(minecraft);
+                    heard = Shipyard.of(player.level().getServer()).keys(player.getUUID()).fire();
+                });
+                Keys.fire.setDown(false);
                 look(minecraft, -30, 25);
                 picture(minecraft, "4-flying");
+                check(heard, "the fire key reached the server");
                 ShipEntity viewed = seen(minecraft);
                 double away = minecraft.gameRenderer.mainCamera().position()
                         .distanceTo(ShipView.target(viewed, 1));
@@ -263,14 +274,12 @@ public final class ClientSmoke {
                 next(160);
             }
             case 10 -> {
-                // Climbing and sinking at once starts the travel drive.
-                minecraft.options.keyJump.setDown(true);
-                minecraft.options.keySprint.setDown(true);
+                // The travel drive has a key of its own.
+                Keys.travel.setDown(true);
                 next(130);
             }
             case 11 -> {
-                minecraft.options.keyJump.setDown(false);
-                minecraft.options.keySprint.setDown(false);
+                Keys.travel.setDown(false);
                 next(100);
             }
             case 12 -> {
@@ -284,13 +293,11 @@ public final class ClientSmoke {
             }
             case 13 -> {
                 if (minecraft.level.dimension() == Content.SPACE) {
-                    minecraft.options.keyJump.setDown(true);
-                    minecraft.options.keySprint.setDown(true);
+                    Keys.travel.setDown(true);
                     wait = 130;
                     return;
                 }
-                minecraft.options.keyJump.setDown(false);
-                minecraft.options.keySprint.setDown(false);
+                Keys.travel.setDown(false);
                 if (!(minecraft.player.getVehicle() instanceof ShipEntity) || seen(minecraft) == null) {
                     return;
                 }

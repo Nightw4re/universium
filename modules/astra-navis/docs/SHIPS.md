@@ -72,14 +72,14 @@ whose surroundings are not loaded rests where it is.
 
 ## Space
 
-`astranavis:space` has no ground, no weight and no air. A pilot who holds jump and sprint together starts the travel
+`astranavis:space` has no ground, no weight and no air. A pilot who holds the travel key (V) charges the travel
 drive; when it has charged, the ship goes to space, or from space back to the overworld, keeping its place across and
 taking those aboard. The pilot is back at the helm a second after arriving. In space upright engines move the ship up and down.
 The plain travel drive carries ships of up to 500 mass, the heavy one up to 1,000,000.
 
 ## Shields and weapons
 
-A pilot who holds forward and back together fires every cannon. A shot flies up to 96 blocks along the cannon. Another
+A pilot who holds the fire key (R) fires every cannon. A shot flies up to 96 blocks along the cannon. Another
 ship's shields take it first, 10 for each shot; what comes through knocks the block it hit off, which drops with what was in it. A shot through the helm destroys the
 ship: the rest stays where it was as blocks, turned to the nearest quarter, containers full as they were, and those
 aboard stay on it. The helm, and whatever has no room there, drops as items; in space they do not fall. A ship is never

@@ -4,6 +4,9 @@ import com.universium.astranavis.Content;
 import com.universium.astranavis.forge.client.AstraNavisForgeClient;
 import com.universium.astranavis.ship.ShipBlocks;
 import com.universium.astranavis.ship.ShipEntity;
+import com.universium.astranavis.ship.ShipKeys;
+import com.universium.astranavis.ship.Shipyard;
+import net.minecraft.network.Connection;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.ChannelBuilder;
 import net.minecraftforge.network.NetworkDirection;
@@ -11,7 +14,7 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.SimpleChannel;
 
 /** The message that tells a client the blocks of a ship. */
-final class Network {
+public final class Network {
     private static final SimpleChannel CHANNEL = ChannelBuilder.named(Content.id("main")).networkProtocolVersion(1)
             .simpleChannel();
 
@@ -20,6 +23,17 @@ final class Network {
                 .codec(ShipBlocks.CODEC)
                 .consumerMainThread((payload, context) -> AstraNavisForgeClient.show(payload))
                 .add();
+        CHANNEL.messageBuilder(ShipKeys.class, NetworkDirection.PLAY_TO_SERVER)
+                .codec(ShipKeys.CODEC)
+                .consumerMainThread((payload, context) -> Shipyard.keys(context.getSender(), payload))
+                .add();
+    }
+
+    /** From a client, to the server it is on. */
+    public static void send(ShipKeys keys, Connection server) {
+        if (CHANNEL.isRemotePresent(server)) {
+            CHANNEL.send(keys, server);
+        }
     }
 
     static void send(ServerPlayer player, ShipBlocks message) {
