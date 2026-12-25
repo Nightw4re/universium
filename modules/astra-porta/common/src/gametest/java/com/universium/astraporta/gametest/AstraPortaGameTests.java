@@ -42,6 +42,7 @@ import com.universium.astraporta.gate.Gates;
 import com.universium.astraporta.gate.Upgrade;
 import com.universium.astraporta.world.ReservedGates;
 import java.util.ArrayList;
+import java.util.concurrent.locks.LockSupport;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
@@ -103,6 +104,8 @@ public final class AstraPortaGameTests {
         test("a_copied_core_is_worth_nothing", 100, AstraPortaGameTests::copiedByMod);
         test("an_unloaded_gate_stays_and_a_core_seen_meanwhile_waits", 900, AstraPortaGameTests::unloaded);
         test("dialing_corrects_the_registry_to_the_world", 900, AstraPortaGameTests::corrected);
+        test("a_core_moved_while_its_place_is_unloaded_is_verified_on_use", 900, AstraPortaGameTests::movedUnseen);
+        test("a_gate_the_registry_believes_carried_is_found_by_dialing", 900, AstraPortaGameTests::foundAgain);
         test("energy_port", 100, AstraPortaGameTests::energyPort);
         test("asking_first_costs_nothing", 100, AstraPortaGameTests::askingFirst);
         test("connection_and_passage", 900, AstraPortaGameTests::passage);
@@ -335,7 +338,7 @@ public final class AstraPortaGameTests {
         CompoundTag[] data = {data(level, core)};
         CoreEntity[] copy = new CoreEntity[1];
         helper.startSequence()
-                .thenWaitUntil(() -> check(helper, !level.isLoaded(core), "still loaded"))
+                .thenWaitUntil(() -> paced(helper, !level.isLoaded(core), "still loaded"))
                 .thenExecute(() -> {
                     check(helper, far.state() == GateRecord.State.PLACED, "unloading is no removal");
                     copy[0] = paste(level, from.pos().offset(0, 9, 0), data[0]);
@@ -345,7 +348,7 @@ public final class AstraPortaGameTests {
                     from.energy.add(40_000_000);
                     check(helper, connections(helper).dial(from, far.address, null) == Connections.Result.OK, "dial");
                 })
-                .thenWaitUntil(() -> check(helper, state(helper, from) == Link.State.OUTGOING, "not open"))
+                .thenWaitUntil(() -> paced(helper, state(helper, from) == Link.State.OUTGOING, "not open"))
                 .thenExecute(() -> {
                     check(helper, far.pos().equals(core) && far.pending() == null, "the original won");
                     check(helper, copy[0].resolve() == CoreEntity.Standing.COPY, "so the other one is a copy");
@@ -367,6 +370,83 @@ public final class AstraPortaGameTests {
         helper.startSequence()
                 .thenWaitUntil(() -> check(helper, state(helper, from) == Link.State.IDLE, "still dialing"))
                 .thenExecute(() -> check(helper, gone.state() == GateRecord.State.CARRIED, "now it does"))
+                .thenSucceed();
+    }
+
+    /**
+     * A check that also lets real time pass. The test server ticks as fast as it can, far faster than a chunk is read
+     * from the disk, and dialing gives up after a number of ticks.
+     */
+    private static void paced(GameTestHelper helper, boolean condition, String what) {
+        if (!condition) {
+            LockSupport.parkNanos(5_000_000);
+        }
+        check(helper, condition, what);
+    }
+
+    private static GateRecord farGate(GameTestHelper helper, GateRecord from, int dx) {
+        ServerLevel level = helper.getLevel();
+        BlockPos corner = from.pos().offset(dx, 20, 8_000);
+        level.getChunk(corner);
+        return ((CoreEntity) level.getBlockEntity(build(level, corner))).record();
+    }
+
+    private static void movedUnseen(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord from = gate(helper, 0);
+        GateRecord record = farGate(helper, from, -16_000);
+        BlockPos old = record.pos();
+        CompoundTag data = data(level, old);
+        level.removeBlockEntity(old);
+        level.setBlock(old, Blocks.AIR.defaultBlockState(), SILENTLY);
+        CoreEntity[] moved = new CoreEntity[1];
+        helper.startSequence()
+                .thenWaitUntil(() -> paced(helper, !level.isLoaded(old), "still loaded"))
+                .thenExecute(() -> {
+                    BlockPos to = build(level, from.pos().offset(-2, 20, 0));
+                    moved[0] = paste(level, to, data);
+                    check(helper, moved[0].record() == null
+                            && moved[0].resolve() == CoreEntity.Standing.UNVERIFIED, "not known yet");
+                    moved[0].verify();
+                })
+                .thenWaitUntil(() -> paced(helper, moved[0].record() == record, "not verified"))
+                .thenExecute(() -> {
+                    check(helper, record.pos().equals(moved[0].getBlockPos()), "moved");
+                    record.energy.add(40_000_000);
+                    check(helper, connections(helper).dial(record, from.address, null) == Connections.Result.OK,
+                            "it dials");
+                })
+                .thenWaitUntil(() -> paced(helper, state(helper, record) == Link.State.OUTGOING, "not open"))
+                .thenExecute(() -> {
+                    connections(helper).close(record);
+                    from.energy.add(40_000_000);
+                    check(helper, connections(helper).dial(from, record.address, null) == Connections.Result.OK,
+                            "and is dialed");
+                })
+                .thenWaitUntil(() -> paced(helper, state(helper, from) == Link.State.OUTGOING, "not open"))
+                .thenExecute(() -> connections(helper).close(from))
+                .thenSucceed();
+    }
+
+    private static void foundAgain(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRecord from = gate(helper, 0);
+        GateRecord record = farGate(helper, from, -24_000);
+        BlockPos core = record.pos();
+        helper.startSequence()
+                .thenWaitUntil(() -> paced(helper, !level.isLoaded(core), "still loaded"))
+                .thenExecute(() -> {
+                    // As after restoring the registry, but not this part of the world, from a backup.
+                    record.state(GateRecord.State.CARRIED);
+                    from.energy.add(40_000_000);
+                    check(helper, connections(helper).dial(from, record.address, null) == Connections.Result.OK,
+                            "dialing");
+                })
+                .thenWaitUntil(() -> paced(helper, state(helper, from) == Link.State.OUTGOING, "not open"))
+                .thenExecute(() -> {
+                    check(helper, record.state() == GateRecord.State.PLACED, "it stands");
+                    connections(helper).close(from);
+                })
                 .thenSucceed();
     }
 

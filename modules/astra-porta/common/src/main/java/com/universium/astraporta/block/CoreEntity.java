@@ -160,6 +160,16 @@ public class CoreEntity extends CamoEntity {
         return Standing.VALID;
     }
 
+    /** Has the place of this Core's gate loaded, so that an unverified Core is decided about. */
+    public void verify() {
+        ServerLevel server = (ServerLevel) level;
+        GateRegistry registry = GateRegistry.get(server.getServer());
+        GateRecord record = gate == null ? null : registry.byId(gate);
+        if (record != null) {
+            registry.connections(server.getServer()).verify(record);
+        }
+    }
+
     /** Whether this block holds the valid Core of that gate, wherever the registry has it. */
     public boolean is(GateRecord record) {
         return !isRemoved() && record.id.equals(gate) && record.core().equals(core);

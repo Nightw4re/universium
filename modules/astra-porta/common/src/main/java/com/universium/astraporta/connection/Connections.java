@@ -57,7 +57,12 @@ public final class Connections {
     private final Reservations reservations = new Reservations();
     private final Map<UUID, Session> sessions = new LinkedHashMap<>();
     private final Tickets tickets = new Tickets();
+    /** Gates whose place is being loaded to decide about a Core seen elsewhere. */
+    private final Map<UUID, Verification> verifying = new LinkedHashMap<>();
     private boolean recheck;
+
+    private record Verification(Tickets.Held held, long since) {
+    }
 
     public Connections(MinecraftServer server, GateRegistry registry) {
         this.server = server;
@@ -83,6 +88,34 @@ public final class Connections {
 
     public int loadedChunks() {
         return tickets.chunks();
+    }
+
+    /**
+     * Loads the place where the registry has this gate and then decides whether the Core seen elsewhere is that gate
+     * moved or a copy of it. Asking again while it loads does nothing.
+     */
+    public void verify(GateRecord gate) {
+        ServerLevel level = level(gate);
+        if (level == null || verifying.containsKey(gate.id)) {
+            return;
+        }
+        Tickets.Held held = tickets.add(level, ChunkPos.containing(gate.pos()), 1, AstraPorta.settings().maxChunks());
+        if (held != null) {
+            verifying.put(gate.id, new Verification(held, now()));
+        }
+    }
+
+    private void verifications() {
+        verifying.entrySet().removeIf(entry -> {
+            GateRecord gate = registry.byId(entry.getKey());
+            Verification verification = entry.getValue();
+            boolean done = gate == null || now() - verification.since() > LOAD_TIMEOUT
+                    || verification.held().loaded() && CoreCheck.settle(server, gate);
+            if (done) {
+                tickets.remove(verification.held());
+            }
+            return done;
+        });
     }
 
     /** A construction block was removed: look at every connection again this tick. */
@@ -181,6 +214,8 @@ public final class Connections {
 
     public void stop() {
         new ArrayList<>(sessions.values()).forEach(session -> end(session, CloseReason.SERVER_STOPPED));
+        verifying.values().forEach(verification -> tickets.remove(verification.held()));
+        verifying.clear();
     }
 
     private long nanos;
@@ -204,6 +239,7 @@ public final class Connections {
     }
 
     private void advance() {
+        verifications();
         boolean all = recheck;
         recheck = false;
         for (Session session : new ArrayList<>(sessions.values())) {
@@ -248,9 +284,8 @@ public final class Connections {
             return;
         }
         GateRecord destination = registry.byAddress(session.address);
-        // A carried gate with a Core waiting to be verified may well stand again.
-        if (destination == null || destination.state() == GateRecord.State.CARRIED && destination.pending() == null
-                || level(destination) == null) {
+        // A carried gate is looked for too: the registry may be older than the world.
+        if (destination == null || level(destination) == null) {
             fail(session, Result.UNKNOWN_ADDRESS);
             return;
         }
@@ -318,7 +353,8 @@ public final class Connections {
             return;
         }
         if (destination.state() != GateRecord.State.PLACED) {
-            fail(session, Result.UNAVAILABLE);
+            fail(session, destination.state() == GateRecord.State.CARRIED
+                    ? Result.UNKNOWN_ADDRESS : Result.UNAVAILABLE);
             return;
         }
         if (!destination.dimension().equals(dimension) || !destination.pos().equals(at)) {

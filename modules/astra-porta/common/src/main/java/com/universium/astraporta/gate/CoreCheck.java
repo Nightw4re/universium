@@ -27,8 +27,8 @@ public final class CoreCheck {
 
     /**
      * Makes the record agree with the world, whose chunks at the place of the gate and at a pending one the caller has
-     * loaded: a pending Core is either the gate that moved or a copy, and a gate whose Core is gone is unavailable.
-     * False while one of the places is not loaded.
+     * loaded: a pending Core is either the gate that moved or a copy, a gate whose Core is gone is unavailable, and one
+     * believed carried stands again when its Core is still where it was. False while one of the places is not loaded.
      */
     public static boolean settle(MinecraftServer server, GateRecord record) {
         if (record.state() == GateRecord.State.RESERVED) {
@@ -39,12 +39,15 @@ public final class CoreCheck {
         ServerLevel there = level(server, home.dimension());
         ServerLevel next = pending == null ? null : level(server, pending.dimension());
         boolean placed = record.state() == GateRecord.State.PLACED;
-        if (placed && there != null && !there.isLoaded(home.pos())
-                || next != null && !next.isLoaded(pending.pos())) {
+        if (there != null && !there.isLoaded(home.pos()) || next != null && !next.isLoaded(pending.pos())) {
             return false;
         }
-        if (placed && there != null && holds(there, home, record)) {
-            record.pending(null);
+        if (there != null && holds(there, home, record)) {
+            if (placed) {
+                record.pending(null);
+            } else {
+                record.place(home.dimension(), home.pos());
+            }
         } else if (next != null && holds(next, pending, record)) {
             record.place(pending.dimension(), pending.pos());
         } else {

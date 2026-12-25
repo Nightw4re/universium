@@ -3,6 +3,8 @@ package com.universium.astraporta.forge;
 import com.universium.astraporta.AstraPorta;
 import com.universium.astraporta.Platform;
 import com.universium.astraporta.Setup;
+import com.universium.astraporta.item.CoreItem;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import com.universium.astraporta.ui.GateCommand;
 import com.universium.astraporta.Settings;
 import com.universium.astraporta.forge.client.AstraPortaForgeClient;
@@ -35,6 +37,9 @@ public final class AstraPortaForge implements Platform {
         ForgePorts.register();
         TickEvent.ServerTickEvent.Post.BUS.addListener(event -> AstraPorta.serverTick(event.server()));
         ServerStoppingEvent.BUS.addListener(event -> AstraPorta.serverStopping(event.getServer()));
+        EntityJoinLevelEvent.BUS.addListener((EntityJoinLevelEvent event) -> {
+            CoreItem.protect(event.getEntity());
+        });
         AddReloadListenerEvent.BUS.addListener(
                 event -> ExplorationData.listeners((id, listener) -> event.addListener(listener)));
         LootTableLoadEvent.BUS.addListener(event -> {

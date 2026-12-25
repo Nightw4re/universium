@@ -8,6 +8,7 @@ import com.universium.astraporta.gate.Upgrade;
 import com.universium.astraporta.ui.GateControl;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
+import java.util.Locale;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -42,17 +43,31 @@ public class CoreBlock extends GateBlock {
                 && core.bind(stack.get(Content.gateRef.get()),
                         placer instanceof Player player ? player.getUUID() : null) == null
                 && placer instanceof ServerPlayer player) {
-            player.sendOverlayMessage(Component.translatable("astraporta.core.invalid"));
+            explain(core, player);
         }
     }
 
-    /** The gate of the Core there, telling the player when it has none. */
+    /** The gate of the Core there, telling the player why when it has none. */
     private static @Nullable GateRecord gateOf(Level level, BlockPos pos, ServerPlayer player) {
-        GateRecord record = level.getBlockEntity(pos) instanceof CoreEntity core ? core.record() : null;
+        if (!(level.getBlockEntity(pos) instanceof CoreEntity core)) {
+            return null;
+        }
+        GateRecord record = core.record();
         if (record == null) {
-            player.sendOverlayMessage(Component.translatable("astraporta.core.invalid"));
+            explain(core, player);
         }
         return record;
+    }
+
+    private static void explain(CoreEntity core, ServerPlayer player) {
+        CoreEntity.Standing standing = core.resolve();
+        if (standing == CoreEntity.Standing.UNVERIFIED) {
+            core.verify();
+        }
+        if (standing != CoreEntity.Standing.VALID) {
+            player.sendOverlayMessage(
+                    Component.translatable("astraporta.core." + standing.name().toLowerCase(Locale.ROOT)));
+        }
     }
 
     @Override
