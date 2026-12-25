@@ -1,0 +1,12 @@
+{
+  "item_settings": {
+    "display_name": {
+      "translate": "astranavis.guide"
+    },
+    "tooltip_lines": [
+      {
+        "translate": "astranavis.guide.hint"
+      }
+    ]
+  }
+}

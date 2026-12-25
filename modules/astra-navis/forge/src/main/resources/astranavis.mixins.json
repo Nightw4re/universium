@@ -3,6 +3,7 @@
   "package": "com.universium.astranavis.forge.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "CameraMixin",
     "EntityCollideMixin"
   ],
   "injectors": {

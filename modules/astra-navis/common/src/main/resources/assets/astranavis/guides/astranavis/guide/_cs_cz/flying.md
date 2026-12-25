@@ -1,0 +1,27 @@
+---
+navigation:
+  title: Řízení
+  icon: astranavis:travel_drive
+  position: 30
+---
+
+# Řízení
+
+| U kormidla | Co dělá |
+| --- | --- |
+| <KeyBind id="key.forward" /> <KeyBind id="key.back" /> | dopředu a dozadu |
+| <KeyBind id="key.left" /> <KeyBind id="key.right" /> | zatáčení |
+| <KeyBind id="key.jump" /> | stoupání |
+| <KeyBind id="key.sprint" /> | klesání |
+| <KeyBind id="key.sneak" /> | vstát |
+| dopředu a dozadu zároveň | palba z děl |
+| skok a sprint zároveň | nabíjení cestovního pohonu |
+
+V pohledu třetí osoby (<KeyBind id="key.togglePerspective" />) ukazuje kamera u kormidla celou loď.
+
+Po letící lodi můžeš chodit. Ostatní tvorové jí propadnou.
+
+Když se odpojíš na lodi, vrátíš se na stejné místo, ať je loď kdekoli. Když už loď neexistuje, objevíš se na svém
+spawnu.
+
+Obsah truhel a nápisy cestují s lodí. Za letu truhly otevřít nejde.

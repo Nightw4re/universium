@@ -25,7 +25,7 @@ A kind is code; a variant of it is only numbers, so a second engine needs no new
 | Gyroscope | torque, power | Adds to the levelling of the helm, and to the turning of engines that can turn. |
 | Stabiliser | force, power | Brakes movement along the sides nobody is ordering, up to its force. |
 
-A ship's size tells by itself: helm, engines and lift have a fixed strength, so a heavier ship speeds up and turns more
+A ship's size tells by itself: helm and engines have a fixed strength, so a heavier ship speeds up and turns more
 slowly and takes more energy to hold up, until more of them are fitted.
 
 Power goes first to the helm and the gyroscopes, then the air holders, upright engines, shields, the other engines,

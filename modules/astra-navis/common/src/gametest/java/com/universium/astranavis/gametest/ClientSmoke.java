@@ -1,5 +1,6 @@
 package com.universium.astranavis.gametest;
 
+import com.universium.astranavis.client.ShipView;
 import com.universium.astranavis.AstraNavis;
 import com.universium.astranavis.Content;
 import com.universium.astranavis.client.Deck;
@@ -8,6 +9,7 @@ import com.universium.astranavis.core.ShipWorld;
 import com.universium.astranavis.ship.Shipyard;
 import com.universium.astranavis.ship.ShipEntity;
 import java.util.UUID;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.Button;
@@ -227,6 +229,7 @@ public final class ClientSmoke {
                 look(minecraft, 0, 25);
                 startZ = minecraft.player.getZ();
                 picture(minecraft, "3-seated");
+                minecraft.options.setCameraType(CameraType.THIRD_PERSON_BACK);
                 minecraft.options.keyUp.setDown(true);
                 minecraft.options.keyLeft.setDown(true);
                 next(50);
@@ -234,6 +237,12 @@ public final class ClientSmoke {
             case 7 -> {
                 look(minecraft, -30, 25);
                 picture(minecraft, "4-flying");
+                ShipEntity viewed = seen(minecraft);
+                double away = minecraft.gameRenderer.mainCamera().position()
+                        .distanceTo(ShipView.target(viewed, 1));
+                check(Math.abs(away - ShipView.distance(viewed)) < 2,
+                        "third person looks at the ship from " + ShipView.distance(viewed) + ", not " + away);
+                minecraft.options.setCameraType(CameraType.FIRST_PERSON);
                 minecraft.options.keyUp.setDown(false);
                 minecraft.options.keyLeft.setDown(false);
                 check(minecraft.player.getZ() - startZ > 4, "flew on the client: " + (minecraft.player.getZ() - startZ));

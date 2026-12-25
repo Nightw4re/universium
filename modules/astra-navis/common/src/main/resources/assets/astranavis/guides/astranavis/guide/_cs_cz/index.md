@@ -1,0 +1,19 @@
+---
+navigation:
+  title: Astra Navis
+  icon: astranavis:helm
+  position: 0
+---
+
+# Astra Navis
+
+Postav loď z libovolných bloků, přidej kormidlo, reaktor a motory a leť, klidně až do vesmíru.
+
+- [Tvoje první loď](first-ship.md)
+- [Motory a vyvážení](engines.md)
+- [Řízení](flying.md)
+- [Vesmír, vzduch a mráz](space.md)
+- [Štíty, děla a poškození](combat.md)
+
+Namiř na blok z módu a podrž klávesu příručky, otevře se jeho stránka. Bloky zatím nemají výrobní recepty: najdeš je
+v kreativním režimu na záložce Astra Navis.
