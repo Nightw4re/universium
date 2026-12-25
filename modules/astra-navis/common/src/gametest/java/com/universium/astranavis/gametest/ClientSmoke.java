@@ -330,7 +330,8 @@ public final class ClientSmoke {
             }
             case 18 -> {
                 Vec3 now = seen(minecraft).toShip(minecraft.player.position());
-                check(minecraft.player.onGround() && Math.abs(now.y) < 0.2, "lands on the moving deck: " + now);
+                // Seen a tick behind a climbing ship.
+                check(minecraft.player.onGround() && Math.abs(now.y) < 0.25, "lands on the moving deck: " + now);
                 check(now.distanceTo(local) < 0.8, "about where they jumped from: " + local + " then " + now);
                 local = now;
                 minecraft.options.keyUp.setDown(true);

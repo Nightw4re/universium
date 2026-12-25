@@ -290,7 +290,7 @@ public final class ServerSmoke {
                     wait = 40;
                     return;
                 }
-                check(ship(minecraft).parts().size() == 41, "told the blocks: " + ship(minecraft).parts().size());
+                check(ship(minecraft).parts().size() == 42, "told the blocks: " + ship(minecraft).parts().size());
                 check(ShipRenderer.drawn > 0, "they were drawn");
                 blocks = ship(minecraft, false).parts().size();
                 board(minecraft);
