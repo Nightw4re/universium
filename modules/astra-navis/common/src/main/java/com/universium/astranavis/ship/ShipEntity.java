@@ -48,6 +48,15 @@ public class ShipEntity extends Entity {
     /** Where in the grid the cushions riding this are, as "id x y z;" for each. */
     private static final EntityDataAccessor<String> SEATS =
             SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.STRING);
+    /** What the engines are doing, packed by {@link Thrust}; told to everybody who sees the ship. */
+    private static final EntityDataAccessor<Integer> THRUST =
+            SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.INT);
+    /** How full the shields are, from 0 to 1. */
+    private static final EntityDataAccessor<Float> SHIELD =
+            SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.FLOAT);
+    /** Counts the blows the shields have taken. */
+    private static final EntityDataAccessor<Integer> HITS =
+            SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.INT);
     /** Where the pilot sits, from the middle of the floor of the helm: behind it. */
     private static final Vector3f SEAT = new Vector3f(0.0F, 0.0F, -1.0F);
 
@@ -217,6 +226,30 @@ public class ShipEntity extends Entity {
         entityData.set(ROTATION, rotation);
     }
 
+    public Thrust thrust() {
+        return Thrust.unpack(entityData.get(THRUST));
+    }
+
+    void thrust(Thrust thrust) {
+        entityData.set(THRUST, thrust.pack());
+    }
+
+    public float shield() {
+        return entityData.get(SHIELD);
+    }
+
+    /** A drop in the shields counts as a blow. */
+    void shield(float fraction) {
+        if (fraction < shield() - 0.001F) {
+            entityData.set(HITS, hits() + 1);
+        }
+        entityData.set(SHIELD, fraction);
+    }
+
+    public int hits() {
+        return entityData.get(HITS);
+    }
+
     void seats(String places) {
         entityData.set(SEATS, places);
     }
@@ -247,6 +280,9 @@ public class ShipEntity extends Entity {
         builder.define(ROTATION, new Quaternionf());
         builder.define(SHIP, 0);
         builder.define(SEATS, "");
+        builder.define(THRUST, 0);
+        builder.define(SHIELD, 0.0F);
+        builder.define(HITS, 0);
     }
 
     // Not saved, but not through the entity type's noSave: nothing can ride a type that says so.

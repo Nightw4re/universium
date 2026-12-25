@@ -26,6 +26,12 @@ spawnu.
 
 Obsah truhel a nápisy cestují s lodí. Za letu truhly otevřít nejde.
 
+## Výfuk, štíty a nastavení
+
+Běžící motory foukají plamen a kouř na opačnou stranu, než tlačí. Štíty se při zásahu ukážou jako koule z teček:
+modrá, když jsou plné, přes žlutou po červenou, když dochází. <KeyBind id="key.astranavis.settings" /> otevře
+nastavení, kde jde obojí změnit nebo vypnout.
+
 ## Lodní kompas
 
 Použij obyčejný kompas na loď. Ručička pak ukazuje na tuhle loď a když ho držíš, vidíš, jak je daleko a o kolik

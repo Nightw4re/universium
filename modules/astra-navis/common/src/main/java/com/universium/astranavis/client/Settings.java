@@ -21,7 +21,19 @@ public final class Settings {
         RETURN
     }
 
+    /** What comes out of working engines. */
+    public enum Exhaust {
+        BOTH, FLAME, PARTICLES, OFF
+    }
+
+    /** When the shields of a ship are seen. */
+    public enum Shields {
+        HIT, ALWAYS, OFF
+    }
+
     private static boolean loaded;
+    private static Exhaust exhaust = Exhaust.BOTH;
+    private static Shields shields = Shields.HIT;
     private static boolean hud = true;
     private static CameraMode camera = CameraMode.RETURN;
 
@@ -36,6 +48,28 @@ public final class Settings {
     public static CameraMode camera() {
         load();
         return camera;
+    }
+
+    public static Exhaust exhaust() {
+        load();
+        return exhaust;
+    }
+
+    public static Shields shields() {
+        load();
+        return shields;
+    }
+
+    public static void nextExhaust() {
+        load();
+        exhaust = Exhaust.values()[(exhaust.ordinal() + 1) % Exhaust.values().length];
+        save();
+    }
+
+    public static void nextShields() {
+        load();
+        shields = Shields.values()[(shields.ordinal() + 1) % Shields.values().length];
+        save();
     }
 
     public static void toggleHud() {
@@ -68,6 +102,8 @@ public final class Settings {
             read.load(reader);
             hud = Boolean.parseBoolean(read.getProperty("hud", "true"));
             camera = CameraMode.valueOf(read.getProperty("camera", "RETURN").toUpperCase(Locale.ROOT));
+            exhaust = Exhaust.valueOf(read.getProperty("exhaust", "BOTH").toUpperCase(Locale.ROOT));
+            shields = Shields.valueOf(read.getProperty("shields", "HIT").toUpperCase(Locale.ROOT));
         } catch (IOException | IllegalArgumentException e) {
             // A file that cannot be read leaves the rest at what it was.
         }
@@ -77,6 +113,8 @@ public final class Settings {
         Properties kept = new Properties();
         kept.setProperty("hud", Boolean.toString(hud));
         kept.setProperty("camera", camera.name());
+        kept.setProperty("exhaust", exhaust.name());
+        kept.setProperty("shields", shields.name());
         try {
             Files.createDirectories(file().getParent());
             try (Writer writer = Files.newBufferedWriter(file())) {

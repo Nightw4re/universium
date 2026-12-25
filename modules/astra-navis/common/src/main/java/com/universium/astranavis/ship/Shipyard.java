@@ -138,6 +138,8 @@ public final class Shipyard {
     /** The ships whose body is in the physics now, with their entity. */
     private final Map<Integer, ShipEntity> awake = new HashMap<>();
     private final Cushions cushions = new Cushions();
+    /** The most the shields of each ship hold, and whether its upright engines work, looked up now and then. */
+    private final Map<Integer, double[]> looks = new HashMap<>();
     /** The air holders of the ships that are awake. */
     private final Map<Integer, List<Holder>> holders = new HashMap<>();
     private int ticks;
@@ -1115,6 +1117,23 @@ public final class Shipyard {
                 (around.get(0) + around.get(2)) / 2, 0, (around.get(1) + around.get(3)) / 2));
     }
 
+    /** Tells those who see a ship what its engines and shields are doing. */
+    private void show(int id, ShipEntity entity) {
+        ShipWorld world = space(record(id).dimension).world;
+        double[] look = looks.get(id);
+        if (look == null || ticks % 10 == 0) {
+            ShipWorld.Report report = world.report(id);
+            boolean weight = record(id).dimension != Content.SPACE;
+            look = new double[] {report.shieldCapacity(), weight && report.lift() > 0 && report.used() > 0 ? 1 : 0};
+            looks.put(id, look);
+        }
+        ShipWorld.Input orders = entity.pilot() instanceof ServerPlayer ? orders(entity)
+                : helm.getOrDefault(id, ShipWorld.Input.NONE);
+        entity.thrust(new Thrust((int) Math.signum(orders.forward()), (int) Math.signum(orders.turn()),
+                (int) Math.signum(orders.vertical()), look[1] > 0));
+        entity.shield(look[0] > 0 ? (float) Math.min(1, world.state(id).shield() / look[0]) : 0);
+    }
+
     /** Whether a ship holds air at a point of a dimension: in a ball with {@code bubble}, else in a sealed room. */
     public boolean air(ServerLevel level, Vec3 point, boolean bubble) {
         for (Map.Entry<Integer, ShipEntity> entry : awake.entrySet()) {
@@ -1590,6 +1609,7 @@ public final class Shipyard {
             // Now, and not when the entity ticks: a fast ship may stand where entities do not tick yet, and the
             // pilot has to get there for them to start.
             entity.getPassengers().forEach(entity::positionRider);
+            show(id, entity);
             if (cushions.tick(entity, record(id))) {
                 records.setDirty();
             }

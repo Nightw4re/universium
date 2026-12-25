@@ -744,7 +744,10 @@ public final class AstraNavisGameTests {
         helper.startSequence()
                 .thenIdle(20)
                 .thenExecute(() -> yard.steer(made.ship(), new ShipWorld.Input(1, 0, 0, 0, false, false)))
-                .thenIdle(90)
+                .thenIdle(45)
+                .thenExecute(() -> check(helper, ship.thrust().forward() == 1 && ship.thrust().lifting(),
+                        "watchers know the engines work: " + ship.thrust()))
+                .thenIdle(45)
                 .thenExecute(() -> {
                     yard.steer(made.ship(), ShipWorld.Input.NONE);
                     check(helper, ship.getZ() - helm.getZ() > 4, "it flew: " + (ship.getZ() - helm.getZ()));
