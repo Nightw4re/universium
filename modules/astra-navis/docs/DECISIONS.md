@@ -24,12 +24,14 @@
 | 2026-12-25 | A ship has at most 300,000 blocks and reaches 255 blocks above and below its helm. | Provisional. |
 | 2026-12-25 | Heavy reactor, lift, engine, gyroscope and stabiliser for large ships. | Provisional numbers. |
 | 2026-12-25 | One space dimension of the mod; the travel drive takes a ship there and back, started with jump and sprint together. | Provisional. Planets and other mods' dimensions are open. |
-| 2026-12-25 | Shots are instant rays; shields take 10 of each; a block that gets a shot through is destroyed; cannons fire on forward with back. | Provisional numbers and keys. |
+| 2026-12-25 | Shots are instant rays; shields take 10 of each; a block that gets a shot through drops with what is in it; cannons fire on forward with back. | Provisional numbers and keys. |
 | 2026-12-25 | NeoForge 26.3 comes first. A ship of a few blocks has to move, be drawn, carry a walking player and take them to another dimension and back before engines, weapons and large ships get more work. | Owner. |
 | 2026-12-24 | The blocks of a ship are kept in a hidden dimension; an entity carries and draws them. | Provisional; built. |
 | 2026-12-25 | Running out of air looks and lasts as under water; space also freezes. Dimensions and biomes are set in a config. | Owner. |
 | 2026-12-25 | Overworld, Nether and End are mild; limits are for other dimensions. | Owner. |
 | 2026-12-25 | By default only the mod's space is limited; dimensions of other mods are mild until listed. Held air is warm, and leather armour keeps the frost away. | Provisional. |
+| 2026-12-25 | A ship is never an inventory item. A destroyed ship leaves its blocks and what it carried. | Owner. |
+| 2026-12-25 | A ship is destroyed by a shot through its helm; the wreck stays where it was and does not fall. | Provisional. |
 
 ## Open questions
 
