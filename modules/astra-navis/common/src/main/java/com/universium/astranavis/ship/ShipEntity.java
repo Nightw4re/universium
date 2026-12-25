@@ -1,5 +1,6 @@
 package com.universium.astranavis.ship;
 
+import net.minecraft.world.entity.decoration.Cushion;
 import net.minecraft.world.item.Items;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -44,6 +45,9 @@ public class ShipEntity extends Entity {
             SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.QUATERNION);
     private static final EntityDataAccessor<Integer> SHIP =
             SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.INT);
+    /** Where in the grid the cushions riding this are, as "id x y z;" for each. */
+    private static final EntityDataAccessor<String> SEATS =
+            SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.STRING);
     /** Where the pilot sits, from the middle of the floor of the helm: behind it. */
     private static final Vector3f SEAT = new Vector3f(0.0F, 0.0F, -1.0F);
 
@@ -213,10 +217,36 @@ public class ShipEntity extends Entity {
         entityData.set(ROTATION, rotation);
     }
 
+    void seats(String places) {
+        entityData.set(SEATS, places);
+    }
+
+    /** Where in the grid an entity riding this is, or null when it is not a cushion. */
+    private Vec3 seatOf(Entity passenger) {
+        for (String one : entityData.get(SEATS).split(";")) {
+            String[] parts = one.split(" ");
+            if (parts.length == 4 && Integer.parseInt(parts[0]) == passenger.getId()) {
+                return new Vec3(Float.parseFloat(parts[1]), Float.parseFloat(parts[2]), Float.parseFloat(parts[3]));
+            }
+        }
+        return null;
+    }
+
+    /** Who sits at the helm, or null. Cushions ride along too. */
+    public Entity pilot() {
+        return getPassengers().stream().filter(passenger -> passenger instanceof Player).findFirst().orElse(null);
+    }
+
+    @Override
+    protected boolean canAddPassenger(Entity passenger) {
+        return passenger instanceof Cushion || passenger instanceof Player && pilot() == null;
+    }
+
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(ROTATION, new Quaternionf());
         builder.define(SHIP, 0);
+        builder.define(SEATS, "");
     }
 
     // Not saved, but not through the entity type's noSave: nothing can ride a type that says so.
@@ -270,6 +300,14 @@ public class ShipEntity extends Entity {
 
     @Override
     protected void positionRider(Entity passenger, Entity.MoveFunction move) {
+        if (passenger instanceof Cushion) {
+            Vec3 local = seatOf(passenger);
+            if (local != null) {
+                Vec3 to = toWorld(local, position(), turning());
+                move.accept(passenger, to.x, to.y, to.z);
+            }
+            return;
+        }
         Vector3f seat = turning().transform(new Vector3f(SEAT));
         move.accept(passenger, getX() + seat.x, getY() + seat.y, getZ() + seat.z);
     }
