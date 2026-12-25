@@ -84,6 +84,17 @@
           "structure_overrides": []
         }
       }
+    },
+    "astranavis:space": {
+      "type": "astranavis:space",
+      "generator": {
+        "type": "minecraft:flat",
+        "settings": {
+          "layers": [],
+          "biome": "minecraft:the_void",
+          "structure_overrides": []
+        }
+      }
     }
   }
 }

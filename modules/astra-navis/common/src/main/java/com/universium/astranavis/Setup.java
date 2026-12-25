@@ -52,7 +52,7 @@ public final class Setup {
         block("containment_shield", AirBlock::new);
         block("gyroscope", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         block("stabiliser", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
-        for (String heavy : new String[] {"reactor", "lift", "gyroscope", "stabiliser"}) {
+        for (String heavy : new String[] {"reactor", "lift", "gyroscope", "stabiliser", "travel_drive"}) {
             block("heavy_" + heavy, properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         }
         block("heavy_engine", properties -> new ModuleBlock(properties, ModuleBlock.Aim.LOOK));

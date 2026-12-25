@@ -61,6 +61,7 @@ public final class AstraNavisGameTests {
         BODIES.put("a_ship_keeps_its_air", AstraNavisGameTests::shipAir);
         BODIES.put("a_tall_ship_is_refused_whole", AstraNavisGameTests::tall);
         BODIES.put("a_big_ship_flies", AstraNavisGameTests::big);
+        BODIES.put("a_ship_travels_to_space_and_back", AstraNavisGameTests::travels);
         BODIES.put("a_ship_lands_and_rests", AstraNavisGameTests::lands);
     }
 
@@ -352,6 +353,59 @@ public final class AstraNavisGameTests {
             level.setBlock(helm.above(y), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
         }
         helper.succeed();
+    }
+
+    @SuppressWarnings("removal")
+    private static void travels(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerLevel space = level.getServer().getLevel(Content.SPACE);
+        check(helper, space != null, "the server has the space dimension");
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 40, 0)), Direction.SOUTH);
+        level.setBlockAndUpdate(helm.offset(1, 0, -1), module("travel_drive", Direction.UP));
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = yard.assemble(level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        ServerPlayer pilot = helper.makeMockServerPlayerInLevel();
+        pilot.setGameMode(GameType.CREATIVE);
+        pilot.teleportTo(helm.getX() + 0.5, helm.getY(), helm.getZ() - 0.5);
+        check(helper, pilot.startRiding(yard.entity(made.ship())), "the pilot sits");
+        Input both = new Input(false, false, false, false, true, false, true);
+        helper.onEachTick(() -> {
+            if (!pilot.isRemoved()) {
+                pilot.level().getChunkSource().move(pilot);
+            }
+        });
+        helper.startSequence()
+                .thenIdle(10)
+                .thenExecute(() -> pilot.setLastClientInput(both))
+                .thenIdle(130)
+                .thenExecute(() -> {
+                    pilot.setLastClientInput(Input.EMPTY);
+                    ShipEntity there = yard.entity(made.ship());
+                    check(helper, there != null && there.level() == space, "the ship is in space: " + there);
+                    check(helper, pilot.level() == space, "and the pilot with it: " + pilot.level().dimension());
+                    check(helper, pilot.getVehicle() == there, "at the helm: " + pilot.getVehicle());
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    ShipWorld.State state = yard.state(made.ship());
+                    check(helper, Math.abs(state.pose().vy()) < 0.2, "it does not fall: " + state.pose());
+                    check(helper, !level.dimension().equals(pilot.level().dimension()), "still away");
+                })
+                // Until the drive is ready again.
+                .thenIdle(520)
+                .thenExecute(() -> pilot.setLastClientInput(both))
+                .thenIdle(130)
+                .thenExecute(() -> {
+                    pilot.setLastClientInput(Input.EMPTY);
+                    ShipEntity back = yard.entity(made.ship());
+                    check(helper, back != null && back.level() == level, "the ship is back: " + back);
+                    pilot.stopRiding();
+                    Shipyard.Result down = yard.disassemble(made.ship());
+                    check(helper, down.done(), "set down: " + down.message().getString());
+                    pilot.discard();
+                })
+                .thenSucceed();
     }
 
     /** A hull of thousands of blocks, of blackstone and planks, with the heavy modules such a ship takes. */

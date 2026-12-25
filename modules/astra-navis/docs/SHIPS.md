@@ -55,10 +55,22 @@ What a block does comes from `data/<mod>/ship_module/<block>.json`, read when a 
 for each ship, and an entity at the helm shows it. The physics is given the blocks around each ship as boxes. A ship
 whose surroundings are not loaded rests where it is.
 
+## Space
+
+`astranavis:space` has no ground, no weight and no air. A pilot who holds jump and sprint together starts the travel
+drive; when it has charged, the ship goes to space, or from space back to the overworld, keeping its place across and
+taking those aboard. The pilot is back at the helm a second after arriving. In space lifts move the ship up and down.
+The plain travel drive carries ships of up to 500 mass, the heavy one up to 1,000,000.
+
+## Cargo
+
+What is in containers and on signs travels with the ship and is there when it is set down. Containers cannot be opened
+while the ship flies.
+
 ## Air
 
 Which dimensions have no air is data: `data/<mod>/airless/*.json` with a list under `dimensions`; every other one has
-air, and the mod lists none of its own yet. An oxygen generator fills the sealed room around it, up to its volume; a
+air, and the mod lists its own space. An oxygen generator fills the sealed room around it, up to its volume; a
 containment shield holds a ball of air without walls, which is breathed under water too. On a ship they take the ship's
 power. Standing in the world they work while a reactor touches them. A player without air is warned, and after ten
 seconds is hurt.
@@ -70,6 +82,7 @@ seconds is hurt.
   Multiplayer and a dedicated server's check against flying have not been tried.
 - Words on signs and other things only a block entity draws are not drawn on a flying ship. Blocks of a flying ship do
   not tick and cannot be used.
-- Shields, weapons and the travel drive are fitted into ships but nothing in the game comes of them.
+- Shields and weapons are fitted into ships but nothing in the game comes of them.
+- There are no planets: space lies between the overworld and itself only. Ships of other dimensions go to space.
 - Only players run out of air. A door does not seal a room.
-- Projectiles, the damage they do and where `Travel` leads are the game's part.
+- Projectiles and the damage they do are the game's part.

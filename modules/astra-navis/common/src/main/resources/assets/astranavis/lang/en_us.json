@@ -30,5 +30,6 @@
   "block.astranavis.heavy_reactor": "Heavy Reactor",
   "block.astranavis.heavy_engine": "Heavy Engine",
   "block.astranavis.heavy_gyroscope": "Heavy Gyroscope",
-  "block.astranavis.heavy_stabiliser": "Heavy Stabiliser"
+  "block.astranavis.heavy_stabiliser": "Heavy Stabiliser",
+  "block.astranavis.heavy_travel_drive": "Heavy travel drive"
 }
