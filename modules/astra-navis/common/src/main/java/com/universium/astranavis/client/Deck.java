@@ -18,8 +18,8 @@ import org.joml.Vector3f;
 
 /**
  * Standing and walking on a ship, for the player of this client: the ship takes them along, and its blocks stop them.
- * The collision is worked out in the ship's grid with the player upright in it, which holds for a deck that is about
- * level.
+ * The collision is worked out in the ship's grid with the player upright in it and gravity straight down the grid,
+ * which holds for a deck that is about level.
  */
 public final class Deck {
     private static final double STEP = 0.6;
@@ -87,7 +87,9 @@ public final class Deck {
         double half = player.getBbWidth() / 2.0 - SLACK;
         AABB box = new AABB(feet.x - half, feet.y, feet.z - half, feet.x + half, feet.y + player.getBbHeight(),
                 feet.z + half);
-        Quaterniond into = new Quaterniond(now).normalize();
+        // Movement turns with the ship only about the upward axis. Down stays down: tilted into the grid, the pull of
+        // gravity would slide whoever stands on a deck that is not quite level, which no floor of the game does.
+        Quaterniond into = new Quaterniond().rotationY(yaw(now));
         Vector3d turned = into.conjugate(new Quaterniond()).transform(new Vector3d(movement.x, movement.y, movement.z));
         Vec3 wanted = new Vec3(turned.x, turned.y, turned.z);
         List<VoxelShape> shapes = shapes(box.expandTowards(wanted).inflate(1));
