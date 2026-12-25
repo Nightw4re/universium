@@ -21,6 +21,8 @@ A draft from the owner's description. Details and numbers are not decided yet.
 12. It has to be possible to fly builds as large as whole flying cities, gardens and water included (see
     [large ships](LARGE-SHIPS.md)).
 13. Ships are made better with blocks. How those blocks are crafted is decided later.
+14. Running out of air works as under water, with its bubbles; space also freezes. Overworld, Nether and End stay as
+    they are. Which dimensions and biomes lack air or warmth is set in a config.
 
 ## Inspiration
 
