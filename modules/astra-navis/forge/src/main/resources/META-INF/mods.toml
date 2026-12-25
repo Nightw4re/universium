@@ -9,6 +9,7 @@ displayName="Astra Navis"
 authors="Nightware"
 description="Astra Navis."
 
+${test_mods}
 [[dependencies.astranavis]]
     modId="forge"
     mandatory=true

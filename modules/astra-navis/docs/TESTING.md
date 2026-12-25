@@ -11,3 +11,6 @@
 - `gradlew -p modules/astra-navis :neoforge:runClientSmoke` plays a muted client once: it builds a ship, sits down,
   flies, walks the deck of the moving ship, leaves the world and opens it again, takes screenshots into `neoforge/run/screenshots` and writes
   `SMOKE PASSED` or `SMOKE FAILED` to the log.
+- Fabric and Forge run the same game tests and client smoke: `runGameTestServer` and `runClientSmoke` of
+  `modules/astra-navis/fabric` and `modules/astra-navis/forge`. All three loaders passed both on 26.3 and 26.4.1 on
+  2026-12-25. None of this was run on a dedicated server or with more than one player.

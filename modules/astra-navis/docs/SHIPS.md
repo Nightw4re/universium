@@ -58,7 +58,7 @@ seconds is hurt.
 
 ## Not done
 
-- Minecraft is connected on NeoForge only.
+- Horizon has the physics but nothing of the game is connected to it yet.
 - Walking on a flying ship is for players only; other entities fall through it. It takes the deck to be about level.
   Multiplayer and a dedicated server's check against flying have not been tried.
 - Words on signs and other things only a block entity draws are not drawn on a flying ship. Blocks of a flying ship do
