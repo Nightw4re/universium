@@ -23,7 +23,10 @@ new File(module, "gradle.properties").withInputStream { shared.load(it) }
 group = "com.universium"
 version = shared.getProperty("modVersion")
 
-layout.buildDirectory.set(layout.projectDirectory.dir("build/mc${minecraftVersion}"))
+// The tests are a second mod in the same build, only when a task asks for them; their output stays apart.
+def smoke = gradle.startParameter.taskNames.any { it.endsWith("runClientSmoke") }
+def withTests = gradle.startParameter.taskNames.any { it.endsWith("runGameTestServer") || it.endsWith("runClientSmoke") }
+layout.buildDirectory.set(layout.projectDirectory.dir("build/mc${minecraftVersion}${withTests ? '-test' : ''}"))
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
@@ -34,6 +37,11 @@ sourceSets {
                 + sources(projectDir, "main", "java"))
         resources.setSrcDirs(sources(new File(module, "common"), "main", "resources")
                 + sources(projectDir, "main", "resources"))
+        if (withTests) {
+            java.srcDirs(sources(new File(module, "common"), "gametest", "java")
+                    + sources(projectDir, "gametest", "java"))
+            resources.srcDirs(sources(new File(module, "common"), "gametest", "resources"))
+        }
     }
 }
 
@@ -41,8 +49,14 @@ minecraft {
     runs {
         configureEach {
             workingDir = layout.projectDirectory.dir("run")
+            args "--mixin.config=astranavis.mixins.json"
         }
-        register("client")
+        register("client") {
+            if (smoke) {
+                systemProperty "astranavis.smoke", "true"
+            }
+        }
+        register("gameTestServer")
         register("server") {
             args "--nogui"
         }
@@ -67,7 +81,20 @@ base {
     archivesName = "astra-navis"
 }
 
+// Plays the client once by itself and writes SMOKE PASSED or FAILED to the log. ForgeGradle only knows its own runs.
+tasks.register("runClientSmoke") {
+    dependsOn "runClient"
+}
+
+tasks.matching { it.name == "runGameTestServer" }.configureEach {
+    // A world left from an earlier run would keep its ships.
+    doFirst { delete layout.projectDirectory.dir("run/world") }
+}
+
 tasks.named("jar", Jar).configure {
+    manifest {
+        attributes "MixinConfigs": "astranavis.mixins.json"
+    }
     archiveClassifier = "forge-${minecraftVersion}"
     from(new File(module, "LICENSE")) {
         into "META-INF"
@@ -76,8 +103,14 @@ tasks.named("jar", Jar).configure {
 
 tasks.named("processResources", ProcessResources).configure {
     def metadata = [mod_version: project.version.toString(), minecraft_version: minecraftVersion,
-                    forge_version: target.forge]
+                    forge_version: target.forge, test_mods: withTests ? '''
+[[mods]]
+modId="astranavis_gametest"
+version="1"
+displayName="Astra Navis tests"
+''' : ""]
     inputs.properties(metadata)
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
     filesMatching("META-INF/mods.toml") {
         expand(metadata)
     }
