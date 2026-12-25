@@ -3,9 +3,6 @@ navigation:
   title: Shields, cannons and damage
   icon: astranavis:cannon
   position: 50
-item_ids:
-  - astranavis:cannon
-  - astranavis:shield_generator
 ---
 
 # Shields, cannons and damage

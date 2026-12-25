@@ -67,6 +67,16 @@ public final class Shipyard {
     /** Past this much ground among what hangs together, the ship is taken to stand on the world. */
     private static final int MOST_GROUND = 20_000;
     private static final double GRAVITY = 9.81;
+    /** How long a ship lies fallen over before it is set down, in ticks. */
+    private static final int FALLEN = 100;
+    /** How many block places may be looked at to find room for a ship. */
+    private static final int BUDGET = 5_000_000;
+    /** The ways a leaning ship may be moved to find room, the nearest first. */
+    private static final List<BlockPos> AROUND = BlockPos.betweenClosedStream(-8, -8, -8, 8, 32, 8)
+            .map(BlockPos::immutable)
+            .sorted(java.util.Comparator.<BlockPos>comparingInt(at -> 4 * (at.getX() * at.getX() + at.getZ() * at.getZ())
+                    + at.getY() * at.getY()).thenComparingInt(at -> -at.getY()))
+            .toList();
     private static final double DRAG = 0.5;
     /** Not nothing, so that a ship nobody steers comes to rest. */
     private static final double SPACE_DRAG = 0.2;
@@ -136,6 +146,8 @@ public final class Shipyard {
     private final Map<UUID, Arrival> arriving = new HashMap<>();
     /** Orders for ships nobody sits at, such as from a test. */
     private final Map<Integer, ShipWorld.Input> helm = new HashMap<>();
+    /** For how many ticks each ship has lain fallen over. */
+    private final Map<Integer, Integer> lain = new java.util.HashMap<>();
 
     private Shipyard(MinecraftServer server) {
         this.server = server;
@@ -487,7 +499,11 @@ public final class Shipyard {
         return new Result(true, id, Component.translatable("astranavis.ship.assembled", cells.size()));
     }
 
-    /** Sets a ship down as blocks, turned to the nearest quarter. Nothing changes when there is no room. */
+    /**
+     * Sets a ship down as blocks, level and turned to the nearest quarter. A leaning ship may go to the nearest free
+     * place around: it has an end in the ground, and without power it cannot level itself. Nothing changes when
+     * there is no room.
+     */
     public Result disassemble(int id) {
         ShipRecords.Ship ship = record(id);
         ShipWorld.State state = state(id);
@@ -498,9 +514,6 @@ public final class Shipyard {
         ServerLevel level = server.getLevel(ship.dimension);
         ShipWorld.Pose pose = state.pose();
         Quaterniond rotation = new Quaterniond(pose.qx(), pose.qy(), pose.qz(), pose.qw());
-        if (rotation.transform(new Vector3d(0, 1, 0)).y < 0.9) {
-            return Result.refused("tilted");
-        }
         if (pose.vx() * pose.vx() + pose.vy() * pose.vy() + pose.vz() * pose.vz() > 4) {
             return Result.refused("moving");
         }
@@ -508,13 +521,22 @@ public final class Shipyard {
         Rotation out = turn(Direction.getApproximateNearest(ahead.x, 0, ahead.z));
         Vector3d middle = rotation.transform(new Vector3d(0.5, 0.5, 0.5)).add(pose.x(), pose.y(), pose.z());
         BlockPos helm = BlockPos.containing(middle.x, middle.y, middle.z);
+        // A level ship goes where it is or not at all.
+        BlockPos taken = blocked(level, ship, helm, out);
+        if (taken != null && rotation.transform(new Vector3d(0, 1, 0)).y < 0.999) {
+            BlockPos free = around(level, ship, helm, out);
+            if (free != null) {
+                helm = free;
+                taken = null;
+            }
+        }
+        if (taken != null) {
+            return Result.refused("no_room", taken.getX(), taken.getY(), taken.getZ());
+        }
         BlockPos plot = plot(id);
         List<BlockMover.Move> moves = new ArrayList<>();
         for (BlockPos local : ship.cells) {
             BlockPos to = helm.offset(local.rotate(out));
-            if (level.isOutsideBuildHeight(to) || !level.isLoaded(to) || !level.getBlockState(to).canBeReplaced()) {
-                return Result.refused("no_room", to.getX(), to.getY(), to.getZ());
-            }
             BlockPos from = plot.offset(local);
             moves.add(new BlockMover.Move(from, to, shipyard.getBlockState(from).rotate(out)));
         }
@@ -529,6 +551,63 @@ public final class Shipyard {
         }
         forget(ship);
         return new Result(true, id, Component.translatable("astranavis.ship.disassembled", moves.size()));
+    }
+
+    /** The first place the ship's blocks cannot go with its helm at {@code helm}, or null when all can. */
+    private static BlockPos blocked(ServerLevel level, ShipRecords.Ship ship, BlockPos helm, Rotation out) {
+        for (BlockPos local : ship.cells) {
+            BlockPos to = helm.offset(local.rotate(out));
+            if (level.isOutsideBuildHeight(to) || !level.isLoaded(to) || !level.getBlockState(to).canBeReplaced()) {
+                return to;
+            }
+        }
+        return null;
+    }
+
+    /** The nearest place around {@code helm} where all of a ship fits, up or down rather than aside, or null. */
+    private static BlockPos around(ServerLevel level, ShipRecords.Ship ship, BlockPos helm, Rotation out) {
+        // A big ship in a crowded place would be tried block by block for minutes.
+        int tries = Math.max(1, BUDGET / Math.max(1, ship.cells.size()));
+        for (BlockPos by : AROUND) {
+            if (tries-- == 0) {
+                break;
+            }
+            if (blocked(level, ship, helm.offset(by), out) == null) {
+                return helm.offset(by);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Sets down the ships that have fallen over and stay so: nobody sits at the helm and they have not righted
+     * themselves. Their blocks can then be put right.
+     */
+    private void fallen() {
+        for (int id : List.copyOf(awake.keySet())) {
+            ShipWorld.State state = state(id);
+            ShipWorld.Pose pose = state.pose();
+            boolean lying = !(awake.get(id).getFirstPassenger() instanceof ServerPlayer)
+                    && new Quaterniond(pose.qx(), pose.qy(), pose.qz(), pose.qw()).transform(new Vector3d(0, 1, 0)).y < 0.9
+                    && pose.vx() * pose.vx() + pose.vy() * pose.vy() + pose.vz() * pose.vz() < 0.01;
+            if (!lying) {
+                lain.remove(id);
+                continue;
+            }
+            if (lain.merge(id, 1, Integer::sum) < FALLEN) {
+                continue;
+            }
+            lain.remove(id);
+            ShipEntity entity = awake.get(id);
+            Result result = disassemble(id);
+            if (result.done()) {
+                for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                    if (player.level() == entity.level() && player.distanceToSqr(entity) < 128 * 128) {
+                        player.sendSystemMessage(Component.translatable("astranavis.ship.fell"));
+                    }
+                }
+            }
+        }
     }
 
     private void forget(ShipRecords.Ship ship) {
@@ -1144,6 +1223,7 @@ public final class Shipyard {
         shots.forEach(shot -> shoot(shot.getKey(), shot.getValue()));
         travelling.forEach(this::travel);
         arrive();
+        fallen();
         awake.forEach((id, entity) -> {
             place(entity, space(record(id).dimension).world.state(id).pose());
             ArrayDeque<Past> was = history.computeIfAbsent(id, key -> new ArrayDeque<>());

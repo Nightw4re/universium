@@ -14,6 +14,8 @@ Postav loď z libovolných bloků, přidej kormidlo, reaktor a motory a leť, kl
 - [Řízení](flying.md)
 - [Vesmír, vzduch a mráz](space.md)
 - [Štíty, děla a poškození](combat.md)
+- [Bloky](blocks.md)
+- [Když něco nejde](problems.md)
 
 Namiř na blok z módu a podrž klávesu příručky, otevře se jeho stránka. Bloky zatím nemají výrobní recepty: najdeš je
 v kreativním režimu na záložce Astra Navis.

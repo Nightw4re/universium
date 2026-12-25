@@ -3,9 +3,6 @@ navigation:
   title: Štíty, děla a poškození
   icon: astranavis:cannon
   position: 50
-item_ids:
-  - astranavis:cannon
-  - astranavis:shield_generator
 ---
 
 # Štíty, děla a poškození

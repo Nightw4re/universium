@@ -1,5 +1,7 @@
 package com.universium.astranavis.gametest;
 
+import org.joml.Quaterniond;
+import org.joml.Vector3d;
 import com.universium.astranavis.Content;
 import com.universium.astranavis.air.Breathing;
 import com.universium.astranavis.block.AirBlock;
@@ -73,6 +75,8 @@ public final class AstraNavisGameTests {
         BODIES.put("shields_take_shots_until_they_are_spent", AstraNavisGameTests::combat);
         BODIES.put("a_ship_lands_and_rests", AstraNavisGameTests::lands);
         BODIES.put("the_first_ship_of_the_guide_flies", AstraNavisGameTests::guideShip);
+        BODIES.put("a_tipped_ship_without_power_can_be_set_down", AstraNavisGameTests::tipped);
+        BODIES.put("a_long_leaning_ship_can_be_set_down", AstraNavisGameTests::leaning);
         BODIES.put("a_plane_takes_off_by_its_speed", AstraNavisGameTests::takesOff);
         BODIES.put("a_crippled_ship_comes_down_and_can_be_repaired", AstraNavisGameTests::crippled);
         BODIES.put("a_destroyed_ship_leaves_its_blocks", AstraNavisGameTests::wrecked);
@@ -578,6 +582,79 @@ public final class AstraNavisGameTests {
                 .thenExecute(() -> {
                     check(helper, ship.position().distanceTo(at[0]) > 3, "drives: " + ship.position().distanceTo(at[0]));
                     yard.steer(made.ship(), ShipWorld.Input.NONE);
+                })
+                .thenSucceed();
+    }
+
+    private static void tipped(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos corner = helper.absolutePos(new BlockPos(0, 8, 0));
+        for (int x = -4; x <= 6; x++) {
+            for (int z = -4; z <= 8; z++) {
+                level.setBlockAndUpdate(corner.offset(x, -4, z), Blocks.STONE.defaultBlockState());
+            }
+        }
+        // A deck on a leg under its corner, and no reactor to level it: it falls over and stays so.
+        for (int x = 0; x <= 2; x++) {
+            for (int z = 0; z <= 4; z++) {
+                level.setBlockAndUpdate(corner.offset(x, 2, z), Blocks.OAK_PLANKS.defaultBlockState());
+            }
+        }
+        for (int y = -1; y <= 1; y++) {
+            level.setBlockAndUpdate(corner.offset(0, y, 0), Blocks.OAK_PLANKS.defaultBlockState());
+        }
+        BlockPos helm = corner.offset(1, 3, 2);
+        level.setBlockAndUpdate(helm, module("helm", Direction.SOUTH));
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = yard.assemble(level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        ShipEntity ship = yard.entity(made.ship());
+        double[] upright = {1};
+        // Nobody asks: a ship lying like this is set down by itself.
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    if (yard.state(made.ship()) != null) {
+                        upright[0] = new Quaterniond(ship.rotation()).transform(new Vector3d(0, 1, 0)).y;
+                        check(helper, false, "still a ship, upright " + upright[0]);
+                    }
+                })
+                .thenExecute(() -> {
+                    check(helper, upright[0] < 0.9, "leaned too little to show anything: " + upright[0]);
+                    long helms = BlockPos.betweenClosedStream(corner.offset(-12, -3, -12), corner.offset(14, 12, 16))
+                            .filter(at -> level.getBlockState(at).is(Content.helm.get())).count();
+                    check(helper, helms == 1, "helms in the world: " + helms);
+                })
+                .thenSucceed();
+    }
+
+    private static void leaning(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos corner = helper.absolutePos(new BlockPos(0, 8, 0));
+        for (int x = -4; x <= 6; x++) {
+            for (int z = -4; z <= 15; z++) {
+                level.setBlockAndUpdate(corner.offset(x, -3, z), Blocks.STONE.defaultBlockState());
+            }
+        }
+        // A long deck on a block under one end: it leans only a little, its far end on the ground.
+        for (int x = 0; x <= 2; x++) {
+            for (int z = 0; z <= 11; z++) {
+                level.setBlockAndUpdate(corner.offset(x, 1, z), Blocks.OAK_PLANKS.defaultBlockState());
+            }
+        }
+        level.setBlockAndUpdate(corner, Blocks.OAK_PLANKS.defaultBlockState());
+        BlockPos helm = corner.offset(1, 2, 2);
+        level.setBlockAndUpdate(helm, module("helm", Direction.SOUTH));
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = yard.assemble(level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        ShipEntity ship = yard.entity(made.ship());
+        helper.startSequence()
+                .thenIdle(100)
+                .thenExecute(() -> {
+                    double upright = new Quaterniond(ship.rotation()).transform(new Vector3d(0, 1, 0)).y;
+                    check(helper, upright < 0.999 && upright > 0.9, "not leaning a little: " + upright);
+                    Shipyard.Result down = yard.disassemble(made.ship());
+                    check(helper, down.done(), "set down: " + down.message().getString());
                 })
                 .thenSucceed();
     }

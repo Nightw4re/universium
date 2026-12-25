@@ -3,10 +3,6 @@ navigation:
   title: Tvoje první loď
   icon: astranavis:helm
   position: 10
-item_ids:
-  - astranavis:helm
-  - astranavis:reactor
-  - astranavis:heavy_reactor
 ---
 
 # Tvoje první loď
@@ -42,5 +38,9 @@ Malá loď, která jede, zatáčí a drží se ve vzduchu. Tažením myši ji ot
 4. Přidej motory: jeden svislý pod střed, aby loď držel, a dva vodorovné dozadu, aby ji poháněly a otáčely.
 5. Použij kormidlo a loď se sestaví. Pak použij loď v místě kormidla a usedneš.
 
+## Když se loď nepovede
+
 Úpravy děláš na posazené lodi: přikrč se a použij kormidlo, loď se změní zpět na bloky. Loď se nikdy nestane
 předmětem v inventáři.
+
+Víc v [Když něco nejde](problems.md).

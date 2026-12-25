@@ -3,13 +3,6 @@ navigation:
   title: Engines and balance
   icon: astranavis:engine
   position: 20
-item_ids:
-  - astranavis:engine
-  - astranavis:heavy_engine
-  - astranavis:gyroscope
-  - astranavis:heavy_gyroscope
-  - astranavis:stabiliser
-  - astranavis:heavy_stabiliser
 ---
 
 # Engines and balance
