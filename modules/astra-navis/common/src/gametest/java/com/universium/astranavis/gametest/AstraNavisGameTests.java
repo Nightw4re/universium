@@ -72,6 +72,7 @@ public final class AstraNavisGameTests {
         BODIES.put("a_ship_travels_to_space_and_back", AstraNavisGameTests::travels);
         BODIES.put("shields_take_shots_until_they_are_spent", AstraNavisGameTests::combat);
         BODIES.put("a_ship_lands_and_rests", AstraNavisGameTests::lands);
+        BODIES.put("the_first_ship_of_the_guide_flies", AstraNavisGameTests::guideShip);
         BODIES.put("a_plane_takes_off_by_its_speed", AstraNavisGameTests::takesOff);
         BODIES.put("a_crippled_ship_comes_down_and_can_be_repaired", AstraNavisGameTests::crippled);
         BODIES.put("a_destroyed_ship_leaves_its_blocks", AstraNavisGameTests::wrecked);
@@ -536,6 +537,51 @@ public final class AstraNavisGameTests {
     }
 
     /** A small plane of real blocks with one engine astern gets off a runway by its speed alone. */
+    /** Block for block the ship of the guide page "Your first ship"; change them together. */
+    private static void guideShip(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos corner = helper.absolutePos(new BlockPos(0, 30, 0));
+        for (int x = 0; x <= 2; x++) {
+            for (int z = 0; z <= 4; z++) {
+                if (x != 1 || z != 2) {
+                    level.setBlockAndUpdate(corner.offset(x, 0, z), Blocks.OAK_PLANKS.defaultBlockState());
+                }
+            }
+        }
+        BlockPos helm = corner.offset(1, 1, 2);
+        level.setBlockAndUpdate(corner.offset(1, 0, 2), module("engine", Direction.UP));
+        level.setBlockAndUpdate(helm, module("helm", Direction.SOUTH));
+        level.setBlockAndUpdate(corner.offset(2, 1, 2), module("reactor", Direction.UP));
+        level.setBlockAndUpdate(corner.offset(0, 1, 0), module("engine", Direction.SOUTH));
+        level.setBlockAndUpdate(corner.offset(2, 1, 0), module("engine", Direction.SOUTH));
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = yard.assemble(level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        ShipEntity ship = yard.entity(made.ship());
+        double[] from = {ship.getY(), 0};
+        Vec3[] at = {Vec3.ZERO};
+        // Turning before driving: driven for long, the ship leaves the loaded chunks and rests there.
+        helper.startSequence()
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    check(helper, Math.abs(ship.getY() - from[0]) < 1, "hangs: moved " + (ship.getY() - from[0]));
+                    from[1] = ship.rotation().y();
+                    yard.steer(made.ship(), new ShipWorld.Input(0, 0, 0, 1, false, false));
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    check(helper, Math.abs(ship.rotation().y() - from[1]) > 0.1, "turns: " + ship.rotation());
+                    at[0] = ship.position();
+                    yard.steer(made.ship(), new ShipWorld.Input(1, 0, 0, 0, false, false));
+                })
+                .thenIdle(30)
+                .thenExecute(() -> {
+                    check(helper, ship.position().distanceTo(at[0]) > 3, "drives: " + ship.position().distanceTo(at[0]));
+                    yard.steer(made.ship(), ShipWorld.Input.NONE);
+                })
+                .thenSucceed();
+    }
+
     private static void takesOff(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos start = new BlockPos(2400, 100, 2400);

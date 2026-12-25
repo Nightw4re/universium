@@ -17,7 +17,7 @@ navigation:
 | dopředu a dozadu zároveň | palba z děl |
 | skok a sprint zároveň | nabíjení cestovního pohonu |
 
-V pohledu třetí osoby (<KeyBind id="key.togglePerspective" />) ukazuje kamera u kormidla celou loď.
+V pohledu třetí osoby (<KeyBind id="key.togglePerspective" />) ukazuje kamera u kormidla celou loď. Velmi velká loď se vejde celá jen s dlouhým dohledem.
 
 Po letící lodi můžeš chodit. Ostatní tvorové jí propadnou.
 

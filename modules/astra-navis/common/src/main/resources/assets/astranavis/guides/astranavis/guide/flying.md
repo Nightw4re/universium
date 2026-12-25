@@ -17,7 +17,7 @@ navigation:
 | forward and back together | fire the cannons |
 | jump and sprint together | charge the travel drive |
 
-In third person (<KeyBind id="key.togglePerspective" />) the camera at the helm shows the whole ship.
+In third person (<KeyBind id="key.togglePerspective" />) the camera at the helm shows the whole ship. A very large ship fits whole only with a long render distance.
 
 You can stand and walk on the ship while it flies. Other creatures fall through it.
 
