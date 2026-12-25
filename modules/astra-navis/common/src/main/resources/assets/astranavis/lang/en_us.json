@@ -8,6 +8,8 @@
   "block.astranavis.oxygen_generator": "Oxygen Generator",
   "block.astranavis.containment_shield": "Containment Shield",
   "itemGroup.astranavis": "Astra Navis",
+  "astranavis.guide": "Astra Navis Guide",
+  "astranavis.guide.hint": "How to build and fly ships",
   "entity.astranavis.ship": "Ship",
   "astranavis.ship.assembled": "Ship assembled: %s blocks",
   "astranavis.ship.disassembled": "Ship set down: %s blocks",

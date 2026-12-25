@@ -16,6 +16,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaterniond;
 import org.joml.Quaternionf;
@@ -47,6 +48,9 @@ public class ShipEntity extends Entity {
     /** On the server the blocks as they were put together; on a client the ones it was told. */
     private List<ShipBlocks.Part> parts = List.of();
     private Map<BlockPos, BlockState> blocks = Map.of();
+    /** The middle of the box around the blocks, in the grid, and how far from it the blocks reach. */
+    private Vec3 middle = new Vec3(0.5, 0.5, 0.5);
+    private double radius = 1;
     private final Quaternionf turned = new Quaternionf();
     /** The ticks left to reach the turning last told, as the position takes them. */
     private int turning;
@@ -68,6 +72,28 @@ public class ShipEntity extends Entity {
         Map<BlockPos, BlockState> found = new HashMap<>(parts.size() * 2);
         parts.forEach(part -> found.put(part.at(), part.state()));
         this.blocks = Collections.unmodifiableMap(found);
+        measure();
+    }
+
+    private void measure() {
+        if (parts.isEmpty()) {
+            return;
+        }
+        BlockPos first = parts.get(0).at();
+        AABB box = new AABB(first);
+        for (ShipBlocks.Part part : parts) {
+            box = box.minmax(new AABB(part.at()));
+        }
+        middle = box.getCenter();
+        radius = new Vec3(box.getXsize(), box.getYsize(), box.getZsize()).length() / 2;
+    }
+
+    public Vec3 middle() {
+        return middle;
+    }
+
+    public double radius() {
+        return radius;
     }
 
     /** The blocks of a ship that arrives in pieces, until the last one. */
