@@ -200,7 +200,7 @@ final class BigShipSmoke {
         int upright = (int) Math.ceil(count * 9.81 / 30_000 * 1.2);
         int engines = Math.max(2, count / 40_000);
         int gyroscopes = 4;
-        int reactors = (upright * 200 + engines * 1000 + gyroscopes * 1000) / 4000 + 2;
+        int reactors = (upright * 400 + engines * 1000 + gyroscopes * 1000) / 4000 + 2;
         for (int i = 0; i < reactors; i++) {
             wanted.add("heavy_reactor");
         }
@@ -221,18 +221,18 @@ final class BigShipSmoke {
                 }
             }
         }
-        // Engines stand about the middle of the hull, on both sides of it, or they could not push it straight.
-        double x = blocks.keySet().stream().mapToInt(BlockPos::getX).average().orElseThrow();
-        double z = blocks.keySet().stream().mapToInt(BlockPos::getZ).average().orElseThrow();
-        List<BlockPos> middlemost = blocks.entrySet().stream()
-                .filter(entry -> !entry.getValue().getBlock().getDescriptionId().contains("astranavis"))
-                .map(java.util.Map.Entry::getKey)
-                .sorted(java.util.Comparator.<BlockPos>comparingDouble(o -> Math.hypot(o.getX() - x, o.getZ() - z))
-                        .thenComparingInt(BlockPos::getY))
-                .limit(upright + engines).toList();
-        for (int i = 0; i < middlemost.size(); i++) {
-            blocks.put(middlemost.get(i),
-                    module("heavy_engine").setValue(BlockStateProperties.FACING, i < upright ? Direction.UP : Direction.SOUTH));
+        // Engines are spread over the whole hull, so that there are some on every side of its centre of mass.
+        java.util.Map<Long, BlockPos> lowest = new java.util.TreeMap<>();
+        blocks.forEach((pos, state) -> {
+            if (!state.getBlock().getDescriptionId().contains("astranavis")) {
+                lowest.merge(((long) pos.getX() << 32) + pos.getZ(), pos, (a, b) -> a.getY() <= b.getY() ? a : b);
+            }
+        });
+        List<BlockPos> columns = new ArrayList<>(lowest.values());
+        int spread = upright * 2 + engines;
+        for (int i = 0; i < spread; i++) {
+            blocks.put(columns.get((int) ((long) i * columns.size() / spread)), module("heavy_engine")
+                    .setValue(BlockStateProperties.FACING, i % (spread / engines) == 0 ? Direction.SOUTH : Direction.UP));
         }
     }
 
@@ -332,6 +332,7 @@ final class BigShipSmoke {
             case 4 -> {
                 check(ShipRenderer.drawn > 0, "it was drawn");
                 LOG.info("BIG: {} fps over the ship at rest", minecraft.getFps());
+                LOG.info("BIG: rests at y {}, helm was at y {}", seen(minecraft).getY(), helm.getY());
                 picture(minecraft, "big-2-ship");
                 onServer(minecraft, () -> player(minecraft).teleportTo(helm.getX() + 0.5, helm.getY() + 0.5,
                         helm.getZ() - 1.5));
