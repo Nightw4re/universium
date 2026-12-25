@@ -156,7 +156,9 @@ public final class ServerSmoke {
                 + to.getY() + " " + to.getZ() + " minecraft:oak_planks");
         module(minecraft, helm, "helm", Direction.SOUTH);
         module(minecraft, helm.offset(1, 0, 0), "reactor", Direction.UP);
-        module(minecraft, helm.offset(-1, 0, 0), "lift", Direction.UP);
+        module(minecraft, helm.offset(0, -1, 0), "engine", Direction.UP);
+        module(minecraft, helm.offset(-1, 0, -3), "engine", Direction.SOUTH);
+        module(minecraft, helm.offset(1, 0, -3), "engine", Direction.SOUTH);
     }
 
     private static void press(Minecraft minecraft, BlockPos at) {

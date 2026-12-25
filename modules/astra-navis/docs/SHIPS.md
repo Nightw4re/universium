@@ -14,8 +14,7 @@ A kind is code; a variant of it is only numbers, so a second engine needs no new
 | --- | --- | --- |
 | Power | output, storage | Produces power and stores it. |
 | Helm | turn, level, power | The control panel. Without a powered one the ship takes no orders. Turns the ship and holds it level. |
-| Lift | force, power | Holds the weight against gravity, climbs and sinks. |
-| Engine | thrust, ramp, power | Pushes towards the side it faces, at its own place, so an engine off the middle turns the ship. |
+| Engine | thrust, ramp, power, hover, hover_power | Pushes either way along the line it faces. Standing upright it holds the ship with `hover`. See Engines below. |
 | Shield | capacity, recharge, power | Takes damage before the hull. |
 | Weapon | cooldown, energy, recoil | Raises a `Fire` event with a place and a direction, and pushes the ship back. |
 | Drive | charge, cooldown, power, max mass | The travel drive. Charges while asked to, then raises a `Travel` event, or `TooHeavy`. |
@@ -23,13 +22,29 @@ A kind is code; a variant of it is only numbers, so a second engine needs no new
 | Oxygen | volume, power | Fills a sealed room with air (see below). |
 | Containment | radius, power | Holds air in a ball with no walls. |
 
-| Gyroscope | torque, power | Adds to the strength the helm turns and levels with. |
+| Gyroscope | torque, power | Adds to the levelling of the helm, and to the turning of engines that can turn. |
 | Stabiliser | force, power | Brakes movement along the sides nobody is ordering, up to its force. |
 
 A ship's size tells by itself: helm, engines and lift have a fixed strength, so a heavier ship speeds up and turns more
 slowly and takes more energy to hold up, until more of them are fitted.
 
-Power goes first to the helm and the gyroscopes, then the air holders, lift, shields, engines, the drive and weapons.
+Power goes first to the helm and the gyroscopes, then the air holders, upright engines, shields, the other engines,
+the drive and weapons.
+
+## Engines
+
+What moves a ship is where its engines are, seen from its centre of mass. The stronger side gives only as much as the
+weaker, by thrust times distance, so that balanced engines move the ship without turning it. Those no further than 0.6
+block from the middle are in the middle.
+
+- **Ahead and astern:** engines on both sides drive and turn the ship, more and further out turn it faster. With one
+  side left and one in the middle only the middle one works: ahead and back, no turning. With one side left and
+  nothing in the middle the ship only spins.
+- **Sideways:** the same, front to back.
+- **Upright:** they hold the ship, left to right and front to back. With nothing under one side the ship goes down,
+  that side first; on the ground it settles level again, so that it can be set down and repaired.
+- **Without upright engines:** in air, speed ahead carries a ship, all of its weight at 14 blocks a second, so a plane
+  takes off and sinks when it slows. It cannot hang in place. In space nothing has to be held.
 
 ## Blocks and air
 
@@ -45,7 +60,7 @@ generator. The game says which cells count; an empty answer means too large or l
 
 A build that floats free is taken whole, its soil and pools included. When what hangs together reaches the ground,
 the blocks of the tag below stay behind. A ship has at most 300,000 blocks and reaches 255 blocks above and below its
-helm. Heavy reactors, lifts, engines, gyroscopes and stabilisers are for large ships.
+helm. Heavy reactors, engines, gyroscopes and stabilisers are for large ships.
 
 A client draws a ship from its open faces, found once when the ship arrives, and each frame only those in view and
 turned towards the camera.
@@ -59,7 +74,7 @@ whose surroundings are not loaded rests where it is.
 
 `astranavis:space` has no ground, no weight and no air. A pilot who holds jump and sprint together starts the travel
 drive; when it has charged, the ship goes to space, or from space back to the overworld, keeping its place across and
-taking those aboard. The pilot is back at the helm a second after arriving. In space lifts move the ship up and down.
+taking those aboard. The pilot is back at the helm a second after arriving. In space upright engines move the ship up and down.
 The plain travel drive carries ships of up to 500 mass, the heavy one up to 1,000,000.
 
 ## Shields and weapons

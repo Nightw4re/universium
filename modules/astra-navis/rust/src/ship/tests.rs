@@ -1,10 +1,13 @@
 use super::*;
+use rapier3d_f64::prelude::{Rotation, Vector};
 
 const SPACE: Environment = Environment { gravity: 0.0, drag: 0.0 };
 const EARTH: Environment = Environment { gravity: 9.81, drag: 0.1 };
 const POWER: Kind = Kind::Power { output: 1000.0, storage: 1000.0 };
 const HELM: Kind = Kind::Helm { turn: 500.0, level: 500.0, power: 1.0 };
 const ENGINE: Kind = Kind::Engine { thrust: 90.0, ramp: 100.0, power: 10.0 };
+/// An engine standing upright, strong enough to hold the test ships.
+const LIFTER: Kind = Kind::Engine { thrust: 500.0, ramp: 100.0, power: 10.0 };
 const FORWARD: Input = Input { forward: 1.0, strafe: 0.0, vertical: 0.0, turn: 0.0, fire: false, travel: false };
 
 /// A world with one ship, number 1.
@@ -108,9 +111,9 @@ fn nothing_answers_without_power_or_without_a_helm() {
 }
 
 #[test]
-fn lift_holds_the_weight_and_climbs_when_asked() {
+fn an_upright_engine_holds_the_weight_and_climbs_when_asked() {
     let mut ship = deck(EARTH, [0.0, 100.0, 0.0]);
-    ship.fit(Module::new(3, Kind::Lift { force: 500.0, power: 10.0 }, [-1, 0, -1], Facing::Up));
+    ship.fit(Module::new(3, LIFTER, [0, 0, 0], Facing::Up));
     run(&mut ship, Input::default(), 100);
     let held = ship.state();
     assert!((held.position[1] - 100.0).abs() < 1.0 && held.velocity[1].abs() < 0.1, "{held:?}");
@@ -119,9 +122,9 @@ fn lift_holds_the_weight_and_climbs_when_asked() {
 }
 
 #[test]
-fn without_gravity_lifts_move_a_ship_up_and_down() {
+fn without_gravity_upright_engines_move_a_ship_up_and_down() {
     let mut ship = deck(SPACE, [0.0, 50.0, 0.0]);
-    ship.fit(Module::new(3, Kind::Lift { force: 500.0, power: 10.0 }, [0, 0, -1], Facing::Up));
+    ship.fit(Module::new(3, LIFTER, [0, 0, 0], Facing::Up));
     let up = Input { vertical: 1.0, ..Input::default() };
     run(&mut ship, up, 40);
     let top = ship.state().position[1];
@@ -133,7 +136,7 @@ fn without_gravity_lifts_move_a_ship_up_and_down() {
 }
 
 #[test]
-fn a_ship_without_lift_lands_and_rests() {
+fn a_ship_without_upright_engines_lands_and_rests() {
     let mut ship = deck(EARTH, [0.0, 5.0, 0.0]);
     ship.add_terrain([-64.0, -1.0, -64.0], [64.0, 0.0, 64.0]);
     run(&mut ship, Input::default(), 200);
@@ -190,7 +193,7 @@ fn the_order_modules_are_fitted_in_changes_nothing() {
     let parts = [
         Module::new(3, ENGINE, [1, 0, -1], Facing::South),
         Module::new(4, ENGINE, [-1, 0, -1], Facing::South),
-        Module::new(5, Kind::Lift { force: 500.0, power: 10.0 }, [1, 0, 1], Facing::Up),
+        Module::new(5, LIFTER, [0, 0, 0], Facing::Up),
     ];
     let fly = |order: [usize; 3]| {
         let mut ship = deck(EARTH, [0.0, 50.0, 0.0]);
@@ -245,6 +248,8 @@ fn the_helm_levels_a_small_ship_without_shaking_it() {
 #[test]
 fn turning_goes_towards_x_and_a_large_ship_levels_too() {
     let mut ship = deck(SPACE, [0.0; 3]);
+    ship.fit(Module::new(3, ENGINE, [-1, 0, 0], Facing::South));
+    ship.fit(Module::new(4, ENGINE, [1, 0, 0], Facing::South));
     run(&mut ship, Input { turn: 1.0, ..Input::default() }, 20);
     assert!((ship.state().spin[1] - 1.0).abs() < 0.05, "{:?}", ship.state());
 
@@ -442,6 +447,8 @@ fn barge(length: i32, engine: Kind, extra: Option<Kind>) -> World {
     world.fit(1, Module::new(1, POWER, [0, 0, 0], Facing::Up));
     world.fit(1, Module::new(2, Kind::Helm { turn: 100.0, level: 100.0, power: 1.0 }, [0, 0, 0], Facing::Up));
     world.fit(1, Module::new(3, engine, [0, 0, 0], Facing::South));
+    world.fit(1, Module::new(5, engine, [-1, 0, 0], Facing::South));
+    world.fit(1, Module::new(6, engine, [1, 0, 0], Facing::South));
     if let Some(kind) = extra {
         world.fit(1, Module::new(4, kind, [0, 0, 0], Facing::Up));
     }
@@ -473,7 +480,7 @@ fn a_larger_ship_answers_slower_until_it_is_fitted_better() {
 fn holding_up_a_larger_ship_takes_more_energy() {
     // A store that one tick does not fill up again, so that what is left tells what the lift took.
     let left = |length: i32| {
-        let mut world = barge(length, ENGINE, Some(Kind::Lift { force: 2000.0, power: 1000.0 }));
+        let mut world = barge(length, ENGINE, Some(Kind::Engine { thrust: 2000.0, ramp: 100.0, power: 1000.0 }));
         world.set_environment(EARTH);
         world.tick();
         world.state(1).unwrap().energy
@@ -501,4 +508,140 @@ fn a_stabiliser_brakes_drift_nobody_ordered() {
     let free = coasting(None);
     let held = coasting(Some(Kind::Stabiliser { force: 500.0, power: 5.0 }));
     assert!(free > 3.0 && held.abs() < 0.3, "{free} {held}");
+}
+
+/// The deck with engines astern at these places across it, pushing ahead.
+fn astern(at: &[(i32, f64)]) -> Solo {
+    let mut ship = Solo::new(SPACE, [0.0; 3]);
+    for x in -3..=3 {
+        for z in -1..=1 {
+            ship.set_block([x, 0, z], 1.0);
+        }
+    }
+    ship.fit(Module::new(1, POWER, [0, 0, 0], Facing::Up));
+    ship.fit(Module::new(2, HELM, [0, 0, 1], Facing::South));
+    for (number, &(x, thrust)) in at.iter().enumerate() {
+        let engine = Kind::Engine { thrust, ramp: 100.0, power: 1.0 };
+        ship.fit(Module::new(3 + number as u32, engine, [x, 0, -1], Facing::South));
+    }
+    ship.rebuild();
+    ship
+}
+
+/// Speed ahead and turning after a second of the order.
+fn after(mut ship: Solo, input: Input) -> (f64, f64) {
+    run(&mut ship, input, 20);
+    let state = ship.state();
+    let [x, y, z, w] = state.rotation;
+    let ahead = Rotation::from_xyzw(x, y, z, w) * Vector::Z;
+    (ahead.dot(state.velocity.into()), state.spin[1])
+}
+
+const TURN: Input = Input { forward: 0.0, strafe: 0.0, vertical: 0.0, turn: 1.0, fire: false, travel: false };
+
+#[test]
+fn engines_on_both_sides_move_and_turn() {
+    let (speed, spin) = after(astern(&[(-2, 90.0), (2, 90.0)]), FORWARD);
+    assert!(speed > 5.0 && spin.abs() < 0.01, "{speed} {spin}");
+    let (_, spin) = after(astern(&[(-2, 90.0), (2, 90.0)]), TURN);
+    assert!(spin > 0.3, "{spin}");
+    let back = Input { forward: -1.0, ..Input::default() };
+    let (speed, _) = after(astern(&[(-2, 90.0), (2, 90.0)]), back);
+    assert!(speed < -5.0, "one set of engines goes astern too: {speed}");
+}
+
+#[test]
+fn the_stronger_side_holds_back_to_the_weaker() {
+    let weak = after(astern(&[(-2, 30.0), (2, 30.0)]), FORWARD).0;
+    let strong = [(-2, 90.0), (-2, 90.0), (-3, 90.0), (-3, 90.0), (2, 30.0)];
+    let (speed, spin) = after(astern(&strong), FORWARD);
+    assert!((speed - weak).abs() < 0.3 && spin.abs() < 0.01, "{speed} {weak} {spin}");
+}
+
+#[test]
+fn engines_on_one_side_only_turn_the_ship() {
+    let (speed, spin) = after(astern(&[(-2, 90.0), (-3, 90.0)]), FORWARD);
+    assert!(speed.abs() < 0.01 && spin > 0.3, "{speed} {spin}");
+    let (_, spin) = after(astern(&[(-2, 90.0)]), TURN);
+    assert!(spin.abs() < 0.01, "no turning as ordered without both sides: {spin}");
+}
+
+#[test]
+fn a_middle_engine_moves_the_ship_whatever_else_is_left() {
+    for engines in [&[(0, 90.0)][..], &[(0, 90.0), (2, 90.0)]] {
+        let (speed, spin) = after(astern(engines), FORWARD);
+        assert!(speed > 2.0 && spin.abs() < 0.01, "{engines:?}: {speed} {spin}");
+    }
+}
+
+#[test]
+fn more_engines_at_the_sides_turn_faster() {
+    let few = after(astern(&[(-2, 3.0), (2, 3.0)]), TURN).1;
+    let more = after(astern(&[(-2, 3.0), (2, 3.0), (-3, 3.0), (3, 3.0)]), TURN).1;
+    assert!(more > few * 1.5, "{few} {more}");
+}
+
+/// The deck in the air over ground, on upright engines at these places.
+fn standing(environment: Environment, at: &[[i32; 2]]) -> Solo {
+    let mut ship = deck(environment, [0.0, 80.0, 0.0]);
+    for (number, &[x, z]) in at.iter().enumerate() {
+        let engine = Kind::Engine { thrust: 100.0, ramp: 1.0, power: 1.0 };
+        ship.fit(Module::new(3 + number as u32, engine, [x, 0, z], Facing::Down));
+    }
+    ship
+}
+
+#[test]
+fn upright_engines_hold_the_ship_level_until_a_side_is_gone() {
+    let corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+    // Three corners left are enough: the two across from each other carry it.
+    for left in [&corners[..], &corners[..3]] {
+        let mut ship = standing(EARTH, left);
+        run(&mut ship, Input::default(), 60);
+        let state = ship.state();
+        assert!((state.position[1] - 80.0).abs() < 1.0 && state.rotation[2].abs() < 0.01, "{left:?}: {state:?}");
+    }
+    // Only those towards -x left: it goes down, the other side first.
+    let mut ship = standing(EARTH, &[[-1, -1], [-1, 1]]);
+    run(&mut ship, Input::default(), 40);
+    let state = ship.state();
+    assert!(state.position[1] < 70.0 && state.rotation[2] < -0.05, "{state:?}");
+    let mut ship = standing(EARTH, &[]);
+    run(&mut ship, Input::default(), 40);
+    assert!(ship.state().position[1] < 70.0);
+}
+
+#[test]
+fn in_space_nothing_needs_holding_up() {
+    let mut ship = standing(SPACE, &[[-1, -1], [-1, 1]]);
+    run(&mut ship, Input::default(), 40);
+    let state = ship.state();
+    assert!((state.position[1] - 80.0).abs() < 0.01 && state.rotation[2].abs() < 0.001, "{state:?}");
+}
+
+#[test]
+fn a_ship_off_its_middle_but_balanced_hovers_level() {
+    let mut ship = deck(EARTH, [0.0, 80.0, 0.0]);
+    ship.set_block([2, 0, 0], 6.0);
+    for (number, x) in [-1, 2].into_iter().enumerate() {
+        let engine = Kind::Engine { thrust: 300.0, ramp: 1.0, power: 1.0 };
+        ship.fit(Module::new(3 + number as u32, engine, [x, 0, 0], Facing::Up));
+    }
+    ship.rebuild();
+    run(&mut ship, Input::default(), 100);
+    let state = ship.state();
+    assert!((state.position[1] - 80.0).abs() < 1.0 && state.rotation[2].abs() < 0.01, "{state:?}");
+}
+
+#[test]
+fn speed_carries_a_plane_and_without_it_the_plane_sinks() {
+    let air = Environment { gravity: 9.81, drag: 0.1 };
+    let mut ship = deck(air, [0.0, 0.0, 0.0]);
+    ship.fit(Module::new(3, Kind::Engine { thrust: 120.0, ramp: 1.0, power: 1.0 }, [0, 0, -1], Facing::South));
+    ship.add_terrain([-16.0, -1.0, -16.0], [16.0, 0.0, 2000.0]);
+    run(&mut ship, Input { vertical: 1.0, ..FORWARD }, 100);
+    let flying = ship.state();
+    assert!(flying.position[1] > 3.0, "took off: {flying:?}");
+    run(&mut ship, Input::default(), 400);
+    assert!(ship.state().position[1] < flying.position[1] - 3.0, "sank: {:?}", ship.state());
 }

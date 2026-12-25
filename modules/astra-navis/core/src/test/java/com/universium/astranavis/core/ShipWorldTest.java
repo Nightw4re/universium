@@ -40,7 +40,7 @@ class ShipWorldTest {
     @Test
     void thrustMovesTheShip() {
         try (ShipWorld world = space()) {
-            world.fit(7, 3, new ModuleKind.Engine(90, 100, 10), 0, 0, -1, SOUTH);
+            world.fit(7, 3, new ModuleKind.Engine(90, 100, 10, 500, 10), 0, 0, -1, SOUTH);
             world.setInput(7, new ShipWorld.Input(1, 0, 0, 0, false, false));
             for (int tick = 0; tick < 20; tick++) {
                 world.tick();
@@ -63,7 +63,7 @@ class ShipWorldTest {
             assertEquals(1, events.getFirst().dz(), 1e-9);
             assertEquals(29.5, world.damage(7, 30), 1e-9);
             assertThrows(IllegalArgumentException.class,
-                    () -> world.fit(7, 5, new ModuleKind.Engine(-1, 1, 1), 0, 0, 0, SOUTH));
+                    () -> world.fit(7, 5, new ModuleKind.Engine(-1, 1, 1, 1, 1), 0, 0, 0, SOUTH));
             assertThrows(IllegalArgumentException.class, () -> world.state(8));
         }
     }
@@ -109,11 +109,12 @@ class ShipWorldTest {
 
     @Test
     void modulesComeFromData() {
-        assertEquals(new ModuleKind.Engine(90, 1, 10),
-                ModuleKind.of("engine", Map.of("thrust", 90.0, "ramp", 1.0, "power", 10.0)));
+        assertEquals(new ModuleKind.Engine(90, 1, 10, 500, 5),
+                ModuleKind.of("engine", Map.of("thrust", 90.0, "ramp", 1.0, "power", 10.0, "hover", 500.0,
+                "hover_power", 5.0)));
         assertThrows(IllegalArgumentException.class, () -> ModuleKind.of("engine", Map.of("thrust", 90.0)));
         assertThrows(IllegalArgumentException.class,
-                () -> ModuleKind.of("lift", Map.of("force", 1.0, "power", 1.0, "colour", 1.0)));
+                () -> ModuleKind.of("stabiliser", Map.of("force", 1.0, "power", 1.0, "colour", 1.0)));
         assertThrows(IllegalArgumentException.class, () -> ModuleKind.of("teapot", Map.of()));
     }
 }

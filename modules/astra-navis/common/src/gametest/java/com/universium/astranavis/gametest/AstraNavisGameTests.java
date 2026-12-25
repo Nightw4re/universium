@@ -72,6 +72,7 @@ public final class AstraNavisGameTests {
         BODIES.put("a_ship_travels_to_space_and_back", AstraNavisGameTests::travels);
         BODIES.put("shields_take_shots_until_they_are_spent", AstraNavisGameTests::combat);
         BODIES.put("a_ship_lands_and_rests", AstraNavisGameTests::lands);
+        BODIES.put("a_crippled_ship_comes_down_and_can_be_repaired", AstraNavisGameTests::crippled);
         BODIES.put("a_destroyed_ship_leaves_its_blocks", AstraNavisGameTests::wrecked);
         BODIES.put("what_is_knocked_off_in_space_stays_there", AstraNavisGameTests::adrift);
     }
@@ -122,7 +123,8 @@ public final class AstraNavisGameTests {
         }
         level.setBlockAndUpdate(helm, module("helm", front));
         level.setBlockAndUpdate(helm.offset(new BlockPos(1, 0, 0).rotate(turn)), module("reactor", Direction.UP));
-        level.setBlockAndUpdate(helm.offset(new BlockPos(-1, 0, 0).rotate(turn)), module("lift", Direction.UP));
+        // Under the helm, in the middle: it holds the ship up.
+        level.setBlockAndUpdate(corner, module("engine", Direction.UP));
         level.setBlockAndUpdate(helm.offset(new BlockPos(0, 0, 2).rotate(turn)), module("engine", front));
         return helm;
     }
@@ -213,7 +215,7 @@ public final class AstraNavisGameTests {
                     check(helper, down.done(), "set down: " + down.message().getString() + " at " + state.pose());
                     BlockPos now = BlockPos.containing(ship.getX(), ship.getY() + 0.5, ship.getZ());
                     check(helper, level.getBlockState(now).is(block("helm")), "the helm is at " + now);
-                    check(helper, level.getBlockState(now.below()).is(Blocks.OAK_PLANKS), "on its deck");
+                    check(helper, level.getBlockState(now.below()).is(block("engine")), "on its deck");
                     check(helper, yard.ships().stream().noneMatch(id -> id == made.ship()), "the ship is gone");
                     pilot.discard();
                 })
@@ -461,7 +463,7 @@ public final class AstraNavisGameTests {
                     check(helper, level.getBlockEntity(helm.offset(barrel)) instanceof Container kept
                             && kept.getItem(0).is(Items.EMERALD) && kept.getItem(0).getCount() == 3,
                             "the barrel stands full: " + level.getBlockState(helm.offset(barrel)));
-                    check(helper, level.getBlockState(helm.offset(0, -1, 0)).is(Blocks.OAK_PLANKS), "so does the deck");
+                    check(helper, level.getBlockState(helm.offset(0, -1, 1)).is(Blocks.OAK_PLANKS), "so does the deck");
                     check(helper, level.getBlockState(helm.offset(plank)).is(Blocks.STONE)
                             && lying(level, helm, Items.OAK_PLANKS) == 1, "what had no room dropped");
                     check(helper, lying(level, helm, BuiltInRegistries.ITEM.getValue(Content.id("helm"))) == 1,
@@ -494,6 +496,41 @@ public final class AstraNavisGameTests {
                 .thenIdle(100)
                 .thenExecute(() -> check(helper, lying(space, helm, Items.DIAMOND) == 5,
                         "still there: " + lying(space, helm, Items.DIAMOND)))
+                .thenSucceed();
+    }
+
+    /** A ship that lost the engine under one side comes down, and can still be set down to be repaired. */
+    private static void crippled(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos floor = helper.absolutePos(new BlockPos(0, 60, 0));
+        for (int x = -6; x <= 6; x++) {
+            for (int z = -6; z <= 6; z++) {
+                level.setBlockAndUpdate(floor.offset(x, 0, z), Blocks.STONE.defaultBlockState());
+            }
+        }
+        BlockPos helm = build(level, floor.above(4), Direction.SOUTH);
+        level.setBlockAndUpdate(helm.below(), Blocks.OAK_PLANKS.defaultBlockState());
+        for (int x : new int[] {-1, 1}) {
+            level.setBlockAndUpdate(helm.offset(x, -1, 0), module("engine", Direction.UP));
+        }
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = yard.assemble(level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        ShipEntity ship = yard.entity(made.ship());
+        double start = ship.getY();
+        helper.startSequence()
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    check(helper, Math.abs(ship.getY() - start) < 0.5, "two engines hold it: " + ship.position());
+                    yard.hit(made.ship(), new BlockPos(1, -1, 0));
+                })
+                .thenIdle(200)
+                .thenExecute(() -> {
+                    check(helper, ship.getY() < start - 2, "it came down: " + ship.position());
+                    Shipyard.Result down = yard.disassemble(made.ship());
+                    check(helper, down.done(), "set down: " + down.message().getString() + " at "
+                            + yard.state(made.ship()));
+                })
                 .thenSucceed();
     }
 
@@ -613,9 +650,9 @@ public final class AstraNavisGameTests {
         BlockPos helm = corner.offset(15, 1, 30);
         level.setBlockAndUpdate(helm, module("helm", Direction.SOUTH));
         level.setBlockAndUpdate(helm.offset(2, 0, 0), module("heavy_reactor", Direction.UP));
-        level.setBlockAndUpdate(helm.offset(-2, 0, 0), module("heavy_gyroscope", Direction.UP));
-        for (int i = 0; i < 3; i++) {
-            level.setBlockAndUpdate(helm.offset(i - 1, 0, 3), module("heavy_lift", Direction.UP));
+        level.setBlockAndUpdate(helm.offset(-5, 0, 0), module("heavy_gyroscope", Direction.UP));
+        for (int x : new int[] {-3, -1, 1, 3}) {
+            level.setBlockAndUpdate(helm.offset(x, 0, 0), module("heavy_engine", Direction.UP));
         }
         level.setBlockAndUpdate(helm.offset(0, 0, -20), module("heavy_engine", Direction.SOUTH));
         Shipyard yard = Shipyard.of(level.getServer());

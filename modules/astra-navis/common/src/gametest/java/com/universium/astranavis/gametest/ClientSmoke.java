@@ -145,7 +145,9 @@ public final class ClientSmoke {
         }
         place(level, helm, "helm", Direction.SOUTH);
         place(level, helm.offset(1, 0, 0), "reactor", Direction.UP);
-        place(level, helm.offset(-1, 0, 0), "lift", Direction.UP);
+        place(level, helm.offset(0, -1, 0), "engine", Direction.UP);
+        place(level, helm.offset(-1, 0, -3), "engine", Direction.SOUTH);
+        place(level, helm.offset(1, 0, -3), "engine", Direction.SOUTH);
         place(level, helm.offset(0, 0, -3), "engine", Direction.SOUTH);
         place(level, helm.offset(2, 0, -3), "shield_generator", Direction.UP);
         place(level, helm.offset(-2, 0, -3), "cannon", Direction.SOUTH);
@@ -302,7 +304,7 @@ public final class ClientSmoke {
                 check(minecraft.player.onGround() && Math.abs(local.y) < 0.2, "stands on the deck: " + local);
                 left = new double[]{minecraft.player.getX(), minecraft.player.getY(), minecraft.player.getZ()};
                 onServer(minecraft, () -> Shipyard.of(minecraft.getSingleplayerServer())
-                        .steer(id(minecraft), new ShipWorld.Input(1, 0, 0.6, 0.5, false, false)));
+                        .steer(id(minecraft), new ShipWorld.Input(0.3, 0, 0.6, 0.5, false, false)));
                 next(60);
             }
             case 16 -> {
@@ -316,9 +318,14 @@ public final class ClientSmoke {
                 next(4);
             }
             case 17 -> {
-                minecraft.options.keyJump.setDown(false);
                 Vec3 now = seen(minecraft).toShip(minecraft.player.position());
-                check(now.y > 0.4, "jumps: " + now);
+                // A press can go unheard for a few ticks, so the key is held until they are off the deck.
+                if (now.y <= 0.4) {
+                    check(patience > 2300, "jumps: " + now);
+                    minecraft.options.keyJump.setDown(true);
+                    return;
+                }
+                minecraft.options.keyJump.setDown(false);
                 next(30);
             }
             case 18 -> {

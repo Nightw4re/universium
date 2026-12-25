@@ -43,7 +43,6 @@ public final class Setup {
     private void all() {
         Content.helm = block("helm", HelmBlock::new);
         block("reactor", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
-        block("lift", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         block("engine", properties -> new ModuleBlock(properties, ModuleBlock.Aim.LOOK));
         block("shield_generator", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         block("cannon", properties -> new ModuleBlock(properties, ModuleBlock.Aim.LOOK));
@@ -52,7 +51,7 @@ public final class Setup {
         block("containment_shield", AirBlock::new);
         block("gyroscope", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         block("stabiliser", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
-        for (String heavy : new String[] {"reactor", "lift", "gyroscope", "stabiliser", "travel_drive"}) {
+        for (String heavy : new String[] {"reactor", "gyroscope", "stabiliser", "travel_drive"}) {
             block("heavy_" + heavy, properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         }
         block("heavy_engine", properties -> new ModuleBlock(properties, ModuleBlock.Aim.LOOK));
