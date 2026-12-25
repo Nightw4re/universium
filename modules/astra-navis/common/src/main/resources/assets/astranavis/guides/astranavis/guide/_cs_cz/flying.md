@@ -25,3 +25,12 @@ Když se odpojíš na lodi, vrátíš se na stejné místo, ať je loď kdekoli.
 spawnu.
 
 Obsah truhel a nápisy cestují s lodí. Za letu truhly otevřít nejde.
+
+## Rychlost
+
+Žádná loď neletí rychleji než 30 bloků za sekundu, ať má motory jakkoliv silné. Ani přemotorovaná lehká loď nezrychluje
+víc než o 15 bloků za sekundu každou sekundu.
+
+## Náraz
+
+Náraz ve velké rychlosti odlomí bloky na straně, kterou loď narazila. Nejdřív ho berou štíty; měkké přistání neublíží.

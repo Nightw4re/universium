@@ -34,6 +34,12 @@ const LEAN: f64 = 0.35;
 const ROUNDS: u32 = 48;
 /// How soon the helm reaches the turning it wants, in seconds.
 const RESPONSE: f64 = 0.25;
+/// No ship goes faster than this, in blocks a second: the world around it has to keep up.
+const MAX_SPEED: f64 = 30.0;
+/// The most engines speed a ship up by, in blocks a second each second.
+const MAX_ACCELERATION: f64 = 15.0;
+/// A ship that loses this much speed within a tick has hit something hard enough to break.
+const IMPACT: f64 = 12.0;
 
 /// What surrounds the ships of a world. Space is this with no gravity and no drag.
 #[derive(Debug, Clone, Copy)]
@@ -63,6 +69,8 @@ pub enum Event {
     Travel { module: u32 },
     /// The ship is heavier than the drive can take.
     TooHeavy { module: u32 },
+    /// The ship hit something: it lost `speed` at once. `direction` is where it hit, in the world.
+    Impact { speed: f64, direction: [f64; 3] },
 }
 
 /// Where a ship is and how it moves.
@@ -424,6 +432,7 @@ impl World {
     pub fn tick(&mut self) -> Vec<(u32, Event)> {
         let mut events = Vec::new();
         let mut fastest: f64 = 0.0;
+        let mut moving = Vec::new();
         for (&id, ship) in &mut self.ships {
             if ship.cargo.blocks.is_empty() {
                 continue;
@@ -431,11 +440,22 @@ impl World {
             let body = &mut self.physics.bodies[ship.body];
             steer(&mut ship.cargo, &ship.mass, body, self.environment, |event| events.push((id, event)));
             fastest = fastest.max(body.linvel().length());
+            moving.push((id, ship.body, body.linvel()));
         }
         let steps = ((fastest * TICK / STRIDE).ceil() as u32).clamp(SUBSTEPS, MOST_SUBSTEPS);
         self.physics.integration_parameters.dt = TICK / f64::from(steps);
         for _ in 0..steps {
             self.physics.step();
+        }
+        for (id, handle, before) in moving {
+            let body = &mut self.physics.bodies[handle];
+            let lost = before - body.linvel();
+            if lost.length() >= IMPACT {
+                events.push((id, Event::Impact { speed: lost.length(), direction: lost.normalize().into() }));
+            }
+            if body.linvel().length() > MAX_SPEED {
+                body.set_linvel(body.linvel().normalize() * MAX_SPEED, true);
+            }
         }
         // A ship without blocks has no shape to move: it stays where it is.
         for ship in self.ships.values() {
@@ -662,7 +682,7 @@ fn steer(
         })
         .sum();
     // At the centre of mass, so that balanced engines never tip a ship.
-    body.add_force(pose.rotation * push, true);
+    body.add_force(pose.rotation * push.clamp_length_max(mass * MAX_ACCELERATION), true);
 
     if let Some((turn, level, share, gyroscopes)) = helm {
         if share > 0.0 {

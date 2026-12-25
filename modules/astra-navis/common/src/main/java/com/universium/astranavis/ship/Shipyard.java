@@ -69,6 +69,10 @@ public final class Shipyard {
     /** Past this much ground among what hangs together, the ship is taken to stand on the world. */
     private static final int MOST_GROUND = 20_000;
     private static final double GRAVITY = 9.81;
+    /** The speed a ship can lose at once without harm, and the damage for each block a second above it. */
+    private static final double SAFE = 12;
+    private static final double CRASH = 5;
+    private static final int MOST_BROKEN = 16;
     /** How long a ship lies fallen over before it is set down, in ticks. */
     private static final int FALLEN = 100;
     /** How many block places may be looked at to find room for a ship. */
@@ -648,6 +652,34 @@ public final class Shipyard {
     }
 
     /**
+     * Breaks what a ship hit something with: the harder, the more blocks off the side that struck. Its shields take
+     * the blow first. The ground is not harmed.
+     */
+    private void crash(ShipWorld.Event impact) {
+        int id = impact.ship();
+        ShipRecords.Ship ship = record(id);
+        ShipEntity entity = awake.get(id);
+        if (ship == null || entity == null) {
+            return;
+        }
+        double left = space(ship.dimension).world.damage(id, (impact.x() - SAFE) * CRASH);
+        if (left <= 0) {
+            return;
+        }
+        Vector3d side = new Quaterniond(entity.turning()).conjugate()
+                .transform(new Vector3d(impact.dx(), impact.dy(), impact.dz()));
+        List<BlockPos> struck = ship.cells.stream()
+                .sorted(java.util.Comparator.<BlockPos>comparingDouble(
+                        at -> -(at.getX() * side.x + at.getY() * side.y + at.getZ() * side.z)))
+                .limit(Math.min(MOST_BROKEN, (int) Math.ceil(left / SHOT)))
+                .toList();
+        server.getLevel(ship.dimension).playSound(null, entity.blockPosition(), SoundEvents.ANVIL_LAND,
+                SoundSource.BLOCKS, 1.0F, 0.6F);
+        // Through the helm it is destroyed, and the rest of the blows have nothing to fall on.
+        struck.forEach(at -> hit(id, at));
+    }
+
+    /**
      * What is left of a destroyed ship stays where it was as blocks, turned to the nearest quarter, containers full as
      * they were. The helm, and whatever has no room there, drops as items. Those aboard stay on the wreck.
      */
@@ -1217,6 +1249,7 @@ public final class Shipyard {
         wake();
         List<Integer> travelling = new ArrayList<>();
         List<Map.Entry<ResourceKey<Level>, ShipWorld.Event>> shots = new ArrayList<>();
+        List<ShipWorld.Event> impacts = new ArrayList<>();
         for (Map.Entry<ResourceKey<Level>, Space> entry : spaces.entrySet()) {
             Space space = entry.getValue();
             ground(entry.getKey(), space);
@@ -1231,11 +1264,14 @@ public final class Shipyard {
                     travelling.add(event.ship());
                 } else if (event.type() == ShipWorld.EventType.FIRE) {
                     shots.add(Map.entry(entry.getKey(), event));
+                } else if (event.type() == ShipWorld.EventType.IMPACT) {
+                    impacts.add(event);
                 }
             }
         }
         // After the loop: going somewhere may open the physics of another dimension.
         shots.forEach(shot -> shoot(shot.getKey(), shot.getValue()));
+        impacts.forEach(this::crash);
         travelling.forEach(this::travel);
         arrive();
         fallen();

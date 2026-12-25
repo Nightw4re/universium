@@ -25,3 +25,12 @@ If you leave the game while aboard, you come back to the same place on the ship,
 gone, you appear where you would respawn.
 
 What is in chests and on signs travels with the ship. Containers cannot be opened while it flies.
+
+## Speed
+
+No ship goes faster than 30 blocks a second, however strong its engines. Very strong engines on a light ship do not make it
+quicker to speed up than 15 blocks a second each second.
+
+## Crashing
+
+Hitting something at speed breaks blocks off the side that struck. Shields take it first; a gentle landing does nothing.
