@@ -57,6 +57,17 @@ neoForge {
             }
             jvmArgument "--enable-native-access=ALL-UNNAMED"
         }
+        // Joins a running server as one of the players of ServerSmoke: -Prole=Pilot -Pserver=127.0.0.1:25599
+        join {
+            client()
+            sourceSet = sourceSets.gametest
+            def role = providers.gradleProperty("role").getOrElse("Pilot")
+            gameDirectory = project.file("run/join-$role")
+            systemProperty "astranavis.role", role
+            programArguments.addAll "--username", role,
+                    "--quickPlayMultiplayer", providers.gradleProperty("server").getOrElse("127.0.0.1:25599")
+            jvmArgument "--enable-native-access=ALL-UNNAMED"
+        }
         gameTestServer {
             type = "gameTestServer"
             sourceSet = sourceSets.gametest

@@ -10,14 +10,11 @@
 | 2026-12-24 | An own ship layer on Rapier, with Eureka as the model for ship modules. | Owner chose option B of [Prior work](PRIOR-WORK.md). |
 | 2026-12-24 | The rules are written once in Rust and Java calls them as a native library. | Provisional; both build the same source, so the rules are not written twice. Each build has its own `Cargo.lock`, and the jar will need a library per operating system. |
 | 2026-12-24 | Power and lift modules beside helm, engine, shield, weapon and travel drive; the helm levels the ship. | Provisional; the named modules need power, and a ship needs something to hold its weight. |
-
 | 2026-12-24 | Oxygen is part of the mod, with no dependency on a space mod. | Owner. |
 | 2026-12-24 | Two ways to hold air: a generator fills a sealed room up to a limit, a containment shield holds a bubble without walls and takes more power. | Provisional. |
 | 2026-12-24 | Which dimensions have no breathable air is data, so that other mods' dimensions can be listed; an unlisted one is breathable. | Provisional. |
-
 | 2026-12-25 | Larger ships answer slower and take more energy; gyroscopes and sensors counter the first; generators are blocks of the ship. | Owner. |
 | 2026-12-25 | A gyroscope adds turning and levelling strength; a stabiliser brakes drift and spin that nobody ordered. Both draw power. | Provisional. |
-
 | 2026-12-25 | Ships are improved with blocks; crafting them is left for later. | Owner. |
 | 2026-12-25 | Flying city and space ship schematics of the owner are the measure of the size a ship has to reach. | Owner. |
 | 2026-12-25 | Logs and leaves belong to a ship when they touch it, so that wooden ships and gardens fly. Soil, sand, stone and water still stay behind. | Provisional. |
@@ -28,14 +25,13 @@
 | 2026-12-25 | Heavy reactor, lift, engine, gyroscope and stabiliser for large ships. | Provisional numbers. |
 | 2026-12-25 | One space dimension of the mod; the travel drive takes a ship there and back, started with jump and sprint together. | Provisional. Planets and other mods' dimensions are open. |
 | 2026-12-25 | Shots are instant rays; shields take 10 of each; a block that gets a shot through is destroyed; cannons fire on forward with back. | Provisional numbers and keys. |
+| 2026-12-25 | NeoForge 26.3 comes first. A ship of a few blocks has to move, be drawn, carry a walking player and take them to another dimension and back before engines, weapons and large ships get more work. | Owner. |
+| 2026-12-24 | The blocks of a ship are kept in a hidden dimension; an entity carries and draws them. | Provisional; built. |
 
 ## Open questions
 
-1. **How is a moving ship represented?** For example blocks kept in a hidden region and drawn where the ship is, or an
-   entity that holds its blocks. It decides collisions, standing on deck, machines from other mods and saving.
-2. **Which operating systems get the Java library, and how is it shipped?** Only built and tried on Windows.
-3. **Can Horizon carry the chosen design?** The physics runs: on a headless `fe2aeab` server a ship of three blocks fell
+1. **Which operating systems get the Java library, and how is it shipped?** Only built and tried on Windows.
+2. **Can Horizon carry the chosen design?** The physics runs: on a headless `fe2aeab` server a ship of three blocks fell
    and came to rest. Drawing a moving ship and standing on it have not been tried.
-4. **Where are planets and space?** Own dimensions, or those of other mods.
-5. **Any link to Astra Porta?** For example ships passing through gates.
-6. **Which platform comes first?**
+3. **Where are planets?** Own dimensions, or those of other mods. Space is a dimension of the mod for now.
+4. **Any link to Astra Porta?** For example ships passing through gates.
