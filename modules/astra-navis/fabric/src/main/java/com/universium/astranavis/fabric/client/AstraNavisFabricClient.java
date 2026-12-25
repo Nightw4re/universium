@@ -1,6 +1,10 @@
 package com.universium.astranavis.fabric.client;
 
 import com.universium.astranavis.client.Deck;
+import com.universium.astranavis.client.Keys;
+import com.universium.astranavis.ship.ShipKeys;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.minecraft.client.KeyMapping;
 import com.universium.astranavis.ship.ShipBlocks;
 import com.universium.astranavis.ship.ShipEntity;
 import net.fabricmc.api.ClientModInitializer;
@@ -11,6 +15,12 @@ public final class AstraNavisFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Renderers.register();
+        Keys.all(KeyMapping.Category.register(Keys.CATEGORY)).forEach(KeyMappingHelper::registerKeyMapping);
+        ClientTickEvents.END_CLIENT_TICK.register(minecraft -> {
+            if (minecraft.player != null && ClientPlayNetworking.canSend(ShipKeys.TYPE)) {
+                Keys.tick(minecraft.player, ClientPlayNetworking::send);
+            }
+        });
         ClientPlayNetworking.registerGlobalReceiver(ShipBlocks.TYPE, (payload, context) -> {
             if (context.player().level().getEntity(payload.entity()) instanceof ShipEntity ship) {
                 ship.receive(payload);

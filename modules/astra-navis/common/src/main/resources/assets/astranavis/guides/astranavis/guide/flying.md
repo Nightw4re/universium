@@ -14,8 +14,8 @@ navigation:
 | <KeyBind id="key.jump" /> | climb |
 | <KeyBind id="key.sprint" /> | sink |
 | <KeyBind id="key.sneak" /> | get up |
-| forward and back together | fire the cannons |
-| jump and sprint together | charge the travel drive |
+| <KeyBind id="key.astranavis.fire" /> | fire the cannons |
+| <KeyBind id="key.astranavis.travel" /> | charge the travel drive |
 
 In third person (<KeyBind id="key.togglePerspective" />) the camera at the helm shows the whole ship. A very large ship fits whole only with a long render distance.
 

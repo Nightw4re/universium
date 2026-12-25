@@ -18,7 +18,7 @@ physics is there. On a dedicated server only NeoForge 26.3 has been tried, with 
    in the air, placed level it drives it. Engines have to be on both sides of the middle, or in the middle;
    a single one in the middle drives but cannot turn.
 2. Use the helm to put the ship together, then use the ship where the helm is to sit down at it.
-3. Forward and back drive the engines, left and right turn, jump climbs, sprint descends. Sneak gets you up. In third person the camera shows the
+3. Forward and back drive the engines, left and right turn, jump climbs, sprint descends. Sneak gets you up. R fires the cannons and V charges the travel drive; both can be rebound. In third person the camera shows the
    whole ship.
 4. Sneak and use the helm to set the ship down as blocks, turned to the nearest quarter.
 

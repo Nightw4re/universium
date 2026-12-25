@@ -8,6 +8,7 @@ import com.universium.astranavis.block.AirBlock;
 import com.universium.astranavis.block.ModuleBlock;
 import com.universium.astranavis.core.ShipWorld;
 import com.universium.astranavis.ship.ShipEntity;
+import com.universium.astranavis.ship.ShipKeys;
 import com.universium.astranavis.ship.Shipyard;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -714,7 +715,7 @@ public final class AstraNavisGameTests {
         pilot.setGameMode(GameType.CREATIVE);
         pilot.teleportTo(helm.getX() + 0.5, helm.getY(), helm.getZ() - 0.5);
         check(helper, pilot.startRiding(yard.entity(made.ship())), "the pilot sits");
-        Input both = new Input(false, false, false, false, true, false, true);
+        ShipKeys both = new ShipKeys(false, true);
         helper.onEachTick(() -> {
             if (!pilot.isRemoved()) {
                 pilot.level().getChunkSource().move(pilot);
@@ -722,10 +723,10 @@ public final class AstraNavisGameTests {
         });
         helper.startSequence()
                 .thenIdle(10)
-                .thenExecute(() -> pilot.setLastClientInput(both))
+                .thenExecute(() -> Shipyard.keys(pilot, both))
                 .thenIdle(130)
                 .thenExecute(() -> {
-                    pilot.setLastClientInput(Input.EMPTY);
+                    Shipyard.keys(pilot, ShipKeys.NONE);
                     ShipEntity there = yard.entity(made.ship());
                     check(helper, there != null && there.level() == space, "the ship is in space: " + there);
                     check(helper, pilot.level() == space, "and the pilot with it: " + pilot.level().dimension());
@@ -739,10 +740,10 @@ public final class AstraNavisGameTests {
                 })
                 // Until the drive is ready again.
                 .thenIdle(520)
-                .thenExecute(() -> pilot.setLastClientInput(both))
+                .thenExecute(() -> Shipyard.keys(pilot, both))
                 .thenIdle(130)
                 .thenExecute(() -> {
-                    pilot.setLastClientInput(Input.EMPTY);
+                    Shipyard.keys(pilot, ShipKeys.NONE);
                     ShipEntity back = yard.entity(made.ship());
                     check(helper, back != null && back.level() == level, "the ship is back: " + back);
                     pilot.stopRiding();

@@ -16,7 +16,7 @@ item_ids:
   <BlockImage id="astranavis:heavy_travel_drive" scale="4" />
 </Row>
 
-Takes the ship to space, or from space back to the overworld. Hold jump and sprint together until it has charged.
+Takes the ship to space, or from space back to the overworld. Hold <KeyBind id="key.astranavis.travel" /> at the helm until it has charged.
 
 | | Carries up to | Charging | Power a second | Rest after |
 | --- | --- | --- | --- | --- |

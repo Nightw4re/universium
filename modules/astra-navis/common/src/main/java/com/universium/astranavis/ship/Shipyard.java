@@ -146,6 +146,8 @@ public final class Shipyard {
     private final Map<UUID, Arrival> arriving = new HashMap<>();
     /** Orders for ships nobody sits at, such as from a test. */
     private final Map<Integer, ShipWorld.Input> helm = new HashMap<>();
+    /** What players hold of the mod's own keys. */
+    private final Map<java.util.UUID, ShipKeys> pressed = new java.util.HashMap<>();
     /** For how many ticks each ship has lain fallen over. */
     private final Map<Integer, Integer> lain = new java.util.HashMap<>();
 
@@ -243,6 +245,7 @@ public final class Shipyard {
             }
         }
         returning.keySet().retainAll(now);
+        pressed.keySet().retainAll(now);
         online = now;
     }
 
@@ -1178,8 +1181,17 @@ public final class Shipyard {
         return true;
     }
 
-    /** The orders of whoever sits at the helm: forward and back, turn left and right, jump up, sprint down. */
-    private static ShipWorld.Input orders(ShipEntity entity) {
+    /** Called by the loader when a player's client tells which of the mod's keys they hold. */
+    public static void keys(ServerPlayer player, ShipKeys keys) {
+        of(player.level().getServer()).pressed.put(player.getUUID(), keys);
+    }
+
+    public ShipKeys keys(java.util.UUID player) {
+        return pressed.getOrDefault(player, ShipKeys.NONE);
+    }
+
+    /** The orders of whoever sits at the helm: forward and back, turn left and right, jump up, sprint down; fire and travel have keys of their own. */
+    private ShipWorld.Input orders(ShipEntity entity) {
         Entity rider = entity.getFirstPassenger();
         if (!(rider instanceof ServerPlayer pilot)) {
             return ShipWorld.Input.NONE;
@@ -1187,8 +1199,7 @@ public final class Shipyard {
         Input keys = pilot.getLastClientInput();
         return new ShipWorld.Input((keys.forward() ? 1 : 0) - (keys.backward() ? 1 : 0), 0,
                 (keys.jump() ? 1 : 0) - (keys.sprint() ? 1 : 0), (keys.left() ? 1 : 0) - (keys.right() ? 1 : 0),
-                // Ahead and back at once, or climbing and sinking, ask for no movement: they fire and travel.
-                keys.forward() && keys.backward(), keys.jump() && keys.sprint());
+                keys(pilot.getUUID()).fire(), keys(pilot.getUUID()).travel());
     }
 
     private void tick() {
