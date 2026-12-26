@@ -30,6 +30,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.Direction;
 import com.universium.astraporta.AstraPorta;
 import com.universium.astraporta.ui.GateSkins;
+import com.universium.astraporta.ui.TabletHighlight;
 import com.universium.astraporta.Content;
 import com.universium.astraporta.block.CoreEntity;
 import com.universium.astraporta.block.GateBlock;
@@ -163,6 +164,7 @@ public final class AstraPortaGameTests {
         test("a_core_moved_while_its_place_is_unloaded_is_verified_on_use", 900, AstraPortaGameTests::movedUnseen);
         test("a_gate_the_registry_believes_carried_is_found_by_dialing", 900, AstraPortaGameTests::foundAgain);
         test("a_whole_gate_borrows_looks_at_once", 100, AstraPortaGameTests::skins);
+        test("a_tablet_points_at_the_nearest_gate", 100, AstraPortaGameTests::tabletPoints);
         test("energy_port", 100, AstraPortaGameTests::energyPort);
         test("creative_source_fills_the_core_it_touches", 100, AstraPortaGameTests::sourceAtCore);
         test("creative_source_fills_through_an_interface", 100, AstraPortaGameTests::sourceAtInterface);
@@ -1073,6 +1075,20 @@ public final class AstraPortaGameTests {
         check(helper, core.own(false) != null && core.own(false).is(Blocks.STONE), "set from the screen");
         request(player, GateControl.Source.CORE, record.pos(), record, "skin", "frame");
         check(helper, core.own(false) == null, "cleared from the screen");
+        helper.succeed();
+    }
+
+    private static void tabletPoints(GameTestHelper helper) {
+        GateRecord first = gate(helper, 0);
+        GateRecord second = gate(helper, 14);
+        ServerPlayer player = standAt(helper, first.pos());
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(BuiltInRegistries.ITEM.getValue(
+                Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, "portal_tablet"))));
+        check(helper, GateControl.tabletTarget(player) == first, "the gate at hand");
+        TabletHighlight.show(player);
+        player.teleportTo(second.pos().getX() + 0.5, second.pos().getY() + 1, second.pos().getZ() - 2.5);
+        check(helper, GateControl.tabletTarget(player) == second, "the other one, once nearer");
+        TabletHighlight.show(player);
         helper.succeed();
     }
 

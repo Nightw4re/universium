@@ -16,7 +16,7 @@ item_ids:
 * **Portal Core**: address, energy and modules; pages for modules, look, access and state. It does not dial.
 * **Dialing Console**: dials and disconnects.
 * **Portal Tablet**: dials, shows the gate, switches the shield, sends keys, keeps an address book. Reaches gates within
-  32 blocks. With AE2, a Wireless Access Point extends it.
+  32 blocks. With AE2, a Wireless Access Point extends it. While you hold it, blue sparks mark the gate it will open on.
 * **Portal Interface**: part of the ring. Takes energy; a comparator reads 15 while connected; redstone power closes the
   outgoing connection; with an Automation Module machines can dial.
 

@@ -16,7 +16,7 @@ item_ids:
 * **Portal Core**: adresa, energie a moduly; stránky pro moduly, vzhled, přístup a stav. Nevytáčí.
 * **Dialing Console**: vytáčí a odpojuje.
 * **Portal Tablet**: vytáčí, ukazuje bránu, přepíná štít, posílá klíče, vede adresář. Dosah 32 bloků. S AE2 ho rozšíří
-  Wireless Access Point.
+  Wireless Access Point. Dokud ho držíš v ruce, modré jiskry označují bránu, na které se otevře.
 * **Portal Interface**: součást rámu. Přijímá energii; komparátor při spojení čte 15; redstone zavře odchozí spojení; s
   Automation Module mohou vytáčet stroje.
 

@@ -39,7 +39,7 @@ Click a gate's address (on the *Info* page of the Core, at the top of the consol
 | --- | --- |
 | Portal Core | The heart of the gate. Holds the address, energy and modules. Pages: modules, look, access, state. It does not dial. |
 | Dialing Console | Dials and disconnects. Anyone who may use the gate may use it. |
-| Portal Tablet | Dials, shows the gate, switches the shield, sends keys, keeps an address book. Reaches gates within 32 blocks. |
+| Portal Tablet | Dials, shows the gate, switches the shield, sends keys, keeps an address book. Reaches gates within 32 blocks. While held, blue sparks mark the gate it will open on. |
 | Portal Interface | Part of the ring. Takes energy; a comparator reads 15 while connected; redstone power closes the outgoing connection; lets machines dial with an Automation Module. |
 
 With AE2 (NeoForge only), put the tablet into a Wireless Access Point to control gates near that access point.

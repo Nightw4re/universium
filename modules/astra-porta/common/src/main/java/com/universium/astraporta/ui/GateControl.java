@@ -150,14 +150,18 @@ public final class GateControl {
     }
 
     public static void openTablet(ServerPlayer player) {
-        ServerLevel level = player.level();
-        GateRegistry registry = GateRegistry.get(level.getServer());
-        List<GateRecord> near = reachable(registry, player);
-        if (near.isEmpty()) {
+        GateRecord gate = tabletTarget(player);
+        if (gate == null) {
             say(player, "astraporta.fail.no_gate_near");
         } else {
-            send(player, opening(view(player, near.getFirst(), Source.TABLET, player.blockPosition())));
+            send(player, opening(view(player, gate, Source.TABLET, player.blockPosition())));
         }
+    }
+
+    /** The gate the tablet in the player's hand opens on, the nearest it reaches, or null. */
+    public static @Nullable GateRecord tabletTarget(ServerPlayer player) {
+        List<GateRecord> near = reachable(GateRegistry.get(player.level().getServer()), player);
+        return near.isEmpty() ? null : near.getFirst();
     }
 
     private static List<GateRecord> near(GateRegistry registry, ServerLevel level, BlockPos pos, int range) {
