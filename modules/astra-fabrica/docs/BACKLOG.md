@@ -32,14 +32,14 @@ Handed over on 2026-12-26, when the module was split off Astra Navis (commit 93e
 
 ## Missing
 
-1. The root `README.md` does not list the module (it held someone else's uncommitted changes).
+1. The root `README.md` lists the module on `feat/astra-navis` only; the one in the primary checkout holds someone
+   else's uncommitted changes and was left as it is.
 
 ## Known limits
 
-- The numbers live in `data/astrafabrica/ship_module/`, a format of Astra Navis (`ModuleData` there reads it too);
-  `Holders` parses the three kinds Fabrica needs.
-- Sealed rooms are found twice: `core/Rooms.java` here, `rust/src/ship/fill.rs` in Navis for ships. They must agree;
-  on 2026-12-26 the walk was the same in both.
+- `data/<mod>/ship_module/` is shared with Astra Navis on purpose: Navis reads every kind for its physics
+  (`ModuleData`), `Holders` here the three that hold air or give power. Data packs and Astra Porta use the path too,
+  so it stays where it is.
 - Every working generator searches its room again every two seconds. Measured on 2026-12-26 (NeoForge 26.3, one
   desktop PC): about 0.12 ms for a sealed room of 440 blocks and 0.36 ms for a leaking one. No need to change it now;
   but holders placed together look in the same tick, so 100 leaking ones would take about 36 ms of that tick.
@@ -50,6 +50,7 @@ Handed over on 2026-12-26, when the module was split off Astra Navis (commit 93e
 - `Breathing.of`, `Breathing.supply`, `AirSupply`; `EnergyInterfaceBlockEntity` (`stored`, `store`, `insert`,
   `PER_SHIP_UNIT`, `CAPACITY`); the class `AirBlock`; the block state property `facing`; `Content.energyInterface`.
 - The kinds `oxygen`, `containment` and `power` in `ship_module` files.
+- `core/Rooms.sealed`: the sealed rooms of blocks in the world and of rooms aboard ships.
 - Navis builds against the jar in `<loader>/build/mc<version>/libs/`: build Fabrica first. On Forge run `build` and
   `runGameTestServer` apart.
 

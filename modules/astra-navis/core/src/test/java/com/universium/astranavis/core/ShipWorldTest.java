@@ -99,9 +99,6 @@ class ShipWorldTest {
         var line = library.connected(0, 0, 0, 10, (x, y, z) -> y == 0 && z == 0 && x >= 0 && x < 4);
         assertEquals(4, line.size());
         assertTrue(library.connected(0, 0, 0, 3, (x, y, z) -> y == 0 && z == 0 && x >= 0 && x < 4).isEmpty());
-        // A shell around one cell of air with the generator in its floor.
-        var room = library.sealedRoom(0, -1, 0, 50, (x, y, z) -> x == 0 && y == 0 && z == 0);
-        assertEquals(List.of(new ShipWorld.Cell(0, 0, 0)), room);
         assertThrows(IllegalStateException.class, () -> library.connected(0, 0, 0, 10, (x, y, z) -> {
             throw new IllegalStateException("from the game");
         }));

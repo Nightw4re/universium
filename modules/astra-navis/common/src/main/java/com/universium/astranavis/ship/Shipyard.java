@@ -9,6 +9,7 @@ import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingPr
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.player.Player;
+import com.universium.astrafabrica.core.Rooms;
 import com.universium.astranavis.Content;
 import com.universium.astrafabrica.block.AirBlock;
 import com.universium.astranavis.block.HelmBlock;
@@ -1168,7 +1169,7 @@ public final class Shipyard {
             if (kind instanceof ModuleKind.Oxygen oxygen) {
                 BlockPos at = part.at();
                 Set<BlockPos> room = new HashSet<>();
-                ShipWorld.Library.bundled().sealedRoom(at.getX(), at.getY(), at.getZ(), (int) oxygen.volume(),
+                Rooms.sealed(at.getX(), at.getY(), at.getZ(), (int) oxygen.volume(),
                                 (x, y, z) -> !walls.contains(new BlockPos(x, y, z)))
                         .forEach(cell -> room.add(new BlockPos(cell.x(), cell.y(), cell.z())));
                 found.add(new Holder(numbers.getOrDefault(at, module), at, room, 0));

@@ -426,18 +426,6 @@ fn a_ship_is_the_blocks_that_touch_and_no_more_than_the_limit() {
     assert!(fill::connected([0, 5, 0], 100, line).is_none());
 }
 
-#[test]
-fn a_room_holds_air_until_it_has_a_hole() {
-    // A shell around 3 by 3 by 3 with the generator in its floor.
-    let inside = |p: [i32; 3]| p.iter().all(|v| (-1..=1).contains(v));
-    let shell = |p: [i32; 3]| !inside(p) && p.iter().all(|v| (-2..=2).contains(v));
-    let generator = [0, -2, 0];
-    let room = fill::sealed_room(generator, 100, |p| !shell(p) && p != generator);
-    assert_eq!(room.len(), 27);
-    let holed = fill::sealed_room(generator, 100, |p| (!shell(p) || p == [2, 0, 0]) && p != generator);
-    assert!(holed.is_empty());
-}
-
 /// A ship of `length` blocks a row, three rows wide, with one of each of the modules that move it.
 fn barge(length: i32, engine: Kind, extra: Option<Kind>) -> World {
     let mut world = World::new(SPACE);

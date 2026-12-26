@@ -101,6 +101,7 @@ public final class AstraNavisGameTests {
         BODIES.put("a_pilot_flies_and_sets_down", AstraNavisGameTests::flies);
         BODIES.put("what_cannot_be_a_ship_is_left_alone", AstraNavisGameTests::refused);
         BODIES.put("a_ship_keeps_its_air", AstraNavisGameTests::shipAir);
+        BODIES.put("a_ship_fills_only_a_closed_room_with_air", AstraNavisGameTests::shipRoom);
         BODIES.put("a_tall_ship_is_refused_whole", AstraNavisGameTests::tall);
         BODIES.put("a_big_ship_flies", AstraNavisGameTests::big);
         BODIES.put("a_ship_travels_to_space_and_back", AstraNavisGameTests::travels);
@@ -303,21 +304,6 @@ public final class AstraNavisGameTests {
         return level;
     }
 
-    /** A hollow box of stone with a generator in its floor and a reactor under it. */
-    private static void room(ServerLevel level, BlockPos generator) {
-        for (int x = -3; x <= 3; x++) {
-            for (int y = 0; y <= 5; y++) {
-                for (int z = -3; z <= 3; z++) {
-                    boolean wall = Math.abs(x) == 3 || y == 0 || y == 5 || Math.abs(z) == 3;
-                    level.setBlockAndUpdate(generator.offset(x, y, z),
-                            wall ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState());
-                }
-            }
-        }
-        level.setBlockAndUpdate(generator.below(), module("creative_energy_source", Direction.UP));
-        level.setBlockAndUpdate(generator, module("oxygen_generator", Direction.UP));
-    }
-
     private static Pig pig(ServerLevel level, double x, double y, double z) {
         Pig pig = new Pig(EntityTypes.PIG, level);
         pig.setPos(x, y, z);
@@ -350,6 +336,39 @@ public final class AstraNavisGameTests {
                     Breathing.of(level.getServer()).breathe(beside);
                     check(helper, !yard.air(level, at, true), "the ship is gone");
                     beside.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** A ship with a room of one block on its deck, beside the helm, with a generator for one of its walls. */
+    private static BlockPos roomShip(ServerLevel level, BlockPos corner, boolean roof) {
+        BlockPos helm = build(level, corner, Direction.SOUTH);
+        BlockPos cell = helm.offset(0, 0, -1);
+        level.setBlockAndUpdate(cell.west(), Blocks.OAK_PLANKS.defaultBlockState());
+        level.setBlockAndUpdate(cell.east(), Blocks.OAK_PLANKS.defaultBlockState());
+        level.setBlockAndUpdate(cell.north(), module("oxygen_generator", Direction.UP));
+        if (roof) {
+            level.setBlockAndUpdate(cell.above(), Blocks.OAK_PLANKS.defaultBlockState());
+        }
+        return cell;
+    }
+
+    private static void shipRoom(GameTestHelper helper) {
+        ServerLevel level = vacuum(helper.getLevel(), 90);
+        BlockPos closed = roomShip(level, new BlockPos(1432, 80, 8), true);
+        BlockPos holed = roomShip(level, new BlockPos(1448, 80, 8), false);
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result first = assemble(yard, level, closed.offset(0, 0, 1));
+        Shipyard.Result second = assemble(yard, level, holed.offset(0, 0, 1));
+        check(helper, first.done() && second.done(),
+                "assembled: " + first.message().getString() + " " + second.message().getString());
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    check(helper, yard.air(level, Vec3.atCenterOf(closed), false), "a closed room holds air");
+                    check(helper, !yard.air(level, Vec3.atCenterOf(holed), false), "a room without a roof does not");
+                    check(helper, yard.disassemble(first.ship()).done(), "the first is set down");
+                    check(helper, yard.disassemble(second.ship()).done(), "and the second");
                 })
                 .thenSucceed();
     }

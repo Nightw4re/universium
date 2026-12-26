@@ -1,8 +1,6 @@
-//! Walking over neighbouring blocks: what belongs to a ship, and which air is closed in.
+//! Walking over neighbouring blocks: what belongs to a ship.
 
 use std::collections::{BTreeSet, VecDeque};
-
-const SIDES: [[i32; 3]; 6] = [[0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0]];
 
 /// The sides and the edges of a cell: built things often hang together by no more than an edge.
 const AROUND: [[i32; 3]; 18] = [
@@ -44,21 +42,4 @@ fn flood(
         }
     }
     Some(found.into_iter().collect())
-}
-
-/// The room an oxygen generator at `generator` fills: the open cells reached from its sides, as long
-/// as they are closed in. A side that leads out, past `limit` cells, gives nothing; the others still do.
-pub fn sealed_room(generator: [i32; 3], limit: usize, mut open: impl FnMut([i32; 3]) -> bool) -> Vec<[i32; 3]> {
-    let mut air = BTreeSet::new();
-    for [dx, dy, dz] in SIDES {
-        let side = [generator[0] + dx, generator[1] + dy, generator[2] + dz];
-        if air.contains(&side) {
-            continue;
-        }
-        if let Some(room) = flood(&SIDES, side, limit, &mut open) {
-            air.extend(room);
-        }
-    }
-    // One generator holds no more than its limit, however many rooms it touches.
-    if air.len() > limit { Vec::new() } else { air.into_iter().collect() }
 }
