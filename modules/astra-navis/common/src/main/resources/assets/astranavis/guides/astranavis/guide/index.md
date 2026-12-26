@@ -18,4 +18,4 @@ Build a ship from any blocks, give it a helm, power and engines, and fly it, up 
 - [When something goes wrong](problems.md)
 
 Hold the guide key while pointing at a block of the mod to open its page. The blocks have no crafting recipes yet:
-take them from the Astra Navis tab in creative mode.
+take them from the Astra Navis tab in creative mode, and power and air blocks from the Astra Fabrica tab.

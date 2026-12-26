@@ -30,5 +30,7 @@
   `-Pname=Guest` and the roles `Board` and `Rejoin`, to see that a real client is carried on a ship it comes back to.
   What the server decides (the place on the deck, the seat, the respawn once the ship is gone) is a game test.
 
+Build and test [Astra Fabrica](../../astra-fabrica/README.md) first: Navis takes its jar and does not start without it.
+
 Put a new check in a game test or a Rust or JUnit test where it can be one: they run headless in about two minutes. Keep
 a client run for what only a client shows: drawing, keys, screens, the camera and movement on a moving deck.

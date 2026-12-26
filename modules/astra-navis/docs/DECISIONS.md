@@ -25,6 +25,7 @@
 | 2026-12-25 | Heavy reactor, lift, engine, gyroscope and stabiliser for large ships. | Provisional numbers. |
 | 2026-12-26 | A ship is only what the assembly drill has joined; nothing is taken for touching it. | Owner. |
 | 2026-12-26 | No reactors: a ship takes energy through an energy interface, 10 FE a unit, no limit per tick. | Owner; the ratio and the store of 10000 units are provisional. |
+| 2026-12-26 | The blocks that work without ships (energy interface, creative source, oxygen generator, containment shield, air and cold) are a mod of their own, Astra Fabrica, which Navis requires. | Owner; the name follows the owner's icon file. |
 | 2026-12-25 | One space dimension of the mod; the travel drive takes a ship there and back, started with jump and sprint together. | Provisional. Planets and other mods' dimensions are open. |
 | 2026-12-25 | Shots are instant rays; shields take 10 of each; a block that gets a shot through drops with what is in it; cannons fire on forward with back. | Provisional numbers and keys. |
 | 2026-12-25 | NeoForge 26.3 comes first. A ship of a few blocks has to move, be drawn, carry a walking player and take them to another dimension and back before engines, weapons and large ships get more work. | Owner. |

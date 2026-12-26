@@ -18,10 +18,8 @@ A kind is code; a variant of it is only numbers, so a second engine needs no new
 | Shield | capacity, recharge, power | Takes damage before the hull. |
 | Weapon | cooldown, energy, recoil | Raises a `Fire` event with a place and a direction, and pushes the ship back. |
 | Drive | charge, cooldown, power, max mass | The travel drive. Charges while asked to, then raises a `Travel` event, or `TooHeavy`. |
-
 | Oxygen | volume, power | Fills a sealed room with air (see below). |
 | Containment | radius, power | Holds air in a ball with no walls. |
-
 | Gyroscope | torque, power | Adds to the levelling of the helm, and to the turning of engines that can turn. |
 | Stabiliser | force, power | Brakes movement along the sides nobody is ordering, up to its force. |
 
@@ -139,43 +137,18 @@ while the ship flies.
 A player who leaves the game while on a ship, standing or at the helm, comes back to the same place aboard, wherever the
 ship is by then. When the ship is no more, they appear where they would respawn.
 
-## Air and cold
+## Air and power
 
-The blocks and rules of air and power are [Astra Fabrica](../../astra-fabrica/README.md)'s; ships add their own air to them
-through `Breathing.supply`.
+The blocks that hold air and take energy, and the rules of air and cold, are [Astra Fabrica](../../astra-fabrica/README.md)'s.
+What a ship adds:
 
-A player in a place without air loses the air bubbles as under water, lasts as long, and then drowns. In a cold place
-frost comes over them as in powder snow: after seven seconds it hurts, and the leather armour that keeps powder snow
-away keeps this away too. An oxygen generator fills the sealed room around it, up to its volume; a containment shield
-holds a ball of air without walls, which is breathed under water too. Held air is warm. On a ship they take the ship's
-power; standing in the world they work while an energy source or an energy interface with energy touches them.
-
-## Power
-
-A ship makes no energy. An energy interface takes it from other mods through the energy interface of the loader (FE,
-or Team Reborn energy on Fabric), with no limit per tick; 10 FE are one unit of ship energy, and each interface adds
-10000 units to the store. Every tick a flying ship empties its interfaces into the store and gives back what is left
-when it is set down or destroyed. While a ship with an interface flies, the chunks of its plot keep ticking, so that
-machines built into it go on working. The plot has no sky light and no weather. The creative energy sources of this mod
-and of Astra Porta are endless modules of the kind `power`.
-
-`config/astrafabrica.json` in the game directory of the server says which places are which. It is written with these
-defaults when missing and read again every ten seconds:
-
-```json
-{
-  "dimensions": {
-    "minecraft:overworld": {"air": true, "cold": false},
-    "minecraft:the_nether": {"air": true, "cold": false},
-    "minecraft:the_end": {"air": true, "cold": false}
-  },
-  "biomes": {}
-}
-```
-
-A biome goes before its dimension, each of `air` and `cold` by itself. A dimension that is not listed, such as one of
-another mod, has air and is not cold. Data can list airless dimensions as well: `data/<mod>/airless/*.json` with a list
-under `dimensions`; the config goes before it.
+- An oxygen generator or a containment shield aboard takes the ship's power. Navis gives the air it holds to Fabrica
+  through `Breathing.supply`.
+- A ship makes no energy. Every tick a flying ship empties its energy interfaces into the store, 10 FE to a unit of ship
+  energy and 10000 units to an interface, and gives back what is left when it is set down or destroyed. While a ship
+  with an interface flies, the chunks of its plot keep ticking, so that machines built into it go on working. The plot
+  has no sky light and no weather.
+- The creative energy sources of Astra Fabrica and Astra Porta are endless modules of the kind `power`.
 
 ## Not done
 

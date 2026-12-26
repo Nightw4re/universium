@@ -18,4 +18,4 @@ Postav loď z libovolných bloků, přidej kormidlo, napájení a motory a leť,
 - [Když něco nejde](problems.md)
 
 Namiř na blok z módu a podrž klávesu příručky, otevře se jeho stránka. Bloky zatím nemají výrobní recepty: najdeš je
-v kreativním režimu na záložce Astra Navis.
+v kreativním režimu na záložce Astra Navis, bloky energie a vzduchu na záložce Astra Fabrica.
