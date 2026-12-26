@@ -1,6 +1,7 @@
 # Moving parts from ordinary blocks
 
-Step 1 of the order of work is built: the controller, the drill and picking blocks. Nothing moves yet. The specification is the owner's, given on 2026-12-26, in their words (Czech); the
+Steps 1 and 2 of the order of work are built: the controller, the drill, picking blocks, and one group shifting into
+free space, with a journal for crashes. Nothing is animated yet. The specification is the owner's, given on 2026-12-26, in their words (Czech); the
 plan and the open questions below it are Claude's.
 
 ## Specification
@@ -318,3 +319,15 @@ Added by the owner on the same day:
 - A button or a lever may move only if the block it hangs on is in the same group.
 - Blocks that hang on a moving block without being picked, such as a torch on a door, would pop off: look for them
   before the swap.
+
+## Step 2 as built
+
+- Until the screen (step 9), an empty hand turns the way of the group and a sneaking use adds distance.
+- A signal that comes on toggles. Opening only while the signal lasts is not built.
+- The journal is a file of the world, `astrafabrica_movements.dat`, written in the tick that moves the blocks and deleted
+  when the server stops cleanly. After a crash, the chunks that show nothing of a movement are brought up to it; a
+  movement that the last save already held is left alone.
+- Known limit: a group built and moved across a chunk border, then a crash before the first save, cannot be told from
+  one that had moved already; its blocks may appear although they were never saved as built.
+- Crashes are only simulated by the game tests; no server was killed and started again.
+- Not built: claims of other mods are not asked; blocks of the target are never replaced (step 4).

@@ -37,5 +37,21 @@
   "astrafabrica.motion.refused.half": "Dveřmi, postelemi a vysokými rostlinami nejde hýbat",
   "astrafabrica.motion.refused.forbidden": "Tímhle blokem není dovoleno hýbat",
   "astrafabrica.motion.refused.attached": "Blokem přichyceným na jiném nejde hýbat",
-  "astrafabrica.motion.refused.other_use": "Blok nemůže být zároveň pohyblivý i místo pro schování"
+  "astrafabrica.motion.refused.other_use": "Blok nemůže být zároveň pohyblivý i místo pro schování",
+  "astrafabrica.motion.moves": "Pohyb %s o %s",
+  "astrafabrica.motion.close_first": "Nejdřív to zavři",
+  "astrafabrica.motion.way.down": "dolů",
+  "astrafabrica.motion.way.up": "nahoru",
+  "astrafabrica.motion.way.north": "na sever",
+  "astrafabrica.motion.way.south": "na jih",
+  "astrafabrica.motion.way.west": "na západ",
+  "astrafabrica.motion.way.east": "na východ",
+  "astrafabrica.motion.stopped.unloaded": "Nejde pohnout: část není načtená",
+  "astrafabrica.motion.stopped.outside": "Nejde pohnout: dostalo by se to mimo svět",
+  "astrafabrica.motion.stopped.changed": "Nejde pohnout: ve skupině je blok, kterým hýbat nejde",
+  "astrafabrica.motion.stopped.empty": "Skupina nemá žádné bloky",
+  "astrafabrica.motion.stopped.blocked": "Nejde pohnout: v cestě něco stojí",
+  "astrafabrica.motion.stopped.occupied": "Čekám: v cestě někdo stojí",
+  "astrafabrica.motion.stopped.hangs": "Nejde pohnout: něco by ztratilo oporu",
+  "astrafabrica.motion.stopped.journal": "Nejde pohnout: do složky světa nejde zapisovat"
 }

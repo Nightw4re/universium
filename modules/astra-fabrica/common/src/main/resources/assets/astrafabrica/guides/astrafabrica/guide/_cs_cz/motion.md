@@ -15,13 +15,21 @@ item_ids:
   <ItemImage id="astrafabrica:assembly_drill" scale="4" />
 </Row>
 
-Dveře a poklopy postavené z vlastních bloků. Zatím jde bloky jen vybírat, nic se ještě nehýbe.
+Dveře a poklopy postavené z vlastních bloků. Zatím se jedna skupina posune do volného místa, naráz a bez animace.
 
 1. Polož řídicí blok a klikni na něj montážní vrtačkou, tím ho vybereš.
 2. Klikáním na bloky je přidáváš do skupiny, dalším kliknutím odebíráš.
 3. Se Shiftem klikni na blok, do kterého se skupina schová.
 4. Shift a kliknutí do vzduchu přepne na výběr oblasti dvěma rohy; se Shiftem u druhého rohu oblast odebereš.
 5. Dalším kliknutím na řídicí blok ho pustíš.
+
+## Pohyb
+
+- Kliknutím na řídicí blok prázdnou rukou měníš směr, se Shiftem přidáváš vzdálenost, nejvýš 32 (`largest_move`
+  v nastavení).
+- Když přijde redstone signál, třeba z tlačítka, skupina se otevře; další signál ji zavře.
+- Jede jen do vzduchu. Dokud v cestě někdo stojí, čeká.
+- Nepojede, když by něco ztratilo oporu, například pochodeň na dveřích nebo tlačítko, jehož zeď zůstane stát.
 
 Když držíš vrtačku, žluté tečky ukazují skupinu a modré místa pro schování. Nastavení smí měnit jen ten, kdo blok
 položil, a operátoři. Skupina pojme nejvýš 4096 bloků; majitel serveru to mění jako `largest_group` v

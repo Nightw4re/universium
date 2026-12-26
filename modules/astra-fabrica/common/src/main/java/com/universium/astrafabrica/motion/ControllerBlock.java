@@ -1,5 +1,12 @@
 package com.universium.astrafabrica.motion;
 
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.level.redstone.Orientation;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.LivingEntity;
@@ -48,6 +55,71 @@ public class ControllerBlock extends Block implements EntityBlock {
         if (placer instanceof Player player && level.getBlockEntity(pos) instanceof ControllerBlockEntity controller) {
             controller.own(player.getUUID());
         }
+    }
+
+    /** A signal that comes on opens a closed group and closes an open one. */
+    @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
+                                   @Nullable Orientation orientation, boolean moved) {
+        if (level instanceof ServerLevel server
+                && level.getBlockEntity(pos) instanceof ControllerBlockEntity controller) {
+            boolean signal = server.hasNeighborSignal(pos);
+            if (signal != controller.powered()) {
+                controller.powered(signal);
+                if (signal) {
+                    server.scheduleTick(pos, this, 1);
+                }
+            }
+        }
+    }
+
+    @Override
+    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        if (!(level.getBlockEntity(pos) instanceof ControllerBlockEntity controller)) {
+            return;
+        }
+        String no = Motion.move(level, controller);
+        if (no == null) {
+            return;
+        }
+        ServerPlayer owner = controller.owner() == null ? null
+                : level.getServer().getPlayerList().getPlayer(controller.owner());
+        if (owner != null) {
+            owner.sendOverlayMessage(Component.translatable("astrafabrica.motion.stopped." + no));
+        }
+        // Whoever stands in the way will leave; the movement is tried again.
+        if (no.equals("occupied")) {
+            level.scheduleTick(pos, this, 20);
+        }
+    }
+
+    /** Until the controller has a screen: a use with an empty hand turns the way, a sneaking one adds distance. */
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
+                                               BlockHitResult hit) {
+        if (!player.getMainHandItem().isEmpty()) {
+            return InteractionResult.PASS;
+        }
+        if (player instanceof ServerPlayer one
+                && level.getBlockEntity(pos) instanceof ControllerBlockEntity controller) {
+            if (!Selection.mayChange(one.level(), one, controller)) {
+                one.sendOverlayMessage(Component.translatable("astrafabrica.motion.not_yours"));
+            } else if (controller.open()) {
+                one.sendOverlayMessage(Component.translatable("astrafabrica.motion.close_first"));
+            } else {
+                Direction way = controller.way();
+                int distance = controller.distance();
+                if (player.isShiftKeyDown()) {
+                    distance = distance % Motion.farthest(one.level().getServer()) + 1;
+                } else {
+                    way = Direction.values()[(way.ordinal() + 1) % Direction.values().length];
+                }
+                controller.moves(way, distance);
+                one.sendOverlayMessage(Component.translatable("astrafabrica.motion.moves",
+                        Component.translatable("astrafabrica.motion.way." + way.getSerializedName()), distance));
+            }
+        }
+        return InteractionResult.SUCCESS;
     }
 
     @Override
