@@ -8,4 +8,8 @@ neoForge {
 
 dependencies {
     implementation project(":core")
+    // Astra Fabrica, as built in its module for NeoForge: build it first. Only its own classes are read from it here.
+    def target = rootProject.astraNavisTarget.minecraft
+    compileOnly files(rootProject.file(
+            "../astra-fabrica/neoforge/build/mc${target}/libs/astra-fabrica-${project.version}-neoforge-${target}.jar"))
 }
