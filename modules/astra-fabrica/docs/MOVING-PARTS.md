@@ -270,9 +270,17 @@ Other points of the design:
 ## Answers (2026-12-26)
 
 - 1: turrets are a later, separate part.
-- 2: open; the owner wants to know what exactly depends.
+- 2: decided later: Astra Navis keeps requiring Fabrica, as the one exception to the rule of the specification. Porta
+  and Mundis must not require it.
 - 3: NeoForge and Fabric on 26.3 now; Forge and 26.4.1 later.
 - 4: the five points as proposed.
 - 5 to 8: the reply numbered six points after the chat summary, which merged 6 and 7 into its fifth ("disputed blocks")
   and 5 and 8 into its sixth. The sixth is agreed: the tool edits the group chosen in the screen; who placed the
-  controller and operators change it. The disputed blocks (6 and 7 here) are open.
+  controller and operators change it. The disputed blocks (6 and 7 here) were open then.
+- 6 and 7, decided later: refused as proposed, except buttons and levers. Those may be part of a group, and redstone
+  on a moved part should ideally keep working.
+- One drill for both: the Assembly Drill moves from Navis to Fabrica. With a controller chosen it selects the blocks
+  of a group; without one, and with Navis installed, it joins a ship as today. The old item id keeps working.
+  Proposed for the clash of Shift (not yet confirmed): with a controller chosen a use adds or takes out one block,
+  Shift and a use marks the storage block, and Shift and a use in the air switches to selecting a box by two corners.
+- Turrets: the owner's specification is still to come.
