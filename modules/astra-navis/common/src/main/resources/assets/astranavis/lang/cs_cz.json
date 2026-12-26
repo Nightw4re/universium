@@ -60,7 +60,6 @@
   "astranavis.hud.shield": "Štíty %s/%s",
   "astranavis.hud.air": "Vzduch běží %s/%s",
   "astranavis.hud.travel": "Cestovní pohon %s%%",
-  "astranavis.hud.cannons": "Děla %s",
   "astranavis.hud.lost": "Ztracené díly: %s",
   "astranavis.compass": "Lodní kompas",
   "astranavis.compass.gone": "Tahle loď už není",
@@ -85,5 +84,12 @@
   "astranavis.settings.shields.always": "stále",
   "astranavis.settings.shields.off": "nikdy",
   "block.astranavis.arrow_cannon": "Šípomet",
-  "block.astranavis.ammunition_store": "Zásobník munice"
+  "block.astranavis.ammunition_store": "Zásobník munice",
+  "key.astranavis.group": "Další zbraňová skupina",
+  "key.astranavis.guns": "Zbraňové skupiny",
+  "astranavis.guns": "Zbraňové skupiny",
+  "astranavis.guns.none": "Tahle loď nemá děla",
+  "astranavis.guns.one": "%s na %s, %s, %s",
+  "astranavis.hud.weapons": "Skupina %s: %s z %s děl",
+  "astranavis.hud.ammunition": "Raketky %s/%s/%s  Šípy %s"
 }

@@ -7,6 +7,14 @@ navigation:
 
 # Shields, cannons and damage
 
+## Weapon groups
+
+Every cannon starts in group 1, and only the active group fires. <KeyBind id="key.astranavis.group" /> at the helm
+passes to the next of the four groups. <KeyBind id="key.astranavis.guns" /> lists the cannons, each with a button for
+every group; a cannon may be in several. The helm display shows the group and the ammunition left.
+
+## Fighting
+
 A <ItemLink id="astranavis:cannon" /> shoots fireballs and an <ItemLink id="astranavis:arrow_cannon" /> arrows the way they
 face. Both take their ammunition from an <ItemLink id="astranavis:ammunition_store" />. Press
 <KeyBind id="key.astranavis.fire" />.

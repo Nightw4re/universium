@@ -5,6 +5,7 @@ import com.universium.astranavis.Registrar;
 import com.universium.astranavis.Setup;
 import com.universium.astranavis.air.Breathing;
 import com.universium.astranavis.ship.ShipBlocks;
+import com.universium.astranavis.ship.ShipGuns;
 import com.universium.astranavis.ship.ShipStatus;
 import com.universium.astranavis.ship.ShipEntity;
 import com.universium.astranavis.ship.ShipKeys;
@@ -56,6 +57,9 @@ public final class AstraNavisFabric implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(ShipBlocks.TYPE, ShipBlocks.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ShipStatus.TYPE, ShipStatus.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ShipKeys.TYPE, ShipKeys.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(ShipGuns.TYPE, ShipGuns.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(ShipGuns.TYPE,
+                (payload, context) -> Shipyard.guns(context.player(), payload));
         ServerPlayNetworking.registerGlobalReceiver(ShipKeys.TYPE,
                 (payload, context) -> Shipyard.keys(context.player(), payload));
         Shipyard.network((player, message) -> {

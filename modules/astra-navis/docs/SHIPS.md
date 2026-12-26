@@ -97,7 +97,8 @@ The plain travel drive carries ships of up to 500 mass, the heavy one up to 1,00
 
 ## Shields and weapons
 
-A pilot who holds the fire key (R) fires every cannon that has ammunition. Another ship's shields take a blast first,
+A pilot who holds the fire key (R) fires the cannons of the active weapon group that have ammunition; there are four
+groups, every cannon starts in the first, B passes on and J sets them, saved with the ship. Another ship's shields take a blast first,
 10 for each block of its radius; what comes through knocks off the nearest blocks, which drop with what was in them.
 A cannon fires a fireball for a firework rocket (flight 1-3 is a blast of 2-4), an arrow cannon fires an arrow. Both
 take from the ammunition stores of the ship only. The shots are the game's own projectiles with the speed of the ship

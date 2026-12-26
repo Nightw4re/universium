@@ -7,7 +7,6 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 
 /** What a pilot reads about the ship, in the top left corner while seated at the helm. */
@@ -63,11 +62,13 @@ public final class HelmHud {
         if (now.charge() > 0) {
             lines.add(line(PLAIN, "travel", round(100 * now.charge())));
         }
-        long cannons = ship.parts().stream()
-                .filter(part -> BuiltInRegistries.BLOCK.getKey(part.state().getBlock()).getPath().endsWith("cannon"))
-                .count();
-        if (cannons > 0) {
-            lines.add(line(PLAIN, "cannons", cannons));
+        var guns = ship.guns();
+        if (!guns.isEmpty()) {
+            long ready = guns.stream().filter(gun -> (gun.mask() & 1 << now.group()) != 0).count();
+            lines.add(line(ready == 0 ? LOW : PLAIN, "weapons", now.group() + 1, ready, guns.size()));
+            boolean none = now.flight1() + now.flight2() + now.flight3() + now.arrows() == 0;
+            lines.add(line(none ? BAD : PLAIN, "ammunition", now.flight1(), now.flight2(), now.flight3(),
+                    now.arrows()));
         }
         if (now.lost() > 0) {
             lines.add(line(BAD, "lost", now.lost()));

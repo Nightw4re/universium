@@ -15,6 +15,7 @@ import com.universium.astranavis.block.ModuleBlock;
 import com.universium.astranavis.core.ShipWorld;
 import com.universium.astranavis.ship.ShipEntity;
 import com.universium.astranavis.ship.ShipKeys;
+import com.universium.astranavis.ship.ShipGuns;
 import com.universium.astranavis.ship.ShipStatus;
 import com.universium.astranavis.ship.Shipyard;
 import java.io.IOException;
@@ -809,7 +810,20 @@ public final class AstraNavisGameTests {
         AABB ahead = new AABB(helm).inflate(48);
         helper.startSequence()
                 .thenIdle(20)
-                .thenExecute(() -> yard.steer(made.ship(), new ShipWorld.Input(0, 0, 0, 0, true, false)))
+                // The cannon is in the first group; with the second active it stays silent.
+                .thenExecute(() -> {
+                    yard.arm(made.ship(), new ShipGuns(BlockPos.ZERO, ShipGuns.NEXT));
+                    yard.steer(made.ship(), new ShipWorld.Input(0, 0, 0, 0, true, false));
+                })
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    check(helper, level.getEntitiesOfClass(Arrow.class, ahead).isEmpty(), "not of this group");
+                    ShipEntity ship = yard.entity(made.ship());
+                    yard.arm(made.ship(), new ShipGuns(ship.guns().get(0).at(), 3));
+                    check(helper, ship.guns().size() == 1 && ship.guns().get(0).mask() == 3, "" + ship.guns());
+                    check(helper, yard.status(made.ship()).group() == 1
+                            && yard.status(made.ship()).arrows() == 2, "" + yard.status(made.ship()));
+                })
                 .thenIdle(5)
                 .thenExecute(() -> check(helper, !level.getEntitiesOfClass(Arrow.class, ahead).isEmpty(),
                         "an arrow is under way"))

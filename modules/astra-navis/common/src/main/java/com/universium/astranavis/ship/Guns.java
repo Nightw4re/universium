@@ -54,6 +54,29 @@ final class Guns {
         return null;
     }
 
+    /** How much is aboard: rockets of flight 1, 2 and 3 or more, then arrows. */
+    static int[] stock(ServerLevel shipyard, BlockPos plot, List<BlockPos> cells) {
+        int[] stock = new int[4];
+        for (BlockPos local : cells) {
+            if (shipyard.getBlockEntity(plot.offset(local)) instanceof AmmoStoreBlockEntity store) {
+                for (int slot = 0; slot < store.getContainerSize(); slot++) {
+                    ItemStack stack = store.getItem(slot);
+                    if (stack.is(ItemTags.ARROWS)) {
+                        stock[3] += stack.getCount();
+                    } else if (stack.is(Items.FIREWORK_ROCKET)) {
+                        stock[flight(stack) - 1] += stack.getCount();
+                    }
+                }
+            }
+        }
+        return stock;
+    }
+
+    private static int flight(ItemStack rocket) {
+        return Math.max(1, Math.min(3,
+                rocket.getOrDefault(DataComponents.FIREWORKS, new Fireworks(1, List.of())).flightDuration()));
+    }
+
     /**
      * Shoots one of {@code ammunition}, taking it, from {@code from} towards {@code way}. The speed of the ship, in
      * blocks a tick, goes into the shot.

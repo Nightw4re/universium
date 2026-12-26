@@ -48,6 +48,9 @@ public class ShipEntity extends Entity {
     /** Where in the grid the cushions riding this are, as "id x y z;" for each. */
     private static final EntityDataAccessor<String> SEATS =
             SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.STRING);
+    /** The cannons and their groups, as "x y z mask;" for each. */
+    private static final EntityDataAccessor<String> GUNS =
+            SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.STRING);
     /** What the engines are doing, packed by {@link Thrust}; told to everybody who sees the ship. */
     private static final EntityDataAccessor<Integer> THRUST =
             SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.INT);
@@ -226,6 +229,29 @@ public class ShipEntity extends Entity {
         entityData.set(ROTATION, rotation);
     }
 
+    /** A cannon of this ship and the weapon groups it is in, as bits. */
+    public record Gun(BlockPos at, int mask) {
+    }
+
+    public List<Gun> guns() {
+        List<Gun> guns = new ArrayList<>();
+        for (String one : entityData.get(GUNS).split(";")) {
+            String[] parts = one.split(" ");
+            if (parts.length == 4) {
+                guns.add(new Gun(new BlockPos(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]),
+                        Integer.parseInt(parts[2])), Integer.parseInt(parts[3])));
+            }
+        }
+        return guns;
+    }
+
+    void guns(List<Gun> guns) {
+        StringBuilder told = new StringBuilder();
+        guns.forEach(gun -> told.append(gun.at().getX()).append(' ').append(gun.at().getY()).append(' ')
+                .append(gun.at().getZ()).append(' ').append(gun.mask()).append(';'));
+        entityData.set(GUNS, told.toString());
+    }
+
     public Thrust thrust() {
         return Thrust.unpack(entityData.get(THRUST));
     }
@@ -281,6 +307,7 @@ public class ShipEntity extends Entity {
         builder.define(SHIP, 0);
         builder.define(SEATS, "");
         builder.define(THRUST, 0);
+        builder.define(GUNS, "");
         builder.define(SHIELD, 0.0F);
         builder.define(HITS, 0);
     }
