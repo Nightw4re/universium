@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.neoforge;
 
+import net.neoforged.neoforge.transfer.transaction.Transaction;
+import com.universium.astrafabrica.block.CreativeSourceBlock;
 import com.universium.astrafabrica.AstraFabrica;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.air.Breathing;
@@ -15,6 +17,15 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public final class AstraFabricaNeoForge {
     public AstraFabricaNeoForge(IEventBus modBus) {
         Registration.register(modBus);
+        CreativeSourceBlock.feed = (level, pos, side) -> {
+            var energy = level.getCapability(Capabilities.Energy.BLOCK, pos, side);
+            if (energy != null) {
+                try (Transaction transaction = Transaction.openRoot()) {
+                    energy.insert(Integer.MAX_VALUE, transaction);
+                    transaction.commit();
+                }
+            }
+        };
         modBus.addListener(RegisterCapabilitiesEvent.class, event -> event.registerBlockEntity(Capabilities.Energy.BLOCK,
                 Content.energyInterface.get(), (port, side) -> new EnergyPort(port)));
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> Breathing.tick(event.getServer()));

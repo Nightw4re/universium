@@ -22,7 +22,7 @@ blocks of Astra Fabrica.
 - A generator you build into the ship goes on working in flight, if it can work inside the ship at all. One that needs
   the sky or the weather gets neither there.
 - When you set the ship down, what is stored goes back into the interfaces, as far as it fits.
-- The energy of a Creative Energy Source never runs out. The one of Astra Porta does the same when it is part of a ship.
+- The energy of a Creative Energy Source never runs out.
 
 Several sources add up. When there is too little, blocks are fed in this order: helm, gyroscopes, air, upright engines,
 shields, level engines, travel drive.

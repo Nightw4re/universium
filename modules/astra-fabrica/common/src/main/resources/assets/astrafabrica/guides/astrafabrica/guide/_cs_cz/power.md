@@ -29,4 +29,4 @@ Klikni na něj prázdnou rukou a uvidíš, kolik v něm je.
   <BlockImage id="astrafabrica:creative_energy_source" scale="4" />
 </Row>
 
-Pro kreativní režim. Co se ho dotýká, má energii bez konce.
+Pro kreativní režim. Co se ho dotýká, má energii bez konce, i stroje jiných modů.

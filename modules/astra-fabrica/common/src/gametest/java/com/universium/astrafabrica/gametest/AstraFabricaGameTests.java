@@ -51,6 +51,7 @@ public final class AstraFabricaGameTests {
         BODIES.put("a_biome_can_be_airless_and_cold", AstraFabricaGameTests::climate);
         BODIES.put("an_air_holder_draws_on_an_energy_interface", AstraFabricaGameTests::drawn);
         BODIES.put("a_cable_only_fills_an_energy_interface", AstraFabricaGameTests::cabled);
+        BODIES.put("the_creative_source_fills_what_takes_power", AstraFabricaGameTests::feeds);
         BODIES.put("the_settings_of_astra_navis_are_taken_over", AstraFabricaGameTests::takeover);
         BODIES.put("the_blocks_can_be_crafted", AstraFabricaGameTests::recipes);
         BODIES.put("what_was_of_astra_navis_is_found_under_its_old_id", AstraFabricaGameTests::oldIds);
@@ -269,6 +270,19 @@ public final class AstraFabricaGameTests {
         check(helper, cable.push(level, at, Direction.UP, 1_000_000, true) == rest, "takes what fits");
         check(helper, cable.push(level, at, Direction.UP, 1, true) == 0, "full");
         helper.succeed();
+    }
+
+    private static void feeds(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(0, 60, 0));
+        level.setBlockAndUpdate(at, module("energy_interface", Direction.UP));
+        level.setBlockAndUpdate(at.east(), module("creative_energy_source", Direction.UP));
+        EnergyInterfaceBlockEntity store = (EnergyInterfaceBlockEntity) level.getBlockEntity(at);
+        helper.startSequence()
+                .thenIdle(3)
+                .thenExecute(() -> check(helper, store.stored() == EnergyInterfaceBlockEntity.CAPACITY,
+                        "filled: " + store.stored()))
+                .thenSucceed();
     }
 
     /** All in one tick, so that tests that use the file at the same time do not see it. */
