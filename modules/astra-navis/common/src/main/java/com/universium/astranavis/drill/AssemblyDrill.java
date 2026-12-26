@@ -3,6 +3,9 @@ package com.universium.astranavis.drill;
 import com.universium.astranavis.Content;
 import com.universium.astranavis.block.HelmBlock;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -21,6 +24,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -31,7 +35,8 @@ public class AssemblyDrill extends Item {
     /** The most places a box may span, so that one mistake does not stall the server. */
     public static final long MOST = 500_000;
     private static final int SEEN = 24;
-    private static final int DOTS = 300;
+    /** The most dots of one showing; with more open faces than that, each showing picks others. */
+    public static final int DOTS = 600;
 
     private record Corner(Level level, BlockPos at) {
     }
@@ -149,13 +154,15 @@ public class AssemblyDrill extends Item {
         }
     }
 
-    private static void show(ServerLevel level, ServerPlayer player) {
+    /**
+     * Where to put dots near a place: on open faces of the joined build, a random lot of them, so that every face
+     * comes up within a few showings. Marks whose block is gone are dropped on the way.
+     */
+    public static List<Vec3> dots(ServerLevel level, BlockPos here) {
         Marks marks = Marks.of(level);
-        BlockPos here = player.blockPosition();
         LongArrayList gone = new LongArrayList();
-        int dots = 0;
-        DustParticleOptions joined = new DustParticleOptions(0xFFC428, 1.0F);
-        for (var places = marks.places().iterator(); places.hasNext() && dots < DOTS; ) {
+        List<Vec3> faces = new ArrayList<>();
+        for (var places = marks.places().iterator(); places.hasNext(); ) {
             BlockPos pos = BlockPos.of(places.nextLong());
             if (!pos.closerThan(here, SEEN) || !level.isLoaded(pos)) {
                 continue;
@@ -164,18 +171,27 @@ public class AssemblyDrill extends Item {
                 gone.add(pos.asLong());
                 continue;
             }
-            // One dot on each open face of the joined build.
             for (Direction side : Direction.values()) {
                 BlockPos next = pos.relative(side);
                 if (!marks.has(next) && !level.getBlockState(next).isSolidRender()) {
-                    level.sendParticles(player, joined, false, false, pos.getX() + 0.5 + side.getStepX() * 0.55,
-                            pos.getY() + 0.5 + side.getStepY() * 0.55, pos.getZ() + 0.5 + side.getStepZ() * 0.55,
-                            1, 0, 0, 0, 0);
-                    dots++;
+                    faces.add(new Vec3(pos.getX() + 0.5 + side.getStepX() * 0.55,
+                            pos.getY() + 0.5 + side.getStepY() * 0.55, pos.getZ() + 0.5 + side.getStepZ() * 0.55));
                 }
             }
         }
         gone.forEach(place -> marks.remove(BlockPos.of(place)));
+        int shown = Math.min(DOTS, faces.size());
+        for (int i = 0; i < shown; i++) {
+            Collections.swap(faces, i, i + level.getRandom().nextInt(faces.size() - i));
+        }
+        return faces.subList(0, shown);
+    }
+
+    private static void show(ServerLevel level, ServerPlayer player) {
+        DustParticleOptions joined = new DustParticleOptions(0xFFC428, 1.0F);
+        for (Vec3 at : dots(level, player.blockPosition())) {
+            level.sendParticles(player, joined, false, false, at.x, at.y, at.z, 1, 0, 0, 0, 0);
+        }
         Corner first = CORNERS.get(player.getUUID());
         if (first != null && first.level() == level) {
             level.sendParticles(player, new DustParticleOptions(0x40E0FF, 2.0F), false, false,

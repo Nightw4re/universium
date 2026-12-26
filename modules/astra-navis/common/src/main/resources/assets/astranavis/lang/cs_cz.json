@@ -27,7 +27,7 @@
   "astranavis.ship.no_helm": "Loď potřebuje kormidlo",
   "astranavis.ship.no_shipyard": "Chybí dimenze loděnice",
   "astranavis.ship.unloaded": "Část lodi není načtená",
-  "astranavis.ship.too_large": "Moc velká: přes %s spojených bloků. Postav ji odděleně od ostatních staveb.",
+  "astranavis.ship.too_large": "Moc velká: přes %s spojených bloků. Část odeber montážní vrtačkou.",
   "astranavis.ship.two_helms": "Loď má jen jedno kormidlo",
   "astranavis.ship.not_here": "Tuto loď teď nelze rozložit",
   "astranavis.ship.moving": "Loď se pohybuje moc rychle",

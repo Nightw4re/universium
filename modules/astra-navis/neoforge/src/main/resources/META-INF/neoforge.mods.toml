@@ -6,6 +6,8 @@ license = "MIT"
 modId = "astranavis"
 version = "${mod_version}"
 displayName = "Astra Navis"
+iconFile = "astranavis.png"
+logoBlur = false
 authors = "Nightware"
 description = "Astra Navis."
 

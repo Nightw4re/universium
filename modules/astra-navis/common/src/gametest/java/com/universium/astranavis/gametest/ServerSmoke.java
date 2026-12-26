@@ -25,8 +25,9 @@ import org.slf4j.LoggerFactory;
  * The property {@code astranavis.role} says which: Pilot builds and flies it, Watcher stands and walks on its deck,
  * while it moves, in space and back home. Big instead joins a server whose world already holds a large ship, takes its
  * helm and flies it; {@code astranavis.ship} says where, as {@code x y z}. The players have to be operators. Writes
- * SMOKE PASSED or FAILED. Captain and one Guest, who leaves and joins again under five roles, try that a player who
- * comes back finds themselves aboard: Board, Rejoin while the ship flies, Sit, Seat, and Wreck once it is set down.
+ * SMOKE PASSED or FAILED. Captain and one Guest, who goes aboard as Board and joins again as Rejoin while the ship flies,
+ * try that a client is carried on a ship it comes back to. What the server decides for those who come back is tried by
+ * the game tests.
  */
 public final class ServerSmoke {
     private static final Logger LOG = LoggerFactory.getLogger(AstraNavis.MOD_ID);
@@ -81,7 +82,7 @@ public final class ServerSmoke {
                 case "Pilot" -> pilot(minecraft);
                 case "Big" -> big(minecraft);
                 case "Captain" -> captain(minecraft);
-                case "Board", "Rejoin", "Sit", "Seat", "Wreck" -> guest(minecraft);
+                case "Board", "Rejoin" -> guest(minecraft);
                 default -> watcher(minecraft);
             }
         } catch (Throwable e) {
@@ -182,6 +183,11 @@ public final class ServerSmoke {
      * once done; until then the caller comes back after the wait.
      */
     private boolean joined(Minecraft minecraft, BlockPos from, BlockPos to, boolean go) {
+        if (go) {
+            // A change of game mode arrives after the flying was switched on and ends it; whoever falls cannot reach.
+            minecraft.player.getAbilities().flying = true;
+            minecraft.player.onUpdateAbilities();
+        }
         switch (joining++) {
             case 0 -> command(minecraft, "item replace entity @s weapon.mainhand with astranavis:assembly_drill");
             case 1 -> {
@@ -409,7 +415,7 @@ public final class ServerSmoke {
                     next(0);
                 }
             }
-            case 5, 9, 11 -> {
+            case 5 -> {
                 if (!guest) {
                     next(0);
                 }
@@ -427,62 +433,6 @@ public final class ServerSmoke {
                     climbAndTurn(minecraft, false);
                     next(200);
                 }
-            }
-            case 8 -> {
-                // The helm is free for the guest.
-                minecraft.options.keyShift.setDown(true);
-                if (!(minecraft.player.getVehicle() instanceof ShipEntity)) {
-                    minecraft.options.keyShift.setDown(false);
-                    command(minecraft, "gamemode spectator");
-                    command(minecraft, "tp @s ~ ~8 ~");
-                    next(0);
-                }
-            }
-            case 10 -> {
-                if (guest) {
-                    next(0);
-                }
-            }
-            case 12 -> {
-                // The one who was left seated comes, and goes again.
-                if (guest) {
-                    next(0);
-                }
-            }
-            case 13 -> {
-                if (!guest) {
-                    next(100);
-                }
-            }
-            case 14 -> {
-                command(minecraft, "gamemode creative");
-                ShipEntity ship = ship(minecraft);
-                // On the deck: sneaking while flying would take them out of reach.
-                minecraft.player.getAbilities().flying = false;
-                minecraft.player.onUpdateAbilities();
-                teleport(minecraft, ship.toWorld(new Vec3(1.5, 0.05, -1.5), ship.position(), ship.turning()));
-                next(200);
-            }
-            case 15 -> {
-                // Switching out of spectating leaves them flying, so this comes after it.
-                minecraft.player.getAbilities().flying = false;
-                minecraft.player.onUpdateAbilities();
-                ShipEntity ship = ship(minecraft);
-                teleport(minecraft, ship.toWorld(new Vec3(1.5, 0.05, -1.5), ship.position(), ship.turning()));
-                next(40);
-            }
-            case 16 -> {
-                minecraft.options.keyShift.setDown(true);
-                next(10);
-            }
-            case 17 -> {
-                sit(minecraft, ship(minecraft));
-                next(40);
-            }
-            case 18 -> {
-                minecraft.options.keyShift.setDown(false);
-                check(ships(minecraft).isEmpty(), "the ship is set down");
-                next(20);
             }
             default -> finish(minecraft, "PASSED");
         }
@@ -505,29 +455,15 @@ public final class ServerSmoke {
                 next(200);
             }
             case 2 -> {
-                switch (role) {
-                    case "Wreck" -> {
-                        check(ship == null || !ship.over(ship.toShip(minecraft.player.position())), "no ship left");
-                        check(minecraft.player.getY() < -55 && minecraft.player.onGround(),
-                                "at the spawn, on the ground: " + minecraft.player.position());
-                    }
-                    case "Seat" -> check(minecraft.player.getVehicle() instanceof ShipEntity, "back at the helm");
-                    default -> {
-                        check(ship != null, "the ship is there");
-                        Vec3 at = onDeck(minecraft);
-                        LOG.info("Smoke {}: aboard at {}", role, at);
-                        // A ship that climbs is a tick further than whoever it carries.
-                        check(minecraft.player.onGround() && Math.abs(at.y) < 0.5 && at.distanceTo(
-                                new Vec3(1.5, 0, -1.5)) < 1.5, "on the deck where they were, ground "
-                                + minecraft.player.onGround() + ": " + at);
-                        left = ship.position();
-                    }
-                }
+                check(ship != null, "the ship is there");
+                Vec3 at = onDeck(minecraft);
+                LOG.info("Smoke {}: aboard at {}", role, at);
+                // A ship that climbs is a tick further than whoever it carries.
+                check(minecraft.player.onGround() && Math.abs(at.y) < 0.5 && at.distanceTo(new Vec3(1.5, 0, -1.5)) < 1.5,
+                        "on the deck where they were, ground " + minecraft.player.onGround() + ": " + at);
+                left = ship.position();
                 check(minecraft.player.getHealth() == minecraft.player.getMaxHealth(), "no harm done");
                 LOG.info("Smoke {}: at {}", role, minecraft.player.position());
-                if (role.equals("Sit")) {
-                    sit(minecraft, ship);
-                }
                 next(100);
             }
             case 3 -> {
@@ -541,10 +477,6 @@ public final class ServerSmoke {
                     LOG.info("Smoke Rejoin: carried at {}, standing in {} of {} ticks", sample, grounded, sampled);
                     check(grounded >= 36, "stands, not floats: " + grounded);
                     check(ship.position().distanceTo(left) > 3, "the ship is flying: " + ship.position().distanceTo(left));
-                }
-                if (role.equals("Sit")) {
-                    check(minecraft.player.getVehicle() instanceof ShipEntity, "seated");
-                    minecraft.options.keyUp.setDown(true);
                 }
                 next(60);
             }

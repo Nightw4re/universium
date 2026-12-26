@@ -15,10 +15,10 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  * places are kept and not boxes, so that what grows or is built into the empty space of a box stays out.
  */
 public final class Marks extends SavedData {
-    private static final Codec<Marks> CODEC = Codec.LONG.listOf().xmap(Marks::new,
+    public static final Codec<Marks> CODEC = Codec.LONG.listOf().xmap(Marks::new,
             marks -> Arrays.stream(marks.places.toLongArray()).boxed().toList());
     private static final SavedDataType<Marks> TYPE = new SavedDataType<>(Content.id("marks"), Marks::new, CODEC,
-            DataFixTypes.LEVEL);
+            DataFixTypes.SAVED_DATA_COMMAND_STORAGE);
 
     private final LongOpenHashSet places = new LongOpenHashSet();
 

@@ -26,6 +26,9 @@
 - A large ship on the same server: with a saved world that holds one, `-Prole=Big "-Pship=x y z"` joins, takes the helm
   and flies. Tried with 250,884 blocks. A restart of the server is not covered, and no other loader or version was
   tried on a server.
-- Leaving and coming back: `-Prole=Captain -Pname=Captain` builds and flies, while a guest joins five times with
-  `-Pname=Guest` and the roles `Board`, `Rejoin`, `Sit`, `Seat` and, once the captain is done, `Wreck`. The guest comes
-  back to a ship that has flown on, is seated again, and appears at the spawn once the ship is set down.
+- Leaving and coming back: `-Prole=Captain -Pname=Captain` builds and flies, while a guest joins twice with
+  `-Pname=Guest` and the roles `Board` and `Rejoin`, to see that a real client is carried on a ship it comes back to.
+  What the server decides (the place on the deck, the seat, the respawn once the ship is gone) is a game test.
+
+Put a new check in a game test or a Rust or JUnit test where it can be one: they run headless in about two minutes. Keep
+a client run for what only a client shows: drawing, keys, screens, the camera and movement on a moving deck.

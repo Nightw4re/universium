@@ -1,5 +1,11 @@
 package com.universium.astranavis.gametest;
 
+import com.mojang.authlib.GameProfile;
+import io.netty.channel.embedded.EmbeddedChannel;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.network.CommonListenerCookie;
+import java.util.UUID;
 import com.universium.astranavis.ShipApi;
 import net.minecraft.world.item.component.Fireworks;
 import net.minecraft.core.component.DataComponents;
@@ -15,7 +21,11 @@ import com.universium.astranavis.block.AirBlock;
 import com.universium.astranavis.block.EnergyInterfaceBlockEntity;
 import com.universium.astranavis.block.ModuleBlock;
 import com.universium.astranavis.core.ShipWorld;
+import com.universium.astranavis.drill.AssemblyDrill;
 import com.universium.astranavis.drill.Marks;
+import net.minecraft.nbt.NbtOps;
+import java.util.HashSet;
+import java.util.Set;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.phys.BlockHitResult;
@@ -107,6 +117,7 @@ public final class AstraNavisGameTests {
         BODIES.put("the_autopilot_holds_and_lands", AstraNavisGameTests::autopilot);
         BODIES.put("an_energy_interface_feeds_a_flying_ship", AstraNavisGameTests::fed);
         BODIES.put("only_joined_blocks_are_assembled", AstraNavisGameTests::onlyJoined);
+        BODIES.put("whoever_left_a_flying_ship_comes_back_to_it", AstraNavisGameTests::comesBack);
         BODIES.put("the_autopilot_passes_a_rise", AstraNavisGameTests::passesARise);
         BODIES.put("a_called_ship_comes", AstraNavisGameTests::comesWhenCalled);
         BODIES.put("a_plane_takes_off_by_its_speed", AstraNavisGameTests::takesOff);
@@ -940,6 +951,27 @@ public final class AstraNavisGameTests {
         check(helper, again.message().getString().equals(made.message().getString()),
                 "the same blocks: " + again.message().getString());
         check(helper, level.getBlockState(log).is(Blocks.OAK_LOG), "the tree still stays");
+
+        Marks saved = Marks.CODEC.parse(NbtOps.INSTANCE, Marks.CODEC.encodeStart(NbtOps.INSTANCE, Marks.of(level))
+                .getOrThrow()).getOrThrow();
+        BlockPos kept = helm.below();
+        check(helper, Marks.of(level).has(kept) == saved.has(kept) && saved.size() == Marks.of(level).size(),
+                "what is joined is saved and read back");
+        // More open faces than one showing holds: showing after showing reaches them all.
+        BlockPos floor = helm.above(8);
+        for (BlockPos pos : BlockPos.betweenClosed(floor.offset(-10, 0, -10), floor.offset(9, 0, 9))) {
+            level.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+        AssemblyDrill.box(level, floor.offset(-10, 0, -10), floor.offset(9, 0, 9), false);
+        Set<Vec3> seen = new HashSet<>();
+        for (int i = 0; i < 60; i++) {
+            List<Vec3> shown = AssemblyDrill.dots(level, floor);
+            check(helper, shown.size() == AssemblyDrill.DOTS, "a full showing: " + shown.size());
+            seen.addAll(shown);
+        }
+        // The top and bottom of 400 blocks and the 80 faces around them.
+        long slab = seen.stream().filter(at -> Math.abs(at.y - floor.getY() - 0.5) < 0.6).count();
+        check(helper, slab >= 880, "every face comes up: " + slab);
         helper.succeed();
     }
 
@@ -1332,6 +1364,90 @@ public final class AstraNavisGameTests {
                             + yard.state(made.ship()));
                     System.out.println("BIG SHIP " + blocks + " blocks, assembled in " + assembled / 1_000_000
                             + " ms, 100 ticks in " + (ticked[1] - ticked[0]) / 1_000_000 + " ms");
+                })
+                .thenSucceed();
+    }
+
+    /** A player with this profile, as if they had just joined the server. */
+    private static ServerPlayer join(ServerLevel level, GameProfile profile) {
+        CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
+        ServerPlayer player = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
+        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(connection);
+        level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
+        return player;
+    }
+
+    private static void comesBack(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 40, 0)), Direction.SOUTH);
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = assemble(yard, level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        ShipEntity ship = yard.entity(made.ship());
+        GameProfile walker = new GameProfile(UUID.randomUUID(), "walker");
+        GameProfile sitter = new GameProfile(UUID.randomUUID(), "sitter");
+        ServerPlayer[] players = new ServerPlayer[2];
+        players[0] = join(level, walker);
+        players[1] = join(level, sitter);
+        players[0].teleportTo(helm.getX() + 0.5, helm.getY(), helm.getZ() - 1.5);
+        players[1].teleportTo(helm.getX() + 0.5, helm.getY(), helm.getZ() - 0.5);
+        check(helper, players[1].startRiding(ship), "the second one sits");
+        Vec3[] left = new Vec3[2];
+        // How near the walker has come to their old place, seen from the ship: where the server puts them.
+        double[] near = {Double.MAX_VALUE};
+        // No client moves them, so their chunks have to be told where they are.
+        helper.onEachTick(() -> {
+            ShipEntity flying = yard.entity(made.ship());
+            if (flying != null && left[0] != null && !players[0].isRemoved()) {
+                near[0] = Math.min(near[0], flying.toShip(players[0].position()).distanceTo(left[0]));
+            }
+            for (ServerPlayer player : players) {
+                if (!player.isRemoved()) {
+                    player.level().getChunkSource().move(player);
+                }
+            }
+        });
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    left[0] = ship.toShip(players[0].position());
+                    left[1] = ship.position();
+                    level.getServer().getPlayerList().remove(players[0]);
+                    level.getServer().getPlayerList().remove(players[1]);
+                    yard.steer(made.ship(), new ShipWorld.Input(1, 0, 0, 0, false, false));
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    yard.steer(made.ship(), ShipWorld.Input.NONE);
+                    check(helper, yard.entity(made.ship()).position().distanceTo(left[1]) > 2,
+                            "it flew on: " + yard.entity(made.ship()).position().subtract(left[1]));
+                })
+                // Nobody carries a player here as their client would, so the ship has to have stopped.
+                .thenIdle(200)
+                .thenExecute(() -> {
+                    near[0] = Double.MAX_VALUE;
+                    players[0] = join(level, walker);
+                    players[1] = join(level, sitter);
+                })
+                // The server seats them three seconds after the ship is there.
+                .thenIdle(100)
+                .thenExecute(() -> {
+                    ShipEntity now = yard.entity(made.ship());
+                    check(helper, now != null, "the ship woke for them; they are at " + players[0].position()
+                            + ", it is " + yard.state(made.ship()));
+                    check(helper, near[0] < 0.6, "on the deck where they were: " + near[0] + " off");
+                    check(helper, players[1].getVehicle() == now, "back at the helm: " + players[1].getVehicle());
+                    level.getServer().getPlayerList().remove(players[0]);
+                    yard.hit(made.ship(), BlockPos.ZERO);
+                    players[0] = join(level, walker);
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    check(helper, players[0].position().distanceTo(Vec3.atCenterOf(helm)) > 20,
+                            "the ship is gone, so they are where they would respawn: " + players[0].position());
+                    level.getServer().getPlayerList().remove(players[0]);
+                    level.getServer().getPlayerList().remove(players[1]);
                 })
                 .thenSucceed();
     }
