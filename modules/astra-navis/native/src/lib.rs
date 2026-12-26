@@ -378,12 +378,3 @@ pub unsafe extern "C" fn an_fill_connected(x: i32, y: i32, z: i32, takes: Takes,
     unsafe { cells(found, out, capacity) }
 }
 
-/// The sealed air around a generator at `x y z`, at most `capacity` cells.
-///
-/// # Safety
-/// `out` has room for `capacity` cells.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn an_fill_sealed(x: i32, y: i32, z: i32, open: Takes, out: *mut i32, capacity: usize) -> i64 {
-    let found = guard(None, || Some(fill::sealed_room([x, y, z], capacity, |[x, y, z]| open(x, y, z) != 0)));
-    unsafe { cells(found, out, capacity) }
-}

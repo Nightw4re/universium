@@ -127,7 +127,6 @@ public final class ShipWorld implements AutoCloseable {
         private final MethodHandle save;
         private final MethodHandle load;
         private final MethodHandle connected;
-        private final MethodHandle sealed;
 
         public Library(Path file) {
             SymbolLookup symbols = SymbolLookup.libraryLookup(file, Arena.global());
@@ -168,7 +167,6 @@ public final class ShipWorld implements AutoCloseable {
             FunctionDescriptor fill = FunctionDescriptor.of(JAVA_LONG, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS, ADDRESS,
                     JAVA_LONG);
             connected = handle(symbols, "an_fill_connected", fill);
-            sealed = handle(symbols, "an_fill_sealed", fill);
         }
 
         /** The library packed in the jar, unpacked once. */
@@ -193,11 +191,6 @@ public final class ShipWorld implements AutoCloseable {
          */
         public List<Cell> connected(int x, int y, int z, int limit, Cells takes) {
             return fill(connected, x, y, z, limit, takes);
-        }
-
-        /** The closed in air around a generator, at most {@code limit} cells. Empty when it leaks. */
-        public List<Cell> sealedRoom(int x, int y, int z, int limit, Cells open) {
-            return fill(sealed, x, y, z, limit, open);
         }
 
         private List<Cell> fill(MethodHandle handle, int x, int y, int z, int limit, Cells cells) {

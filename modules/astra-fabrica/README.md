@@ -17,6 +17,7 @@ modules/astra-fabrica/forge/gradlew -p modules/astra-fabrica/forge -PminecraftVe
 ## What other mods use
 
 - `Breathing.supply(AirSupply)`: air that another mod holds, such as that of a flying ship.
+- `core/Rooms.sealed`: the closed in air around a generator; Astra Navis uses it aboard ships.
 - `data/<mod>/ship_module/<block>.json` with the kind `oxygen`, `containment` or `power`: what a block does for air.
 - `data/<mod>/airless/<name>.json` with `{"dimensions": [...]}`: dimensions without air.
 - `config/astrafabrica.json`: air and cold of dimensions and biomes; taken over from `config/astranavis.json` once.
