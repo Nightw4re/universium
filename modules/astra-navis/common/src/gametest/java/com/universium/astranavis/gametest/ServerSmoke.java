@@ -2,6 +2,7 @@ package com.universium.astranavis.gametest;
 
 import com.universium.astranavis.AstraNavis;
 import com.universium.astranavis.Content;
+import com.universium.astranavis.client.Keys;
 import com.universium.astranavis.client.ShipRenderer;
 import com.universium.astranavis.ship.ShipEntity;
 import java.util.ArrayList;
@@ -15,6 +16,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.lwjgl.sdl.SDLVideo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -39,6 +41,7 @@ public final class ServerSmoke {
     private double tilt;
     private int sampled;
     private int grounded;
+    private boolean hidden;
 
     public ServerSmoke(String role) {
         this.role = role;
@@ -53,6 +56,11 @@ public final class ServerSmoke {
             finish(minecraft, "FAILED: stuck at step " + step);
             return;
         }
+        // As in ClientSmoke: whoever works at the machine keeps their mouse.
+        if (!hidden) {
+            hidden = SDLVideo.SDL_HideWindow(minecraft.getWindow().handle());
+        }
+        ClientSmoke.unfocus(minecraft);
         if (wait > 0) {
             wait--;
             return;
@@ -177,8 +185,7 @@ public final class ServerSmoke {
     }
 
     private static void drive(Minecraft minecraft, boolean on) {
-        minecraft.options.keyJump.setDown(on);
-        minecraft.options.keySprint.setDown(on);
+        Keys.travel.setDown(on);
     }
 
     private void pilot(Minecraft minecraft) {
@@ -240,12 +247,9 @@ public final class ServerSmoke {
                 }
             }
             case 8 -> {
-                // Ahead and back at once fires.
-                minecraft.options.keyUp.setDown(true);
-                minecraft.options.keyDown.setDown(true);
+                Keys.fire.setDown(true);
                 if (ship(minecraft, false).parts().size() < blocks) {
-                    minecraft.options.keyUp.setDown(false);
-                    minecraft.options.keyDown.setDown(false);
+                    Keys.fire.setDown(false);
                     LOG.info("Smoke: shot off, {} of {} left", ship(minecraft, false).parts().size(), blocks);
                     next(100);
                 }
@@ -294,7 +298,7 @@ public final class ServerSmoke {
                     wait = 40;
                     return;
                 }
-                check(ship(minecraft).parts().size() == 42, "told the blocks: " + ship(minecraft).parts().size());
+                check(ship(minecraft).parts().size() == 43, "told the blocks: " + ship(minecraft).parts().size());
                 check(ShipRenderer.drawn > 0, "they were drawn");
                 blocks = ship(minecraft, false).parts().size();
                 board(minecraft);
@@ -601,11 +605,11 @@ public final class ServerSmoke {
         return ship(minecraft).toShip(minecraft.player.position());
     }
 
-    /** Starts walking along the ship, towards whichever end is farther. */
+    /** Starts walking along the ship, away from the reactor and the engines that stand in this lane. */
     private void walk(Minecraft minecraft, Vec3 from) {
         local = from;
         ShipEntity ship = ship(minecraft);
-        Vec3 ahead = ship.toWorld(new Vec3(from.x, 0, from.z < 0 ? 8 : -8), ship.position(), ship.turning());
+        Vec3 ahead = ship.toWorld(new Vec3(from.x, 0, from.z < -1 ? 8 : -8), ship.position(), ship.turning());
         minecraft.player.setYRot((float) Math.toDegrees(Math.atan2(-(ahead.x - minecraft.player.getX()),
                 ahead.z - minecraft.player.getZ())));
         minecraft.options.keyUp.setDown(true);
