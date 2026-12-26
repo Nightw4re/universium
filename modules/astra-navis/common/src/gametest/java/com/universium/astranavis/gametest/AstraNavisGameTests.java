@@ -952,17 +952,16 @@ public final class AstraNavisGameTests {
                 "the same blocks: " + again.message().getString());
         check(helper, level.getBlockState(log).is(Blocks.OAK_LOG), "the tree still stays");
 
-        Marks saved = Marks.CODEC.parse(NbtOps.INSTANCE, Marks.CODEC.encodeStart(NbtOps.INSTANCE, Marks.of(level))
-                .getOrThrow()).getOrThrow();
-        BlockPos kept = helm.below();
-        check(helper, Marks.of(level).has(kept) == saved.has(kept) && saved.size() == Marks.of(level).size(),
-                "what is joined is saved and read back");
         // More open faces than one showing holds: showing after showing reaches them all.
         BlockPos floor = helm.above(8);
         for (BlockPos pos : BlockPos.betweenClosed(floor.offset(-10, 0, -10), floor.offset(9, 0, 9))) {
             level.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
         }
         AssemblyDrill.box(level, floor.offset(-10, 0, -10), floor.offset(9, 0, 9), false);
+        Marks saved = Marks.CODEC.parse(NbtOps.INSTANCE, Marks.CODEC.encodeStart(NbtOps.INSTANCE, Marks.of(level))
+                .getOrThrow()).getOrThrow();
+        check(helper, saved.has(floor) && saved.size() == Marks.of(level).size() && saved.size() >= 400,
+                "what is joined is saved and read back: " + saved.size());
         Set<Vec3> seen = new HashSet<>();
         for (int i = 0; i < 60; i++) {
             List<Vec3> shown = AssemblyDrill.dots(level, floor);
