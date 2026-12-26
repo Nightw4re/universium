@@ -84,15 +84,18 @@ generator. The game says which cells count; an empty answer means too large or l
 
 ## In Minecraft
 
-A build that floats free is taken whole, its soil and pools included. When what hangs together reaches the ground,
-the blocks of the tag below stay behind. A ship has at most 300,000 blocks and reaches 255 blocks above and below its
-helm. Heavy engines, gyroscopes and stabilisers are for large ships.
+A ship is the helm and the blocks joined by the assembly drill that hang together with it over faces and edges, with
+the other halves of doors and beds. It has at most 300,000 blocks and reaches 255 blocks above and below its helm.
+Heavy engines, gyroscopes and stabilisers are for large ships.
+
+The joined places are saved for each dimension as single positions: the drill marks the blocks of a box of up to
+500,000 places. A block a player places against a joined one is joined too, and one placed anywhere else is not. A ship
+that is set down or destroyed leaves its blocks joined. Ships built before the drill have to be joined once.
 
 A client draws a ship from its open faces, found once when the ship arrives, and each frame only those in view and
 turned towards the camera.
 
-What a block does comes from `data/<mod>/ship_module/<block>.json`, read when a ship is put together. Blocks in the tag
-`astranavis:not_ship` stay behind. While a ship flies its blocks wait in the `astranavis:shipyard` dimension, one plot
+What a block does comes from `data/<mod>/ship_module/<block>.json`, read when a ship is put together. While a ship flies its blocks wait in the `astranavis:shipyard` dimension, one plot
 for each ship, and an entity at the helm shows it. The physics is given the blocks around each ship as boxes. A ship
 whose surroundings are not loaded rests where it is.
 

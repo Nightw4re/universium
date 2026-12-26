@@ -237,8 +237,10 @@ public final class ClientSmoke {
             case 3 -> {
                 picture(minecraft, "1-blocks");
                 // Within reach of the helm, as a player building it would be.
-                onServer(minecraft, () -> player(minecraft).teleportTo(helm.getX() + 0.5, helm.getY() + 1,
-                        helm.getZ() - 1.5));
+                onServer(minecraft, () -> {
+                    player(minecraft).teleportTo(helm.getX() + 0.5, helm.getY() + 1, helm.getZ() - 1.5);
+                    Join.all(player(minecraft).level(), helm);
+                });
                 next(30);
             }
             case 4 -> {
@@ -525,8 +527,10 @@ public final class ClientSmoke {
             }
             case 35 -> {
                 before = minecraft.player.position();
-                onServer(minecraft, () -> Shipyard.of(minecraft.getSingleplayerServer())
-                        .assemble(player(minecraft).level(), helm));
+                onServer(minecraft, () -> {
+                    Join.all(player(minecraft).level(), helm);
+                    Shipyard.of(minecraft.getSingleplayerServer()).assemble(player(minecraft).level(), helm);
+                });
                 next(40);
             }
             case 36 -> {

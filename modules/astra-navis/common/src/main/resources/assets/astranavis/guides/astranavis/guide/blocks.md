@@ -9,6 +9,7 @@ navigation:
 
 What each block of a ship does. Hold the guide key on a block to open its page.
 
+- [Assembly Drill](block-assembly-drill.md)
 - [Helm](block-helm.md)
 - [Power](block-energy.md)
 - [Engines](block-engine.md)

@@ -23,6 +23,7 @@
 | 2026-12-25 | Blackstone is no longer ground: of the Nether only netherrack and basalt are. | Provisional; a third of the space ship is blackstone. |
 | 2026-12-25 | A ship has at most 300,000 blocks and reaches 255 blocks above and below its helm. | Provisional. |
 | 2026-12-25 | Heavy reactor, lift, engine, gyroscope and stabiliser for large ships. | Provisional numbers. |
+| 2026-12-26 | A ship is only what the assembly drill has joined; nothing is taken for touching it. | Owner. |
 | 2026-12-26 | No reactors: a ship takes energy through an energy interface, 10 FE a unit, no limit per tick. | Owner; the ratio and the store of 10000 units are provisional. |
 | 2026-12-25 | One space dimension of the mod; the travel drive takes a ship there and back, started with jump and sprint together. | Provisional. Planets and other mods' dimensions are open. |
 | 2026-12-25 | Shots are instant rays; shields take 10 of each; a block that gets a shot through drops with what is in it; cannons fire on forward with back. | Provisional numbers and keys. |

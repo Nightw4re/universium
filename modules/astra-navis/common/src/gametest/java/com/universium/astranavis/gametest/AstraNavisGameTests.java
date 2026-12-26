@@ -15,6 +15,10 @@ import com.universium.astranavis.block.AirBlock;
 import com.universium.astranavis.block.EnergyInterfaceBlockEntity;
 import com.universium.astranavis.block.ModuleBlock;
 import com.universium.astranavis.core.ShipWorld;
+import com.universium.astranavis.drill.Marks;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.phys.BlockHitResult;
 import com.universium.astranavis.ship.ShipEntity;
 import com.universium.astranavis.ship.ShipKeys;
 import com.universium.astranavis.ship.ShipGuns;
@@ -102,6 +106,7 @@ public final class AstraNavisGameTests {
         BODIES.put("an_arrow_cannon_shoots_what_its_store_holds", AstraNavisGameTests::arrows);
         BODIES.put("the_autopilot_holds_and_lands", AstraNavisGameTests::autopilot);
         BODIES.put("an_energy_interface_feeds_a_flying_ship", AstraNavisGameTests::fed);
+        BODIES.put("only_joined_blocks_are_assembled", AstraNavisGameTests::onlyJoined);
         BODIES.put("the_autopilot_passes_a_rise", AstraNavisGameTests::passesARise);
         BODIES.put("a_called_ship_comes", AstraNavisGameTests::comesWhenCalled);
         BODIES.put("a_plane_takes_off_by_its_speed", AstraNavisGameTests::takesOff);
@@ -199,7 +204,7 @@ public final class AstraNavisGameTests {
                 .forEach(pos -> before.put(pos.immutable(), level.getBlockState(pos)));
 
         Shipyard yard = Shipyard.of(level.getServer());
-        Shipyard.Result made = yard.assemble(level, helm);
+        Shipyard.Result made = assemble(yard, level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
         check(helper, before.keySet().stream().allMatch(pos -> level.getBlockState(pos).isAir()),
                 "nothing is left behind");
@@ -220,7 +225,7 @@ public final class AstraNavisGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 30, 0)), Direction.SOUTH);
         Shipyard yard = Shipyard.of(level.getServer());
-        Shipyard.Result made = yard.assemble(level, helm);
+        Shipyard.Result made = assemble(yard, level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
         ShipEntity ship = yard.entity(made.ship());
         ServerPlayer pilot = helper.makeMockServerPlayerInLevel();
@@ -268,10 +273,10 @@ public final class AstraNavisGameTests {
         BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 40, 0)), Direction.SOUTH);
         Shipyard yard = Shipyard.of(level.getServer());
         level.setBlockAndUpdate(helm.offset(0, 0, -1), module("helm", Direction.SOUTH));
-        check(helper, !yard.assemble(level, helm).done(), "two helms");
+        check(helper, !assemble(yard, level, helm).done(), "two helms");
         check(helper, level.getBlockState(helm).is(block("helm")), "the blocks stay");
         level.setBlockAndUpdate(helm.offset(0, 0, -1), Blocks.AIR.defaultBlockState());
-        Shipyard.Result made = yard.assemble(level, helm);
+        Shipyard.Result made = assemble(yard, level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
         level.setBlockAndUpdate(helm, Blocks.OBSIDIAN.defaultBlockState());
         check(helper, !yard.disassemble(made.ship()).done(), "no room where the helm was");
@@ -417,7 +422,7 @@ public final class AstraNavisGameTests {
         BlockPos helm = build(level, new BlockPos(328, 80, 8), Direction.SOUTH);
         level.setBlockAndUpdate(helm.offset(1, 0, -1), module("containment_shield", Direction.UP));
         Shipyard yard = Shipyard.of(level.getServer());
-        Shipyard.Result made = yard.assemble(level, helm);
+        Shipyard.Result made = assemble(yard, level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
         Vec3 at = Vec3.atCenterOf(helm.above());
         helper.startSequence()
@@ -445,7 +450,7 @@ public final class AstraNavisGameTests {
         for (int y = 1; y <= 262; y++) {
             level.setBlock(helm.above(y), Blocks.OAK_PLANKS.defaultBlockState(), Block.UPDATE_CLIENTS);
         }
-        Shipyard.Result made = Shipyard.of(level.getServer()).assemble(level, helm);
+        Shipyard.Result made = assemble(Shipyard.of(level.getServer()), level, helm);
         check(helper, !made.done(), "too tall for a plot");
         check(helper, level.getBlockState(helm.above(262)).is(Blocks.OAK_PLANKS), "the top is still there");
         check(helper, level.getBlockState(helm).is(block("helm")), "and the helm");
@@ -479,7 +484,7 @@ public final class AstraNavisGameTests {
         fill(level, helm.offset(barrel), Blocks.BARREL, new ItemStack(Items.EMERALD, 3));
         level.setBlockAndUpdate(helm.offset(1, 0, -1), module("containment_shield", Direction.UP));
         Shipyard yard = Shipyard.of(level.getServer());
-        Shipyard.Result made = yard.assemble(level, helm);
+        Shipyard.Result made = assemble(yard, level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
         ServerPlayer pilot = helper.makeMockServerPlayerInLevel();
         pilot.setGameMode(GameType.CREATIVE);
@@ -530,7 +535,7 @@ public final class AstraNavisGameTests {
         BlockPos chest = new BlockPos(0, 0, -1);
         fill(space, helm.offset(chest), Blocks.CHEST, new ItemStack(Items.DIAMOND, 5));
         Shipyard yard = Shipyard.of(space.getServer());
-        Shipyard.Result made = yard.assemble(space, helm);
+        Shipyard.Result made = assemble(yard, space, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
         yard.hit(made.ship(), chest);
         helper.startSequence()
@@ -555,7 +560,7 @@ public final class AstraNavisGameTests {
             level.setBlockAndUpdate(helm.offset(x, -1, 0), module("engine", Direction.UP));
         }
         Shipyard yard = Shipyard.of(level.getServer());
-        Shipyard.Result made = yard.assemble(level, helm);
+        Shipyard.Result made = assemble(yard, level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
         ShipEntity ship = yard.entity(made.ship());
         double start = ship.getY();
@@ -594,7 +599,7 @@ public final class AstraNavisGameTests {
         level.setBlockAndUpdate(corner.offset(0, 1, 0), module("engine", Direction.SOUTH));
         level.setBlockAndUpdate(corner.offset(2, 1, 0), module("engine", Direction.SOUTH));
         Shipyard yard = Shipyard.of(level.getServer());
-        Shipyard.Result made = yard.assemble(level, helm);
+        Shipyard.Result made = assemble(yard, level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
         ShipEntity ship = yard.entity(made.ship());
         double[] from = {ship.getY(), 0};
@@ -641,7 +646,7 @@ public final class AstraNavisGameTests {
         BlockPos helm = corner.offset(1, 3, 2);
         level.setBlockAndUpdate(helm, module("helm", Direction.SOUTH));
         Shipyard yard = Shipyard.of(level.getServer());
-        Shipyard.Result made = yard.assemble(level, helm);
+        Shipyard.Result made = assemble(yard, level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
         ShipEntity ship = yard.entity(made.ship());
         double[] upright = {1};
@@ -680,7 +685,7 @@ public final class AstraNavisGameTests {
         BlockPos helm = corner.offset(1, 2, 2);
         level.setBlockAndUpdate(helm, module("helm", Direction.SOUTH));
         Shipyard yard = Shipyard.of(level.getServer());
-        Shipyard.Result made = yard.assemble(level, helm);
+        Shipyard.Result made = assemble(yard, level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
         ShipEntity ship = yard.entity(made.ship());
         helper.startSequence()
@@ -710,7 +715,7 @@ public final class AstraNavisGameTests {
         BlockPos helm = corner.offset(1, 1, 2);
         level.setBlockAndUpdate(helm, module("helm", Direction.SOUTH));
         Shipyard yard = Shipyard.of(level.getServer());
-        Shipyard.Result made = yard.assemble(level, helm);
+        Shipyard.Result made = assemble(yard, level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
         ShipEntity ship = yard.entity(made.ship());
         int whole = ship.parts().size();
@@ -752,7 +757,7 @@ public final class AstraNavisGameTests {
         level.addFreshEntity(seat);
         AABB everywhere = new AABB(corner).inflate(64);
         Shipyard yard = Shipyard.of(level.getServer());
-        Shipyard.Result made = yard.assemble(level, helm);
+        Shipyard.Result made = assemble(yard, level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
         List<String> report = yard.assemblyReport(made.ship()).stream()
                 .map(said -> ((TranslatableContents) said.getContents()).getKey()).toList();
@@ -823,7 +828,7 @@ public final class AstraNavisGameTests {
         level.setBlockAndUpdate(at, BuiltInRegistries.BLOCK.getValue(Content.id("ammunition_store")).defaultBlockState());
         ((AmmoStoreBlockEntity) level.getBlockEntity(at)).setItem(4, new ItemStack(Items.ARROW, 2));
         Shipyard yard = Shipyard.of(level.getServer());
-        Shipyard.Result made = yard.assemble(level, helm);
+        Shipyard.Result made = assemble(yard, level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
         AABB ahead = new AABB(helm).inflate(48);
         helper.startSequence()
@@ -866,6 +871,78 @@ public final class AstraNavisGameTests {
                 .thenSucceed();
     }
 
+    private static Shipyard.Result assemble(Shipyard yard, ServerLevel level, BlockPos helm) {
+        Join.all(level, helm);
+        return yard.assemble(level, helm);
+    }
+
+    /** As a click of the player comes in, through what the loader hooks into it. */
+    private static void click(ServerPlayer player, BlockPos at) {
+        player.teleportTo(at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5);
+        player.gameMode.useItemOn(player, player.level(), player.getMainHandItem(), InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false));
+    }
+
+    private static void use(ServerPlayer player, ItemStack held, BlockPos against, Direction face) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, held);
+        held.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(against), face, against, false)));
+    }
+
+    @SuppressWarnings("removal") // there is no other way to a real server player
+    private static void onlyJoined(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 30, 0)), Direction.SOUTH);
+        // A door half in the box, and a tree that touches the ship from outside it.
+        BlockPos door = helm.offset(-1, 0, -1);
+        level.setBlock(door, Blocks.OAK_DOOR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(door.above(), Blocks.OAK_DOOR.defaultBlockState()
+                .setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), Block.UPDATE_CLIENTS);
+        BlockPos log = helm.offset(2, 0, 0);
+        level.setBlockAndUpdate(log, Blocks.OAK_LOG.defaultBlockState());
+        level.setBlockAndUpdate(log.above(), Blocks.OAK_LEAVES.defaultBlockState());
+        Shipyard yard = Shipyard.of(level.getServer());
+        check(helper, !yard.assemble(level, helm).done(), "nothing is joined yet");
+        check(helper, level.getBlockState(log).is(Blocks.OAK_LOG) && !level.getBlockState(helm).isAir(),
+                "and nothing moved");
+
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.CREATIVE);
+        ItemStack drill = new ItemStack(BuiltInRegistries.ITEM.getValue(Content.id("assembly_drill")));
+        player.setItemInHand(InteractionHand.MAIN_HAND, drill);
+        click(player, helm.offset(-1, -1, -2));
+        click(player, helm.offset(1, 0, 2));
+        // A corner plank of the deck taken out again.
+        BlockPos corner = helm.offset(-1, -1, -2);
+        player.setShiftKeyDown(true);
+        click(player, corner);
+        click(player, corner);
+        player.setShiftKeyDown(false);
+        // Built onto the ship joins it; built onto the tree does not.
+        BlockPos added = helm.offset(0, -1, 3);
+        use(player, new ItemStack(Items.STONE), helm.offset(0, -1, 2), Direction.SOUTH);
+        BlockPos beside = log.offset(1, 0, 0);
+        use(player, new ItemStack(Items.STONE), log, Direction.EAST);
+        check(helper, level.getBlockState(added).is(Blocks.STONE) && Marks.of(level).has(added), "built on, joined");
+        check(helper, level.getBlockState(beside).is(Blocks.STONE) && !Marks.of(level).has(beside), "the tree's is not");
+
+        Shipyard.Result made = yard.assemble(level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        check(helper, level.getBlockState(log).is(Blocks.OAK_LOG) && level.getBlockState(log.above())
+                .is(Blocks.OAK_LEAVES) && level.getBlockState(beside).is(Blocks.STONE), "the tree stays");
+        check(helper, level.getBlockState(corner).is(Blocks.OAK_PLANKS), "what was taken out stays");
+        check(helper, level.getBlockState(added).isAir(), "what was built on went along");
+        check(helper, level.getBlockState(door).isAir() && level.getBlockState(door.above()).isAir(), "a whole door");
+        check(helper, yard.disassemble(made.ship()).done(), "set down");
+        // As it was set down it is put together again, still without the tree it lies against.
+        Shipyard.Result again = yard.assemble(level, helm);
+        check(helper, again.done(), "assembled again: " + again.message().getString());
+        check(helper, again.message().getString().equals(made.message().getString()),
+                "the same blocks: " + again.message().getString());
+        check(helper, level.getBlockState(log).is(Blocks.OAK_LOG), "the tree still stays");
+        helper.succeed();
+    }
+
     private static long stored(ServerLevel level, BlockPos at) {
         return ((EnergyInterfaceBlockEntity) level.getBlockEntity(at)).stored();
     }
@@ -891,7 +968,7 @@ public final class AstraNavisGameTests {
         check(helper, stored(level, port) == 0, "what was not kept is gone: " + stored(level, port));
         check(helper, cable.push(level, port, 1_000_000, true) == EnergyInterfaceBlockEntity.CAPACITY, "filled");
         Shipyard yard = Shipyard.of(level.getServer());
-        Shipyard.Result made = yard.assemble(level, helm);
+        Shipyard.Result made = assemble(yard, level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
         ShipEntity ship = yard.entity(made.ship());
         // Where the interface and the chest wait in the shipyard: the plot of the ship, the helm at its origin.
@@ -932,7 +1009,7 @@ public final class AstraNavisGameTests {
         }
         BlockPos helm = build(level, ground.above(14), Direction.SOUTH);
         Shipyard yard = Shipyard.of(level.getServer());
-        Shipyard.Result made = yard.assemble(level, helm);
+        Shipyard.Result made = assemble(yard, level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
         ShipEntity ship = yard.entity(made.ship());
         ServerPlayer pilot = helper.makeMockServerPlayerInLevel();
@@ -962,7 +1039,7 @@ public final class AstraNavisGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos helm = build(level, helper.absolutePos(new BlockPos(2, 110, 2)), Direction.SOUTH);
         Shipyard yard = Shipyard.of(level.getServer());
-        Shipyard.Result made = yard.assemble(level, helm);
+        Shipyard.Result made = assemble(yard, level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
         ShipEntity ship = yard.entity(made.ship());
         for (int z = 0; z <= 160; z += 16) {
@@ -1015,7 +1092,7 @@ public final class AstraNavisGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos helm = build(level, helper.absolutePos(new BlockPos(2, 150, 2)), Direction.SOUTH);
         Shipyard yard = Shipyard.of(level.getServer());
-        Shipyard.Result made = yard.assemble(level, helm);
+        Shipyard.Result made = assemble(yard, level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
         BlockPos there = helm.offset(0, -20, 180);
         for (int x = -10; x <= 10; x++) {
@@ -1071,7 +1148,7 @@ public final class AstraNavisGameTests {
         level.setBlockAndUpdate(helm.offset(0, 0, 1), module("creative_reactor", Direction.UP));
         level.setBlockAndUpdate(helm.offset(0, 0, -2), module("engine", Direction.SOUTH));
         Shipyard yard = Shipyard.of(level.getServer());
-        Shipyard.Result made = yard.assemble(level, helm);
+        Shipyard.Result made = assemble(yard, level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
         ShipEntity plane = yard.entity(made.ship());
         double[] from = {plane.getY(), plane.getZ()};
@@ -1090,7 +1167,7 @@ public final class AstraNavisGameTests {
         check(helper, space != null, "the server has the stand-in for space");
         BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 40, 0)), Direction.SOUTH);
         Shipyard yard = Shipyard.of(level.getServer());
-        Shipyard.Result made = yard.assemble(level, helm);
+        Shipyard.Result made = assemble(yard, level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
         ServerPlayer pilot = helper.makeMockServerPlayerInLevel();
         pilot.setGameMode(GameType.CREATIVE);
@@ -1165,9 +1242,9 @@ public final class AstraNavisGameTests {
             }
         }
         Shipyard yard = Shipyard.of(level.getServer());
-        Shipyard.Result first = yard.assemble(level, helm);
+        Shipyard.Result first = assemble(yard, level, helm);
         check(helper, first.done(), "assembled: " + first.message().getString());
-        Shipyard.Result second = yard.assemble(level, other);
+        Shipyard.Result second = assemble(yard, level, other);
         check(helper, second.done(), "assembled: " + second.message().getString());
         int blocks = yard.entity(second.ship()).parts().size();
         ShipWorld.Input fire = new ShipWorld.Input(0, 0, 0, 0, true, false);
@@ -1226,7 +1303,7 @@ public final class AstraNavisGameTests {
         level.setBlockAndUpdate(helm.offset(0, 0, -20), module("heavy_engine", Direction.SOUTH));
         Shipyard yard = Shipyard.of(level.getServer());
         long before = System.nanoTime();
-        Shipyard.Result made = yard.assemble(level, helm);
+        Shipyard.Result made = assemble(yard, level, helm);
         long assembled = System.nanoTime() - before;
         check(helper, made.done(), "assembled: " + made.message().getString());
         ShipEntity ship = yard.entity(made.ship());
@@ -1271,7 +1348,7 @@ public final class AstraNavisGameTests {
         }
         BlockPos helm = build(level, floor.above(6), Direction.SOUTH);
         Shipyard yard = Shipyard.of(level.getServer());
-        Shipyard.Result made = yard.assemble(level, helm);
+        Shipyard.Result made = assemble(yard, level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
         ShipEntity ship = yard.entity(made.ship());
         ServerPlayer pilot = helper.makeMockServerPlayerInLevel();

@@ -105,5 +105,13 @@
   "astranavis.auto.flown": "Někdo sedí u jejího kormidla",
   "astranavis.hud.auto.1": "Autopilot: drží",
   "astranavis.hud.auto.2": "Autopilot: letí k cíli",
-  "astranavis.hud.auto.3": "Autopilot: přistává"
+  "astranavis.hud.auto.3": "Autopilot: přistává",
+  "item.astranavis.assembly_drill": "Montážní vrtačka",
+  "astranavis.drill.corner": "První roh je určený; klikni na protilehlý (s plížením kvádr odebereš).",
+  "astranavis.drill.added": "Spojeno bloků: %s.",
+  "astranavis.drill.removed": "Odebráno bloků: %s.",
+  "astranavis.drill.cancelled": "Roh zapomenut.",
+  "astranavis.drill.too_big": "Kvádr je moc velký: nejvýš %s míst.",
+  "astranavis.drill.unloaded": "Část kvádru není načtená.",
+  "astranavis.ship.not_joined": "Ke kormidlu není nic připojeno: označ loď montážní vrtačkou."
 }

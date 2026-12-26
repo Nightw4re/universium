@@ -32,7 +32,8 @@ Malá loď, která jede, zatáčí a drží se ve vzduchu. Tažením myši ji ot
   <IsometricCamera yaw="225" pitch="35" />
 </GameScene>
 
-1. Stav ji odděleně od země. Lodí se stane všechno, co se kormidla dotýká stěnou nebo hranou, nejvýš 300 000 bloků.
+1. Postav ji a spoj její bloky [montážní vrtačkou](block-assembly-drill.md): klikni na dva protilehlé rohy kolem ní.
+   Lodí se stanou jen spojené bloky, které souvisí s kormidlem, nejvýš 300 000.
 2. Předek lodi je tam, kam se díváš, když pokládáš <ItemLink id="astranavis:helm" />.
 3. Přidej <ItemLink id="astranavis:energy_interface" /> a před vzletem ho nabij.
 4. Přidej motory: jeden svislý pod střed, aby loď držel, a dva vodorovné dozadu, aby ji poháněly a otáčely.

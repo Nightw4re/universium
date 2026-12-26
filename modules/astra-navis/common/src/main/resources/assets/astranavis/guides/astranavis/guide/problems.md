@@ -24,7 +24,8 @@ by itself after five seconds, when nobody sits at the helm, in the nearest free 
 | The ship is moving too fast | Wait until it stops. |
 | No room at x, y, z | Clear the block at that place, or fly elsewhere. |
 | A ship needs a helm / only one helm | Keep exactly one. |
-| Too large | The build touches the ground or another structure. Separate it. |
+| Too large | More than 300,000 blocks are joined. Take some out with the drill. |
+| Nothing is joined to the helm | Join the ship with the [Assembly Drill](block-assembly-drill.md). |
 | Part of the ship is not loaded | Come closer to all of it. |
 
 ## When it does not fly

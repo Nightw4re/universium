@@ -105,5 +105,13 @@
   "astranavis.auto.flown": "Somebody is at its helm",
   "astranavis.hud.auto.1": "Autopilot: holding",
   "astranavis.hud.auto.2": "Autopilot: coming",
-  "astranavis.hud.auto.3": "Autopilot: landing"
+  "astranavis.hud.auto.3": "Autopilot: landing",
+  "item.astranavis.assembly_drill": "Assembly Drill",
+  "astranavis.drill.corner": "First corner set; use the opposite one (sneak to remove the box).",
+  "astranavis.drill.added": "Joined %s blocks.",
+  "astranavis.drill.removed": "Took %s blocks out.",
+  "astranavis.drill.cancelled": "Corner forgotten.",
+  "astranavis.drill.too_big": "The box is too big: at most %s places.",
+  "astranavis.drill.unloaded": "Part of the box is not loaded.",
+  "astranavis.ship.not_joined": "Nothing is joined to the helm: mark the ship with the Assembly Drill."
 }

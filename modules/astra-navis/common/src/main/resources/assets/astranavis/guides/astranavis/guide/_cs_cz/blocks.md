@@ -9,6 +9,7 @@ navigation:
 
 Co dělá který blok lodi. Když na bloku podržíš klávesu příručky, otevře se jeho stránka.
 
+- [Montážní vrtačka](block-assembly-drill.md)
 - [Kormidlo](block-helm.md)
 - [Energie](block-energy.md)
 - [Motory](block-engine.md)

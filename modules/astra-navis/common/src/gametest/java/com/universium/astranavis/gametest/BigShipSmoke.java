@@ -307,6 +307,7 @@ final class BigShipSmoke {
                 onServer(minecraft, () -> {
                     long began = System.nanoTime();
                     Shipyard yard = Shipyard.of(minecraft.getSingleplayerServer());
+                    Join.all(player(minecraft).level(), helm);
                     Shipyard.Result made = yard.assemble(player(minecraft).level(), helm);
                     check(made.done(), "assembled: " + made.message().getString());
                     ship = made.ship();
