@@ -3,6 +3,7 @@
   "id": "astranavis",
   "version": "${mod_version}",
   "name": "Astra Navis",
+  "icon": "astranavis.png",
   "description": "Astra Navis.",
   "authors": ["Nightware"],
   "license": "MIT",
