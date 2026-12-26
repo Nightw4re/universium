@@ -53,5 +53,7 @@
   "astrafabrica.motion.stopped.blocked": "Cannot move: something is in the way",
   "astrafabrica.motion.stopped.occupied": "Waiting: somebody is in the way",
   "astrafabrica.motion.stopped.hangs": "Cannot move: something would lose its hold",
-  "astrafabrica.motion.stopped.journal": "Cannot move: the world folder cannot be written"
+  "astrafabrica.motion.stopped.journal": "Cannot move: the world folder cannot be written",
+  "block.astrafabrica.moving_part": "Moving Part",
+  "astrafabrica.motion.refused.far": "Too far from the controller"
 }

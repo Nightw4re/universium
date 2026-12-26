@@ -44,6 +44,14 @@ neoForge {
         server {
             server()
         }
+        // Plays the client once by itself and writes SMOKE PASSED or FAILED to the log.
+        clientSmoke {
+            client()
+            sourceSet = sourceSets.gametest
+            systemProperty "astrafabrica.smoke", "true"
+            gameDirectory = project.file("run/smoke")
+            jvmArgument "--enable-native-access=ALL-UNNAMED"
+        }
         gameTestServer {
             type = "gameTestServer"
             sourceSet = sourceSets.gametest
@@ -67,4 +75,11 @@ tasks.named("processResources", ProcessResources).configure {
     filesMatching("META-INF/neoforge.mods.toml") {
         expand(metadata)
     }
+}
+
+// The test must not take the mouse from whoever works at the machine: SDL reads these and opens the window without
+// focus, and the test hides it at once.
+tasks.withType(JavaExec).matching { it.name == "runClientSmoke" }.configureEach {
+    environment "SDL_WINDOW_ACTIVATE_WHEN_SHOWN", "0"
+    environment "SDL_WINDOW_ACTIVATE_WHEN_RAISED", "0"
 }

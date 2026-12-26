@@ -1,5 +1,7 @@
 package com.universium.astrafabrica;
 
+import com.universium.astrafabrica.motion.MovingBlock;
+import net.minecraft.world.level.material.PushReaction;
 import com.universium.astrafabrica.drill.Drill;
 import com.universium.astrafabrica.motion.ControllerBlock;
 import com.universium.astrafabrica.motion.ControllerBlockEntity;
@@ -53,6 +55,10 @@ public final class Setup {
         Supplier<Block> controller = block("motion_controller", ControllerBlock::new);
         Content.controller = registrar.add(Registries.BLOCK_ENTITY_TYPE, "motion_controller",
                 key -> new BlockEntityType<>(ControllerBlockEntity::new, Set.of(controller.get())));
+        // No item: it is only there while a group moves.
+        Content.movingPart = registrar.add(Registries.BLOCK, "moving_part",
+                key -> new MovingBlock(BlockBehaviour.Properties.of().setId(key).strength(-1.0F, 3600000.0F)
+                        .noLootTable().noOcclusion().pushReaction(PushReaction.IMMOVEABLE)));
         Content.drill = registrar.add(Registries.ITEM, "assembly_drill",
                 key -> new Drill(new Item.Properties().setId(key).stacksTo(1)));
         listed.add(Content.drill);

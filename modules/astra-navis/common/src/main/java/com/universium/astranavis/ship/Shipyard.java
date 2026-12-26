@@ -1,5 +1,6 @@
 package com.universium.astranavis.ship;
 
+import com.universium.astrafabrica.motion.ControllerBlockEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.decoration.Cushion;
 import java.util.stream.Collectors;
@@ -580,6 +581,15 @@ public final class Shipyard {
         }
         if (found.size() == 1) {
             return Result.refused("not_joined");
+        }
+        // Moving parts of Astra Fabrica keep where they are going; taken along half way they would lose it.
+        for (ShipWorld.Cell cell : found) {
+            BlockPos at = new BlockPos(cell.x(), cell.y(), cell.z());
+            if (level.getBlockState(at).is(com.universium.astrafabrica.Content.movingPart.get())
+                    || level.getBlockEntity(at) instanceof ControllerBlockEntity controller
+                    && controller.moving() != null) {
+                return Result.refused("moving");
+            }
         }
         Direction front = helmState.getValue(ModuleBlock.FACING);
         // Within the ship the front is south; this is the turn from the ship to the world.

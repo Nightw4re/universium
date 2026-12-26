@@ -15,7 +15,7 @@ item_ids:
   <ItemImage id="astrafabrica:assembly_drill" scale="4" />
 </Row>
 
-Dveře a poklopy postavené z vlastních bloků. Zatím se jedna skupina posune do volného místa, naráz a bez animace.
+Dveře a poklopy postavené z vlastních bloků. Zatím se jedna skupina posune do volného místa.
 
 1. Polož řídicí blok a klikni na něj montážní vrtačkou, tím ho vybereš.
 2. Klikáním na bloky je přidáváš do skupiny, dalším kliknutím odebíráš.
@@ -29,6 +29,7 @@ Dveře a poklopy postavené z vlastních bloků. Zatím se jedna skupina posune 
   v nastavení).
 - Když přijde redstone signál, třeba z tlačítka, skupina se otevře; další signál ji zavře.
 - Jede jen do vzduchu. Dokud v cestě někdo stojí, čeká.
+- Ujede čtyři bloky za sekundu; průchod je volný, až dojede. Signál během jízdy ji obrátí zpátky. Bloky smějí být nejvýš 64 bloků od řídicího bloku.
 - Nepojede, když by něco ztratilo oporu, například pochodeň na dveřích nebo tlačítko, jehož zeď zůstane stát.
 
 Když držíš vrtačku, žluté tečky ukazují skupinu a modré místa pro schování. Nastavení smí měnit jen ten, kdo blok

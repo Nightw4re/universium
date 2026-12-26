@@ -25,6 +25,8 @@ import org.jspecify.annotations.Nullable;
 /** Which controller each player has chosen with the drill, and what the drill does to its group. */
 public final class Selection {
     private static final int SEEN = 32;
+    /** How far from its controller a block of a group or a hiding place may be; it is drawn from the controller. */
+    public static final int REACH = 64;
     private static final int DOTS = 600;
 
     /** How many blocks a group may hold; the settings of the server, unless a test says otherwise. */
@@ -108,7 +110,7 @@ public final class Selection {
         if (controller == null) {
             return;
         }
-        if (controller.open()) {
+        if (controller.busy()) {
             say(player, "close_first");
             return;
         }
@@ -120,7 +122,8 @@ public final class Selection {
             say(player, sneaking ? "storage_removed" : "removed_one", places.size());
             return;
         }
-        String no = Movable.refusal(level.getBlockState(pos), level, pos);
+        String no = !pos.closerThan(controller.getBlockPos(), REACH) ? "far"
+                : Movable.refusal(level.getBlockState(pos), level, pos);
         if (no == null && (sneaking ? controller.group().blocks() : controller.group().storage()).contains(local)) {
             no = "other_use";
         }
@@ -144,7 +147,7 @@ public final class Selection {
         if (controller == null) {
             return;
         }
-        if (controller.open()) {
+        if (controller.busy()) {
             say(player, "close_first");
             return;
         }
@@ -171,7 +174,8 @@ public final class Selection {
             if (blocks.contains(local) || level.getBlockState(pos).isAir()) {
                 continue;
             }
-            if (Movable.refusal(level.getBlockState(pos), level, pos) != null
+            if (!pos.closerThan(controller.getBlockPos(), REACH)
+                    || Movable.refusal(level.getBlockState(pos), level, pos) != null
                     || controller.group().storage().contains(local)) {
                 refused++;
             } else {

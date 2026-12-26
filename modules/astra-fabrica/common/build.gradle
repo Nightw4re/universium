@@ -9,3 +9,9 @@ neoForge {
 dependencies {
     implementation project(":core")
 }
+
+sourceSets {
+    main {
+        java.srcDirs(rootProject.astraFabricaSources(projectDir, "main", "java"))
+    }
+}

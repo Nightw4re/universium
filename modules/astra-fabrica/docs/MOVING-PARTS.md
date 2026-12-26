@@ -1,7 +1,7 @@
 # Moving parts from ordinary blocks
 
-Steps 1 and 2 of the order of work are built: the controller, the drill, picking blocks, and one group shifting into
-free space, with a journal for crashes. Nothing is animated yet. The specification is the owner's, given on 2026-12-26, in their words (Czech); the
+Steps 1 to 3 of the order of work are built: the controller, the drill, picking blocks, and one group shifting into
+free space, with a journal for crashes. The movement is animated; how it looks has not been seen in a client. The specification is the owner's, given on 2026-12-26, in their words (Czech); the
 plan and the open questions below it are Claude's.
 
 ## Specification
@@ -331,3 +331,20 @@ Added by the owner on the same day:
   one that had moved already; its blocks may appear although they were never saved as built.
 - Crashes are only simulated by the game tests; no server was killed and started again.
 - Not built: claims of other mods are not asked; blocks of the target are never replaced (step 4).
+
+## Step 3 as built
+
+- On the way, unseen and unbreakable blocks (`astrafabrica:moving_part`) hold both the places left and the places aimed
+  at; the real blocks change once, on arrival. No hook into the drawing of chunks is needed.
+- The controller draws the blocks on the way (`ControllerRenderer`), so no network messages of our own are needed and a
+  client that comes later gets the movement with the controller.
+- Four blocks a second, slow to start and stop. A signal on the way turns the group back from where it is. Breaking the
+  controller lets the group arrive at once.
+- A held place is solid only where the block that leaves it or arrives there has a shape; somebody in a solid one stops
+  the movement. A button can be passed through, a slab holds the whole block.
+- A movement belongs to the controller that set it off. A copied or relocated controller forgets it and changes nothing.
+  Astra Navis does not assemble a ship while a part of it is moving.
+- After a crash the newest movement decides about a place.
+- A block of a group may be 64 blocks from its controller, which draws it.
+- `:neoforge:runClientSmoke` starts a hidden client, moves a group and checks that it is drawn.
+- Constant rotation (step 8) must not change blocks, so it cannot use this and needs its own way of hiding them.

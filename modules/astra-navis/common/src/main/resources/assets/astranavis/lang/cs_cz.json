@@ -103,5 +103,6 @@
   "astranavis.drill.added": "Spojeno bloků: %s.",
   "astranavis.drill.removed": "Odebráno bloků: %s.",
   "astranavis.drill.unloaded": "Část kvádru není načtená.",
-  "astranavis.ship.not_joined": "Ke kormidlu není nic připojeno: označ loď montážní vrtačkou."
+  "astranavis.ship.not_joined": "Ke kormidlu není nic připojeno: označ loď montážní vrtačkou.",
+  "astranavis.ship.moving": "Některá část lodi se ještě hýbe"
 }

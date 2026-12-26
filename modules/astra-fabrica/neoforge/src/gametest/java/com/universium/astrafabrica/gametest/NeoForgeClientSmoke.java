@@ -1,0 +1,173 @@
+package com.universium.astrafabrica.gametest;
+
+import com.universium.astrafabrica.AstraFabrica;
+import com.universium.astrafabrica.client.ControllerRenderer;
+import com.universium.astrafabrica.motion.ControllerBlockEntity;
+import com.universium.astrafabrica.motion.Motion;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import org.lwjgl.sdl.SDLVideo;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Plays the client once, without anyone looking, when the system property {@code astrafabrica.smoke} is set: a new
+ * world and a group that moves, to see that the client draws it without an error. Writes SMOKE PASSED or FAILED.
+ */
+@Mod(value = AstraFabrica.MOD_ID, dist = Dist.CLIENT)
+public final class NeoForgeClientSmoke {
+    private static final Logger LOG = LoggerFactory.getLogger(AstraFabrica.MOD_ID);
+    private static final List<net.minecraft.world.level.block.Block> GROUP =
+            List.of(Blocks.STONE, Blocks.GLASS, Blocks.OAK_STAIRS, Blocks.GRASS_BLOCK);
+
+    private final String world = "smoke-" + UUID.randomUUID().toString().substring(0, 8);
+    private int step;
+    private int wait = 100;
+    private int patience = 2400;
+    private int drawn;
+    private boolean hidden;
+    private BlockPos at = BlockPos.ZERO;
+
+    public NeoForgeClientSmoke() {
+        if (Boolean.getBoolean("astrafabrica.smoke")) {
+            NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> tick(Minecraft.getInstance()));
+        }
+    }
+
+    private void tick(Minecraft minecraft) {
+        if (step < 0) {
+            return;
+        }
+        if (!hidden) {
+            hidden = SDLVideo.SDL_HideWindow(minecraft.getWindow().handle());
+        }
+        unfocus(minecraft);
+        if (--patience < 0) {
+            finish(minecraft, "FAILED: stuck at step " + step);
+            return;
+        }
+        if (wait > 0) {
+            wait--;
+            return;
+        }
+        try {
+            run(minecraft);
+        } catch (Throwable e) {
+            LOG.error("Smoke step " + step, e);
+            finish(minecraft, "FAILED: " + e);
+        }
+    }
+
+    private void run(Minecraft minecraft) {
+        switch (step) {
+            case 0 -> {
+                minecraft.options.pauseOnLostFocus = false;
+                // Nobody listens to the test.
+                minecraft.options.getSoundSourceOptionInstance(SoundSource.MASTER).set(0.0);
+                LevelSettings settings = new LevelSettings(world, GameType.CREATIVE,
+                        LevelSettings.DifficultySettings.DEFAULT, true, WorldDataConfiguration.DEFAULT);
+                minecraft.createWorldOpenFlows().createFreshLevel(world, settings, new WorldOptions(1, false, false),
+                        WorldPresets::createTestWorldDimensions, minecraft.gui.screen());
+                next(100);
+            }
+            case 1 -> {
+                if (minecraft.player == null || minecraft.level == null || minecraft.getSingleplayerServer() == null) {
+                    return;
+                }
+                at = minecraft.player.blockPosition().offset(0, 0, 4);
+                onServer(minecraft, level -> {
+                    level.setBlockAndUpdate(at, BuiltInRegistries.BLOCK
+                            .getValue(Identifier.fromNamespaceAndPath(AstraFabrica.MOD_ID, "motion_controller"))
+                            .defaultBlockState());
+                    ControllerBlockEntity controller = (ControllerBlockEntity) level.getBlockEntity(at);
+                    for (int i = 0; i < GROUP.size(); i++) {
+                        BlockPos pos = at.offset(i - 4, 0, 0);
+                        level.setBlockAndUpdate(pos, GROUP.get(i).defaultBlockState());
+                        controller.group().blocks().add(controller.local(pos));
+                    }
+                    controller.moves(Direction.UP, 8);
+                });
+                // Looking south, at the group.
+                minecraft.player.setYRot(0);
+                minecraft.player.setXRot(-10);
+                next(60);
+            }
+            case 2 -> {
+                drawn = ControllerRenderer.drawn;
+                check(drawn == 0, "nothing is drawn of a group at rest");
+                onServer(minecraft, level -> {
+                    String no = Motion.move(level, (ControllerBlockEntity) level.getBlockEntity(at));
+                    check(no == null, "sets off: " + no);
+                });
+                next(20);
+            }
+            case 3 -> {
+                check(ControllerRenderer.drawn > drawn, "the blocks on the way are drawn");
+                LOG.info("Smoke: {} blocks drawn", ControllerRenderer.drawn - drawn);
+                next(60);
+            }
+            case 4 -> {
+                check(minecraft.level.getBlockState(at.offset(-4, 8, 0)).is(Blocks.STONE), "arrived on the client");
+                drawn = ControllerRenderer.drawn;
+                next(10);
+            }
+            case 5 -> {
+                check(ControllerRenderer.drawn == drawn, "nothing is drawn after arriving");
+                finish(minecraft, "PASSED");
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static void unfocus(Minecraft minecraft) {
+        try {
+            var focused = minecraft.getWindow().getClass().getDeclaredField("focused");
+            focused.setAccessible(true);
+            focused.setBoolean(minecraft.getWindow(), false);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static void onServer(Minecraft minecraft, java.util.function.Consumer<ServerLevel> action) {
+        var server = minecraft.getSingleplayerServer();
+        server.submit(() -> action.accept(server.getLevel(minecraft.level.dimension()))).join();
+    }
+
+    private void next(int pause) {
+        LOG.info("Smoke: step {} done", step);
+        step++;
+        wait = pause;
+        patience = 2400;
+    }
+
+    private void finish(Minecraft minecraft, String result) {
+        step = -1;
+        LOG.info("SMOKE {}", result);
+        minecraft.stop();
+    }
+
+    private static void check(boolean condition, String what) {
+        if (!condition) {
+            throw new IllegalStateException(what);
+        }
+    }
+}

@@ -115,6 +115,7 @@ public final class AstraNavisGameTests {
         BODIES.put("an_arrow_cannon_shoots_what_its_store_holds", AstraNavisGameTests::arrows);
         BODIES.put("the_autopilot_holds_and_lands", AstraNavisGameTests::autopilot);
         BODIES.put("an_energy_interface_feeds_a_flying_ship", AstraNavisGameTests::fed);
+        BODIES.put("a_ship_waits_for_its_moving_parts", AstraNavisGameTests::waits);
         BODIES.put("only_joined_blocks_are_assembled", AstraNavisGameTests::onlyJoined);
         BODIES.put("whoever_left_a_flying_ship_comes_back_to_it", AstraNavisGameTests::comesBack);
         BODIES.put("the_autopilot_passes_a_rise", AstraNavisGameTests::passesARise);
@@ -819,6 +820,18 @@ public final class AstraNavisGameTests {
     }
 
     @SuppressWarnings("removal") // there is no other way to a real server player
+    private static void waits(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 40, 0)), Direction.SOUTH);
+        Join.all(level, helm);
+        level.setBlock(helm.below(), com.universium.astrafabrica.Content.movingPart.get().defaultBlockState(),
+                Block.UPDATE_CLIENTS);
+        Shipyard.Result no = Shipyard.of(level.getServer()).assemble(level, helm);
+        check(helper, !no.done() && !level.getBlockState(helm).isAir(), "not while a part is on its way: "
+                + no.message().getString());
+        helper.succeed();
+    }
+
     private static void onlyJoined(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 30, 0)), Direction.SOUTH);

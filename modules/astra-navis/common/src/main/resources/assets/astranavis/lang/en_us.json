@@ -103,5 +103,6 @@
   "astranavis.drill.added": "Joined %s blocks.",
   "astranavis.drill.removed": "Took %s blocks out.",
   "astranavis.drill.unloaded": "Part of the box is not loaded.",
-  "astranavis.ship.not_joined": "Nothing is joined to the helm: mark the ship with the Assembly Drill."
+  "astranavis.ship.not_joined": "Nothing is joined to the helm: mark the ship with the Assembly Drill.",
+  "astranavis.ship.moving": "A part of the ship is still moving"
 }

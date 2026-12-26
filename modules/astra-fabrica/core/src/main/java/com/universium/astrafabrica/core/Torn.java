@@ -13,7 +13,9 @@ import java.util.Set;
 public final class Torn {
     /** What a place holds: what it held before the movement, what it held after it, or something else. */
     public enum Found {
-        BEFORE, AFTER, OTHER
+        BEFORE, AFTER, OTHER,
+        /** Held for a block that was on its way when the chunk was written. */
+        UNFINISHED
     }
 
     /** One place that the movement changed, and the chunk it is in. */
@@ -37,13 +39,13 @@ public final class Torn {
      */
     public static Plan plan(List<Place> places) {
         Set<Long> written = new HashSet<>();
-        places.stream().filter(place -> place.found() == Found.AFTER).forEach(place -> written.add(place.chunk()));
+        places.stream().filter(place -> place.found() == Found.AFTER || place.found() == Found.UNFINISHED).forEach(place -> written.add(place.chunk()));
         List<Integer> change = new ArrayList<>();
-        if (!written.isEmpty()) {
-            for (int i = 0; i < places.size(); i++) {
-                if (places.get(i).found() == Found.BEFORE && !written.contains(places.get(i).chunk())) {
-                    change.add(i);
-                }
+        for (int i = 0; i < places.size(); i++) {
+            Place place = places.get(i);
+            if (place.found() == Found.UNFINISHED
+                    || place.found() == Found.BEFORE && !written.isEmpty() && !written.contains(place.chunk())) {
+                change.add(i);
             }
         }
         return new Plan(!written.isEmpty(), change);

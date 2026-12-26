@@ -53,5 +53,7 @@
   "astrafabrica.motion.stopped.blocked": "Nejde pohnout: v cestě něco stojí",
   "astrafabrica.motion.stopped.occupied": "Čekám: v cestě někdo stojí",
   "astrafabrica.motion.stopped.hangs": "Nejde pohnout: něco by ztratilo oporu",
-  "astrafabrica.motion.stopped.journal": "Nejde pohnout: do složky světa nejde zapisovat"
+  "astrafabrica.motion.stopped.journal": "Nejde pohnout: do složky světa nejde zapisovat",
+  "block.astrafabrica.moving_part": "Jedoucí díl",
+  "astrafabrica.motion.refused.far": "Moc daleko od řídicího bloku"
 }
