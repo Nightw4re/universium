@@ -24,11 +24,14 @@ neoForge {
             type = "gameTestServer"
             systemProperty "neoforge.enabledGameTestNamespaces", property("namespaces", "")
         }
-        client {
-            client()
-            programArguments.addAll "--username", property("username", "Dev")
-            if (providers.gradleProperty("join").present) {
-                programArguments.addAll "--quickPlayMultiplayer", property("join", "")
+        // Two of them, so that each has its own start files when both run at once.
+        ["client", "client2"].each { name ->
+            create(name) {
+                client()
+                programArguments.addAll "--username", property("username", "Dev")
+                if (providers.gradleProperty("join").present) {
+                    programArguments.addAll "--quickPlayMultiplayer", property("join", "")
+                }
             }
         }
         server {

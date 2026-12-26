@@ -66,6 +66,17 @@ class PlaytestTest(unittest.TestCase):
         with zipfile.ZipFile(jar) as archive:
             self.assertEqual(["data/a/test.json", "data/b/recipe/real.json"], sorted(archive.namelist()))
 
+    def test_a_scenario_passes_only_when_all_say_so(self):
+        good = {"server": "SMOKE: scenario PASSED", "a": "SMOKE PASSED", "b": "SMOKE PASSED"}
+        self.assertEqual([], playtest.judge(good, "SMOKE: scenario PASSED"))
+        self.assertEqual(1, len(playtest.judge({**good, "b": ""}, "SMOKE: scenario PASSED")))
+        self.assertEqual(2, len(playtest.judge({**good, "server": "SMOKE: scenario FAILED: x"},
+                                               "SMOKE: scenario PASSED")))
+
+    def test_operators_get_the_id_of_their_name(self):
+        entry = json.loads(playtest.operators(["Notch"]))[0]
+        self.assertEqual("b50ad385-829d-3141-a216-7e7d7539ba7f", entry["uuid"])
+
     def test_two_sessions_share_one_game(self):
         first, second = self.submit("one"), self.submit("two")
         games = []

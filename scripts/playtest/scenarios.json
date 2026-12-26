@@ -1,0 +1,22 @@
+{
+  "astramundis.multiplayer": {
+    "mod": "astramundis",
+    "server": {"port": 25597, "properties": ["astramundis.dedicated=true"], "passes": "SMOKE: scenario PASSED"},
+    "clients": [
+      {"name": "first", "properties": ["astramundis.role=first"]},
+      {"name": "guest", "properties": ["astramundis.role=guest"]}
+    ]
+  },
+  "astranavis.multiplayer": {
+    "mod": "astranavis",
+    "server": {"port": 25599, "operators": ["Pilot", "Watcher"]},
+    "clients": [
+      {"name": "Pilot", "properties": ["astranavis.role=Pilot"]},
+      {"name": "Watcher", "properties": ["astranavis.role=Watcher"]}
+    ]
+  },
+  "astramundis.single": {"mod": "astramundis", "clients": [{"name": "Dev", "properties": ["astramundis.smoke=true"]}]},
+  "astranavis.single": {"mod": "astranavis", "clients": [{"name": "Dev", "properties": ["astranavis.smoke=true"]}]},
+  "astraporta.single": {"mod": "astraporta", "clients": [{"name": "Dev", "properties": ["astraporta.smoke=true"]}]},
+  "additum.single": {"mod": "additum", "clients": [{"name": "Dev", "properties": ["additum.smoke=true"]}]}
+}

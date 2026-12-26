@@ -5,6 +5,7 @@ tested together in one game.
 
     python scripts/playtest.py submit <module dir> [--mc 26.3] [--note "what to look at"] [-D key=value]
     python scripts/playtest.py wait <ticket>        # exit 0 passed, 1 failed, 3 not finished yet: call again
+    python scripts/playtest.py scenario [name ...]  # a server with its clients, or one client, playing itself
     python scripts/playtest.py play [--mc 26.3] [--server --clients 2]
     python scripts/playtest.py exec -- <command>    # any other run that starts a game, held to the same limit
     python scripts/playtest.py status
@@ -13,6 +14,7 @@ State lives outside the repository, so that every clone and worktree shares it.
 """
 import argparse
 import contextlib
+import hashlib
 import json
 import os
 import re
@@ -26,6 +28,7 @@ from pathlib import Path
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 RUNTIME = REPOSITORY / "scripts/playtest"
+SCENARIOS = RUNTIME / "scenarios.json"
 NEOFORGE = {"26.3": "26.3.0.119", "26.4.1": "26.4.1.5-beta"}
 # How long a fresh submission waits for others to join its game.
 WINDOW = 90
@@ -175,7 +178,9 @@ def submit(module, mc="26.3", note="", properties=(), now=None):
     latest.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(jar, latest / f"{mod}.jar")
     write_json(latest / f"{mod}.json", {"mod": mod, "module": str(module), "note": note,
-                                        "properties": list(properties), "submitted": now})
+                                        "properties": list(properties), "tests": tests, "submitted": now})
+    (latest / "tests").mkdir(exist_ok=True)
+    shutil.copyfile(folder / f"{mod}.jar", latest / "tests" / f"{mod}.jar")
     return ticket
 
 
@@ -227,16 +232,20 @@ def jvm_arguments_file(game, properties):
     return path
 
 
-def run_game_tests(mc, tickets, game):
-    """Returns the log of one game test server holding the mods of these tickets."""
+def install_mods(game, entries, jar_of):
+    """A fresh game directory holding these mods, with their tests."""
     shutil.rmtree(game, ignore_errors=True)
     (game / "mods").mkdir(parents=True)
-    for ticket in tickets:
-        shutil.copyfile(state_root() / "tickets" / ticket["ticket"] / f"{ticket['mod']}.jar",
-                        game / "mods" / f"{ticket['mod']}.jar")
-        drop_stand_ins(game / "mods" / f"{ticket['mod']}.jar", ticket["tests"],
-                       {t["mod"] for t in tickets} - {ticket["mod"]})
+    for entry in entries:
+        jar = game / "mods" / f"{entry['mod']}.jar"
+        shutil.copyfile(jar_of(entry), jar)
+        drop_stand_ins(jar, entry["tests"], {e["mod"] for e in entries} - {entry["mod"]})
     merge_presets(sorted((game / "mods").glob("*.jar")))
+
+
+def run_game_tests(mc, tickets, game):
+    """Returns the log of one game test server holding the mods of these tickets."""
+    install_mods(game, tickets, lambda t: state_root() / "tickets" / t["ticket"] / f"{t['mod']}.jar")
     jvm = jvm_arguments_file(game, [p for t in tickets for p in t["properties"]])
     command = game_command("runGameTestServer", game, mc,
                            [f"-PjvmArgsFile={jvm}", f"-Pnamespaces={','.join(t['mod'] for t in tickets)}"])
@@ -306,6 +315,126 @@ def wait(ticket, limit=540, window=WINDOW, launch=run_game_tests, sleep=time.sle
         if time.time() >= deadline:
             return None
         sleep(5)
+
+
+def operators(names):
+    """The list that makes players operators on a server without accounts, where their ids come from their names."""
+    entries = []
+    for name in names:
+        digest = hashlib.md5(f"OfflinePlayer:{name}".encode()).digest()
+        entries.append({"uuid": str(uuid.UUID(bytes=digest, version=3)), "name": name, "level": 4,
+                        "bypassesPlayerLimit": False})
+    return json.dumps(entries)
+
+
+def judge(logs, server_line=None):
+    """Passed when every client said so and nothing said otherwise. Returns the complaints."""
+    complaints = []
+    for name, log in logs.items():
+        complaints += [f"{name}: {line.strip()[-200:]}" for line in log.splitlines()
+                       if "SMOKE FAILED" in line or "scenario FAILED" in line]
+        expected = server_line if name == "server" else "SMOKE PASSED"
+        if expected and expected not in log:
+            complaints.append(f"{name}: never said {expected!r}")
+    return complaints
+
+
+def read_log(path):
+    return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+
+
+def await_line(process, log, line, limit):
+    deadline = time.time() + limit
+    while time.time() < deadline and process.poll() is None:
+        if line in read_log(log):
+            return True
+        time.sleep(3)
+    return line in read_log(log)
+
+
+def accepted_eula():
+    eula = state_root() / "eula.txt"
+    # Accepting it is for the person to do, not for this script.
+    if "eula=true" not in read_log(eula):
+        sys.exit(f"Read https://aka.ms/MinecraftEULA and, if you agree, write eula=true into {eula}")
+    return eula
+
+
+def server_files(game, server, eula):
+    shutil.copyfile(eula, game / "eula.txt")
+    lines = ["server-ip=127.0.0.1", f"server-port={server['port']}", "online-mode=false",
+             "enforce-secure-profile=false", "gamemode=creative", "difficulty=peaceful",
+             "level-type=minecraft\\:flat", "level-seed=1", "spawn-protection=0"]
+    (game / "server.properties").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (game / "ops.json").write_text(operators(server.get("operators", [])), encoding="utf-8")
+
+
+def run_scenario(mc, name, scenario, manifests, limit=900):
+    """One scripted game with every mod handed in: a server and its clients, or a client alone."""
+    root = state_root() / "scenarios" / mc / name
+    tests = state_root() / "latest" / mc / "tests"
+    server = scenario.get("server")
+    eula = accepted_eula() if server else None
+    parts = [("server", "runServer", server)] if server else []
+    parts += [(client["name"], "runClient" if i == 0 else "runClient2", client)
+              for i, client in enumerate(scenario["clients"])]
+    running, logs = {}, {}
+    try:
+        for who, run, part in parts:
+            game = root / who
+            install_mods(game, manifests, lambda m: tests / f"{m['mod']}.jar")
+            properties = part.get("properties", []) + [p for m in manifests for p in m["properties"]]
+            extra = [f"-PjvmArgsFile={jvm_arguments_file(game, properties)}", "-Pheap=2G", f"-Pusername={who}"]
+            if who == "server":
+                server_files(game, server, eula)
+            elif server:
+                extra.append(f"-Pjoin=127.0.0.1:{server['port']}")
+            logs[who] = game / "out.log"
+            with open(logs[who], "w", encoding="utf-8", errors="replace") as out:
+                running[who] = subprocess.Popen(game_command(run, game, mc, extra), cwd=REPOSITORY, stdout=out,
+                                                stderr=subprocess.STDOUT)
+            # One after another: Gradle prepares one run at a time, and a client needs its server.
+            started = "Done (" if who == "server" else "Sound engine started"
+            if not await_line(running[who], logs[who], started, 600):
+                return [f"{who}: did not start, see {logs[who]}"]
+        deadline = time.time() + limit
+        clients = [p for who, p in running.items() if who != "server"]
+        while time.time() < deadline and any(p.poll() is None for p in clients):
+            time.sleep(3)
+        if server and server.get("passes"):
+            await_line(running["server"], logs["server"], server["passes"], 30)
+        return judge({who: read_log(log) for who, log in logs.items()}, server and server.get("passes"))
+    finally:
+        for process in running.values():
+            if process.poll() is None:
+                stop_tree(process.pid)
+
+
+def scenarios(mc, names):
+    """Runs the named scenarios, or all whose mod was handed in, those with a server first."""
+    known = json.loads(SCENARIOS.read_text(encoding="utf-8"))
+    manifests = [read_json(p) for p in sorted((state_root() / "latest" / mc).glob("*.json"))]
+    present = {m["mod"] for m in manifests}
+    chosen = names or [n for n, s in known.items() if s["mod"] in present]
+    for name in chosen:
+        if name not in known:
+            sys.exit(f"No scenario {name}; known: {', '.join(known)}")
+        if known[name]["mod"] not in present:
+            sys.exit(f"{known[name]['mod']} was not handed in for {mc}")
+    failures = 0
+    for name in chosen:
+        while True:
+            with lock("run") as mine:
+                if mine and free_gigabytes() > (8 if "server" in known[name] else 4.5):
+                    complaints = run_scenario(mc, name, known[name], manifests)
+                    break
+            time.sleep(10)
+        print(f"{'FAILED' if complaints else 'PASSED'} {name}", flush=True)
+        for complaint in complaints:
+            print("  " + complaint)
+        failures += bool(complaints)
+    print("Logs:", state_root() / "scenarios" / mc)
+    return 1 if failures else 0
 
 
 def report(result):
@@ -409,6 +538,9 @@ def main(argv=None):
     two = commands.add_parser("wait")
     two.add_argument("ticket")
     two.add_argument("--limit", type=int, default=540)
+    scripted = commands.add_parser("scenario")
+    scripted.add_argument("names", nargs="*")
+    scripted.add_argument("--mc", default="26.3")
     three = commands.add_parser("play")
     three.add_argument("--mc", default="26.3")
     three.add_argument("--server", action="store_true")
@@ -425,6 +557,8 @@ def main(argv=None):
             print("Not finished; call wait again")
             return NOT_FINISHED
         return report(result)
+    elif args.command == "scenario":
+        return scenarios(args.mc, args.names)
     elif args.command == "play":
         play(args.mc, args.server, args.clients)
     elif args.command == "status":
