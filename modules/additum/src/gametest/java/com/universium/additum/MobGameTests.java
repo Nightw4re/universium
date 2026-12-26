@@ -295,6 +295,9 @@ public final class MobGameTests {
                 .thenExecute(() -> boss.hurtServer(level, level.damageSources().generic(), 250))
                 .thenExecuteAfter(7, () -> {
                     helper.assertTrue(boss.getMainHandItem().is(Items.STONE_SWORD), "holds " + boss.getMainHandItem());
+                    // What it holds adds to what the file gives it.
+                    double damage = boss.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+                    helper.assertTrue(damage > 12, "attack damage " + damage);
                     boss.hurtServer(level, level.damageSources().genericKill(), Float.MAX_VALUE);
                 })
                 .thenExecuteAfter(10, () -> {

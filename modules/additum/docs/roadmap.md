@@ -18,5 +18,6 @@ Updated on 2026-12-26.
   checks that they are drawn without errors, `.glb` models included when `run/smoke` has them and MCglTF.
 - A dedicated server with a connected player: creative tab eggs, translated names and creature models after the
   download.
-- Natural spawning over a long time, in the Nether and in the End; only the search for a floor is tested.
+- Natural spawning over a long time, in the Nether and in the End; the client smoke test only checks that a creature
+  appears in the overworld.
 - Minecraft versions and loaders other than NeoForge 26.3.

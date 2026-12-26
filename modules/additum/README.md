@@ -67,7 +67,7 @@ The files stay on the server: players are told only what a creature looks like.
 | `ai` | see below | a hostile one hunts players, a friendly one wanders |
 | `abilities` | `area`, `shoot`, `dash`, `effect`, `summon`, `heal`; used on its target every `every` seconds within `range` | none |
 | `phases` | each starts at `below` (part of full health) and may change `look`, `attributes`, `ai`, `abilities`, `equipment`, and have `invulnerable` seconds, a `message` and a `sound` | none |
-| `equipment` | what it holds and wears: `mainhand`, `offhand`, `head`, `chest`, `legs`, `feet`, each as `{"item" or "definition"}`. It never drops them; a phase with `equipment` replaces them all. Drawn only on an `entity` look that can hold or wear | nothing |
+| `equipment` | what it holds and wears: `mainhand`, `offhand`, `head`, `chest`, `legs`, `feet`, each as `{"item" or "definition"}`. It never drops them; a phase with `equipment` replaces them all. A held weapon or worn armor adds to `attributes`, as for any mob of the game. Drawn only on an `entity` look that can hold or wear | nothing |
 | `trades`, `restock` | `buy`, `buy2`, `sell` as `{"item" or "definition", "count"}`, `uses`, `xp`; seconds to restock | none, 1200 |
 | `drops`, `xp` | `item` or `definition`, `min`, `max`, `chance` | none, 5 |
 | `boss_bar` | its colour | no bar |

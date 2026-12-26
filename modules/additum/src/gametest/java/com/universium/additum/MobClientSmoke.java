@@ -1,5 +1,6 @@
 package com.universium.additum;
 
+import com.google.gson.Gson;
 import com.mojang.logging.LogUtils;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -22,7 +23,8 @@ import org.slf4j.Logger;
 
 /**
  * Plays the client once by itself, without sound and without anyone looking: a new world, the creatures in front of
- * the player, a boss through its phases to its death. It writes SMOKE PASSED or FAILED to the log.
+ * the player, a boss through its phases to its death, and one that has to appear by itself. It writes SMOKE PASSED or
+ * FAILED to the log.
  *
  * <p>Creatures of run/smoke/config/additum are shown too. Those with a .glb model must have been drawn with it, which
  * needs MCglTF in run/smoke/mods.
@@ -78,8 +80,17 @@ public final class MobClientSmoke {
                 List<String> configured = List.copyOf(Definitions.local().mobs.keySet());
                 MobGameTests.define();
                 MobGameTests.defineCube();
+                MobDef wild = new Gson().fromJson("""
+                        {"id": "test_wild", "look": {"block": "minecraft:hay_block"},
+                         "natural": {"chance": 1, "max_nearby": 4}}
+                        """, MobDef.class);
+                wild.validate();
                 server.execute(() -> {
                     var player = server.getPlayerList().getPlayers().get(0);
+                    // Only where the player is, so that the choice of biome is tried too.
+                    player.level().getBiome(player.blockPosition()).unwrapKey()
+                            .ifPresent(biome -> wild.natural.biomes.add(biome.identifier().toString()));
+                    Definitions.local().mobs.put(wild.id, wild);
                     player.teleportTo(player.getX(), player.getY(), player.getZ());
                     player.setYRot(0);
                     player.connection.teleport(player.getX(), player.getY(), player.getZ(), 0, 10);
@@ -114,12 +125,20 @@ public final class MobClientSmoke {
                     mobs.get(1).kill((net.minecraft.server.level.ServerLevel) level);
                 });
                 drawn = MobRenderer.drawn;
-                next(100);
+                // Creatures appear every 200 ticks.
+                next(250);
             }
             case 3 -> {
                 check(mobs.get(2).phase() == 2, "phase " + mobs.get(2).phase());
                 check(MobRenderer.drawn > drawn, "drawing stopped");
                 check(MobRenderer.failures == 0, MobRenderer.failures + " looks could not be drawn");
+                int wild = server.submit(() -> {
+                    var player = server.getPlayerList().getPlayers().get(0);
+                    return player.level().getEntitiesOfClass(AdditumMob.class, player.getBoundingBox().inflate(96),
+                            mob -> mob.definition().equals("test_wild")).size();
+                }).join();
+                check(wild > 0, "nothing appeared by itself");
+                LOG.info("SMOKE {} appeared by themselves", wild);
                 finish(minecraft, "PASSED: " + MobRenderer.drawn + " draws");
             }
             default -> {
