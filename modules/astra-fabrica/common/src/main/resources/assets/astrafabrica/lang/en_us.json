@@ -7,5 +7,6 @@
   "astrafabrica.air.cold": "It is freezing",
   "astrafabrica.air.none": "No air to breathe",
   "astrafabrica.guide": "Astra Fabrica Guide",
-  "astrafabrica.guide.hint": "How to build and fly ships"
+  "astrafabrica.guide.hint": "Power and air to breathe",
+  "astrafabrica.energy.stored": "Energy: %s / %s"
 }

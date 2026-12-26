@@ -5,15 +5,41 @@ import com.universium.astrafabrica.gametest.AstraFabricaGameTests;
 import java.util.List;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.registry.DynamicRegistrySetupCallback;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import net.minecraft.server.level.ServerLevel;
+import team.reborn.energy.api.EnergyStorage;
 
 /** Runs the shared game tests on Fabric. */
 public final class FabricGameTests implements ModInitializer {
     @Override
     public void onInitialize() {
+        AstraFabricaGameTests.cable = new AstraFabricaGameTests.Cable() {
+            @Override
+            public long push(ServerLevel level, BlockPos pos, Direction side, int amount, boolean commit) {
+                try (Transaction transaction = Transaction.openOuter()) {
+                    long taken = EnergyStorage.SIDED.find(level, pos, side).insert(amount, transaction);
+                    if (commit) {
+                        transaction.commit();
+                    }
+                    return taken;
+                }
+            }
+
+            @Override
+            public long pull(ServerLevel level, BlockPos pos, Direction side, int amount) {
+                try (Transaction transaction = Transaction.openOuter()) {
+                    long given = EnergyStorage.SIDED.find(level, pos, side).extract(amount, transaction);
+                    transaction.commit();
+                    return given;
+                }
+            }
+        };
         AstraFabricaGameTests.bodies().forEach((name, body) ->
                 Registry.register(BuiltInRegistries.TEST_FUNCTION, Content.id(name), body));
         // Tests are data of a world, so they go in whenever a server reads its data.

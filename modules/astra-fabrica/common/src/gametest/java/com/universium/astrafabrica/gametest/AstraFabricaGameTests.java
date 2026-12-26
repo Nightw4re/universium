@@ -19,6 +19,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.gametest.framework.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInstance;
@@ -32,10 +34,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.pig.Pig;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** What the blocks do standing in the world, with no other mod of the family there. */
@@ -46,11 +50,24 @@ public final class AstraFabricaGameTests {
         BODIES.put("air_is_held_by_rooms_and_shields", AstraFabricaGameTests::air);
         BODIES.put("a_biome_can_be_airless_and_cold", AstraFabricaGameTests::climate);
         BODIES.put("an_air_holder_draws_on_an_energy_interface", AstraFabricaGameTests::drawn);
+        BODIES.put("a_cable_only_fills_an_energy_interface", AstraFabricaGameTests::cabled);
+        BODIES.put("the_settings_of_astra_navis_are_taken_over", AstraFabricaGameTests::takeover);
+        BODIES.put("the_blocks_can_be_crafted", AstraFabricaGameTests::recipes);
         BODIES.put("what_was_of_astra_navis_is_found_under_its_old_id", AstraFabricaGameTests::oldIds);
     }
 
     /** Off where the loader knows no aliases and moves old ids only as it reads a saved world (Forge). */
     public static boolean aliases = true;
+
+    /** Reaches a block the way cables of the loader do; each loader sets its own. */
+    public interface Cable {
+        /** What a side takes of {@code amount}. Without {@code commit} the cable only asks, or takes it back. */
+        long push(ServerLevel level, BlockPos pos, Direction side, int amount, boolean commit);
+
+        long pull(ServerLevel level, BlockPos pos, Direction side, int amount);
+    }
+
+    public static Cable cable;
 
     private AstraFabricaGameTests() {
     }
@@ -223,9 +240,82 @@ public final class AstraFabricaGameTests {
         check(helper, store.insert(1_000_000) == EnergyInterfaceBlockEntity.CAPACITY, "filled");
         helper.startSequence()
                 .thenIdle(AirBlock.PERIOD * 2)
-                .thenExecute(() -> check(helper, store.stored() < EnergyInterfaceBlockEntity.CAPACITY,
-                        "the shield drew on it: " + store.stored()))
+                .thenExecute(() -> {
+                    check(helper, store.stored() < EnergyInterfaceBlockEntity.CAPACITY,
+                            "the shield drew on it: " + store.stored());
+                    check(helper, Breathing.of(level.getServer()).holds(level, port.above()), "the shield holds air");
+                    level.setBlockAndUpdate(port.above(), Blocks.AIR.defaultBlockState());
+                })
+                .thenWaitUntil(() -> {
+                    ServerLevel any = helper.getLevel();
+                    check(helper, !Breathing.of(any.getServer()).holds(any, port.above()), "a broken shield is forgotten");
+                })
                 .thenSucceed();
+    }
+
+    private static void cabled(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(0, 50, 0));
+        level.setBlockAndUpdate(at, module("energy_interface", Direction.UP));
+        EnergyInterfaceBlockEntity store = (EnergyInterfaceBlockEntity) level.getBlockEntity(at);
+        for (Direction side : Direction.values()) {
+            check(helper, cable.push(level, at, side, 100, true) == 100, "takes power on " + side);
+        }
+        check(helper, store.stored() == 600, "kept: " + store.stored());
+        check(helper, cable.push(level, at, Direction.UP, 100, false) == 100, "would take it");
+        check(helper, store.stored() == 600, "but nothing without a commit: " + store.stored());
+        check(helper, cable.pull(level, at, Direction.UP, 100) == 0 && store.stored() == 600, "gives nothing back");
+        long rest = EnergyInterfaceBlockEntity.CAPACITY - 600;
+        check(helper, cable.push(level, at, Direction.UP, 1_000_000, true) == rest, "takes what fits");
+        check(helper, cable.push(level, at, Direction.UP, 1, true) == 0, "full");
+        helper.succeed();
+    }
+
+    /** All in one tick, so that tests that use the file at the same time do not see it. */
+    private static void takeover(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Breathing breathing = Breathing.of(level.getServer());
+        Path config = level.getServer().getServerDirectory().resolve("config");
+        Path file = config.resolve("astrafabrica.json");
+        Path old = config.resolve("astranavis.json");
+        BlockPos at = helper.absolutePos(BlockPos.ZERO);
+        String dimension = level.dimension().identifier().toString();
+        String harsh = "{\"dimensions\": {\"" + dimension + "\": {\"air\": false, \"cold\": true}}}";
+        String mild = "{\"dimensions\": {\"" + dimension + "\": {\"air\": true, \"cold\": false}}}";
+        try {
+            breathing.reread();
+            String mine = Files.readString(file);
+            String theirs = Files.exists(old) ? Files.readString(old) : null;
+            try {
+                Files.delete(file);
+                Files.writeString(old, harsh);
+                breathing.reread();
+                check(helper, Files.readString(file).equals(harsh), "copied under the new name");
+                check(helper, breathing.airless(level, at) && breathing.cold(level, at), "and in force");
+                Files.writeString(file, mild);
+                breathing.reread();
+                check(helper, !breathing.airless(level, at), "a file of its own goes before the old one");
+            } finally {
+                Files.writeString(file, mine);
+                if (theirs == null) {
+                    Files.deleteIfExists(old);
+                } else {
+                    Files.writeString(old, theirs);
+                }
+                breathing.reread();
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        helper.succeed();
+    }
+
+    private static void recipes(GameTestHelper helper) {
+        for (String name : List.of("energy_interface", "oxygen_generator", "containment_shield")) {
+            check(helper, helper.getLevel().getServer().getRecipeManager()
+                    .byKey(ResourceKey.create(Registries.RECIPE, Content.id(name))).isPresent(), "a recipe of " + name);
+        }
+        helper.succeed();
     }
 
     private static void oldIds(GameTestHelper helper) {
@@ -239,6 +329,23 @@ public final class AstraFabricaGameTests {
         });
         check(helper, BuiltInRegistries.BLOCK_ENTITY_TYPE.getValue(Content.navisId("energy_interface"))
                 == Content.energyInterface.get(), "the block entity");
+        // What a saved world holds is read through codecs, not by asking the registry.
+        var registries = helper.getLevel().registryAccess();
+        var ops = registries.createSerializationContext(NbtOps.INSTANCE);
+        CompoundTag stack = new CompoundTag();
+        stack.putString("id", Content.navisId("creative_reactor").toString());
+        stack.putInt("count", 3);
+        ItemStack kept = ItemStack.CODEC.parse(ops, stack).getOrThrow();
+        check(helper, kept.getItem() == block("creative_energy_source").asItem() && kept.getCount() == 3, "a stack");
+        CompoundTag saved = new CompoundTag();
+        saved.putString("id", Content.navisId("reactor").toString());
+        check(helper, BlockState.CODEC.parse(ops, saved).getOrThrow().is(block("energy_interface")), "a placed block");
+        CompoundTag entity = new CompoundTag();
+        entity.putString("id", Content.navisId("energy_interface").toString());
+        entity.putLong("energy", 500);
+        BlockEntity loaded = BlockEntity.loadStatic(BlockPos.ZERO, block("energy_interface").defaultBlockState(), entity,
+                registries);
+        check(helper, loaded instanceof EnergyInterfaceBlockEntity port && port.stored() == 500, "its power");
         helper.succeed();
     }
 }

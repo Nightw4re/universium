@@ -19,6 +19,10 @@ item_ids:
 Bere energii z generátorů a kabelů jiných modů, z kterékoli strany a tak rychle, jak ji dávají, a pojme až 100000 FE.
 Generátor kyslíku nebo zádržný štít, který se ho dotýká, z něj čerpá.
 
+Klikni na něj prázdnou rukou a uvidíš, kolik v něm je.
+
+<RecipeFor id="astrafabrica:energy_interface" />
+
 ## Kreativní zdroj energie
 
 <Row>

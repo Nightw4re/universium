@@ -4,38 +4,44 @@ Handed over on 2026-12-26, when the module was split off Astra Navis (commit 93e
 
 ## State
 
-- Blocks: energy interface, creative energy source, oxygen generator, containment shield; air and cold rules.
-- Build, the JUnit tests and 5 game tests pass for NeoForge, Fabric and Forge on 26.3 and 26.4.1.
-- A NeoForge 26.3 client ran once with both mods. It found the missing `hull` texture, added since with a test; no
-  client has run after that fix.
-- Installed for play: the NeoForge 26.3 jar, beside Astra Navis.
+- Blocks: energy interface, creative energy source, oxygen generator, containment shield; air and cold rules. All but
+  the creative source can be crafted. An empty hand on an energy interface shows what it holds.
+- Build, the JUnit tests and 7 game tests pass for NeoForge, Fabric and Forge on 26.3 and 26.4.1. The game tests push
+  energy as a cable does, take `config/astranavis.json` over and read old ids from saved data (not on Forge).
+- A NeoForge 26.3 client ran once with both mods, before the `hull` fix and the new textures.
+- Installed for play: an older NeoForge 26.3 jar, beside Astra Navis.
 
 ## Not verified
 
 1. Forge has no id aliases: old `astranavis:` ids are remapped on load (`AstraFabricaForge`). Never tried on a saved
    world, and the game test of old ids does nothing on Forge.
-2. Old worlds: only a creative source in a ship was checked (NeoForge 26.3). Not an energy interface with stored
-   energy, not a container holding the old items, not flying a converted ship.
-3. Taking `config/astranavis.json` over into `config/astrafabrica.json` has no test.
-4. The energy ports of the loaders are tested only from Astra Navis (`an_energy_interface_feeds_a_flying_ship`).
-   Fabrica has no test of its own that pushes energy as a cable does, and no client test.
-5. Nobody has looked at the blocks and the guide pages in the game. Real Mekanism was never tried: no official 26.x
-   build was found.
+2. Old worlds: only a creative source in a ship was checked in a real save (NeoForge 26.3). A stack, a placed block and
+   the stored energy are read back from data in a game test; a real container and flying a converted ship are not.
+3. Nobody has looked at the blocks, the textures, the energy readout and the guide pages in the game. Real Mekanism was
+   never tried: no official 26.x build was found.
 
-## Missing or wrong
+## Open, for the owner to decide
 
 1. Astra Mundis space protects nobody by these blocks: Mundis has its own suffocation (`Survival`, space suit or
    aboard a ship) and does not ask Fabrica; Fabrica does not know Mundis space as airless. The guide page `air.md`
-   (both languages) says Mundis space has no air and is freezing: true in the game, but it reads as if a generator
-   helps there. Decide with the owner which mod rules air in space; it needs a change in Astra Mundis too.
-2. No crafting recipes (the guide book has one, on NeoForge only).
-3. "Creative Energy Source" is also the name of Astra Porta's block; with both installed there are two.
-4. An energy interface shows nowhere how much it holds.
-5. The numbers live in `data/astrafabrica/ship_module/`, a format of Astra Navis (`ModuleData` there reads it too);
-   `Holders` parses the three kinds Fabrica needs.
-6. Sealed rooms are found twice: `core/Rooms.java` here, `rust/src/ship/fill.rs` in Navis for ships. They must agree.
-7. Every working generator searches its room again every two seconds; the cost with many was never measured.
-8. The root `README.md` does not list the module (it held someone else's uncommitted changes).
+   says so now. Changing it needs a change in Astra Mundis too.
+2. "Creative Energy Source" is also the name of Astra Porta's block; with both installed there are two. A new name
+   (such as "Creative Power Core") also changes a guide page of Astra Navis.
+3. The crafting costs are a first proposal (`data/astrafabrica/recipe/`).
+4. The textures of the Astra Navis blocks are still plain shapes, and its `hull` no longer matches this one.
+
+## Missing
+
+1. The root `README.md` does not list the module (it held someone else's uncommitted changes).
+
+## Known limits
+
+- The numbers live in `data/astrafabrica/ship_module/`, a format of Astra Navis (`ModuleData` there reads it too);
+  `Holders` parses the three kinds Fabrica needs.
+- Sealed rooms are found twice: `core/Rooms.java` here, `rust/src/ship/fill.rs` in Navis for ships. They must agree;
+  on 2026-12-26 the walk was the same in both.
+- Every working generator searches its room again every two seconds. Measured on 2026-12-26 (NeoForge 26.3, one
+  desktop PC): about 0.12 ms for a sealed room of 440 blocks and 0.36 ms for a leaking one. No need to change it now.
 
 ## Shared with Astra Navis: change only together
 
