@@ -95,7 +95,7 @@ public final class ClientSmoke {
         }
     }
 
-    private static void unfocus(Minecraft minecraft) {
+    static void unfocus(Minecraft minecraft) {
         try {
             var focused = minecraft.getWindow().getClass().getDeclaredField("focused");
             focused.setAccessible(true);
