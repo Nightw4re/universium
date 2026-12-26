@@ -284,3 +284,29 @@ Other points of the design:
   Proposed for the clash of Shift (not yet confirmed): with a controller chosen a use adds or takes out one block,
   Shift and a use marks the storage block, and Shift and a use in the air switches to selecting a box by two corners.
 - Turrets: the owner's specification is still to come.
+
+## Turrets and modules in a row (2026-12-26)
+
+The owner's words (Czech):
+
+> Tak, ty turety. Tady bych asi ještě doplnil nejenom střílny, máme tam vlastně ty raketomety, máme tam normálně
+> střílny na bulety a máme tam motory. Tohle jsou bloky, které by se měly, jestli tedy nejsou, řadit v řadě za sebou.
+> To znamená, že když já dám 4 bloky engineu, toho motoru, nebo 4 bloky raketek, tak ve stejném směru a za sebou, tak
+> na konci vlastně se vystřelí nebo použije vlastně jenom ten jeden poslední blok, ale bude 4násobně zesílený. Tím
+> pádem ten turret by měl mít dvě možnosti, buď by byl ovládaný hráčem, nebo by byl nějak automaticky, jako je sentry
+> turret v Pneumatic Craftu Repressurized modu.
+
+- Engines, rocket launchers and bullet guns that stand one behind another and face the same way act as one: only the end
+  block acts, as many times stronger as there are blocks in the row.
+- A turret is steered by a player or acts by itself.
+- Astra Navis does not add up blocks in a row today. That is work in Astra Navis, apart from the steps above.
+- Proposed, not confirmed: a row costs as many times more energy and ammunition as it is stronger.
+
+Added by the owner on the same day:
+
+> Tak stejně my tam potřebujeme nějaké bearing, nějaké otáčení vymyslet, aby ty turety byly schopné se otáčet a
+> naklánět.
+
+- A turret needs a bearing: it turns (yaw) and tilts (pitch) to any angle, unlike the groups above.
+- Proposed: the blocks on the bearing stay in place and are drawn turned, as in constant rotation, so turrets come
+  after step 8.

@@ -837,7 +837,7 @@ public final class AstraNavisGameTests {
 
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setGameMode(GameType.CREATIVE);
-        ItemStack drill = new ItemStack(BuiltInRegistries.ITEM.getValue(Content.id("assembly_drill")));
+        ItemStack drill = new ItemStack(com.universium.astrafabrica.Content.drill.get());
         player.setItemInHand(InteractionHand.MAIN_HAND, drill);
         click(player, helm.offset(-1, -1, -2));
         click(player, helm.offset(1, 0, 2));

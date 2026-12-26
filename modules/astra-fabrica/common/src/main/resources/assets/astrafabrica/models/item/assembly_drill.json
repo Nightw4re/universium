@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/handheld",
   "textures": {
-    "layer0": "astranavis:item/assembly_drill"
+    "layer0": "astrafabrica:item/assembly_drill"
   }
 }

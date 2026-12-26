@@ -3,6 +3,7 @@ package com.universium.astrafabrica;
 import com.universium.astrafabrica.block.EnergyInterfaceBlockEntity;
 import java.util.Map;
 import java.util.function.Supplier;
+import net.minecraft.world.item.Item;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 
@@ -22,6 +23,11 @@ public final class Content {
             // The reactors of its earliest builds.
             "reactor", "energy_interface",
             "heavy_reactor", "energy_interface");
+
+    public static Supplier<Item> drill;
+
+    /** Items that used to be of Astra Navis and are no blocks, by the path of their old id. */
+    public static final Map<String, String> ITEMS_FROM_NAVIS = Map.of("assembly_drill", "assembly_drill");
 
     private Content() {
     }

@@ -1,5 +1,8 @@
 package com.universium.astrafabrica.fabric;
 
+import com.universium.astrafabrica.drill.Drill;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.minecraft.world.InteractionResult;
 import team.reborn.energy.api.EnergyStorage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import com.universium.astrafabrica.block.CreativeSourceBlock;
@@ -63,6 +66,12 @@ public final class AstraFabricaFabric implements ModInitializer {
             BuiltInRegistries.ITEM.addAlias(Content.navisId(old), Content.id(now));
         });
         BuiltInRegistries.BLOCK_ENTITY_TYPE.addAlias(Content.navisId("energy_interface"), Content.id("energy_interface"));
+        Content.ITEMS_FROM_NAVIS.forEach((old, now) ->
+                BuiltInRegistries.ITEM.addAlias(Content.navisId(old), Content.id(now)));
+        UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+            InteractionResult result = Drill.onBlock(player, hand, hit.getBlockPos());
+            return result == null ? InteractionResult.PASS : result;
+        });
         ServerTickEvents.END_SERVER_TICK.register(Breathing::tick);
         ServerLifecycleEvents.SERVER_STOPPED.register(Breathing::stopped);
     }

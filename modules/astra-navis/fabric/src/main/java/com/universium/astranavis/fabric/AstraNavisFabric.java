@@ -3,9 +3,6 @@ package com.universium.astranavis.fabric;
 import com.universium.astranavis.AstraNavis;
 import com.universium.astranavis.Registrar;
 import com.universium.astranavis.Setup;
-import com.universium.astranavis.drill.AssemblyDrill;
-import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.minecraft.world.InteractionResult;
 import com.universium.astranavis.ship.ShipBlocks;
 import com.universium.astranavis.ship.ShipAuto;
 import com.universium.astranavis.ship.ShipGuns;
@@ -57,10 +54,6 @@ public final class AstraNavisFabric implements ModInitializer {
     public void onInitialize() {
         AstraNavis.init();
         Setup.register(new Registration());
-        UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
-            InteractionResult result = AssemblyDrill.onBlock(player, hand, hit.getBlockPos());
-            return result == null ? InteractionResult.PASS : result;
-        });
         PayloadTypeRegistry.clientboundPlay().register(ShipBlocks.TYPE, ShipBlocks.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ShipStatus.TYPE, ShipStatus.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ShipKeys.TYPE, ShipKeys.CODEC);

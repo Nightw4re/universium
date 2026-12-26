@@ -2,17 +2,17 @@
 navigation:
   parent: blocks.md
   title: Assembly Drill
-  icon: astranavis:assembly_drill
+  icon: astrafabrica:assembly_drill
   position: 0
 categories:
   - ship
 item_ids:
-  - astranavis:assembly_drill
+  - astrafabrica:assembly_drill
 ---
 
 # Assembly Drill
 
-<ItemImage id="astranavis:assembly_drill" scale="4" />
+<ItemImage id="astrafabrica:assembly_drill" scale="4" />
 
 Joins the blocks that make up a ship. The helm takes only joined blocks that hang together with it, so a tree or a
 house your ship touches stays where it is.

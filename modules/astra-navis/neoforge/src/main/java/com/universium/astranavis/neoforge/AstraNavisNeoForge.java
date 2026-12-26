@@ -5,8 +5,6 @@ import com.universium.astranavis.Content;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
-import com.universium.astranavis.drill.AssemblyDrill;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import com.universium.astranavis.ship.ShipBlocks;
 import com.universium.astranavis.ship.ShipEntity;
 import com.universium.astranavis.ship.ShipAuto;
@@ -53,13 +51,6 @@ public final class AstraNavisNeoForge {
                     && player.connection.hasChannel(ShipBlocks.TYPE)) {
                 ShipBlocks.pieces(ship.getId(), ship.parts())
                         .forEach(piece -> PacketDistributor.sendToPlayer(player, piece));
-            }
-        });
-        NeoForge.EVENT_BUS.addListener(PlayerInteractEvent.RightClickBlock.class, event -> {
-            var result = AssemblyDrill.onBlock(event.getEntity(), event.getHand(), event.getPos());
-            if (result != null) {
-                event.setCancellationResult(result);
-                event.setCanceled(true);
             }
         });
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> {

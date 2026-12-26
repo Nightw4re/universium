@@ -1,14 +1,11 @@
 package com.universium.astranavis.drill;
 
-import com.universium.astranavis.Content;
+import com.universium.astrafabrica.drill.Drill;
 import com.universium.astranavis.block.HelmBlock;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -19,87 +16,35 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
-/**
- * The tool that joins blocks into one build. Two uses mark every block in the box between them; sneaking at the second
- * takes the box out again. Sneaking and using the air forgets the first corner.
- */
-public class AssemblyDrill extends Item {
-    /** The most places a box may span, so that one mistake does not stall the server. */
-    public static final long MOST = 500_000;
+/** What Astra Navis does with the drill of Astra Fabrica: it joins the blocks of a box into one build. */
+public final class AssemblyDrill implements Drill.Joining {
     private static final int SEEN = 24;
     /** The most dots of one showing; with more open faces than that, each showing picks others. */
     public static final int DOTS = 600;
 
-    private record Corner(Level level, BlockPos at) {
-    }
-
-    /** The first corner of each player who has set one. */
-    private static final Map<UUID, Corner> CORNERS = new ConcurrentHashMap<>();
-
-    public AssemblyDrill(Properties properties) {
-        super(properties);
-    }
-
-    /**
-     * Called by the loader before a block reacts to being used, so that chests and doors can be corners too. Null
-     * when the drill has nothing to do with it: another item, or a helm with no corner pending, which assembles.
-     */
-    public static @Nullable InteractionResult onBlock(Player player, InteractionHand hand, BlockPos pos) {
-        if (!(player.getItemInHand(hand).getItem() instanceof AssemblyDrill)) {
-            return null;
-        }
-        Level level = player.level();
-        if (level.getBlockState(pos).getBlock() instanceof HelmBlock && !player.isShiftKeyDown()
-                && (level.isClientSide() || !CORNERS.containsKey(player.getUUID()))) {
-            return null;
-        }
-        if (player instanceof ServerPlayer one && level instanceof ServerLevel server) {
-            corner(server, one, pos);
-        }
-        return InteractionResult.SUCCESS;
-    }
-
-    /** In the air a corner is set a few blocks ahead, as corners around a ship often are empty. */
+    /** A helm with no corner pending, which assembles, is left to itself. */
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
-        if (player instanceof ServerPlayer one && level instanceof ServerLevel server) {
-            if (player.isShiftKeyDown()) {
-                if (CORNERS.remove(player.getUUID()) != null) {
-                    one.sendOverlayMessage(Component.translatable("astranavis.drill.cancelled"));
-                }
-            } else {
-                corner(server, one, BlockPos.containing(player.getEyePosition().add(player.getLookAngle().scale(4))));
-            }
-        }
-        return InteractionResult.SUCCESS;
+    public boolean leaves(Player player, BlockPos pos, boolean cornerSet) {
+        return player.level().getBlockState(pos).getBlock() instanceof HelmBlock && !player.isShiftKeyDown()
+                && !cornerSet;
     }
 
-    private static void corner(ServerLevel level, ServerPlayer player, BlockPos pos) {
-        Corner first = CORNERS.remove(player.getUUID());
-        if (first == null || first.level() != level) {
-            CORNERS.put(player.getUUID(), new Corner(level, pos.immutable()));
-            player.sendOverlayMessage(Component.translatable("astranavis.drill.corner"));
-            return;
-        }
-        BlockPos from = first.at();
-        long volume = (long) (Math.abs(pos.getX() - from.getX()) + 1) * (Math.abs(pos.getY() - from.getY()) + 1)
-                * (Math.abs(pos.getZ() - from.getZ()) + 1);
-        if (volume > MOST) {
-            player.sendOverlayMessage(Component.translatable("astranavis.drill.too_big", MOST));
-            return;
-        }
-        boolean out = player.isShiftKeyDown();
-        int changed = box(level, from, pos, out);
+    @Override
+    public void box(ServerLevel level, ServerPlayer player, BlockPos from, BlockPos to, boolean out) {
+        int changed = box(level, from, to, out);
         player.sendOverlayMessage(changed < 0 ? Component.translatable("astranavis.drill.unloaded")
                 : Component.translatable(out ? "astranavis.drill.removed" : "astranavis.drill.added", changed));
+    }
+
+    /** As {@link Drill#onBlock}, under the name the drill had when it was of this mod. */
+    public static @Nullable InteractionResult onBlock(Player player, InteractionHand hand, BlockPos pos) {
+        return Drill.onBlock(player, hand, pos);
     }
 
     /** Marks or unmarks the blocks of a box. Returns how many changed, or -1 when part of it is not loaded. */
@@ -147,8 +92,8 @@ public class AssemblyDrill extends Item {
             return;
         }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            if (player.getMainHandItem().getItem() instanceof AssemblyDrill
-                    || player.getOffhandItem().getItem() instanceof AssemblyDrill) {
+            if (player.getMainHandItem().getItem() instanceof Drill
+                    || player.getOffhandItem().getItem() instanceof Drill) {
                 show(player.level(), player);
             }
         }
@@ -192,10 +137,10 @@ public class AssemblyDrill extends Item {
         for (Vec3 at : dots(level, player.blockPosition())) {
             level.sendParticles(player, joined, false, false, at.x, at.y, at.z, 1, 0, 0, 0, 0);
         }
-        Corner first = CORNERS.get(player.getUUID());
-        if (first != null && first.level() == level) {
+        BlockPos first = Drill.corner(player);
+        if (first != null) {
             level.sendParticles(player, new DustParticleOptions(0x40E0FF, 2.0F), false, false,
-                    first.at().getX() + 0.5, first.at().getY() + 0.5, first.at().getZ() + 0.5, 12, 0.3, 0.3, 0.3, 0);
+                    first.getX() + 0.5, first.getY() + 0.5, first.getZ() + 0.5, 12, 0.3, 0.3, 0.3, 0);
         }
     }
 }

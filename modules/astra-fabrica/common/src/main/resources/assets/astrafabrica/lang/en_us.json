@@ -8,5 +8,9 @@
   "astrafabrica.air.none": "No air to breathe",
   "astrafabrica.guide": "Astra Fabrica Guide",
   "astrafabrica.guide.hint": "Power and air to breathe",
-  "astrafabrica.energy.stored": "Energy: %s / %s"
+  "astrafabrica.energy.stored": "Energy: %s / %s",
+  "item.astrafabrica.assembly_drill": "Assembly Drill",
+  "astrafabrica.drill.corner": "First corner set; use the opposite one (sneak to remove the box).",
+  "astrafabrica.drill.cancelled": "Corner forgotten.",
+  "astrafabrica.drill.too_big": "The box is too big: at most %s places."
 }

@@ -341,6 +341,9 @@ public final class AstraFabricaGameTests {
             check(helper, BuiltInRegistries.BLOCK.getValue(Content.navisId(old)) == block(now), "block " + old);
             check(helper, BuiltInRegistries.ITEM.getValue(Content.navisId(old)) == block(now).asItem(), "item " + old);
         });
+        Content.ITEMS_FROM_NAVIS.forEach((old, now) -> check(helper,
+                BuiltInRegistries.ITEM.getValue(Content.navisId(old)) == BuiltInRegistries.ITEM.getValue(Content.id(now)),
+                "item " + old));
         check(helper, BuiltInRegistries.BLOCK_ENTITY_TYPE.getValue(Content.navisId("energy_interface"))
                 == Content.energyInterface.get(), "the block entity");
         // What a saved world holds is read through codecs, not by asking the registry.

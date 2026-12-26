@@ -1,5 +1,6 @@
 package com.universium.astrafabrica;
 
+import com.universium.astrafabrica.drill.Drill;
 import com.universium.astrafabrica.block.AirBlock;
 import com.universium.astrafabrica.block.CreativeSourceBlock;
 import com.universium.astrafabrica.block.EnergyInterfaceBlock;
@@ -47,6 +48,9 @@ public final class Setup {
         Content.energyInterface = registrar.add(Registries.BLOCK_ENTITY_TYPE, "energy_interface",
                 key -> new BlockEntityType<>(EnergyInterfaceBlockEntity::new, Set.of(port.get())));
         block("creative_energy_source", CreativeSourceBlock::new);
+        Content.drill = registrar.add(Registries.ITEM, "assembly_drill",
+                key -> new Drill(new Item.Properties().setId(key).stacksTo(1)));
+        listed.add(Content.drill);
         registrar.add(Registries.CREATIVE_MODE_TAB, AstraFabrica.MOD_ID,
                 key -> registrar.tab(Component.translatable("itemGroup.astrafabrica"),
                         () -> new ItemStack(oxygen.get()), listed));

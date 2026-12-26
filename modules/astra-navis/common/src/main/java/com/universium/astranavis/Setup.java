@@ -4,7 +4,6 @@ import com.universium.astranavis.block.AmmoStoreBlock;
 import com.universium.astranavis.block.AmmoStoreBlockEntity;
 import com.universium.astranavis.block.HelmBlock;
 import com.universium.astranavis.block.ModuleBlock;
-import com.universium.astranavis.drill.AssemblyDrill;
 import com.universium.astranavis.ship.ShipEntity;
 import java.util.ArrayList;
 import java.util.List;
@@ -60,8 +59,8 @@ public final class Setup {
             block("heavy_" + heavy, properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         }
         block("heavy_engine", properties -> new ModuleBlock(properties, ModuleBlock.Aim.LOOK));
-        listed.add(registrar.add(Registries.ITEM, "assembly_drill",
-                key -> new AssemblyDrill(new Item.Properties().setId(key).stacksTo(1))));
+        // The drill that joins a ship is Astra Fabrica's; it is shown here too.
+        listed.add(() -> com.universium.astrafabrica.Content.drill.get());
         Content.ship = registrar.add(Registries.ENTITY_TYPE, "ship",
                 key -> EntityType.Builder.<ShipEntity>of(ShipEntity::new, MobCategory.MISC)
                         .sized(1.0F, 1.0F).noSummon().clientTrackingRange(16).updateInterval(1).build(key));
