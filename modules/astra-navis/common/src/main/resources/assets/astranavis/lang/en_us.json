@@ -60,7 +60,6 @@
   "astranavis.hud.shield": "Shields %s/%s",
   "astranavis.hud.air": "Air running %s/%s",
   "astranavis.hud.travel": "Travel drive %s%%",
-  "astranavis.hud.cannons": "Cannons %s",
   "astranavis.hud.lost": "Parts lost: %s",
   "astranavis.compass": "Ship compass",
   "astranavis.compass.gone": "That ship is gone",
@@ -85,5 +84,12 @@
   "astranavis.settings.shields.always": "always",
   "astranavis.settings.shields.off": "never",
   "block.astranavis.arrow_cannon": "Arrow Cannon",
-  "block.astranavis.ammunition_store": "Ammunition Store"
+  "block.astranavis.ammunition_store": "Ammunition Store",
+  "key.astranavis.group": "Next weapon group",
+  "key.astranavis.guns": "Weapon groups",
+  "astranavis.guns": "Weapon groups",
+  "astranavis.guns.none": "This ship has no cannons",
+  "astranavis.guns.one": "%s at %s, %s, %s",
+  "astranavis.hud.weapons": "Group %s: %s of %s cannons",
+  "astranavis.hud.ammunition": "Rockets %s/%s/%s  Arrows %s"
 }

@@ -7,6 +7,14 @@ navigation:
 
 # Štíty, děla a poškození
 
+## Zbraňové skupiny
+
+Každé dělo začíná ve skupině 1 a střílí jen aktivní skupina. <KeyBind id="key.astranavis.group" /> u kormidla přepne
+na další ze čtyř skupin. <KeyBind id="key.astranavis.guns" /> otevře seznam děl s tlačítkem pro každou skupinu; dělo
+může být ve více. Údaje u kormidla ukazují skupinu a zbývající munici.
+
+## Boj
+
 <ItemLink id="astranavis:cannon" /> střílí ohnivé koule a <ItemLink id="astranavis:arrow_cannon" /> šípy tam, kam míří.
 Obojí bere munici ze <ItemLink id="astranavis:ammunition_store" />. Stiskni <KeyBind id="key.astranavis.fire" />.
 

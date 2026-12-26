@@ -1099,10 +1099,12 @@ public final class Shipyard {
         int airOn = (int) air.stream().filter(holder -> world.powered(id, holder.module())).count();
         double weight = report.mass() * (ship.dimension == Content.SPACE ? 0 : GRAVITY);
         double speed = Math.sqrt(pose.vx() * pose.vx() + pose.vy() * pose.vy() + pose.vz() * pose.vz());
+        ServerLevel shipyard = server.getLevel(Content.SHIPYARD);
+        int[] stock = shipyard == null ? new int[4] : Guns.stock(shipyard, plot(id), ship.cells);
         return new ShipStatus(entity.getId(), (float) speed, (float) report.energy(), (float) report.storage(),
                 (float) report.made(), (float) report.used(), (float) weight, (float) report.upright(),
                 (float) report.lift(), (float) report.shield(), (float) report.shieldCapacity(),
-                (float) report.charge(), lost, airOn, air.size());
+                (float) report.charge(), lost, airOn, air.size(), ship.group, stock[0], stock[1], stock[2], stock[3]);
     }
 
     /** Where a ship is, also one away from everybody; null when there is no such ship. */
@@ -1176,6 +1178,7 @@ public final class Shipyard {
         place(entity, state.pose());
         level.addFreshEntity(entity);
         cushions.board(entity, ship);
+        listGuns(ship, entity);
         return entity;
     }
 
@@ -1240,6 +1243,60 @@ public final class Shipyard {
         return BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().equals("arrow_cannon");
     }
 
+    private static boolean isCannon(BlockState state) {
+        return arrowCannon(state) || BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().equals("cannon");
+    }
+
+    private static int groups(ShipRecords.Ship ship, int fitted) {
+        return fitted < ship.groups.size() ? ship.groups.get(fitted) : 1;
+    }
+
+    /** Tells those who see a ship which cannons it has and in which groups. */
+    private static void listGuns(ShipRecords.Ship ship, ShipEntity entity) {
+        List<ShipEntity.Gun> guns = new ArrayList<>();
+        for (int i = 0; i < ship.fitted.size(); i++) {
+            BlockState state = entity.blocks().get(ship.fitted.get(i));
+            if (state != null && isCannon(state)) {
+                guns.add(new ShipEntity.Gun(ship.fitted.get(i), groups(ship, i)));
+            }
+        }
+        entity.guns(guns);
+    }
+
+    /** Called by the entry point of the loader when a pilot's client sets something about the weapons. */
+    public static void guns(ServerPlayer player, ShipGuns told) {
+        if (player.getVehicle() instanceof ShipEntity entity && entity.pilot() == player) {
+            of(player.level().getServer()).arm(entity.ship(), told);
+        }
+    }
+
+    /** Puts a cannon into weapon groups, or passes to the next group. */
+    public void arm(int id, ShipGuns told) {
+        ShipRecords.Ship ship = record(id);
+        ShipEntity entity = awake.get(id);
+        if (ship == null || entity == null) {
+            return;
+        }
+        if (told.mask() == ShipGuns.NEXT) {
+            ship.group = (ship.group + 1) % ShipGuns.GROUPS;
+        } else {
+            int at = ship.fitted.indexOf(told.at());
+            if (at < 0) {
+                return;
+            }
+            List<Integer> groups = new ArrayList<>(ship.fitted.size());
+            for (int i = 0; i < ship.fitted.size(); i++) {
+                groups.add(i == at ? told.mask() & (1 << ShipGuns.GROUPS) - 1 : groups(ship, i));
+            }
+            ship.groups = groups;
+            listGuns(ship, entity);
+        }
+        records.setDirty();
+        if (entity.pilot() instanceof ServerPlayer pilot) {
+            network.accept(pilot, status(id));
+        }
+    }
+
     /** A cannon without its ammunition aboard is not to shoot, and takes no power and no recoil for trying. */
     private void load(ShipRecords.Ship ship, ShipEntity entity, ShipWorld world) {
         ServerLevel shipyard = server.getLevel(Content.SHIPYARD);
@@ -1252,11 +1309,11 @@ public final class Shipyard {
             }
             if (arrowCannon(state)) {
                 arrows = arrows != null ? arrows : Guns.ammunition(shipyard, plot(ship.id), ship.cells, true) != null;
-                world.setEnabled(ship.id, i + 1, arrows);
+                world.setEnabled(ship.id, i + 1, arrows && (groups(ship, i) & 1 << ship.group) != 0);
             } else if (BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().equals("cannon")) {
                 rockets = rockets != null ? rockets
                         : Guns.ammunition(shipyard, plot(ship.id), ship.cells, false) != null;
-                world.setEnabled(ship.id, i + 1, rockets);
+                world.setEnabled(ship.id, i + 1, rockets && (groups(ship, i) & 1 << ship.group) != 0);
             }
         }
     }
@@ -1289,6 +1346,7 @@ public final class Shipyard {
         for (ServerPlayer player : level.players()) {
             network.accept(player, told);
         }
+        listGuns(ship, entity);
     }
 
     /** Sends a ship from where it is to space, or from space to the overworld, with those aboard. */

@@ -11,7 +11,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  */
 public record ShipStatus(int entity, float speed, float energy, float storage, float made, float used, float weight,
                          float upright, float lift, float shield, float shieldCapacity, float charge, int lost,
-                         int airOn, int airAll) implements CustomPacketPayload {
+                         int airOn, int airAll, int group, int flight1, int flight2, int flight3,
+                         int arrows) implements CustomPacketPayload {
     public static final Type<ShipStatus> TYPE = new Type<>(Content.id("ship_status"));
     public static final StreamCodec<RegistryFriendlyByteBuf, ShipStatus> CODEC =
             StreamCodec.of((buffer, status) -> status.write(buffer), ShipStatus::read);
@@ -25,13 +26,19 @@ public record ShipStatus(int entity, float speed, float energy, float storage, f
         buffer.writeVarInt(lost);
         buffer.writeVarInt(airOn);
         buffer.writeVarInt(airAll);
+        buffer.writeVarInt(group);
+        buffer.writeVarInt(flight1);
+        buffer.writeVarInt(flight2);
+        buffer.writeVarInt(flight3);
+        buffer.writeVarInt(arrows);
     }
 
     private static ShipStatus read(RegistryFriendlyByteBuf buffer) {
         return new ShipStatus(buffer.readVarInt(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat(),
                 buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat(),
                 buffer.readFloat(), buffer.readFloat(), buffer.readFloat(), buffer.readVarInt(), buffer.readVarInt(),
-                buffer.readVarInt());
+                buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(),
+                buffer.readVarInt(), buffer.readVarInt());
     }
 
     @Override
