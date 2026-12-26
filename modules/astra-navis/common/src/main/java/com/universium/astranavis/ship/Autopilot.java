@@ -62,9 +62,9 @@ final class Autopilot {
         double middleZ = (box.minZ() + box.maxZ()) / 2;
         double below = clearance(level, box);
         if (mode == Mode.LAND) {
-            double fall = -Mth.clamp(below / 10, 0.15, 0.8);
+            double fall = -Math.clamp(below / 10, 0.15, 0.8);
             still = below < 1.5 && Math.abs(pose.vy()) < 0.2 ? still + 1 : 0;
-            return still > 20 ? null : new ShipWorld.Input(Mth.clamp(-ahead * 0.5, -1, 1), 0, fall, 0, false, false);
+            return still > 20 ? null : new ShipWorld.Input(Math.clamp(-ahead * 0.5, -1, 1), 0, fall, 0, false, false);
         }
         double course = heading;
         double wanted = speed;
@@ -78,15 +78,15 @@ final class Autopilot {
                 mode = Mode.LAND;
             }
             course = Math.atan2(dx, dz);
-            wanted = Mth.clamp(left / 4, 0, 12);
+            wanted = Math.clamp(left / 4, 0, 12);
         }
         double off = Math.IEEEremainder(course - facing, Math.PI * 2);
         if (mode == Mode.COME && Math.abs(off) > 0.5) {
             // Turning first: going on would take it away from where it is called.
             wanted = 0;
         }
-        double climb = Mth.clamp((level_ - pose.y()) * 0.3, -1, 1);
-        double push = Mth.clamp((wanted - ahead) * 0.5, -1, 1);
+        double climb = Math.clamp((level_ - pose.y()) * 0.3, -1, 1);
+        double push = Math.clamp((wanted - ahead) * 0.5, -1, 1);
         if (mode == Mode.COME && below < 4) {
             climb = 1;
         }
@@ -96,10 +96,10 @@ final class Autopilot {
         if (near < far && (wanted > 0 || ahead > 0.5)) {
             climb = 1;
             if (near < reach + 3 + Math.max(0, ahead) * 1.5) {
-                push = Mth.clamp(-ahead, -1, 1);
+                push = Math.clamp(-ahead, -1, 1);
             }
         }
-        return new ShipWorld.Input(push, 0, climb, Mth.clamp(off * 1.5, -1, 1), false, false);
+        return new ShipWorld.Input(push, 0, climb, Math.clamp(off * 1.5, -1, 1), false, false);
     }
 
     private static double nearest(ServerLevel level, ShipWorld.Bounds box, double x, double z, double facing,

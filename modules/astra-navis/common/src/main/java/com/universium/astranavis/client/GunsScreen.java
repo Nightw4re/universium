@@ -4,8 +4,8 @@ import com.universium.astranavis.ship.ShipEntity;
 import com.universium.astranavis.ship.ShipGuns;
 import java.util.List;
 import java.util.function.Consumer;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.CommonComponents;
@@ -32,8 +32,19 @@ public final class GunsScreen extends Screen {
 
     @Override
     protected void init() {
+        text(width / 2 - 100, 12, 200, title);
+        if (guns.isEmpty()) {
+            text(width / 2 - 150, 46, 300, Component.translatable("astranavis.guns.none"));
+        }
         for (int row = 0; row < ROWS && page * ROWS + row < guns.size(); row++) {
             int index = page * ROWS + row;
+            BlockPos at = guns.get(index).at();
+            BlockState state = ship.blocks().get(at);
+            if (state != null) {
+                // Where it is from the helm, so that one can be told from another.
+                text(width / 2 - 170, 40 + row * 22, 185, Component.translatable("astranavis.guns.one",
+                        state.getBlock().getName(), at.getX(), at.getY(), at.getZ()));
+            }
             for (int group = 0; group < ShipGuns.GROUPS; group++) {
                 int bit = 1 << group;
                 int number = group + 1;
@@ -54,26 +65,12 @@ public final class GunsScreen extends Screen {
                 .bounds(width / 2 - 100, 40 + ROWS * 22 + 26, 200, 20).build());
     }
 
-    private Component label(int index, int bit, int number) {
-        return Component.literal((masks[index] & bit) != 0 ? "[" + number + "]" : " - ");
+    private void text(int x, int y, int wide, Component said) {
+        addRenderableWidget(new StringWidget(x, y, wide, 20, said, font));
     }
 
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partial) {
-        super.extractRenderState(graphics, mouseX, mouseY, partial);
-        graphics.centeredText(font, title, width / 2, 16, 0xFFFFFFFF);
-        if (guns.isEmpty()) {
-            graphics.centeredText(font, Component.translatable("astranavis.guns.none"), width / 2, 50, 0xFFFFD040);
-        }
-        for (int row = 0; row < ROWS && page * ROWS + row < guns.size(); row++) {
-            BlockPos at = guns.get(page * ROWS + row).at();
-            BlockState state = ship.blocks().get(at);
-            if (state != null) {
-                // Where it is from the helm, so that one can be told from another.
-                graphics.text(font, Component.translatable("astranavis.guns.one", state.getBlock().getName(),
-                        at.getX(), at.getY(), at.getZ()), width / 2 - 170, 46 + row * 22, 0xFFFFFFFF);
-            }
-        }
+    private Component label(int index, int bit, int number) {
+        return Component.literal((masks[index] & bit) != 0 ? "[" + number + "]" : " - ");
     }
 
     @Override
