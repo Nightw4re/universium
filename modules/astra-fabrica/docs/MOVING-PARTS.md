@@ -266,3 +266,13 @@ Other points of the design:
 6. **Blocks with data but no contents** (signs, banners, heads). Proposed: refused at first, like chests.
 7. **Attached and loose blocks** (torches, buttons, sand, water and waterlogged blocks). Proposed: refused at first.
 8. **Who may change a controller.** Proposed: who placed it, and operators.
+
+## Answers (2026-12-26)
+
+- 1: turrets are a later, separate part.
+- 2: open; the owner wants to know what exactly depends.
+- 3: NeoForge and Fabric on 26.3 now; Forge and 26.4.1 later.
+- 4: the five points as proposed.
+- 5 to 8: the reply numbered six points after the chat summary, which merged 6 and 7 into its fifth ("disputed blocks")
+  and 5 and 8 into its sixth. The sixth is agreed: the tool edits the group chosen in the screen; who placed the
+  controller and operators change it. The disputed blocks (6 and 7 here) are open.
