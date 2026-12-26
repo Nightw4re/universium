@@ -91,5 +91,18 @@
   "astranavis.guns.none": "This ship has no cannons",
   "astranavis.guns.one": "%s at %s, %s, %s",
   "astranavis.hud.weapons": "Group %s: %s of %s cannons",
-  "astranavis.hud.ammunition": "Rockets %s/%s/%s  Arrows %s"
+  "astranavis.hud.ammunition": "Rockets %s/%s/%s  Arrows %s",
+  "key.astranavis.autopilot": "Autopilot",
+  "key.astranavis.recall": "Call the ship of the compass you hold",
+  "astranavis.auto.hold": "Autopilot: holding speed, heading and height",
+  "astranavis.auto.land": "Autopilot: landing",
+  "astranavis.auto.off": "You steer",
+  "astranavis.auto.coming": "Your ship is coming",
+  "astranavis.auto.no_compass": "Hold the compass of a ship",
+  "astranavis.auto.not_yours": "Only who built the ship may call it",
+  "astranavis.auto.elsewhere": "Your ship is in another dimension",
+  "astranavis.auto.flown": "Somebody is at its helm",
+  "astranavis.hud.auto.1": "Autopilot: holding",
+  "astranavis.hud.auto.2": "Autopilot: coming",
+  "astranavis.hud.auto.3": "Autopilot: landing"
 }

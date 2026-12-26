@@ -10,6 +10,7 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import com.universium.astranavis.ship.ShipStatus;
 import com.universium.astranavis.ship.ShipGuns;
+import com.universium.astranavis.ship.ShipAuto;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.ChannelBuilder;
 import net.minecraftforge.network.NetworkDirection;
@@ -33,6 +34,10 @@ public final class Network {
         CHANNEL.messageBuilder(ShipGuns.class, NetworkDirection.PLAY_TO_SERVER)
                 .codec(ShipGuns.CODEC)
                 .consumerMainThread((payload, context) -> Shipyard.guns(context.getSender(), payload))
+                .add();
+        CHANNEL.messageBuilder(ShipAuto.class, NetworkDirection.PLAY_TO_SERVER)
+                .codec(ShipAuto.CODEC)
+                .consumerMainThread((payload, context) -> Shipyard.auto(context.getSender(), payload))
                 .add();
         CHANNEL.messageBuilder(ShipKeys.class, NetworkDirection.PLAY_TO_SERVER)
                 .codec(ShipKeys.CODEC)

@@ -70,6 +70,9 @@ public final class HelmHud {
             lines.add(line(none ? BAD : PLAIN, "ammunition", now.flight1(), now.flight2(), now.flight3(),
                     now.arrows()));
         }
+        if (now.auto() > 0) {
+            lines.add(line(PLAIN, "auto." + now.auto()));
+        }
         if (now.lost() > 0) {
             lines.add(line(BAD, "lost", now.lost()));
         }

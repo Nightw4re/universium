@@ -137,6 +137,9 @@ public final class Shipyard {
     private final Map<Integer, ShipEntity> awake = new HashMap<>();
     private final Cushions cushions = new Cushions();
     private final Guns guns = new Guns();
+    private final Map<Integer, Autopilot> autos = new HashMap<>();
+    /** The orders each ship flies by this tick. */
+    private final Map<Integer, ShipWorld.Input> given = new HashMap<>();
     /** The most the shields of each ship hold, and whether its upright engines work, looked up now and then. */
     private final Map<Integer, double[]> looks = new HashMap<>();
     /** The air holders of the ships that are awake. */
@@ -724,6 +727,7 @@ public final class Shipyard {
     private void forget(ShipRecords.Ship ship) {
         space(ship.dimension).world.removeShip(ship.id);
         cushions.clear(ship.id);
+        autos.remove(ship.id);
         ShipEntity entity = awake.remove(ship.id);
         if (entity != null) {
             entity.discard();
@@ -1104,7 +1108,8 @@ public final class Shipyard {
         return new ShipStatus(entity.getId(), (float) speed, (float) report.energy(), (float) report.storage(),
                 (float) report.made(), (float) report.used(), (float) weight, (float) report.upright(),
                 (float) report.lift(), (float) report.shield(), (float) report.shieldCapacity(),
-                (float) report.charge(), lost, airOn, air.size(), ship.group, stock[0], stock[1], stock[2], stock[3]);
+                (float) report.charge(), lost, airOn, air.size(), ship.group, stock[0], stock[1], stock[2], stock[3],
+                autos.containsKey(id) ? autos.get(id).mode.ordinal() + 1 : 0);
     }
 
     /** Where a ship is, also one away from everybody; null when there is no such ship. */
@@ -1133,8 +1138,7 @@ public final class Shipyard {
             look = new double[] {report.shieldCapacity(), weight && report.lift() > 0 && report.used() > 0 ? 1 : 0};
             looks.put(id, look);
         }
-        ShipWorld.Input orders = entity.pilot() instanceof ServerPlayer ? orders(entity)
-                : helm.getOrDefault(id, ShipWorld.Input.NONE);
+        ShipWorld.Input orders = given.getOrDefault(id, ShipWorld.Input.NONE);
         entity.thrust(new Thrust((int) Math.signum(orders.forward()), (int) Math.signum(orders.turn()),
                 (int) Math.signum(orders.vertical()), look[1] > 0));
         entity.shield(look[0] > 0 ? (float) Math.min(1, world.state(id).shield() / look[0]) : 0);
@@ -1201,8 +1205,21 @@ public final class Shipyard {
      * tickets run out by themselves shortly after the pilot stands up.
      */
     private void hold() {
+        autos.forEach((id, auto) -> {
+            ShipRecords.Ship ship = record(id);
+            if (ship != null && !awake.containsKey(id) && ship.around.size() == 4) {
+                List<Double> around = ship.around;
+                ServerLevel level = server.getLevel(ship.dimension);
+                for (int x = Mth.floor(around.get(0) - 16) >> 4; x <= Mth.floor(around.get(2) + 16) >> 4; x++) {
+                    for (int z = Mth.floor(around.get(1) - 16) >> 4; z <= Mth.floor(around.get(3) + 16) >> 4; z++) {
+                        level.getChunkSource().addTicketWithRadius(TicketType.ENDER_PEARL, new ChunkPos(x, z), 2);
+                        level.getChunk(x, z);
+                    }
+                }
+            }
+        });
         awake.forEach((id, entity) -> {
-            if (!(entity.pilot() instanceof ServerPlayer)) {
+            if (!(entity.pilot() instanceof ServerPlayer) && !autos.containsKey(id)) {
                 return;
             }
             ShipRecords.Ship ship = record(id);
@@ -1295,6 +1312,92 @@ public final class Shipyard {
         if (entity.pilot() instanceof ServerPlayer pilot) {
             network.accept(pilot, status(id));
         }
+    }
+
+    /** Called by the entry point of the loader when a client asks for the autopilot. */
+    public static void auto(ServerPlayer player, ShipAuto asked) {
+        Shipyard yard = of(player.level().getServer());
+        if (asked.recall()) {
+            int id = Math.max(ShipCompass.ship(player.getMainHandItem()), ShipCompass.ship(player.getOffhandItem()));
+            player.sendOverlayMessage(Component.translatable("astranavis.auto." + yard.recall(id, player)));
+        } else if (player.getVehicle() instanceof ShipEntity entity && entity.pilot() == player) {
+            player.sendOverlayMessage(Component.translatable("astranavis.auto." + yard.cycle(entity.ship())));
+        }
+    }
+
+    /** Puts who assembled a ship down as the one who may call it. */
+    public void own(int id, UUID player) {
+        ShipRecords.Ship ship = record(id);
+        if (ship != null) {
+            ship.owner = player;
+            records.setDirty();
+        }
+    }
+
+    /** From steering to holding, to landing and back to steering. Returns what it is now. */
+    public String cycle(int id) {
+        ShipEntity entity = awake.get(id);
+        if (entity == null) {
+            return "off";
+        }
+        Autopilot now = autos.get(id);
+        if (now == null) {
+            autos.put(id, Autopilot.hold(space(record(id).dimension).world.state(id).pose(),
+                    Hull.yaw(entity.turning())));
+            return "hold";
+        }
+        if (now.mode == Autopilot.Mode.HOLD) {
+            now.mode = Autopilot.Mode.LAND;
+            return "land";
+        }
+        autos.remove(id);
+        return "off";
+    }
+
+    /** Sends a ship without a pilot to whoever calls it. Returns what comes of it. */
+    public String recall(int id, ServerPlayer player) {
+        ShipRecords.Ship ship = record(id);
+        if (ship == null) {
+            return "no_compass";
+        }
+        if (!player.getUUID().equals(ship.owner)) {
+            return "not_yours";
+        }
+        if (ship.dimension != player.level().dimension()) {
+            return "elsewhere";
+        }
+        ShipEntity entity = awake.get(id);
+        if (entity != null && entity.pilot() != null) {
+            return "flown";
+        }
+        // One ship at a time comes to a player.
+        autos.entrySet().removeIf(other -> other.getValue().mode != Autopilot.Mode.HOLD
+                && record(other.getKey()) != null && player.getUUID().equals(record(other.getKey()).owner)
+                && (awake.get(other.getKey()) == null || awake.get(other.getKey()).pilot() == null));
+        autos.put(id, Autopilot.come(player.position(), entity == null ? 0 : Hull.yaw(entity.turning())));
+        return "coming";
+    }
+
+    /** The orders of a ship this tick: of its autopilot, unless its pilot takes over, else of the pilot. */
+    private ShipWorld.Input orders(int id, ShipEntity entity) {
+        ShipWorld.Input keys = entity.pilot() instanceof ServerPlayer ? orders(entity)
+                : helm.getOrDefault(id, ShipWorld.Input.NONE);
+        Autopilot auto = autos.get(id);
+        if (auto == null) {
+            return keys;
+        }
+        ShipRecords.Ship ship = record(id);
+        ShipWorld world = space(ship.dimension).world;
+        ShipWorld.Input flown = auto.takenOver(keys) ? null : auto.steer(server.getLevel(ship.dimension),
+                world.state(id).pose(), world.bounds(id).orElseThrow(), Hull.yaw(entity.turning()));
+        if (flown == null) {
+            autos.remove(id);
+            if (entity.pilot() instanceof ServerPlayer pilot) {
+                pilot.sendOverlayMessage(Component.translatable("astranavis.auto.off"));
+            }
+            return keys;
+        }
+        return new ShipWorld.Input(flown.forward(), 0, flown.vertical(), flown.turn(), keys.fire(), keys.travel());
     }
 
     /** A cannon without its ammunition aboard is not to shoot, and takes no power and no recoil for trying. */
@@ -1622,13 +1725,12 @@ public final class Shipyard {
             ground(entry.getKey(), space);
             awake.forEach((id, entity) -> {
                 if (record(id).dimension == entry.getKey()) {
-                    ShipWorld.Input asked = entity.pilot() instanceof ServerPlayer
-                            ? orders(entity) : helm.getOrDefault(id, ShipWorld.Input.NONE);
+                    ShipWorld.Input asked = orders(id, entity);
+                    given.put(id, asked);
                     if (asked.fire()) {
                         load(record(id), entity, space.world);
                     }
-                    space.world.setInput(id, entity.pilot() instanceof ServerPlayer
-                            ? orders(entity) : helm.getOrDefault(id, ShipWorld.Input.NONE));
+                    space.world.setInput(id, asked);
                 }
             });
             for (ShipWorld.Event event : space.world.tick()) {

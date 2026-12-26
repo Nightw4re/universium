@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
@@ -47,6 +48,8 @@ final class ShipRecords extends SavedData {
         List<Integer> groups = List.of();
         /** Which group fires, from 0. */
         int group;
+        /** Who put it together; only they may call it. Null in older saves. */
+        UUID owner;
 
         Ship(int id, ResourceKey<Level> dimension, List<BlockPos> cells, byte[] state) {
             this.id = id;
@@ -70,14 +73,16 @@ final class ShipRecords extends SavedData {
                 BlockPos.CODEC.listOf().optionalFieldOf("fitted", List.of()).forGetter(ship -> ship.fitted),
                 Seat.CODEC.listOf().optionalFieldOf("cushions", List.of()).forGetter(ship -> ship.cushions),
                 Codec.INT.listOf().optionalFieldOf("groups", List.of()).forGetter(ship -> ship.groups),
-                Codec.INT.optionalFieldOf("group", 0).forGetter(ship -> ship.group)
-        ).apply(instance, (id, dimension, cells, state, around, fitted, cushions, groups, group) -> {
+                Codec.INT.optionalFieldOf("group", 0).forGetter(ship -> ship.group),
+                UUIDUtil.CODEC.optionalFieldOf("owner").forGetter(ship -> Optional.ofNullable(ship.owner))
+        ).apply(instance, (id, dimension, cells, state, around, fitted, cushions, groups, group, owner) -> {
             Ship ship = new Ship(id, dimension, cells, state);
             ship.around = around;
             ship.fitted = fitted;
             ship.cushions = cushions;
             ship.groups = groups;
             ship.group = group;
+            ship.owner = owner.orElse(null);
             return ship;
         }));
     }

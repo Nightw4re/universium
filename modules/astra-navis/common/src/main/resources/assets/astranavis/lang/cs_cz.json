@@ -91,5 +91,18 @@
   "astranavis.guns.none": "Tahle loď nemá děla",
   "astranavis.guns.one": "%s na %s, %s, %s",
   "astranavis.hud.weapons": "Skupina %s: %s z %s děl",
-  "astranavis.hud.ammunition": "Raketky %s/%s/%s  Šípy %s"
+  "astranavis.hud.ammunition": "Raketky %s/%s/%s  Šípy %s",
+  "key.astranavis.autopilot": "Autopilot",
+  "key.astranavis.recall": "Přivolat loď z kompasu v ruce",
+  "astranavis.auto.hold": "Autopilot: drží rychlost, směr a výšku",
+  "astranavis.auto.land": "Autopilot: přistává",
+  "astranavis.auto.off": "Řídíš ty",
+  "astranavis.auto.coming": "Tvoje loď letí k tobě",
+  "astranavis.auto.no_compass": "Vezmi do ruky lodní kompas",
+  "astranavis.auto.not_yours": "Loď může přivolat jen ten, kdo ji postavil",
+  "astranavis.auto.elsewhere": "Tvoje loď je v jiné dimenzi",
+  "astranavis.auto.flown": "Někdo sedí u jejího kormidla",
+  "astranavis.hud.auto.1": "Autopilot: drží",
+  "astranavis.hud.auto.2": "Autopilot: letí k cíli",
+  "astranavis.hud.auto.3": "Autopilot: přistává"
 }
