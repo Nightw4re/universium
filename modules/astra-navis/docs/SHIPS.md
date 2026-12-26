@@ -72,8 +72,9 @@ take 10 for each block of their radius first, and every 10 that reaches the hull
 
 ## Blocks and air
 
-`fill` finds the blocks that make up a ship (those that touch by a face or an edge, up to a limit) and the air closed in around a
-generator. The game says which cells count; an empty answer means too large or leaking.
+`fill` finds the blocks that make up a ship (those that touch by a face or an edge, up to a limit).
+The game says which cells count; an empty answer means too large. The air closed in around a generator is found by
+`core/Rooms` of Astra Fabrica.
 
 ## Saving
 
@@ -148,7 +149,7 @@ What a ship adds:
   energy and 10000 units to an interface, and gives back what is left when it is set down or destroyed. While a ship
   with an interface flies, the chunks of its plot keep ticking, so that machines built into it go on working. The plot
   has no sky light and no weather.
-- The creative energy sources of Astra Fabrica and Astra Porta are endless modules of the kind `power`.
+- The creative energy source of Astra Fabrica is an endless module of the kind `power`.
 
 ## Not done
 
@@ -159,6 +160,5 @@ What a ship adds:
   not tick and cannot be used.
 - A knocked-out block can leave parts of a ship touching nothing; they stay part of it. Explosions in the world do not
   harm a flying ship. Every hit on a very large ship makes the client find its faces anew, which stutters.
-- In the space of Astra Mundis its own rules for air and cold apply: whoever is aboard is safe, so rooms and shields
-  make no difference there yet.
+- In the space of Astra Mundis whoever is aboard is safe; beside a ship, the air of its shields protects.
 - Only players run out of air. A door does not seal a room.
