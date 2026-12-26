@@ -25,6 +25,16 @@ def gametest = sourceSets.create("gametest") {
 
 apply from: rootProject.file("native.gradle")
 
+// The blocks that work without ships are a mod of their own, which this one needs. Build it first.
+def fabrica = rootProject.file("../astra-fabrica/neoforge/build/mc${target.minecraft}/libs/astra-fabrica-${project.version}-neoforge-${target.minecraft}.jar")
+if (!fabrica.exists()) {
+    logger.warn("Missing ${fabrica}: build modules/astra-fabrica for this loader and version first.")
+}
+
+dependencies {
+    implementation files(fabrica)
+}
+
 base {
     archivesName = "astra-navis"
 }

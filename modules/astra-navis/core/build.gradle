@@ -9,3 +9,8 @@ apply from: rootProject.file("native.gradle")
 tasks.named("test", Test) {
     jvmArgs "--enable-native-access=ALL-UNNAMED"
 }
+
+// TexturesTest reads them.
+tasks.named("test", Test) {
+    inputs.dir(rootProject.file("common/src/main/resources/assets"))
+}

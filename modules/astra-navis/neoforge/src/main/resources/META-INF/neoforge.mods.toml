@@ -17,6 +17,12 @@ type = "required"
 versionRange = "[${neo_version},)"
 
 [[dependencies.astranavis]]
+modId = "astrafabrica"
+type = "required"
+versionRange = "[0.1.0,)"
+ordering = "AFTER"
+
+[[dependencies.astranavis]]
 modId = "minecraft"
 type = "required"
 versionRange = "[${minecraft_version}]"

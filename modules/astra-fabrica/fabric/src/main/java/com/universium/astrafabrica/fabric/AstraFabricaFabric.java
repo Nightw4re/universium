@@ -1,0 +1,57 @@
+package com.universium.astrafabrica.fabric;
+
+import com.universium.astrafabrica.AstraFabrica;
+import com.universium.astrafabrica.Content;
+import com.universium.astrafabrica.Registrar;
+import com.universium.astrafabrica.Setup;
+import com.universium.astrafabrica.air.Breathing;
+import java.util.List;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+
+public final class AstraFabricaFabric implements ModInitializer {
+    /** Registers at once, as Fabric does. */
+    private static final class Registration implements Registrar {
+        @Override
+        @SuppressWarnings("unchecked")
+        public <R, T extends R> Supplier<T> add(ResourceKey<Registry<R>> registry, String name,
+                                                Function<ResourceKey<R>, T> create) {
+            Registry<R> target = (Registry<R>) BuiltInRegistries.REGISTRY.getValue(registry.identifier());
+            ResourceKey<R> key = ResourceKey.create(registry,
+                    net.minecraft.resources.Identifier.fromNamespaceAndPath(AstraFabrica.MOD_ID, name));
+            T value = Registry.register(target, key, create.apply(key));
+            return () -> value;
+        }
+
+        @Override
+        public CreativeModeTab tab(Component title, Supplier<ItemStack> icon, List<Supplier<? extends Item>> items) {
+            return FabricCreativeModeTab.builder().title(title).icon(icon)
+                    .displayItems((parameters, output) -> items.forEach(entry -> output.accept(entry.get())))
+                    .build();
+        }
+    }
+
+    @Override
+    public void onInitialize() {
+        Setup.register(new Registration());
+        EnergyPort.register();
+        Content.FROM_NAVIS.forEach((old, now) -> {
+            BuiltInRegistries.BLOCK.addAlias(Content.navisId(old), Content.id(now));
+            BuiltInRegistries.ITEM.addAlias(Content.navisId(old), Content.id(now));
+        });
+        BuiltInRegistries.BLOCK_ENTITY_TYPE.addAlias(Content.navisId("energy_interface"), Content.id("energy_interface"));
+        ServerTickEvents.END_SERVER_TICK.register(Breathing::tick);
+        ServerLifecycleEvents.SERVER_STOPPED.register(Breathing::stopped);
+    }
+}

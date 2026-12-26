@@ -1,0 +1,54 @@
+package com.universium.astrafabrica;
+
+import com.universium.astrafabrica.block.AirBlock;
+import com.universium.astrafabrica.block.EnergyInterfaceBlock;
+import com.universium.astrafabrica.block.EnergyInterfaceBlockEntity;
+import com.universium.astrafabrica.block.FacingBlock;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+
+/** Everything the mod adds to the registries. */
+public final class Setup {
+    private final Registrar registrar;
+    private final List<Supplier<? extends Item>> listed = new ArrayList<>();
+
+    private Setup(Registrar registrar) {
+        this.registrar = registrar;
+    }
+
+    /** Called once by the entry point of the loader. */
+    public static void register(Registrar registrar) {
+        new Setup(registrar).all();
+    }
+
+    private Supplier<Block> block(String name, Function<BlockBehaviour.Properties, Block> factory) {
+        Supplier<Block> block = registrar.add(Registries.BLOCK, name,
+                key -> factory.apply(BlockBehaviour.Properties.of().setId(key).strength(3.0F, 6.0F)));
+        listed.add(registrar.add(Registries.ITEM, name,
+                key -> new BlockItem(block.get(), new Item.Properties().setId(key).useBlockDescriptionPrefix())));
+        return block;
+    }
+
+    private void all() {
+        Supplier<Block> oxygen = block("oxygen_generator", AirBlock::new);
+        block("containment_shield", AirBlock::new);
+        Supplier<Block> port = block("energy_interface", EnergyInterfaceBlock::new);
+        Content.energyInterface = registrar.add(Registries.BLOCK_ENTITY_TYPE, "energy_interface",
+                key -> new BlockEntityType<>(EnergyInterfaceBlockEntity::new, Set.of(port.get())));
+        block("creative_energy_source", FacingBlock::new);
+        registrar.add(Registries.CREATIVE_MODE_TAB, AstraFabrica.MOD_ID,
+                key -> registrar.tab(Component.translatable("itemGroup.astrafabrica"),
+                        () -> new ItemStack(oxygen.get()), listed));
+    }
+}

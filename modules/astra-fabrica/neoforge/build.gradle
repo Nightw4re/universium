@@ -1,0 +1,70 @@
+apply plugin: "net.neoforged.moddev"
+
+def target = rootProject.astraFabricaTarget
+def common = project(":common").projectDir
+def core = project(":core").projectDir
+
+// The shared code is compiled into the mod, against the NeoForge version of Minecraft.
+sourceSets {
+    main {
+        java.srcDirs(rootProject.astraFabricaSources(core, "main", "java"))
+        java.srcDirs(rootProject.astraFabricaSources(common, "main", "java"))
+        java.srcDirs(rootProject.astraFabricaSources(projectDir, "main", "java"))
+        resources.srcDirs(rootProject.astraFabricaSources(common, "main", "resources"))
+    }
+}
+
+// Game tests build and fly ships in a running server; they are not part of the jar.
+def gametest = sourceSets.create("gametest") {
+    java.setSrcDirs(rootProject.astraFabricaSources(common, name, "java") + rootProject.astraFabricaSources(projectDir, name, "java"))
+    // The game test server leaves out the dimensions of data packs, so the resources add the shipyard to its preset.
+    resources.setSrcDirs(rootProject.astraFabricaSources(common, name, "resources"))
+    compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+}
+
+base {
+    archivesName = "astra-fabrica"
+}
+
+neoForge {
+    version = target.neoForge
+    addModdingDependenciesTo(sourceSets.gametest)
+    mods {
+        astrafabrica {
+            sourceSet sourceSets.main
+            // For the development runs only; the jar holds main alone.
+            sourceSet sourceSets.gametest
+        }
+    }
+    runs {
+        client {
+            client()
+        }
+        server {
+            server()
+        }
+        gameTestServer {
+            type = "gameTestServer"
+            sourceSet = sourceSets.gametest
+            systemProperty "neoforge.enabledGameTestNamespaces", "astrafabrica"
+            jvmArgument "--enable-native-access=ALL-UNNAMED"
+        }
+    }
+}
+
+tasks.named("jar", Jar).configure {
+    archiveClassifier = "neoforge-${target.minecraft}"
+    from(rootProject.file("LICENSE")) {
+        into "META-INF"
+    }
+}
+
+tasks.named("processResources", ProcessResources).configure {
+    def metadata = [mod_version: project.version.toString(), minecraft_version: target.minecraft,
+                    neo_version: target.neoForge]
+    inputs.properties(metadata)
+    filesMatching("META-INF/neoforge.mods.toml") {
+        expand(metadata)
+    }
+}

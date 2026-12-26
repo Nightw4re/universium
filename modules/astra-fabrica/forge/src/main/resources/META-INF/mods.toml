@@ -1,0 +1,27 @@
+modLoader="javafml"
+loaderVersion="[66,)"
+license="MIT"
+
+[[mods]]
+modId="astrafabrica"
+version="${mod_version}"
+displayName="Astra Fabrica"
+logoFile="astrafabrica.png"
+logoBlur=false
+authors="Nightware"
+description="Astra Fabrica."
+
+${test_mods}
+[[dependencies.astrafabrica]]
+    modId="forge"
+    mandatory=true
+    versionRange="[${forge_version},)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.astrafabrica]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[${minecraft_version}]"
+    ordering="NONE"
+    side="BOTH"

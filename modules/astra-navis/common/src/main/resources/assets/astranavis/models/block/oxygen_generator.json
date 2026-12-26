@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/orientable",
-  "textures": {
-    "front": "astranavis:block/oxygen_generator",
-    "side": "astranavis:block/hull",
-    "top": "astranavis:block/hull"
-  }
-}

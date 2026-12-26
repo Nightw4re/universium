@@ -1,0 +1,36 @@
+package com.universium.astrafabrica;
+
+import com.universium.astrafabrica.block.EnergyInterfaceBlockEntity;
+import java.util.Map;
+import java.util.function.Supplier;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+
+/** What the mod adds, once the loader has registered it. */
+public final class Content {
+    public static Supplier<BlockEntityType<EnergyInterfaceBlockEntity>> energyInterface;
+
+    /**
+     * Blocks and items that used to be of Astra Navis, by the path of their old id, and what they are now. Loaders make
+     * the old ids aliases, so that worlds keep what was built and stored.
+     */
+    public static final Map<String, String> FROM_NAVIS = Map.of(
+            "energy_interface", "energy_interface",
+            "oxygen_generator", "oxygen_generator",
+            "containment_shield", "containment_shield",
+            "creative_reactor", "creative_energy_source",
+            // The reactors of its earliest builds.
+            "reactor", "energy_interface",
+            "heavy_reactor", "energy_interface");
+
+    private Content() {
+    }
+
+    public static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath(AstraFabrica.MOD_ID, path);
+    }
+
+    public static Identifier navisId(String path) {
+        return Identifier.fromNamespaceAndPath("astranavis", path);
+    }
+}
