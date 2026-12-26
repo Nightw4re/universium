@@ -77,6 +77,9 @@ public final class Breathing {
     /** Called by the loader after every server tick. */
     public static void tick(MinecraftServer server) {
         Breathing breathing = of(server);
+        if (server.getTickCount() % AirBlock.PERIOD == 0) {
+            breathing.forget();
+        }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (!player.isCreative() && !player.isSpectator() && player.isAlive()) {
                 breathing.breathe(player);
@@ -90,6 +93,19 @@ public final class Breathing {
     /** Called by the loader when the server is gone. */
     public static void stopped(MinecraftServer server) {
         OPEN.remove(server);
+    }
+
+    /** Drops the air of holders that did not look again: broken, or no longer loaded. */
+    private void forget() {
+        sources.entrySet().removeIf(entry -> {
+            ServerLevel level = server.getLevel(entry.getKey().dimension());
+            return level == null || entry.getValue().until() < level.getGameTime();
+        });
+    }
+
+    /** Whether a holder at this place has air out. */
+    public boolean holds(ServerLevel level, BlockPos pos) {
+        return sources.containsKey(GlobalPos.of(level.dimension(), pos));
     }
 
     private void refresh() {

@@ -13,6 +13,8 @@ item_ids:
   <BlockImage id="astrafabrica:containment_shield" scale="4" />
 </Row>
 
+<RecipeFor id="astrafabrica:containment_shield" />
+
 Drží kolem sebe kouli teplého vzduchu v okruhu 8 bloků, bez stěn a i pod vodou, pokud se ho dotýká nabitý energetický
 vstup nebo zdroj energie. Na lodi bere 40 energie za sekundu.
 

@@ -14,5 +14,5 @@ Bloky rodiny Astra, které fungují samy: energie a vzduch k dýchání.
 - [Zádržný štít](containment-shield.md)
 - [Vzduch a mráz](air.md)
 
-Bloky zatím nemají recepty: vezmi si je ze záložky Astra Fabrica v kreativním režimu. S Astra Navis fungují i jako
-části lodi.
+Všechny bloky kromě kreativního zdroje energie se dají vyrobit; v kreativním režimu jsou v záložce Astra Fabrica.
+S Astra Navis fungují i jako části lodi.

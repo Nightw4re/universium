@@ -19,6 +19,10 @@ item_ids:
 Takes energy in from generators and cables of other mods, on any side, as fast as they give it, and keeps up to
 100000 FE. An oxygen generator or a containment shield that touches it draws on it.
 
+Use it with an empty hand to see how much it holds.
+
+<RecipeFor id="astrafabrica:energy_interface" />
+
 ## Creative Energy Source
 
 <Row>
