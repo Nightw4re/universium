@@ -21,7 +21,7 @@ jsou bloky Astra Fabrica.
 - Generátor zabudovaný do lodi běží i za letu, pokud uvnitř lodi vůbec běžet může. Když potřebuje oblohu nebo počasí,
   nemá tam ani jedno.
 - Když loď posadíš, uložená energie se vrátí do vstupů, kolik se vejde.
-- Kreativnímu zdroji energie energie nikdy nedojde. Totéž dělá zdroj z Astra Porta, když je součástí lodi.
+- Kreativnímu zdroji energie energie nikdy nedojde.
 
 Víc zdrojů se sčítá. Když energie nestačí, bloky ji dostávají v tomto pořadí: kormidlo, gyroskopy, vzduch, svislé
 motory, štíty, vodorovné motory, cestovní pohon.

@@ -1,9 +1,9 @@
 package com.universium.astrafabrica;
 
 import com.universium.astrafabrica.block.AirBlock;
+import com.universium.astrafabrica.block.CreativeSourceBlock;
 import com.universium.astrafabrica.block.EnergyInterfaceBlock;
 import com.universium.astrafabrica.block.EnergyInterfaceBlockEntity;
-import com.universium.astrafabrica.block.FacingBlock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -46,7 +46,7 @@ public final class Setup {
         Supplier<Block> port = block("energy_interface", EnergyInterfaceBlock::new);
         Content.energyInterface = registrar.add(Registries.BLOCK_ENTITY_TYPE, "energy_interface",
                 key -> new BlockEntityType<>(EnergyInterfaceBlockEntity::new, Set.of(port.get())));
-        block("creative_energy_source", FacingBlock::new);
+        block("creative_energy_source", CreativeSourceBlock::new);
         registrar.add(Registries.CREATIVE_MODE_TAB, AstraFabrica.MOD_ID,
                 key -> registrar.tab(Component.translatable("itemGroup.astrafabrica"),
                         () -> new ItemStack(oxygen.get()), listed));

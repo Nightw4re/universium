@@ -1,5 +1,8 @@
 package com.universium.astrafabrica.fabric;
 
+import team.reborn.energy.api.EnergyStorage;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import com.universium.astrafabrica.block.CreativeSourceBlock;
 import com.universium.astrafabrica.AstraFabrica;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.Registrar;
@@ -46,6 +49,15 @@ public final class AstraFabricaFabric implements ModInitializer {
     public void onInitialize() {
         Setup.register(new Registration());
         EnergyPort.register();
+        CreativeSourceBlock.feed = (level, pos, side) -> {
+            EnergyStorage energy = EnergyStorage.SIDED.find(level, pos, side);
+            if (energy != null && energy.supportsInsertion()) {
+                try (Transaction transaction = Transaction.openOuter()) {
+                    energy.insert(Long.MAX_VALUE, transaction);
+                    transaction.commit();
+                }
+            }
+        };
         Content.FROM_NAVIS.forEach((old, now) -> {
             BuiltInRegistries.BLOCK.addAlias(Content.navisId(old), Content.id(now));
             BuiltInRegistries.ITEM.addAlias(Content.navisId(old), Content.id(now));

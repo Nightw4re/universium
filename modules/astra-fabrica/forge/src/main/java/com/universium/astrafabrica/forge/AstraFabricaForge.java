@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.forge;
 
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import com.universium.astrafabrica.block.CreativeSourceBlock;
 import com.universium.astrafabrica.AstraFabrica;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.Setup;
@@ -18,6 +20,13 @@ public final class AstraFabricaForge {
         Setup.register(registration);
         registration.register(context.getModBusGroup());
         EnergyPort.register();
+        CreativeSourceBlock.feed = (level, pos, side) -> {
+            var entity = level.getBlockEntity(pos);
+            if (entity != null) {
+                entity.getCapability(ForgeCapabilities.ENERGY, side)
+                        .ifPresent(energy -> energy.receiveEnergy(Integer.MAX_VALUE, false));
+            }
+        };
         TickEvent.ServerTickEvent.Post.BUS.addListener(event -> Breathing.tick(event.server()));
         ServerStoppedEvent.BUS.addListener(event -> Breathing.stopped(event.getServer()));
         // Forge has no aliases: what a world knows under an old id is moved to the new one as it is read.

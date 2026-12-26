@@ -29,4 +29,4 @@ Use it with an empty hand to see how much it holds.
   <BlockImage id="astrafabrica:creative_energy_source" scale="4" />
 </Row>
 
-For creative mode. What touches it has power without end.
+For creative mode. What touches it has power without end, machines of other mods too.
