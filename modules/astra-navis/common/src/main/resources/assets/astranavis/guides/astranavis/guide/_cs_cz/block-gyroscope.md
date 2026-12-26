@@ -27,4 +27,4 @@ nezáleží.
 Pro srovnání: samotné kormidlo srovnává silou 400.
 
 Energii bere **pořád**, dokud kormidlo funguje, a to dřív než svislé motory. Než přidáš těžký, zkontroluj
-[reaktory](block-reactor.md).
+[energii](block-energy.md).

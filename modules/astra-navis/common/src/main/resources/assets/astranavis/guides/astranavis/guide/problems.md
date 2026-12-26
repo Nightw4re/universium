@@ -31,7 +31,7 @@ by itself after five seconds, when nobody sits at the helm, in the nearest free 
 
 | What happens | Likely cause |
 | --- | --- |
-| Ignores the keys | No reactor, or you are not seated at the helm. |
+| Ignores the keys | No power, or you are not seated at the helm. |
 | Falls | No upright engine, too heavy, or no power left for them. |
 | Goes down on one side | No upright engine under that side. |
 | Only spins | Driving engines on one side only. |

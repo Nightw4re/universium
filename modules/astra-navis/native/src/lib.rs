@@ -115,6 +115,15 @@ pub unsafe extern "C" fn an_ship_damage(world: *mut World, id: u32, amount: f64)
     unsafe { with(world, amount, |w| w.damage(id, amount)) }
 }
 
+/// Puts energy into the store of a ship and returns how much of it fitted.
+///
+/// # Safety
+/// As `with`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_ship_charge(world: *mut World, id: u32, amount: f64) -> f64 {
+    unsafe { with(world, 0.0, |w| w.charge(id, amount)) }
+}
+
 /// # Safety
 /// As `with`.
 #[unsafe(no_mangle)]

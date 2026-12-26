@@ -86,7 +86,7 @@ generator. The game says which cells count; an empty answer means too large or l
 
 A build that floats free is taken whole, its soil and pools included. When what hangs together reaches the ground,
 the blocks of the tag below stay behind. A ship has at most 300,000 blocks and reaches 255 blocks above and below its
-helm. Heavy reactors, engines, gyroscopes and stabilisers are for large ships.
+helm. Heavy engines, gyroscopes and stabilisers are for large ships.
 
 A client draws a ship from its open faces, found once when the ship arrives, and each frame only those in view and
 turned towards the camera.
@@ -98,10 +98,15 @@ whose surroundings are not loaded rests where it is.
 
 ## Space
 
-`astranavis:space` has no ground, no weight and no air. A pilot who holds the travel key (V) charges the travel
-drive; when it has charged, the ship goes to space, or from space back to the overworld, keeping its place across and
-taking those aboard. The pilot is back at the helm a second after arriving. In space upright engines move the ship up and down.
-The plain travel drive carries ships of up to 500 mass, the heavy one up to 1,000,000.
+This mod has no space of its own: [Astra Mundis](../../astra-mundis/README.md) adds it, and takes a ship there when it
+climbs high enough, and to a planet's dimension when it comes close. In `astramundis:space` and `astramundis:void` a
+ship has no weight and no drag. Upright engines push only the way the pilot asks, so what speed a ship has it keeps;
+a stabiliser still brakes drift. A travel drive has no destination and says so.
+
+Other mods reach ships through `com.universium.astranavis.ShipApi`, which uses only types of the game so that it can be
+called by name: whether a player is aboard and whose place counts for the ship, moving a ship with those aboard to
+another dimension (it keeps its speed once the pilot is back at the helm), a speed limit for a dimension, and whether a
+block belongs to a ship. Ships that were in `astranavis:space` move to the space of Astra Mundis, or to the Overworld.
 
 ## Shields and weapons
 
@@ -137,7 +142,16 @@ A player in a place without air loses the air bubbles as under water, lasts as l
 frost comes over them as in powder snow: after seven seconds it hurts, and the leather armour that keeps powder snow
 away keeps this away too. An oxygen generator fills the sealed room around it, up to its volume; a containment shield
 holds a ball of air without walls, which is breathed under water too. Held air is warm. On a ship they take the ship's
-power; standing in the world they work while a reactor touches them.
+power; standing in the world they work while an energy source or an energy interface with energy touches them.
+
+## Power
+
+A ship makes no energy. An energy interface takes it from other mods through the energy interface of the loader (FE,
+or Team Reborn energy on Fabric), with no limit per tick; 10 FE are one unit of ship energy, and each interface adds
+10000 units to the store. Every tick a flying ship empties its interfaces into the store and gives back what is left
+when it is set down or destroyed. While a ship with an interface flies, the chunks of its plot keep ticking, so that
+machines built into it go on working. The plot has no sky light and no weather. The creative energy sources of this mod
+and of Astra Porta are endless modules of the kind `power`.
 
 `config/astranavis.json` in the game directory of the server says which places are which. It is written with these
 defaults when missing and read again every ten seconds:
@@ -147,8 +161,7 @@ defaults when missing and read again every ten seconds:
   "dimensions": {
     "minecraft:overworld": {"air": true, "cold": false},
     "minecraft:the_nether": {"air": true, "cold": false},
-    "minecraft:the_end": {"air": true, "cold": false},
-    "astranavis:space": {"air": false, "cold": true}
+    "minecraft:the_end": {"air": true, "cold": false}
   },
   "biomes": {}
 }
@@ -167,5 +180,6 @@ under `dimensions`; the config goes before it.
   not tick and cannot be used.
 - A knocked-out block can leave parts of a ship touching nothing; they stay part of it. Explosions in the world do not
   harm a flying ship. Every hit on a very large ship makes the client find its faces anew, which stutters.
-- There are no planets: space lies between the overworld and itself only. Ships of other dimensions go to space.
+- In the space of Astra Mundis its own rules for air and cold apply: whoever is aboard is safe, so rooms and shields
+  make no difference there yet.
 - Only players run out of air. A door does not seal a room.

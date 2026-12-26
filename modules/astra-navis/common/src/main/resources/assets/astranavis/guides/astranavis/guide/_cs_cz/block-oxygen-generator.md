@@ -17,6 +17,6 @@ item_ids:
 Naplní uzavřenou místnost kolem sebe teplým vzduchem, nejvýš 500 bloků. Bere 10 energie za sekundu.
 
 - Místnost musí být uzavřená ze všech stran. Dveře ji neuzavřou.
-- Na lodi bere energii lodi. Ve světě funguje, když se ho dotýká reaktor.
+- Na lodi bere energii lodi. Ve světě funguje, když se ho dotýká nabitý energetický vstup nebo zdroj energie.
 
 Viz [Vesmír, vzduch a mráz](space.md).

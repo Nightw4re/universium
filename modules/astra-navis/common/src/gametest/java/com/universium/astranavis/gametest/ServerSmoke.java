@@ -163,7 +163,7 @@ public final class ServerSmoke {
         command(minecraft, "fill " + from.getX() + " " + from.getY() + " " + from.getZ() + " " + to.getX() + " "
                 + to.getY() + " " + to.getZ() + " minecraft:oak_planks");
         module(minecraft, helm, "helm", Direction.SOUTH);
-        module(minecraft, helm.offset(1, 0, 0), "reactor", Direction.UP);
+        module(minecraft, helm.offset(1, 0, 0), "creative_reactor", Direction.UP);
         module(minecraft, helm.offset(0, -1, 0), "engine", Direction.UP);
         module(minecraft, helm.offset(-1, 0, -3), "engine", Direction.SOUTH);
         module(minecraft, helm.offset(1, 0, -3), "engine", Direction.SOUTH);
@@ -184,10 +184,6 @@ public final class ServerSmoke {
         minecraft.options.keyLeft.setDown(on);
     }
 
-    private static void drive(Minecraft minecraft, boolean on) {
-        Keys.travel.setDown(on);
-    }
-
     private void pilot(Minecraft minecraft) {
         switch (step) {
             case 1 -> {
@@ -200,7 +196,7 @@ public final class ServerSmoke {
                 block(minecraft, store, "astranavis:ammunition_store");
                 command(minecraft, "item replace block " + store.getX() + " " + store.getY() + " " + store.getZ()
                         + " container.0 with minecraft:firework_rocket 64");
-                // Not for flying: it is what takes the ship to another dimension.
+                // Not for flying, and a travel drive without a destination does no harm.
                 module(minecraft, helm.offset(2, 0, 3), "travel_drive", Direction.UP);
                 // Ahead of the cannon, a second ship with a wall to hit.
                 BlockPos other = helm.offset(0, -1, 20);
@@ -263,28 +259,6 @@ public final class ServerSmoke {
                 // The other one walks meanwhile.
                 next(600);
             }
-            case 11 -> {
-                drive(minecraft, true);
-                if (minecraft.level.dimension() == Content.SPACE) {
-                    drive(minecraft, false);
-                    next(200);
-                }
-            }
-            case 12 -> {
-                check(minecraft.player.getVehicle() instanceof ShipEntity, "still at the helm in space");
-                check(ship(minecraft) != null, "the client has the ship in space");
-                next(600);
-            }
-            case 13 -> {
-                if (minecraft.level.dimension() == Content.SPACE) {
-                    drive(minecraft, true);
-                    return;
-                }
-                drive(minecraft, false);
-                if (minecraft.player.getVehicle() instanceof ShipEntity && ship(minecraft) != null) {
-                    next(600);
-                }
-            }
             default -> finish(minecraft, "PASSED");
         }
     }
@@ -338,41 +312,6 @@ public final class ServerSmoke {
                 next(0);
             }
             case 7 -> {
-                if (minecraft.level.dimension() == Content.SPACE && ship(minecraft) != null) {
-                    next(100);
-                }
-            }
-            case 8 -> {
-                // No air and no warmth in space: the bubbles go down and frost comes over, as the HUD shows them.
-                check(minecraft.player.getAirSupply() < minecraft.player.getMaxAirSupply(),
-                        "air runs out: " + minecraft.player.getAirSupply());
-                check(minecraft.player.getTicksFrozen() > 0, "freezing: " + minecraft.player.getTicksFrozen());
-                LOG.info("Smoke: in space, air {} and frost {}", minecraft.player.getAirSupply(),
-                        minecraft.player.getTicksFrozen());
-                // Not survival any more, or the cold would get them before the trip is over.
-                command(minecraft, "gamemode creative");
-                Vec3 now = onDeck(minecraft);
-                check(minecraft.player.onGround() && now.distanceTo(local) < 2, "came to space on the deck: " + now);
-                walk(minecraft, now);
-                next(8);
-            }
-            case 9 -> {
-                walked(minecraft, "in space");
-                next(0);
-            }
-            case 10 -> {
-                if (minecraft.level.dimension() != Content.SPACE && ship(minecraft) != null) {
-                    next(100);
-                }
-            }
-            case 11 -> {
-                Vec3 now = onDeck(minecraft);
-                check(minecraft.player.onGround() && now.distanceTo(local) < 2, "came home on the deck: " + now);
-                walk(minecraft, now);
-                next(8);
-            }
-            case 12 -> {
-                walked(minecraft, "back home");
                 check(minecraft.player.getHealth() == minecraft.player.getMaxHealth(), "no harm done");
                 next(20);
             }

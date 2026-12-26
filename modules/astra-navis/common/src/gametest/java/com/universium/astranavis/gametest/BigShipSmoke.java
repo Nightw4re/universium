@@ -202,7 +202,7 @@ final class BigShipSmoke {
         int gyroscopes = 4;
         int reactors = (upright * 400 + engines * 1000 + gyroscopes * 1000) / 4000 + 2;
         for (int i = 0; i < reactors; i++) {
-            wanted.add("heavy_reactor");
+            wanted.add("creative_reactor");
         }
         for (int i = 0; i < gyroscopes; i++) {
             wanted.add("heavy_gyroscope");

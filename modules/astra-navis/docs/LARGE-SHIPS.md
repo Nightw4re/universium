@@ -24,11 +24,10 @@ distance 16:
 | --- | --- | --- |
 | Helm | 1 | 1 |
 | Heavy lift | 99 | 63 |
-| Heavy reactor | 9 | 6 |
 | Heavy engine | 6 | 3 |
 | Heavy gyroscope | 4 | 4 |
 
-These counts are from before engines took over from lift blocks. The test now puts its engines in place of blocks
+These counts are from before engines took over from lift blocks and energy interfaces over from reactors. The test now puts its engines in place of blocks
 over the whole hull, since they have to be on every side of the centre of mass. The flying city was measured again
 that way, with 99 upright and 6 other heavy engines: server tick 1 to 3 ms, back after opening the world in 13 s.
 

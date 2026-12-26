@@ -11,9 +11,5 @@
   "monster_spawn_block_light_limit": 0,
   "monster_spawn_light_level": 0,
   "skybox": "none",
-  "attributes": {
-    "minecraft:visual/ambient_light_color": "#9a9aa6",
-    "minecraft:visual/sky_color": "#000000",
-    "minecraft:visual/fog_color": "#000000"
-  }
+  "attributes": {}
 }

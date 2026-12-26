@@ -26,7 +26,7 @@ Malá loď, která jede, zatáčí a drží se ve vzduchu. Tažením myši ji ot
   <Block id="minecraft:oak_planks" x="2" y="0" z="4" />
   <Block id="astranavis:engine" x="1" y="0" z="2" p:facing="up" />
   <Block id="astranavis:helm" x="1" y="1" z="2" p:facing="south" />
-  <Block id="astranavis:reactor" x="2" y="1" z="2" p:facing="up" />
+  <Block id="astranavis:energy_interface" x="2" y="1" z="2" p:facing="up" />
   <Block id="astranavis:engine" x="0" y="1" z="0" p:facing="south" />
   <Block id="astranavis:engine" x="2" y="1" z="0" p:facing="south" />
   <IsometricCamera yaw="225" pitch="35" />
@@ -34,7 +34,7 @@ Malá loď, která jede, zatáčí a drží se ve vzduchu. Tažením myši ji ot
 
 1. Stav ji odděleně od země. Lodí se stane všechno, co se kormidla dotýká stěnou nebo hranou, nejvýš 300 000 bloků.
 2. Předek lodi je tam, kam se díváš, když pokládáš <ItemLink id="astranavis:helm" />.
-3. Přidej <ItemLink id="astranavis:reactor" />, dodává energii.
+3. Přidej <ItemLink id="astranavis:energy_interface" /> a před vzletem ho nabij.
 4. Přidej motory: jeden svislý pod střed, aby loď držel, a dva vodorovné dozadu, aby ji poháněly a otáčely.
 5. Použij kormidlo a loď se sestaví. Pak použij loď v místě kormidla a usedneš.
 

@@ -122,6 +122,7 @@ public final class ShipWorld implements AutoCloseable {
         private final MethodHandle report;
         private final MethodHandle damage;
         private final MethodHandle powered;
+        private final MethodHandle charge;
         private final MethodHandle bounds;
         private final MethodHandle save;
         private final MethodHandle load;
@@ -157,6 +158,7 @@ public final class ShipWorld implements AutoCloseable {
             state = handle(symbols, "an_ship_state", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, ADDRESS));
             report = handle(symbols, "an_ship_report", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, ADDRESS));
             damage = handle(symbols, "an_ship_damage", FunctionDescriptor.of(JAVA_DOUBLE, ADDRESS, JAVA_INT, JAVA_DOUBLE));
+            charge = handle(symbols, "an_ship_charge", FunctionDescriptor.of(JAVA_DOUBLE, ADDRESS, JAVA_INT, JAVA_DOUBLE));
             powered = handle(symbols, "an_ship_powered", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT));
             bounds = handle(symbols, "an_ship_bounds", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, ADDRESS));
             save = handle(symbols, "an_ship_save",
@@ -371,6 +373,11 @@ public final class ShipWorld implements AutoCloseable {
     /** Lets a ship's shields take damage and returns what reaches its hull. */
     public double damage(int ship, double amount) {
         return (double) call(library.damage, world(), ship, amount);
+    }
+
+    /** Puts energy into the store of a ship and returns how much of it fitted. */
+    public double charge(int ship, double amount) {
+        return (double) call(library.charge, world(), ship, amount);
     }
 
     /** Whether a module that holds air has the power to do it. */

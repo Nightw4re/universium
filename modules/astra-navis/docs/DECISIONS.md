@@ -23,6 +23,7 @@
 | 2026-12-25 | Blackstone is no longer ground: of the Nether only netherrack and basalt are. | Provisional; a third of the space ship is blackstone. |
 | 2026-12-25 | A ship has at most 300,000 blocks and reaches 255 blocks above and below its helm. | Provisional. |
 | 2026-12-25 | Heavy reactor, lift, engine, gyroscope and stabiliser for large ships. | Provisional numbers. |
+| 2026-12-26 | No reactors: a ship takes energy through an energy interface, 10 FE a unit, no limit per tick. | Owner; the ratio and the store of 10000 units are provisional. |
 | 2026-12-25 | One space dimension of the mod; the travel drive takes a ship there and back, started with jump and sprint together. | Provisional. Planets and other mods' dimensions are open. |
 | 2026-12-25 | Shots are instant rays; shields take 10 of each; a block that gets a shot through drops with what is in it; cannons fire on forward with back. | Provisional numbers and keys. |
 | 2026-12-25 | NeoForge 26.3 comes first. A ship of a few blocks has to move, be drawn, carry a walking player and take them to another dimension and back before engines, weapons and large ships get more work. | Owner. |
@@ -35,11 +36,13 @@
 | 2026-12-25 | No lift blocks: upright engines hold a ship, and without them it flies only by speed. | Owner. |
 | 2026-12-25 | Engines move a ship only balanced about its centre of mass; the stronger side holds back to the weaker. One side only spins the ship. | Owner. |
 | 2026-12-25 | Turning takes engines on both sides; one engine drives ahead and astern. Take-off speed 14 blocks a second, middle 0.6 block. | Provisional. |
+| 2026-12-26 | The mod's own space dimension is removed: space belongs to Astra Mundis, which calls `ShipApi`. Without that mod there is no space. | Owner. |
+| 2026-12-26 | Without weight, upright engines only push the way asked, so a ship keeps its speed. | Follows the Astra Mundis assignment. |
 
 ## Open questions
 
 1. **Which operating systems get the Java library, and how is it shipped?** Only built and tried on Windows.
 2. **Can Horizon carry the chosen design?** The physics runs: on a headless `fe2aeab` server a ship of three blocks fell
    and came to rest. Drawing a moving ship and standing on it have not been tried.
-3. **Where are planets?** Own dimensions, or those of other mods. Space is a dimension of the mod for now.
+3. **Where are planets?** In Astra Mundis. What should the travel drive do now, or should it go?
 4. **Any link to Astra Porta?** For example ships passing through gates.

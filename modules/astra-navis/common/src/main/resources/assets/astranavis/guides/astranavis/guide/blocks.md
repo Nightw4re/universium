@@ -10,7 +10,7 @@ navigation:
 What each block of a ship does. Hold the guide key on a block to open its page.
 
 - [Helm](block-helm.md)
-- [Reactors](block-reactor.md)
+- [Power](block-energy.md)
 - [Engines](block-engine.md)
 - [Gyroscopes](block-gyroscope.md)
 - [Stabilisers](block-stabiliser.md)

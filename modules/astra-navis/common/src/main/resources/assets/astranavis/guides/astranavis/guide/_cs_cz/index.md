@@ -7,7 +7,7 @@ navigation:
 
 # Astra Navis
 
-Postav loď z libovolných bloků, přidej kormidlo, reaktor a motory a leť, klidně až do vesmíru.
+Postav loď z libovolných bloků, přidej kormidlo, napájení a motory a leť, klidně až do vesmíru.
 
 - [Tvoje první loď](first-ship.md)
 - [Motory a vyvážení](engines.md)

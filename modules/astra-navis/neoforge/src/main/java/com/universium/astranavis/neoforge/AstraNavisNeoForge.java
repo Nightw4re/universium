@@ -32,6 +32,8 @@ public final class AstraNavisNeoForge {
         // Pipes and other mods' transporters reach the store through this; hoppers need nothing.
         modBus.addListener(RegisterCapabilitiesEvent.class, event -> event.registerBlockEntity(Capabilities.Item.BLOCK,
                 Content.ammoStore.get(), (store, side) -> VanillaContainerWrapper.of(store)));
+        modBus.addListener(RegisterCapabilitiesEvent.class, event -> event.registerBlockEntity(Capabilities.Energy.BLOCK,
+                Content.energyInterface.get(), (port, side) -> new EnergyPort(port)));
         modBus.addListener(RegisterPayloadHandlersEvent.class, event -> event.registrar("1")
                 .playToClient(ShipBlocks.TYPE, ShipBlocks.CODEC)
                 .playToClient(ShipStatus.TYPE, ShipStatus.CODEC)

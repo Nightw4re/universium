@@ -1,5 +1,10 @@
 package com.universium.astranavis.gametest;
 
+import com.universium.astranavis.ShipApi;
+import net.minecraft.world.level.Level;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.core.registries.Registries;
 import com.universium.astranavis.client.Effects;
 import com.universium.astranavis.client.GunsScreen;
 import com.universium.astranavis.client.HelmHud;
@@ -47,6 +52,9 @@ import org.slf4j.LoggerFactory;
  * to the log and takes screenshots. Runs with the system property {@code astranavis.smoke}.
  */
 public final class ClientSmoke {
+    private static final ResourceKey<Level> STAND_IN = ResourceKey.create(Registries.DIMENSION,
+            Identifier.fromNamespaceAndPath("astramundis", "space"));
+
     private static final Logger LOG = LoggerFactory.getLogger(AstraNavis.MOD_ID);
     private final String world = "smoke-" + UUID.randomUUID().toString().substring(0, 8);
     /** With the property {@code astranavis.schematic} that ship is flown instead. */
@@ -171,7 +179,7 @@ public final class ClientSmoke {
             }
         }
         place(level, helm, "helm", Direction.SOUTH);
-        place(level, helm.offset(1, 0, 0), "reactor", Direction.UP);
+        place(level, helm.offset(1, 0, 0), "creative_reactor", Direction.UP);
         place(level, helm.offset(0, -1, 0), "engine", Direction.UP);
         place(level, helm.offset(-1, 0, -3), "engine", Direction.SOUTH);
         place(level, helm.offset(1, 0, -3), "engine", Direction.SOUTH);
@@ -308,31 +316,31 @@ public final class ClientSmoke {
                 next(160);
             }
             case 10 -> {
-                // The travel drive has a key of its own.
-                Keys.travel.setDown(true);
+                // What Astra Mundis asks of this mod when a ship flies high enough.
+                onServer(minecraft, () -> {
+                    ServerPlayer player = player(minecraft);
+                    ShipApi.move(player, minecraft.getSingleplayerServer().getLevel(STAND_IN),
+                            new Vec3(player.getX(), 200, player.getZ()));
+                });
                 next(130);
             }
-            case 11 -> {
-                Keys.travel.setDown(false);
-                next(100);
-            }
+            case 11 -> next(100);
             case 12 -> {
-                check(minecraft.level.dimension() == Content.SPACE, "in space: " + minecraft.level.dimension());
+                check(minecraft.level.dimension() == STAND_IN, "in space: " + minecraft.level.dimension());
                 check(minecraft.player.getVehicle() instanceof ShipEntity, "still at the helm");
                 check(seen(minecraft).parts().size() > 30, "the client has the ship there");
                 look(minecraft, 0, 25);
                 picture(minecraft, "8-space");
-                // Until the drive is ready again, then home.
-                next(500);
+                onServer(minecraft, () -> {
+                    ServerPlayer player = player(minecraft);
+                    ShipApi.move(player, minecraft.getSingleplayerServer().getLevel(Level.OVERWORLD),
+                            new Vec3(player.getX(), 200, player.getZ()));
+                });
+                next(100);
             }
             case 13 -> {
-                if (minecraft.level.dimension() == Content.SPACE) {
-                    Keys.travel.setDown(true);
-                    wait = 130;
-                    return;
-                }
-                Keys.travel.setDown(false);
-                if (!(minecraft.player.getVehicle() instanceof ShipEntity) || seen(minecraft) == null) {
+                if (minecraft.level.dimension() == STAND_IN
+                        || !(minecraft.player.getVehicle() instanceof ShipEntity) || seen(minecraft) == null) {
                     return;
                 }
                 next(100);

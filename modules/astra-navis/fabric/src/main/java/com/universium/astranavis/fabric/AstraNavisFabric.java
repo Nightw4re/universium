@@ -55,6 +55,7 @@ public final class AstraNavisFabric implements ModInitializer {
     public void onInitialize() {
         AstraNavis.init();
         Setup.register(new Registration());
+        EnergyPort.register();
         PayloadTypeRegistry.clientboundPlay().register(ShipBlocks.TYPE, ShipBlocks.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ShipStatus.TYPE, ShipStatus.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ShipKeys.TYPE, ShipKeys.CODEC);

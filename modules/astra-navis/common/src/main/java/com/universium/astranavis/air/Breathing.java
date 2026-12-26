@@ -1,6 +1,8 @@
 package com.universium.astranavis.air;
 
 import com.google.gson.JsonParser;
+import com.universium.astranavis.block.AirBlock;
+import com.universium.astranavis.block.EnergyInterfaceBlockEntity;
 import com.universium.astranavis.Content;
 import com.universium.astranavis.core.ModuleKind;
 import com.universium.astranavis.core.ShipWorld;
@@ -136,10 +138,28 @@ public final class Breathing {
         GlobalPos key = GlobalPos.of(level.dimension(), pos);
         ModuleKind kind = modules.get(BuiltInRegistries.BLOCK.getKey(state.getBlock()));
         boolean powered = false;
+        EnergyInterfaceBlockEntity port = null;
+        // What one look costs an energy interface: two seconds of what the holder draws aboard a ship.
+        double draw = kind instanceof ModuleKind.Oxygen oxygen ? oxygen.power()
+                : kind instanceof ModuleKind.Containment containment ? containment.power() : 0;
+        long cost = (long) Math.ceil(draw * AirBlock.PERIOD / 20 * EnergyInterfaceBlockEntity.PER_SHIP_UNIT);
         for (Direction side : Direction.values()) {
             BlockPos beside = pos.relative(side);
-            powered |= level.isLoaded(beside) && modules.get(BuiltInRegistries.BLOCK
-                    .getKey(level.getBlockState(beside).getBlock())) instanceof ModuleKind.Power;
+            if (!level.isLoaded(beside)) {
+                continue;
+            }
+            if (level.getBlockEntity(beside) instanceof EnergyInterfaceBlockEntity found) {
+                if (found.stored() >= cost) {
+                    port = found;
+                }
+            } else {
+                powered |= modules.get(BuiltInRegistries.BLOCK.getKey(level.getBlockState(beside).getBlock()))
+                        instanceof ModuleKind.Power power && power.output() > 0;
+            }
+        }
+        if (!powered && port != null) {
+            port.store(port.stored() - cost);
+            powered = true;
         }
         // It looks again before this runs out.
         long until = level.getGameTime() + 60;

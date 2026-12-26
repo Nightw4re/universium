@@ -7,7 +7,7 @@ navigation:
 
 # Astra Navis
 
-Build a ship from any blocks, give it a helm, a reactor and engines, and fly it, up into space if you like.
+Build a ship from any blocks, give it a helm, power and engines, and fly it, up into space if you like.
 
 - [Your first ship](first-ship.md)
 - [Engines and balance](engines.md)

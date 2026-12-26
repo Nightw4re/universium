@@ -10,7 +10,7 @@ navigation:
 Co dělá který blok lodi. Když na bloku podržíš klávesu příručky, otevře se jeho stránka.
 
 - [Kormidlo](block-helm.md)
-- [Reaktory](block-reactor.md)
+- [Energie](block-energy.md)
 - [Motory](block-engine.md)
 - [Gyroskopy](block-gyroscope.md)
 - [Stabilizátory](block-stabiliser.md)

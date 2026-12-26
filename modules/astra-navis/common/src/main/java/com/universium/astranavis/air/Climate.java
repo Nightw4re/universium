@@ -27,8 +27,7 @@ final class Climate {
               "dimensions": {
                 "minecraft:overworld": {"air": true, "cold": false},
                 "minecraft:the_nether": {"air": true, "cold": false},
-                "minecraft:the_end": {"air": true, "cold": false},
-                "astranavis:space": {"air": false, "cold": true}
+                "minecraft:the_end": {"air": true, "cold": false}
               },
               "biomes": {}
             }

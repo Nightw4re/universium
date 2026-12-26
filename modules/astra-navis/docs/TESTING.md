@@ -14,6 +14,10 @@
 - Fabric and Forge run the same game tests and client smoke: `runGameTestServer` and `runClientSmoke` of
   `modules/astra-navis/fabric` and `modules/astra-navis/forge`. All three loaders passed both on 26.3 and 26.4.1 on
   2026-12-25.
+- 2026-12-26, after the space dimension was removed: game tests passed on all three loaders on 26.3 and 26.4.1, the
+  NeoForge client smoke on 26.3. The tests put an empty `astramundis:space` in their own data. The two-player smoke of
+  `runJoin` was changed to leave space out and has not been run since. The flight with Astra Mundis is tested there
+  (`-PwithNavis`).
 - Two players on a dedicated server, NeoForge 26.3: start the server with the built jar, listening on 127.0.0.1 with
   both players as operators, then `gradlew -p modules/astra-navis :neoforge:runJoin -Prole=Pilot` and, once it sits at
   the helm, `-Prole=Watcher`. The pilot builds a small ship and flies it to space and back; the watcher stands and walks

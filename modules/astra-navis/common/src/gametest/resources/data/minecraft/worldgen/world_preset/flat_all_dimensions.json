@@ -85,8 +85,8 @@
         }
       }
     },
-    "astranavis:space": {
-      "type": "astranavis:space",
+    "astramundis:space": {
+      "type": "astramundis:space",
       "generator": {
         "type": "minecraft:flat",
         "settings": {
