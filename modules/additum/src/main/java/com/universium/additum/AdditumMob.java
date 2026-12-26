@@ -282,6 +282,8 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
         goalSelector.removeAllGoals(goal -> true);
         targetSelector.removeAllGoals(goal -> true);
         setTarget(null);
+        // A bow raised in the phase before is lowered.
+        setAggressive(false);
         if (ai.stay_within > 0) setHomeTo(home, ai.stay_within);
         else clearHome();
 
