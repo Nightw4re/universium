@@ -179,7 +179,7 @@ public final class ClientSmoke {
             }
         }
         place(level, helm, "helm", Direction.SOUTH);
-        place(level, helm.offset(1, 0, 0), "creative_reactor", Direction.UP);
+        place(level, helm.offset(1, 0, 0), "creative_energy_source", Direction.UP);
         place(level, helm.offset(0, -1, 0), "engine", Direction.UP);
         place(level, helm.offset(-1, 0, -3), "engine", Direction.SOUTH);
         place(level, helm.offset(1, 0, -3), "engine", Direction.SOUTH);
@@ -194,7 +194,7 @@ public final class ClientSmoke {
     }
 
     private static void place(ServerLevel level, BlockPos pos, String name, Direction facing) {
-        level.setBlockAndUpdate(pos, BuiltInRegistries.BLOCK.getValue(Content.id(name)).defaultBlockState()
+        level.setBlockAndUpdate(pos, BuiltInRegistries.BLOCK.getValue(Join.id(name)).defaultBlockState()
                 .setValue(BlockStateProperties.FACING, facing));
     }
 
@@ -515,7 +515,7 @@ public final class ClientSmoke {
                     }
                     helm = deck.above();
                     place(player.level(), helm, "helm", Direction.NORTH);
-                    place(player.level(), helm.east(), "creative_reactor", Direction.UP);
+                    place(player.level(), helm.east(), "creative_energy_source", Direction.UP);
                     place(player.level(), helm.below(), "engine", Direction.UP);
                     place(player.level(), helm.south(3), "heavy_engine", Direction.NORTH);
                     player.getAbilities().flying = false;

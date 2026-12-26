@@ -25,4 +25,13 @@ final class Join {
             return !state.isAir() && !state.is(Blocks.BEDROCK) && !state.is(Content.NOT_SHIP);
         }).forEach(cell -> marks.add(new BlockPos(cell.x(), cell.y(), cell.z())));
     }
+
+    /** The id of a block of a ship: of this mod, or else of Astra Fabrica, whose blocks ships are built with too. */
+    static net.minecraft.resources.Identifier id(String name) {
+        return switch (name) {
+            case "oxygen_generator", "containment_shield", "energy_interface", "creative_energy_source" ->
+                    com.universium.astrafabrica.Content.id(name);
+            default -> com.universium.astranavis.Content.id(name);
+        };
+    }
 }

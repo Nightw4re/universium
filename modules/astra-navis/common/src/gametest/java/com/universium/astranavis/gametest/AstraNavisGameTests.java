@@ -1,5 +1,6 @@
 package com.universium.astranavis.gametest;
 
+import com.universium.astranavis.AstraNavis;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.network.Connection;
@@ -16,9 +17,9 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import com.universium.astranavis.Content;
-import com.universium.astranavis.air.Breathing;
-import com.universium.astranavis.block.AirBlock;
-import com.universium.astranavis.block.EnergyInterfaceBlockEntity;
+import com.universium.astrafabrica.air.Breathing;
+import com.universium.astrafabrica.block.AirBlock;
+import com.universium.astrafabrica.block.EnergyInterfaceBlockEntity;
 import com.universium.astranavis.block.ModuleBlock;
 import com.universium.astranavis.core.ShipWorld;
 import com.universium.astranavis.drill.AssemblyDrill;
@@ -100,9 +101,7 @@ public final class AstraNavisGameTests {
         BODIES.put("a_ship_keeps_what_is_in_it", AstraNavisGameTests::keeps);
         BODIES.put("a_pilot_flies_and_sets_down", AstraNavisGameTests::flies);
         BODIES.put("what_cannot_be_a_ship_is_left_alone", AstraNavisGameTests::refused);
-        BODIES.put("air_is_held_by_rooms_and_shields", AstraNavisGameTests::air);
         BODIES.put("a_ship_keeps_its_air", AstraNavisGameTests::shipAir);
-        BODIES.put("a_biome_can_be_airless_and_cold", AstraNavisGameTests::climate);
         BODIES.put("a_tall_ship_is_refused_whole", AstraNavisGameTests::tall);
         BODIES.put("a_big_ship_flies", AstraNavisGameTests::big);
         BODIES.put("a_ship_travels_to_space_and_back", AstraNavisGameTests::travels);
@@ -156,7 +155,10 @@ public final class AstraNavisGameTests {
     }
 
     private static Block block(String name) {
-        return BuiltInRegistries.BLOCK.getValue(Content.id(name));
+        Block own = BuiltInRegistries.BLOCK.getValue(Content.id(name));
+        // What is not of this mod is of Astra Fabrica.
+        return own != Blocks.AIR && BuiltInRegistries.BLOCK.getKey(own).getNamespace().equals(AstraNavis.MOD_ID) ? own
+                : BuiltInRegistries.BLOCK.getValue(com.universium.astrafabrica.Content.id(name));
     }
 
     private static BlockState module(String name, Direction facing) {
@@ -179,7 +181,7 @@ public final class AstraNavisGameTests {
             }
         }
         level.setBlockAndUpdate(helm, module("helm", front));
-        level.setBlockAndUpdate(helm.offset(new BlockPos(1, 0, 0).rotate(turn)), module("creative_reactor", Direction.UP));
+        level.setBlockAndUpdate(helm.offset(new BlockPos(1, 0, 0).rotate(turn)), module("creative_energy_source", Direction.UP));
         // Under the helm, in the middle: it holds the ship up.
         level.setBlockAndUpdate(corner, module("engine", Direction.UP));
         level.setBlockAndUpdate(helm.offset(new BlockPos(0, 0, 2).rotate(turn)), module("engine", front));
@@ -316,7 +318,7 @@ public final class AstraNavisGameTests {
                 }
             }
         }
-        level.setBlockAndUpdate(generator.below(), module("creative_reactor", Direction.UP));
+        level.setBlockAndUpdate(generator.below(), module("creative_energy_source", Direction.UP));
         level.setBlockAndUpdate(generator, module("oxygen_generator", Direction.UP));
     }
 
@@ -327,105 +329,6 @@ public final class AstraNavisGameTests {
         pig.setNoGravity(true);
         level.addFreshEntity(pig);
         return pig;
-    }
-
-    private static void air(GameTestHelper helper) {
-        ServerLevel level = vacuum(helper.getLevel(), 0);
-        BlockPos generator = new BlockPos(8, 60, 8);
-        room(level, generator);
-        BlockPos shield = new BlockPos(30, 60, 8);
-        level.setBlockAndUpdate(shield.below(), module("creative_reactor", Direction.UP));
-        level.setBlockAndUpdate(shield, module("containment_shield", Direction.UP));
-        Pig inside = pig(level, 9.5, 61, 9.5);
-        Pig outside = pig(level, 8.5, 70, 8.5);
-        Pig covered = pig(level, 33.5, 61, 8.5);
-        Breathing breathing = Breathing.of(level.getServer());
-        List<Pig> pigs = List.of(inside, outside, covered);
-        float healthy = inside.getHealth();
-        helper.onEachTick(() -> pigs.stream().filter(Pig::isAlive).forEach(breathing::breathe));
-        float[] then = new float[3];
-        helper.startSequence()
-                .thenIdle(Breathing.BREATH + 50)
-                .thenExecute(() -> {
-                    check(helper, inside.getHealth() == healthy, "a sealed room holds air: " + inside.getHealth());
-                    check(helper, covered.getHealth() == healthy, "a shield holds air without walls");
-                    check(helper, outside.getHealth() < healthy, "no air outside: " + outside.getHealth());
-                    // A hole in the wall, and no more power for the shield.
-                    level.setBlockAndUpdate(generator.offset(3, 2, 0), Blocks.AIR.defaultBlockState());
-                    level.setBlockAndUpdate(shield.below(), Blocks.AIR.defaultBlockState());
-                    then[0] = inside.getHealth();
-                    then[2] = covered.getHealth();
-                })
-                .thenIdle(Breathing.BREATH + 100)
-                .thenExecute(() -> {
-                    check(helper, inside.getHealth() < then[0], "the air leaked: " + inside.getHealth());
-                    check(helper, covered.getHealth() < then[2], "the shield is off: " + covered.getHealth());
-                    // Under water the ball of air is breathed from as well.
-                    level.setBlockAndUpdate(shield.below(), module("creative_reactor", Direction.UP));
-                    for (int x = 2; x <= 4; x++) {
-                        for (int y = 0; y <= 3; y++) {
-                            for (int z = -1; z <= 1; z++) {
-                                level.setBlock(shield.offset(x, y, z), Blocks.WATER.defaultBlockState(),
-                                        Block.UPDATE_CLIENTS);
-                            }
-                        }
-                    }
-                })
-                .thenIdle(AirBlock.PERIOD + 20)
-                .thenExecute(() -> {
-                    covered.setAirSupply(5);
-                    check(helper, covered.isEyeInFluid(FluidTags.WATER), "the pig is under water");
-                    breathing.breathe(covered);
-                    check(helper, covered.getAirSupply() == covered.getMaxAirSupply(), "it breathes under water");
-                    pigs.forEach(Pig::discard);
-                })
-                .thenSucceed();
-    }
-
-    /** The config file gives a biome no air and cold, which a player would run out of and freeze in. */
-    private static void climate(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        MinecraftServer server = level.getServer();
-        Breathing breathing = Breathing.of(server);
-        BlockPos floor = helper.absolutePos(new BlockPos(0, 30, 0));
-        level.setBlockAndUpdate(floor, Blocks.STONE.defaultBlockState());
-        Pig pig = pig(level, floor.getX() + 0.5, floor.getY() + 1, floor.getZ() + 0.5);
-        String biome = level.getBiome(floor).unwrapKey().orElseThrow().identifier().toString();
-        Path file = server.getServerDirectory().resolve("config").resolve("astranavis.json");
-        String before;
-        try {
-            breathing.reread();
-            before = Files.readString(file);
-            check(helper, !breathing.airless(level, floor) && !breathing.cold(level, floor), "mild by default");
-            Files.writeString(file, "{\"dimensions\": {\"" + level.dimension().identifier()
-                    + "\": {\"air\": true, \"cold\": false}}, \"biomes\": {\"" + biome
-                    + "\": {\"air\": false, \"cold\": true}}}");
-            breathing.reread();
-            check(helper, breathing.airless(level, floor) && breathing.cold(level, floor), "the biome goes first");
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-        float healthy = pig.getHealth();
-        helper.onEachTick(() -> {
-            if (pig.isAlive()) {
-                breathing.breathe(pig);
-            }
-        });
-        helper.startSequence()
-                .thenIdle(Breathing.BREATH + 50)
-                .thenExecute(() -> {
-                    check(helper, pig.getAirSupply() == 0, "out of air: " + pig.getAirSupply());
-                    check(helper, pig.isFullyFrozen(), "frozen through: " + pig.getTicksFrozen());
-                    check(helper, pig.getHealth() < healthy, "and it hurts: " + pig.getHealth());
-                    pig.discard();
-                    try {
-                        Files.writeString(file, before);
-                    } catch (IOException e) {
-                        throw new UncheckedIOException(e);
-                    }
-                    breathing.reread();
-                })
-                .thenSucceed();
     }
 
     private static void shipAir(GameTestHelper helper) {
@@ -606,7 +509,7 @@ public final class AstraNavisGameTests {
         BlockPos helm = corner.offset(1, 1, 2);
         level.setBlockAndUpdate(corner.offset(1, 0, 2), module("engine", Direction.UP));
         level.setBlockAndUpdate(helm, module("helm", Direction.SOUTH));
-        level.setBlockAndUpdate(corner.offset(2, 1, 2), module("creative_reactor", Direction.UP));
+        level.setBlockAndUpdate(corner.offset(2, 1, 2), module("creative_energy_source", Direction.UP));
         level.setBlockAndUpdate(corner.offset(0, 1, 0), module("engine", Direction.SOUTH));
         level.setBlockAndUpdate(corner.offset(2, 1, 0), module("engine", Direction.SOUTH));
         Shipyard yard = Shipyard.of(level.getServer());
@@ -757,7 +660,7 @@ public final class AstraNavisGameTests {
         }
         BlockPos helm = corner.offset(2, 1, 3);
         level.setBlockAndUpdate(helm, module("helm", Direction.SOUTH));
-        level.setBlockAndUpdate(corner.offset(1, 1, 3), module("creative_reactor", Direction.UP));
+        level.setBlockAndUpdate(corner.offset(1, 1, 3), module("creative_energy_source", Direction.UP));
         level.setBlockAndUpdate(corner.offset(2, 0, 3), module("engine", Direction.UP));
         level.setBlockAndUpdate(corner.offset(2, 1, 0), module("engine", Direction.SOUTH));
         Entity pig = EntityTypes.PIG.spawn(level, corner.offset(1, 1, 5), EntitySpawnReason.COMMAND);
@@ -1176,7 +1079,7 @@ public final class AstraNavisGameTests {
         }
         BlockPos helm = start.above(2);
         level.setBlockAndUpdate(helm, module("helm", Direction.SOUTH));
-        level.setBlockAndUpdate(helm.offset(0, 0, 1), module("creative_reactor", Direction.UP));
+        level.setBlockAndUpdate(helm.offset(0, 0, 1), module("creative_energy_source", Direction.UP));
         level.setBlockAndUpdate(helm.offset(0, 0, -2), module("engine", Direction.SOUTH));
         Shipyard yard = Shipyard.of(level.getServer());
         Shipyard.Result made = assemble(yard, level, helm);
@@ -1326,7 +1229,7 @@ public final class AstraNavisGameTests {
         }
         BlockPos helm = corner.offset(15, 1, 30);
         level.setBlockAndUpdate(helm, module("helm", Direction.SOUTH));
-        level.setBlockAndUpdate(helm.offset(2, 0, 0), module("creative_reactor", Direction.UP));
+        level.setBlockAndUpdate(helm.offset(2, 0, 0), module("creative_energy_source", Direction.UP));
         level.setBlockAndUpdate(helm.offset(-5, 0, 0), module("heavy_gyroscope", Direction.UP));
         for (int x : new int[] {-3, -1, 1, 3}) {
             level.setBlockAndUpdate(helm.offset(x, 0, 0), module("heavy_engine", Direction.UP));

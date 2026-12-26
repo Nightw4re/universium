@@ -1,0 +1,12 @@
+{
+  "item_settings": {
+    "display_name": {
+      "translate": "astrafabrica.guide"
+    },
+    "tooltip_lines": [
+      {
+        "translate": "astrafabrica.guide.hint"
+      }
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "astrafabrica_gametest",
+  "version": "1",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.universium.astrafabrica.fabric.FabricGameTests"
+    ]
+  },
+  "depends": {
+    "astrafabrica": "*"
+  }
+}

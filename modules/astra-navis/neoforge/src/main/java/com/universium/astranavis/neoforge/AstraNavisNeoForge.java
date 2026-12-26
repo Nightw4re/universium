@@ -5,7 +5,6 @@ import com.universium.astranavis.Content;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
-import com.universium.astranavis.air.Breathing;
 import com.universium.astranavis.drill.AssemblyDrill;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import com.universium.astranavis.ship.ShipBlocks;
@@ -34,8 +33,6 @@ public final class AstraNavisNeoForge {
         // Pipes and other mods' transporters reach the store through this; hoppers need nothing.
         modBus.addListener(RegisterCapabilitiesEvent.class, event -> event.registerBlockEntity(Capabilities.Item.BLOCK,
                 Content.ammoStore.get(), (store, side) -> VanillaContainerWrapper.of(store)));
-        modBus.addListener(RegisterCapabilitiesEvent.class, event -> event.registerBlockEntity(Capabilities.Energy.BLOCK,
-                Content.energyInterface.get(), (port, side) -> new EnergyPort(port)));
         modBus.addListener(RegisterPayloadHandlersEvent.class, event -> event.registrar("1")
                 .playToClient(ShipBlocks.TYPE, ShipBlocks.CODEC)
                 .playToClient(ShipStatus.TYPE, ShipStatus.CODEC)
@@ -67,12 +64,10 @@ public final class AstraNavisNeoForge {
         });
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> {
             Shipyard.tick(event.getServer());
-            Breathing.tick(event.getServer());
         });
         NeoForge.EVENT_BUS.addListener(ServerStoppingEvent.class, event -> Shipyard.stopping(event.getServer()));
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> {
             Shipyard.stopped(event.getServer());
-            Breathing.stopped(event.getServer());
         });
     }
 }

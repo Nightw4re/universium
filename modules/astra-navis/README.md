@@ -10,6 +10,9 @@ down again; [Astra Mundis](../astra-mundis/README.md) takes ships to space; cann
 physics is there. On a dedicated server only NeoForge 26.3 has been tried, with two players (see
 [testing](docs/TESTING.md)).
 
+Needs [Astra Fabrica](../astra-fabrica/README.md), the mod of the same family with the blocks that work without ships:
+energy interface, creative energy source, oxygen generator, containment shield, and the rules of air and cold.
+
 ## Flying a ship
 
 1. Build from any blocks and join them with the Assembly Drill: use it on two opposite corners around the ship. Only
@@ -44,7 +47,9 @@ loader shares. The mod id is `astranavis` everywhere.
 
 ## Build
 
-Run from the repository root with JDK 25 available; add `-PminecraftVersion=26.4.1` for the other version.
+Run from the repository root with JDK 25 available; add `-PminecraftVersion=26.4.1` for the other version. Build Astra
+Fabrica for the same loader and version first, the same way: Navis takes its jar. On Forge run `build` and tests of
+Fabrica apart, as a test run puts its output in another folder.
 
 ```powershell
 .\gradlew.bat -p modules/astra-navis build

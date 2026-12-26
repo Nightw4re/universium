@@ -141,6 +141,9 @@ ship is by then. When the ship is no more, they appear where they would respawn.
 
 ## Air and cold
 
+The blocks and rules of air and power are [Astra Fabrica](../../astra-fabrica/README.md)'s; ships add their own air to them
+through `Breathing.supply`.
+
 A player in a place without air loses the air bubbles as under water, lasts as long, and then drowns. In a cold place
 frost comes over them as in powder snow: after seven seconds it hurts, and the leather armour that keeps powder snow
 away keeps this away too. An oxygen generator fills the sealed room around it, up to its volume; a containment shield
@@ -156,7 +159,7 @@ when it is set down or destroyed. While a ship with an interface flies, the chun
 machines built into it go on working. The plot has no sky light and no weather. The creative energy sources of this mod
 and of Astra Porta are endless modules of the kind `power`.
 
-`config/astranavis.json` in the game directory of the server says which places are which. It is written with these
+`config/astrafabrica.json` in the game directory of the server says which places are which. It is written with these
 defaults when missing and read again every ten seconds:
 
 ```json

@@ -1,0 +1,19 @@
+---
+navigation:
+  title: Zádržný štít
+  icon: astrafabrica:containment_shield
+  position: 30
+item_ids:
+  - astrafabrica:containment_shield
+---
+
+# Zádržný štít
+
+<Row>
+  <BlockImage id="astrafabrica:containment_shield" scale="4" />
+</Row>
+
+Drží kolem sebe kouli teplého vzduchu v okruhu 8 bloků, bez stěn a i pod vodou, pokud se ho dotýká nabitý energetický
+vstup nebo zdroj energie. Na lodi bere 40 energie za sekundu.
+
+- Drží jen vzduch. Výstřely nezastaví.

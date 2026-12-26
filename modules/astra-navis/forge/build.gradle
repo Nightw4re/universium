@@ -70,7 +70,14 @@ repositories {
     mavenCentral()
 }
 
+// The blocks that work without ships are a mod of their own, which this one needs. Build it first.
+def fabrica = new File(module, "../astra-fabrica/forge/build/mc${minecraftVersion}/libs/astra-fabrica-${version}-forge-${minecraftVersion}.jar")
+if (!fabrica.exists()) {
+    logger.warn("Missing ${fabrica}: build modules/astra-fabrica for this loader and version first.")
+}
+
 dependencies {
+    implementation files(fabrica)
     implementation minecraft.dependency("net.minecraftforge:forge:${minecraftVersion}-${target.forge}")
     annotationProcessor "net.minecraftforge:eventbus-validator:7.0.6"
 }

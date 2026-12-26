@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "astrafabrica",
+  "version": "${mod_version}",
+  "name": "Astra Fabrica",
+  "icon": "astrafabrica.png",
+  "description": "Astra Fabrica.",
+  "authors": ["Nightware"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.universium.astrafabrica.fabric.AstraFabricaFabric"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "${minecraft_version}",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

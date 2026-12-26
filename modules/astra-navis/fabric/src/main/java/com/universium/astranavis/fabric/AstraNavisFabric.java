@@ -3,7 +3,6 @@ package com.universium.astranavis.fabric;
 import com.universium.astranavis.AstraNavis;
 import com.universium.astranavis.Registrar;
 import com.universium.astranavis.Setup;
-import com.universium.astranavis.air.Breathing;
 import com.universium.astranavis.drill.AssemblyDrill;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.world.InteractionResult;
@@ -58,7 +57,6 @@ public final class AstraNavisFabric implements ModInitializer {
     public void onInitialize() {
         AstraNavis.init();
         Setup.register(new Registration());
-        EnergyPort.register();
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
             InteractionResult result = AssemblyDrill.onBlock(player, hand, hit.getBlockPos());
             return result == null ? InteractionResult.PASS : result;
@@ -87,12 +85,10 @@ public final class AstraNavisFabric implements ModInitializer {
         });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             Shipyard.tick(server);
-            Breathing.tick(server);
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(Shipyard::stopping);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             Shipyard.stopped(server);
-            Breathing.stopped(server);
         });
     }
 }

@@ -1,10 +1,7 @@
 package com.universium.astranavis;
 
-import com.universium.astranavis.block.AirBlock;
 import com.universium.astranavis.block.AmmoStoreBlock;
 import com.universium.astranavis.block.AmmoStoreBlockEntity;
-import com.universium.astranavis.block.EnergyInterfaceBlock;
-import com.universium.astranavis.block.EnergyInterfaceBlockEntity;
 import com.universium.astranavis.block.HelmBlock;
 import com.universium.astranavis.block.ModuleBlock;
 import com.universium.astranavis.drill.AssemblyDrill;
@@ -49,9 +46,6 @@ public final class Setup {
 
     private void all() {
         Content.helm = block("helm", HelmBlock::new);
-        Supplier<Block> port = block("energy_interface", EnergyInterfaceBlock::new);
-        Content.energyInterface = registrar.add(Registries.BLOCK_ENTITY_TYPE, "energy_interface",
-                key -> new BlockEntityType<>(EnergyInterfaceBlockEntity::new, Set.of(port.get())));
         block("engine", properties -> new ModuleBlock(properties, ModuleBlock.Aim.LOOK));
         block("shield_generator", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         block("cannon", properties -> new ModuleBlock(properties, ModuleBlock.Aim.LOOK));
@@ -60,15 +54,12 @@ public final class Setup {
         Content.ammoStore = registrar.add(Registries.BLOCK_ENTITY_TYPE, "ammunition_store",
                 key -> new BlockEntityType<>(AmmoStoreBlockEntity::new, Set.of(store.get())));
         block("travel_drive", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
-        block("oxygen_generator", AirBlock::new);
-        block("containment_shield", AirBlock::new);
         block("gyroscope", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         block("stabiliser", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         for (String heavy : new String[] {"gyroscope", "stabiliser", "travel_drive"}) {
             block("heavy_" + heavy, properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         }
         block("heavy_engine", properties -> new ModuleBlock(properties, ModuleBlock.Aim.LOOK));
-        block("creative_reactor", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         listed.add(registrar.add(Registries.ITEM, "assembly_drill",
                 key -> new AssemblyDrill(new Item.Properties().setId(key).stacksTo(1))));
         Content.ship = registrar.add(Registries.ENTITY_TYPE, "ship",

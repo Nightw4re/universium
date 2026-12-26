@@ -94,15 +94,21 @@ tasks.configureEach {
     }
 }
 
+// The blocks that work without ships are a mod of their own, which this one needs. Build it first.
+def fabrica = new File(module, "../astra-fabrica/fabric/build/mc${minecraftVersion}/libs/astra-fabrica-${version}-fabric-${minecraftVersion}.jar")
+if (!fabrica.exists()) {
+    logger.warn("Missing ${fabrica}: build modules/astra-fabrica for this loader and version first.")
+}
+
 dependencies {
     minecraft "com.mojang:minecraft:${minecraftVersion}"
     implementation "net.fabricmc:fabric-loader:0.20.1"
     implementation "net.fabricmc.fabric-api:fabric-api:${target.fabricApi}"
-    // Fabric has no energy interface of its own; this one is what its cables use. MIT, shipped inside the jar.
+    implementation files(fabrica)
+    // Fabrica carries it in its jar; here for the test that pushes energy as a cable does.
     implementation("teamreborn:energy:5.0.0") {
         transitive = false
     }
-    include "teamreborn:energy:5.0.0"
 }
 
 apply from: new File(module, "native.gradle")

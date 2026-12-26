@@ -1,0 +1,11 @@
+{
+  "itemGroup.astrafabrica": "Astra Fabrica",
+  "block.astrafabrica.oxygen_generator": "Generátor kyslíku",
+  "block.astrafabrica.containment_shield": "Izolační štít",
+  "block.astrafabrica.energy_interface": "Energetický vstup",
+  "block.astrafabrica.creative_energy_source": "Kreativní zdroj energie",
+  "astrafabrica.air.cold": "Mrzne",
+  "astrafabrica.air.none": "Není co dýchat",
+  "astrafabrica.guide": "Příručka Astra Fabrica",
+  "astrafabrica.guide.hint": "Jak stavět a řídit lodě"
+}

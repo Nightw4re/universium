@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "astrafabrica:block/oxygen_generator"
+    },
+    "facing=south": {
+      "model": "astrafabrica:block/oxygen_generator",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "astrafabrica:block/oxygen_generator",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "astrafabrica:block/oxygen_generator",
+      "y": 90
+    },
+    "facing=up": {
+      "model": "astrafabrica:block/oxygen_generator",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "astrafabrica:block/oxygen_generator",
+      "x": 90
+    }
+  }
+}

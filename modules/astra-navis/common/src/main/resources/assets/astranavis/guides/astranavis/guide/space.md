@@ -1,7 +1,7 @@
 ---
 navigation:
   title: Space, air and cold
-  icon: astranavis:oxygen_generator
+  icon: astrafabrica:oxygen_generator
   position: 40
 ---
 
@@ -17,11 +17,11 @@ the <ItemLink id="astranavis:heavy_travel_drive" />.
 Space has no air and is freezing. Without air you lose your bubbles as under water, then drown. In the cold, frost comes
 over you as in powder snow; leather armour keeps it away.
 
-- An <ItemLink id="astranavis:oxygen_generator" /> fills the closed room around it, up to 500 blocks. A door does not
+- An <ItemLink id="astrafabrica:oxygen_generator" /> fills the closed room around it, up to 500 blocks. A door does not
   close a room.
-- A <ItemLink id="astranavis:containment_shield" /> holds a ball of air 8 blocks around it, with no walls, under water
+- A <ItemLink id="astrafabrica:containment_shield" /> holds a ball of air 8 blocks around it, with no walls, under water
   too.
 
 Held air is warm. On a ship they use the ship's power. Standing in the world they work while a powered energy interface or an energy source touches them.
 
-The server owner can set which dimensions and biomes have air and which are cold in `config/astranavis.json`.
+The server owner can set which dimensions and biomes have air and which are cold in `config/astrafabrica.json`.

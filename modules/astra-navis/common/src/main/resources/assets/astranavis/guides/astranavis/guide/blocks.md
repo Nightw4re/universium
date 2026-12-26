@@ -16,8 +16,6 @@ What each block of a ship does. Hold the guide key on a block to open its page.
 - [Gyroscopes](block-gyroscope.md)
 - [Stabilisers](block-stabiliser.md)
 - [Travel Drives](block-travel-drive.md)
-- [Oxygen Generator](block-oxygen-generator.md)
-- [Containment Shield](block-containment-shield.md)
 - [Shield Generator](block-shield-generator.md)
 - [Cannon](block-cannon.md)
 - [Arrow Cannon](block-arrow-cannon.md)

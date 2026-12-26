@@ -25,3 +25,10 @@ ${test_mods}
     versionRange="[${minecraft_version}]"
     ordering="NONE"
     side="BOTH"
+
+[[dependencies.astranavis]]
+    modId="astrafabrica"
+    mandatory=true
+    versionRange="[0.1.0,)"
+    ordering="AFTER"
+    side="BOTH"

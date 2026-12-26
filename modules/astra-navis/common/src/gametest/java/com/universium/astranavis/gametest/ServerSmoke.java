@@ -156,7 +156,7 @@ public final class ServerSmoke {
     }
 
     private static void module(Minecraft minecraft, BlockPos pos, String name, Direction facing) {
-        block(minecraft, pos, "astranavis:" + name + "[facing=" + facing.getSerializedName() + "]");
+        block(minecraft, pos, Join.id(name) + "[facing=" + facing.getSerializedName() + "]");
     }
 
     private static void deck(Minecraft minecraft, BlockPos helm) {
@@ -166,7 +166,7 @@ public final class ServerSmoke {
         command(minecraft, "fill " + from.getX() + " " + from.getY() + " " + from.getZ() + " " + to.getX() + " "
                 + to.getY() + " " + to.getZ() + " minecraft:oak_planks");
         module(minecraft, helm, "helm", Direction.SOUTH);
-        module(minecraft, helm.offset(1, 0, 0), "creative_reactor", Direction.UP);
+        module(minecraft, helm.offset(1, 0, 0), "creative_energy_source", Direction.UP);
         module(minecraft, helm.offset(0, -1, 0), "engine", Direction.UP);
         module(minecraft, helm.offset(-1, 0, -3), "engine", Direction.SOUTH);
         module(minecraft, helm.offset(1, 0, -3), "engine", Direction.SOUTH);
@@ -375,7 +375,7 @@ public final class ServerSmoke {
         fill(minecraft, helm, -4, -2, -8, 4, -2, 8, "astranavis:engine[facing=up]");
         fill(minecraft, helm, -8, 0, -30, 8, 0, -30, "astranavis:engine[facing=south]");
         module(minecraft, helm, "helm", Direction.SOUTH);
-        module(minecraft, helm.offset(1, 0, 0), "creative_reactor", Direction.UP);
+        module(minecraft, helm.offset(1, 0, 0), "creative_energy_source", Direction.UP);
     }
 
     private static void fill(Minecraft minecraft, BlockPos at, int x, int y, int z, int toX, int toY, int toZ,

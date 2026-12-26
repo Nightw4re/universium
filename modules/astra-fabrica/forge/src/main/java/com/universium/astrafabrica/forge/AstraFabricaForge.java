@@ -1,0 +1,46 @@
+package com.universium.astrafabrica.forge;
+
+import com.universium.astrafabrica.AstraFabrica;
+import com.universium.astrafabrica.Content;
+import com.universium.astrafabrica.Setup;
+import com.universium.astrafabrica.air.Breathing;
+import net.minecraft.core.registries.Registries;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.registries.MissingMappingsEvent;
+
+@Mod(AstraFabrica.MOD_ID)
+public final class AstraFabricaForge {
+    public AstraFabricaForge(FMLJavaModLoadingContext context) {
+        Registration registration = new Registration();
+        Setup.register(registration);
+        registration.register(context.getModBusGroup());
+        EnergyPort.register();
+        TickEvent.ServerTickEvent.Post.BUS.addListener(event -> Breathing.tick(event.server()));
+        ServerStoppedEvent.BUS.addListener(event -> Breathing.stopped(event.getServer()));
+        // Forge has no aliases: what a world knows under an old id is moved to the new one as it is read.
+        MissingMappingsEvent.BUS.addListener(event -> {
+            move(event, Registries.BLOCK);
+            move(event, Registries.ITEM);
+            move(event, Registries.BLOCK_ENTITY_TYPE);
+        });
+    }
+
+    private static <T> void move(MissingMappingsEvent event,
+                                 net.minecraft.resources.ResourceKey<? extends net.minecraft.core.Registry<T>> kind) {
+        if (!event.getKey().equals(kind)) {
+            return;
+        }
+        for (MissingMappingsEvent.Mapping<T> missing : event.getMappings(kind, "astranavis")) {
+            String now = Content.FROM_NAVIS.get(missing.getKey().getPath());
+            if (now != null) {
+                T target = missing.getRegistry().getValue(Content.id(now));
+                if (target != null) {
+                    missing.remap(target);
+                }
+            }
+        }
+    }
+}

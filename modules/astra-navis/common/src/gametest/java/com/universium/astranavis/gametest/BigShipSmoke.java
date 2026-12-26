@@ -182,7 +182,7 @@ final class BigShipSmoke {
     }
 
     private static BlockState module(String name) {
-        return BuiltInRegistries.BLOCK.getValue(Content.id(name)).defaultBlockState()
+        return BuiltInRegistries.BLOCK.getValue(Join.id(name)).defaultBlockState()
                 .setValue(BlockStateProperties.FACING, name.equals("helm") || name.endsWith("engine")
                         ? Direction.SOUTH : Direction.UP);
     }
@@ -202,7 +202,7 @@ final class BigShipSmoke {
         int gyroscopes = 4;
         int reactors = (upright * 400 + engines * 1000 + gyroscopes * 1000) / 4000 + 2;
         for (int i = 0; i < reactors; i++) {
-            wanted.add("creative_reactor");
+            wanted.add("creative_energy_source");
         }
         for (int i = 0; i < gyroscopes; i++) {
             wanted.add("heavy_gyroscope");
