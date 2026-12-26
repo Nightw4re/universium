@@ -130,6 +130,49 @@ public final class NeoForgeClientSmoke {
             }
             case 5 -> {
                 check(ControllerRenderer.drawn == drawn, "nothing is drawn after arriving");
+                // A group that hides into blocks below it.
+                onServer(minecraft, level -> {
+                    ControllerBlockEntity controller = (ControllerBlockEntity) level.getBlockEntity(at);
+                    controller.open(false);
+                    controller.group().blocks().clear();
+                    for (int i = 0; i < GROUP.size(); i++) {
+                        BlockPos pos = at.offset(i + 1, 1, 0);
+                        level.setBlockAndUpdate(pos, GROUP.get(i).defaultBlockState());
+                        level.setBlockAndUpdate(pos.below(), Blocks.OAK_PLANKS.defaultBlockState());
+                        controller.group().blocks().add(controller.local(pos));
+                        controller.group().marks().put(controller.local(pos.below()), Blocks.OAK_PLANKS
+                                .defaultBlockState());
+                    }
+                    controller.hides(true);
+                    controller.moves(Direction.DOWN, 1);
+                    String no = Motion.move(level, controller);
+                    check(no == null, "hides: " + no);
+                });
+                drawn = ControllerRenderer.drawn;
+                next(40);
+            }
+            case 6 -> {
+                check(ControllerRenderer.drawn > drawn, "the hiding group is drawn");
+                drawn = ControllerRenderer.floored;
+                next(10);
+            }
+            case 7 -> {
+                check(ControllerRenderer.floored > drawn, "the floors of the hidden group are drawn");
+                onServer(minecraft, level -> {
+                    String no = Motion.move(level, (ControllerBlockEntity) level.getBlockEntity(at));
+                    check(no == null, "comes back: " + no);
+                });
+                next(40);
+            }
+            case 8 -> {
+                check(minecraft.level.getBlockState(at.offset(1, 1, 0)).is(Blocks.STONE)
+                        && minecraft.level.getBlockState(at.offset(1, 0, 0)).is(Blocks.OAK_PLANKS),
+                        "back on the client");
+                drawn = ControllerRenderer.floored + ControllerRenderer.drawn;
+                next(10);
+            }
+            case 9 -> {
+                check(ControllerRenderer.floored + ControllerRenderer.drawn == drawn, "nothing is left drawn");
                 finish(minecraft, "PASSED");
             }
             default -> {

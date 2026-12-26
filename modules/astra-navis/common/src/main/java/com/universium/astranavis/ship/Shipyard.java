@@ -585,9 +585,11 @@ public final class Shipyard {
         // Moving parts of Astra Fabrica keep where they are going; taken along half way they would lose it.
         for (ShipWorld.Cell cell : found) {
             BlockPos at = new BlockPos(cell.x(), cell.y(), cell.z());
-            if (level.getBlockState(at).is(com.universium.astrafabrica.Content.movingPart.get())
+            BlockState there = level.getBlockState(at);
+            if (there.is(com.universium.astrafabrica.Content.movingPart.get())
+                    || there.is(com.universium.astrafabrica.Content.folded.get())
                     || level.getBlockEntity(at) instanceof ControllerBlockEntity controller
-                    && controller.moving() != null) {
+                    && (controller.moving() != null || controller.stored() != null)) {
                 return Result.refused("moving");
             }
         }

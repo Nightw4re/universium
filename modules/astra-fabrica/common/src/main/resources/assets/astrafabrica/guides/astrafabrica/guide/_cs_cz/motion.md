@@ -15,11 +15,11 @@ item_ids:
   <ItemImage id="astrafabrica:assembly_drill" scale="4" />
 </Row>
 
-Dveře a poklopy postavené z vlastních bloků. Zatím se jedna skupina posune do volného místa.
+Dveře a poklopy postavené z vlastních bloků. Zatím má řídicí blok jednu skupinu: posune se, nebo se schová do bloků vedle.
 
 1. Polož řídicí blok a klikni na něj montážní vrtačkou, tím ho vybereš.
 2. Klikáním na bloky je přidáváš do skupiny, dalším kliknutím odebíráš.
-3. Se Shiftem klikni na blok, do kterého se skupina schová.
+3. Se Shiftem klikni na blok a tím ho označíš, viz Schování a nahrazení níže.
 4. Shift a kliknutí do vzduchu přepne na výběr oblasti dvěma rohy; se Shiftem u druhého rohu oblast odebereš.
 5. Dalším kliknutím na řídicí blok ho pustíš.
 
@@ -28,11 +28,11 @@ Dveře a poklopy postavené z vlastních bloků. Zatím se jedna skupina posune 
 - Kliknutím na řídicí blok prázdnou rukou měníš směr, se Shiftem přidáváš vzdálenost, nejvýš 32 (`largest_move`
   v nastavení).
 - Když přijde redstone signál, třeba z tlačítka, skupina se otevře; další signál ji zavře.
-- Jede jen do vzduchu. Dokud v cestě někdo stojí, čeká.
+- Posouvaná skupina jede jen do vzduchu nebo do označených bloků. Dokud v cestě někdo stojí, čeká.
 - Ujede čtyři bloky za sekundu; průchod je volný, až dojede. Signál během jízdy ji obrátí zpátky. Bloky smějí být nejvýš 64 bloků od řídicího bloku.
 - Nepojede, když by něco ztratilo oporu, například pochodeň na dveřích nebo tlačítko, jehož zeď zůstane stát.
 
-Když držíš vrtačku, žluté tečky ukazují skupinu a modré místa pro schování. Nastavení smí měnit jen ten, kdo blok
+Když držíš vrtačku, žluté tečky ukazují skupinu a modré označené bloky. Nastavení smí měnit jen ten, kdo blok
 položil, a operátoři. Skupina pojme nejvýš 4096 bloků; majitel serveru to mění jako `largest_group` v
 `config/astrafabrica.json`.
 
@@ -42,3 +42,9 @@ postelemi, vysokými rostlinami a bloky přichycenými na jiných. Tlačítky a 
 <RecipeFor id="astrafabrica:motion_controller" />
 
 <RecipeFor id="astrafabrica:assembly_drill" />
+
+## Schování a nahrazení
+
+Prázdnou rukou na řídicím bloku projdi šest směrů posunu až ke schování. Se Shiftem označ vrtačkou bloky, do kterých má skupina zajet, například podlahu pod dveřmi. Každá část dveří potřebuje takový blok přímo před sebou.
+
+Posouvaná skupina jede jen do vzduchu, ledaže bloky v cestě stejně označíš: ty po dobu otevření ustoupí a po zavření se vrátí.

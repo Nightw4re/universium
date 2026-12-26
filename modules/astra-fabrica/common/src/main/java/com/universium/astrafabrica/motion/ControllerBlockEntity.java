@@ -13,6 +13,8 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.universium.astrafabrica.Content;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -32,22 +34,40 @@ import org.jspecify.annotations.Nullable;
  * it faces, so that a build that is moved or turned keeps its groups.
  */
 public class ControllerBlockEntity extends ShownBlockEntity {
-    /** The blocks that move together, and the blocks they may hide into. */
-    public record Group(Set<BlockPos> blocks, Set<BlockPos> storage) {
-        private static final Codec<Set<BlockPos>> PLACES =
-                BlockPos.CODEC.listOf().xmap(LinkedHashSet::new, ArrayList::new);
-        static final Codec<Group> CODEC = RecordCodecBuilder.create(group -> group.group(
-                PLACES.fieldOf("blocks").forGetter(Group::blocks),
-                PLACES.fieldOf("storage").forGetter(Group::storage)).apply(group, Group::new));
-
-        Group() {
-            this(new LinkedHashSet<>(), new LinkedHashSet<>());
+    /**
+     * The blocks that move together, and the places marked for them: the floors a hiding group goes into, or the blocks
+     * a shifting group may take the place of, each as it was when marked.
+     */
+    public static final class Group {
+        private record Mark(BlockPos pos, BlockState state) {
+            static final Codec<Mark> CODEC = RecordCodecBuilder.create(mark -> mark.group(
+                    BlockPos.CODEC.fieldOf("pos").forGetter(Mark::pos),
+                    BlockState.CODEC.fieldOf("state").forGetter(Mark::state)).apply(mark, Mark::new));
         }
 
-        // A decoded set is the codec's own; a group always has sets it may change.
-        public Group {
-            blocks = new LinkedHashSet<>(blocks);
-            storage = new LinkedHashSet<>(storage);
+        static final Codec<Group> CODEC = RecordCodecBuilder.create(group -> group.group(
+                BlockPos.CODEC.listOf().fieldOf("blocks").forGetter(one -> new ArrayList<>(one.blocks)),
+                Mark.CODEC.listOf().fieldOf("marks").forGetter(one -> one.marks.entrySet().stream()
+                        .map(mark -> new Mark(mark.getKey(), mark.getValue())).toList()))
+                .apply(group, Group::new));
+
+        private final Set<BlockPos> blocks = new LinkedHashSet<>();
+        private final Map<BlockPos, BlockState> marks = new LinkedHashMap<>();
+
+        private Group() {
+        }
+
+        private Group(List<BlockPos> blocks, List<Mark> marks) {
+            this.blocks.addAll(blocks);
+            marks.forEach(mark -> this.marks.put(mark.pos(), mark.state()));
+        }
+
+        public Set<BlockPos> blocks() {
+            return blocks;
+        }
+
+        public Map<BlockPos, BlockState> marks() {
+            return marks;
         }
     }
 
@@ -56,11 +76,16 @@ public class ControllerBlockEntity extends ShownBlockEntity {
     /** Which way the group goes, as the controller faces north, and how far. */
     private Direction way = Direction.DOWN;
     private int distance = 1;
+    /** Whether the group hides into its marked floors; else it shifts. */
+    private boolean hides;
     private boolean open;
     private boolean powered;
     private @Nullable Moving moving;
-    /** On a client, the movement that just ended, drawn a little longer until the real blocks are drawn. */
-    private @Nullable Moving arrived;
+    /** What is out of the world while the group is open. */
+    private @Nullable Stored stored;
+    /** On a client: what to draw, and the movement that just ended, drawn a little longer. */
+    private @Nullable View view;
+    private @Nullable View arrived;
     private long arrivedAt;
     private static final int LINGER = 5;
     /** A signal waiting to be followed, and from which game time. */
@@ -108,19 +133,47 @@ public class ControllerBlockEntity extends ShownBlockEntity {
         return moving;
     }
 
-    /** What a client draws at a time: the movement, or for a moment the one that just ended. */
-    public @Nullable Moving drawn(long now) {
-        return moving != null ? moving : arrived != null && now - arrivedAt < LINGER ? arrived : null;
+    public @Nullable Stored stored() {
+        return stored;
+    }
+
+    public boolean hides() {
+        return hides;
+    }
+
+    public void hides(boolean now) {
+        hides = now;
+        setChanged();
+    }
+
+    /** On a client: what to draw now. */
+    public @Nullable View view() {
+        return view;
+    }
+
+    /** On a client: for a moment after a movement ended, what it drew. */
+    public @Nullable View arrived(long now) {
+        return arrived != null && now - arrivedAt < LINGER ? arrived : null;
     }
 
     /**
-     * Forgets a movement that was set off by a controller elsewhere, as after being copied, and leaves the world as it
-     * is: what that movement holds is not this controller's.
+     * Forgets what a controller elsewhere set off or holds, as after being copied, and leaves the world as it is: none
+     * of that is this controller's.
      */
     void dropForeign(ServerLevel in) {
-        if (moving != null && !moving.controller().equals(GlobalPos.of(in.dimension(), worldPosition))) {
-            moving(null);
+        GlobalPos here = GlobalPos.of(in.dimension(), worldPosition);
+        boolean foreign = moving != null && !moving.controller().equals(here)
+                || stored != null && !stored.controller().equals(here);
+        if (foreign) {
+            settle(false, null);
         }
+    }
+
+    /** At rest, open or closed. */
+    void settle(boolean isOpen, @Nullable Stored holds) {
+        open = isOpen;
+        stored = holds;
+        moving(null);
     }
 
     /** Also tells those who see the controller, who draw the movement. */
@@ -161,19 +214,19 @@ public class ControllerBlockEntity extends ShownBlockEntity {
 
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
-        if (level instanceof ServerLevel server && moving != null) {
-            Motion.finish(server, this);
+        if (level instanceof ServerLevel server) {
+            Motion.broken(server, this);
         }
     }
 
     @Override
     CompoundTag shown() {
         CompoundTag tag = new CompoundTag();
-        // Never empty, or a client keeps the movement it had.
+        // Never empty, or a client keeps what it had.
         tag.putBoolean("shown", true);
-        if (moving != null) {
-            tag.put("moving", Moving.CODEC.encodeStart(NbtOps.INSTANCE, moving)
-                    .getOrThrow());
+        View now = View.of(moving, stored);
+        if (now != null) {
+            tag.put("view", View.CODEC.encodeStart(NbtOps.INSTANCE, now).getOrThrow());
         }
         return tag;
     }
@@ -235,17 +288,23 @@ public class ControllerBlockEntity extends ShownBlockEntity {
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
+        if (input.getBooleanOr("shown", false)) {
+            View now = input.read("view", View.CODEC).orElse(null);
+            if (level != null && view != null && view.from().length > 0 && (now == null || now.from().length == 0)) {
+                arrived = view;
+                arrivedAt = level.getGameTime();
+            }
+            view = now;
+            return;
+        }
         owner = input.read("owner", UUIDUtil.CODEC).orElse(null);
         way = input.read("way", Direction.CODEC).orElse(Direction.DOWN);
         distance = input.getIntOr("distance", 1);
         open = input.getBooleanOr("open", false);
         powered = input.getBooleanOr("powered", false);
-        Moving now = input.read("moving", Moving.CODEC).orElse(null);
-        if (level != null && level.isClientSide() && moving != null && now == null) {
-            arrived = moving;
-            arrivedAt = level.getGameTime();
-        }
-        moving = now;
+        hides = input.getBooleanOr("hides", false);
+        moving = input.read("moving", Moving.CODEC).orElse(null);
+        stored = input.read("stored", Stored.CODEC).orElse(null);
         asked = input.getBooleanOr("asked", false);
         due = input.getLongOr("due", 0);
         List<Group> read = input.read("groups", Group.CODEC.listOf()).orElse(List.of());
@@ -264,7 +323,9 @@ public class ControllerBlockEntity extends ShownBlockEntity {
         output.putInt("distance", distance);
         output.putBoolean("open", open);
         output.putBoolean("powered", powered);
+        output.putBoolean("hides", hides);
         output.storeNullable("moving", Moving.CODEC, moving);
+        output.storeNullable("stored", Stored.CODEC, stored);
         output.putBoolean("asked", asked);
         output.putLong("due", due);
         output.store("groups", Group.CODEC.listOf(), groups);

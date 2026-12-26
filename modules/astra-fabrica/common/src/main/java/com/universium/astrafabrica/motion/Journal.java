@@ -10,10 +10,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
@@ -26,7 +25,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.LevelResource;
 import org.slf4j.Logger;
@@ -47,21 +45,18 @@ public final class Journal {
      */
     private static final long SAVED_AFTER = 100;
 
-    /** One block that went from one place to another. */
-    public record Step(BlockPos from, BlockPos to, BlockState state) {
-        static final Codec<Step> CODEC = RecordCodecBuilder.create(step -> step.group(
-                BlockPos.CODEC.fieldOf("from").forGetter(Step::from),
-                BlockPos.CODEC.fieldOf("to").forGetter(Step::to),
-                BlockState.CODEC.fieldOf("state").forGetter(Step::state)).apply(step, Step::new));
-    }
-
-    /** A movement: of which controller, whether it leaves the group open, and its blocks. */
-    public record Movement(GlobalPos controller, long time, boolean open, List<Step> steps) {
+    /**
+     * A movement: of which controller, whether it leaves the group open, what it changes, and what the controller holds
+     * while open.
+     */
+    public record Movement(GlobalPos controller, long time, boolean open, List<Change> changes,
+                           Optional<Stored> opened) {
         static final Codec<Movement> CODEC = RecordCodecBuilder.create(movement -> movement.group(
                 GlobalPos.CODEC.fieldOf("controller").forGetter(Movement::controller),
                 Codec.LONG.fieldOf("time").forGetter(Movement::time),
                 Codec.BOOL.fieldOf("open").forGetter(Movement::open),
-                Step.CODEC.listOf().fieldOf("steps").forGetter(Movement::steps)).apply(movement, Movement::new));
+                Change.CODEC.listOf().fieldOf("changes").forGetter(Movement::changes),
+                Stored.CODEC.optionalFieldOf("opened").forGetter(Movement::opened)).apply(movement, Movement::new));
     }
 
     private Journal() {
@@ -113,10 +108,7 @@ public final class Journal {
 
     private static Set<BlockPos> places(Movement movement) {
         Set<BlockPos> places = new LinkedHashSet<>();
-        movement.steps().forEach(step -> {
-            places.add(step.from());
-            places.add(step.to());
-        });
+        movement.changes().forEach(change -> places.add(change.pos()));
         return places;
     }
 
@@ -147,51 +139,49 @@ public final class Journal {
         }
     }
 
-    /** A block moved along its own group leaves and fills places, so places are looked at, not single steps. */
     private static void recover(ServerLevel level, Movement movement, Set<GlobalPos> judged, boolean latest) {
-        Map<BlockPos, BlockState> before = new HashMap<>();
-        Map<BlockPos, BlockState> after = new HashMap<>();
-        Set<BlockPos> places = new LinkedHashSet<>();
-        for (Step step : movement.steps()) {
-            before.put(step.from(), step.state());
-            after.put(step.to(), step.state());
-            places.add(step.from());
-            places.add(step.to());
-        }
-        BlockState air = Blocks.AIR.defaultBlockState();
-        List<BlockPos> changed = new ArrayList<>();
+        List<Change> changed = new ArrayList<>();
         List<Torn.Place> found = new ArrayList<>();
-        for (BlockPos pos : places) {
+        for (Change change : movement.changes()) {
+            BlockPos pos = change.pos();
             if (!judged.add(GlobalPos.of(level.dimension(), pos))) {
                 continue;
             }
-            Block was = before.getOrDefault(pos, air).getBlock();
-            Block is = after.getOrDefault(pos, air).getBlock();
+            Block was = change.before().getBlock();
+            Block is = change.after().getBlock();
             BlockState state = level.getBlockState(pos);
             boolean held = state.is(Content.movingPart.get());
             // A place that holds the same kind of block before and after tells nothing and needs nothing.
             if (was == is && !held) {
                 continue;
             }
-            changed.add(pos);
+            changed.add(change);
             found.add(new Torn.Place(ChunkPos.containing(pos).pack(), held ? Torn.Found.UNFINISHED
                     : state.is(is) ? Torn.Found.AFTER
                     : state.is(was) ? Torn.Found.BEFORE : Torn.Found.OTHER));
         }
+        // With nothing to judge by, the controller is left as it was read.
+        if (found.isEmpty()) {
+            return;
+        }
         Torn.Plan plan = Torn.plan(found);
         for (int index : plan.change()) {
-            BlockPos pos = changed.get(index);
-            level.setBlock(pos, after.getOrDefault(pos, air), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE
+            Change change = changed.get(index);
+            level.setBlock(change.pos(), change.after(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE
                     | Block.UPDATE_SUPPRESS_DROPS);
-            LOG.warn("Finished a movement cut off by a crash at {}: {}", pos, level.getBlockState(pos));
+            LOG.warn("Finished a movement cut off by a crash at {}: {}", change.pos(), change.after());
         }
-        plan.change().forEach(index -> Motion.tell(level, changed.get(index)));
-        if (latest && level.getBlockEntity(movement.controller().pos()) instanceof ControllerBlockEntity controller) {
-            // With nothing to judge by, the controller is left as it was read.
-            if (!found.isEmpty()) {
-                controller.open(plan.moved() == movement.open());
-                controller.moving(null);
-            }
+        plan.change().forEach(index -> Motion.tell(level, changed.get(index).pos()));
+        if (!latest) {
+            return;
+        }
+        boolean open = plan.moved() == movement.open();
+        Stored holds = open ? movement.opened().orElse(null) : null;
+        if (level.getBlockEntity(movement.controller().pos()) instanceof ControllerBlockEntity controller) {
+            controller.settle(open, holds);
+        } else if (holds != null) {
+            // Nobody is left to close it.
+            Motion.release(level, holds);
         }
     }
 }

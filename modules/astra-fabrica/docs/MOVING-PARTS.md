@@ -1,6 +1,6 @@
 # Moving parts from ordinary blocks
 
-Steps 1 to 3 of the order of work are built: the controller, the drill, picking blocks, and one group shifting into
+Steps 1 to 4 of the order of work are built: the controller, the drill, picking blocks, and one group shifting into
 free space, with a journal for crashes. The movement is animated; how it looks has not been seen in a client. The specification is the owner's, given on 2026-12-26, in their words (Czech); the
 plan and the open questions below it are Claude's.
 
@@ -348,3 +348,23 @@ Added by the owner on the same day:
 - A block of a group may be 64 blocks from its controller, which draws it.
 - `:neoforge:runClientSmoke` starts a hidden client, moves a group and checks that it is drawn.
 - Constant rotation (step 8) must not change blocks, so it cannot use this and needs its own way of hiding them.
+
+## Step 4 as built
+
+- A group either shifts or hides. Until the screen, an empty hand goes through the six ways of shifting, then the six
+  of hiding.
+- Hiding: sneaking use of the drill marks full blocks. Every block of the group needs a marked block straight ahead with
+  only air or the group between. The group goes as far as its farthest block needs; the set distance is not used.
+- The floor stays in the world while the group goes in and is swapped for `astrafabrica:folded` on arrival; it is put
+  back as soon as closing starts. A floor broken on the way turns the group back. The folded block can be broken and
+  drops nothing; closing restores the floor.
+- A block is drawn until it is wholly past the near face of its floor; inside the floor it is a touch smaller. The
+  controller draws the floor and the edge of the group on it, so with the controller out of view distance a folded
+  block is invisible.
+- Replacing: a shifting group takes the place only of blocks marked with the drill, and only while they are still what
+  was marked. They are kept by the controller and come back on closing.
+- What an open controller holds is bound to its place. A copy holds nothing. Breaking the controller closes the group at
+  once; a block whose place is taken, or where somebody stands, drops.
+- Astra Navis refuses to assemble a ship with a group moving, hidden or holding replaced blocks, and nothing is set
+  moving aboard a ship until step 10.
+- Not built: the choice between staying open and opening only while the signal lasts.

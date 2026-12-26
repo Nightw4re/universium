@@ -22,8 +22,8 @@
   "astrafabrica.motion.mode_single": "Picking single blocks",
   "astrafabrica.motion.added_one": "Added, the group has %s",
   "astrafabrica.motion.removed_one": "Taken out, the group has %s",
-  "astrafabrica.motion.storage_added": "Hiding place added, %s in all",
-  "astrafabrica.motion.storage_removed": "Hiding place taken out, %s in all",
+  "astrafabrica.motion.storage_added": "Block marked, %s in all",
+  "astrafabrica.motion.storage_removed": "Mark taken off, %s in all",
   "astrafabrica.motion.box_added": "Added %s blocks, %s cannot move",
   "astrafabrica.motion.box_removed": "Took %s blocks out",
   "astrafabrica.motion.full": "A group holds at most %s blocks",
@@ -55,5 +55,10 @@
   "astrafabrica.motion.stopped.hangs": "Cannot move: something would lose its hold",
   "astrafabrica.motion.stopped.journal": "Cannot move: the world folder cannot be written",
   "block.astrafabrica.moving_part": "Moving Part",
-  "astrafabrica.motion.refused.far": "Too far from the controller"
+  "astrafabrica.motion.refused.far": "Too far from the controller",
+  "block.astrafabrica.folded": "Folded Part",
+  "astrafabrica.motion.hides": "The group hides %s into marked blocks",
+  "astrafabrica.motion.stopped.no_floor": "Some of the group has no marked block ahead of it",
+  "astrafabrica.motion.stopped.bad_floor": "A marked block cannot take the group",
+  "astrafabrica.motion.stopped.aboard": "Moving parts do not work aboard a ship yet"
 }

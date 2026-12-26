@@ -19,6 +19,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -114,17 +115,18 @@ public final class Selection {
             say(player, "close_first");
             return;
         }
-        boolean sneaking = player.isShiftKeyDown();
         BlockPos local = controller.local(pos);
-        Set<BlockPos> places = sneaking ? controller.group().storage() : controller.group().blocks();
-        if (places.remove(local)) {
+        Set<BlockPos> blocks = controller.group().blocks();
+        Map<BlockPos, BlockState> marks = controller.group().marks();
+        boolean sneaking = player.isShiftKeyDown();
+        if (sneaking ? marks.remove(local) != null : blocks.remove(local)) {
             controller.setChanged();
-            say(player, sneaking ? "storage_removed" : "removed_one", places.size());
+            say(player, sneaking ? "storage_removed" : "removed_one", sneaking ? marks.size() : blocks.size());
             return;
         }
         String no = !pos.closerThan(controller.getBlockPos(), REACH) ? "far"
                 : Movable.refusal(level.getBlockState(pos), level, pos);
-        if (no == null && (sneaking ? controller.group().blocks() : controller.group().storage()).contains(local)) {
+        if (no == null && (sneaking ? blocks.contains(local) : marks.containsKey(local))) {
             no = "other_use";
         }
         if (no != null) {
@@ -132,13 +134,17 @@ public final class Selection {
             return;
         }
         int most = largest.applyAsInt(level.getServer());
-        if (places.size() >= most) {
+        if ((sneaking ? marks.size() : blocks.size()) >= most) {
             say(player, "full", most);
             return;
         }
-        places.add(local);
+        if (sneaking) {
+            marks.put(local, level.getBlockState(pos));
+        } else {
+            blocks.add(local);
+        }
         controller.setChanged();
-        say(player, sneaking ? "storage_added" : "added_one", places.size());
+        say(player, sneaking ? "storage_added" : "added_one", sneaking ? marks.size() : blocks.size());
     }
 
     /** A box between two corners goes into the group, or out of it. */
@@ -176,7 +182,7 @@ public final class Selection {
             }
             if (!pos.closerThan(controller.getBlockPos(), REACH)
                     || Movable.refusal(level.getBlockState(pos), level, pos) != null
-                    || controller.group().storage().contains(local)) {
+                    || controller.group().marks().containsKey(local)) {
                 refused++;
             } else {
                 add.add(local);
@@ -217,10 +223,10 @@ public final class Selection {
             return;
         }
         BlockPos here = player.blockPosition();
-        Vec3i moved = controller.open() ? controller.offset() : Vec3i.ZERO;
+        Vec3i moved = controller.open() && controller.stored() == null ? controller.offset() : Vec3i.ZERO;
         dots(level, player, controller, controller.group().blocks(), moved, here,
                 new DustParticleOptions(0xFFC428, 1.0F));
-        dots(level, player, controller, controller.group().storage(), Vec3i.ZERO, here,
+        dots(level, player, controller, controller.group().marks().keySet(), Vec3i.ZERO, here,
                 new DustParticleOptions(0x3C8CFF, 1.0F));
         level.sendParticles(player, new DustParticleOptions(0xFFFFFF, 1.5F), false, false,
                 pos.getX() + 0.5, pos.getY() + 1.15, pos.getZ() + 0.5, 6, 0.15, 0.1, 0.15, 0);

@@ -22,8 +22,8 @@
   "astrafabrica.motion.mode_single": "Výběr po jednom bloku",
   "astrafabrica.motion.added_one": "Přidáno, skupina má %s",
   "astrafabrica.motion.removed_one": "Odebráno, skupina má %s",
-  "astrafabrica.motion.storage_added": "Místo pro schování přidáno, celkem %s",
-  "astrafabrica.motion.storage_removed": "Místo pro schování odebráno, celkem %s",
+  "astrafabrica.motion.storage_added": "Blok označen, celkem %s",
+  "astrafabrica.motion.storage_removed": "Označení zrušeno, celkem %s",
   "astrafabrica.motion.box_added": "Přidáno bloků: %s, nepohyblivých: %s",
   "astrafabrica.motion.box_removed": "Odebráno bloků: %s",
   "astrafabrica.motion.full": "Skupina pojme nejvýš %s bloků",
@@ -55,5 +55,10 @@
   "astrafabrica.motion.stopped.hangs": "Nejde pohnout: něco by ztratilo oporu",
   "astrafabrica.motion.stopped.journal": "Nejde pohnout: do složky světa nejde zapisovat",
   "block.astrafabrica.moving_part": "Jedoucí díl",
-  "astrafabrica.motion.refused.far": "Moc daleko od řídicího bloku"
+  "astrafabrica.motion.refused.far": "Moc daleko od řídicího bloku",
+  "block.astrafabrica.folded": "Složený díl",
+  "astrafabrica.motion.hides": "Skupina se schová %s do označených bloků",
+  "astrafabrica.motion.stopped.no_floor": "Část skupiny nemá před sebou označený blok",
+  "astrafabrica.motion.stopped.bad_floor": "Do označeného bloku se skupina schovat nedá",
+  "astrafabrica.motion.stopped.aboard": "Na lodi pohyblivé části zatím nefungují"
 }

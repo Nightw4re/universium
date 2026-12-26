@@ -15,11 +15,11 @@ item_ids:
   <ItemImage id="astrafabrica:assembly_drill" scale="4" />
 </Row>
 
-Doors and hatches built of your own blocks. So far one group shifts into free space.
+Doors and hatches built of your own blocks. So far there is one group to a controller: it shifts, or hides into blocks next to it.
 
 1. Place a Motion Controller and use it with the Assembly Drill to choose it.
 2. Use blocks to add them to its group. Use one again to take it out.
-3. Sneak and use a block to mark where the group will hide.
+3. Sneak and use a block to mark it; see Hiding and replacing below.
 4. Sneak and use the air to pick boxes by two corners instead; sneak at the second corner to take a box out.
 5. Use the controller again to let it go.
 
@@ -28,11 +28,11 @@ Doors and hatches built of your own blocks. So far one group shifts into free sp
 - Use the controller with an empty hand to turn the way the group goes; sneaking adds to the distance, up to 32
   (`largest_move` in the config).
 - A redstone signal that comes on, as of a button, opens the group; the next one closes it.
-- It goes only into air. It waits while somebody stands in the way.
+- A shifting group goes only into air or marked blocks. It waits while somebody stands in the way.
 - It moves four blocks a second; the way is free once it has arrived. A signal on the way turns it back. Its blocks may be up to 64 blocks from the controller.
 - It does not go when something would lose its hold, such as a torch on the door or a button whose wall stays.
 
-While you hold the drill, yellow dots show the group and blue dots the hiding places. Only who placed a controller,
+While you hold the drill, yellow dots show the group and blue dots the marked blocks. Only who placed a controller,
 and operators, can change it. A group holds up to 4096 blocks; server owners change that as `largest_group` in
 `config/astrafabrica.json`.
 
@@ -42,3 +42,9 @@ blocks, doors, beds, tall plants and blocks that hang on others. Buttons and lev
 <RecipeFor id="astrafabrica:motion_controller" />
 
 <RecipeFor id="astrafabrica:assembly_drill" />
+
+## Hiding and replacing
+
+With an empty hand on the controller go past the six ways of shifting to hiding. Sneak and use the drill on the blocks the group is to go into, such as the floor under a door. Every part of the door needs one straight ahead.
+
+A shifting group goes only into air, unless you mark the blocks in its way the same way: those give way while it is open and come back when it closes.
