@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.forge;
 
+import com.universium.astrafabrica.drill.Drill;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import com.universium.astrafabrica.block.CreativeSourceBlock;
 import com.universium.astrafabrica.AstraFabrica;
@@ -27,6 +29,14 @@ public final class AstraFabricaForge {
                         .ifPresent(energy -> energy.receiveEnergy(Integer.MAX_VALUE, false));
             }
         };
+        PlayerInteractEvent.RightClickBlock.BUS.addListener(event -> {
+            var result = Drill.onBlock(event.getEntity(), event.getHand(), event.getPos());
+            if (result == null) {
+                return false;
+            }
+            event.setCancellationResult(result);
+            return true;
+        });
         TickEvent.ServerTickEvent.Post.BUS.addListener(event -> Breathing.tick(event.server()));
         ServerStoppedEvent.BUS.addListener(event -> Breathing.stopped(event.getServer()));
         // Forge has no aliases: what a world knows under an old id is moved to the new one as it is read.
@@ -43,7 +53,11 @@ public final class AstraFabricaForge {
             return;
         }
         for (MissingMappingsEvent.Mapping<T> missing : event.getMappings(kind, "astranavis")) {
-            String now = Content.FROM_NAVIS.get(missing.getKey().getPath());
+            String path = missing.getKey().getPath();
+            String now = Content.FROM_NAVIS.get(path);
+            if (now == null && kind.equals(Registries.ITEM)) {
+                now = Content.ITEMS_FROM_NAVIS.get(path);
+            }
             if (now != null) {
                 T target = missing.getRegistry().getValue(Content.id(now));
                 if (target != null) {

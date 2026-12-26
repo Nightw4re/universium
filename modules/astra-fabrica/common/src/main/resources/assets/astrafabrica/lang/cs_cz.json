@@ -8,5 +8,9 @@
   "astrafabrica.air.none": "Není co dýchat",
   "astrafabrica.guide": "Příručka Astra Fabrica",
   "astrafabrica.guide.hint": "Energie a vzduch k dýchání",
-  "astrafabrica.energy.stored": "Energie: %s / %s"
+  "astrafabrica.energy.stored": "Energie: %s / %s",
+  "item.astrafabrica.assembly_drill": "Montážní vrtačka",
+  "astrafabrica.drill.corner": "První roh je určený; klikni na protilehlý (s plížením kvádr odebereš).",
+  "astrafabrica.drill.cancelled": "Roh zapomenut.",
+  "astrafabrica.drill.too_big": "Kvádr je moc velký: nejvýš %s míst."
 }

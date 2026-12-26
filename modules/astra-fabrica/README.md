@@ -1,7 +1,8 @@
 # Astra Fabrica
 
 Utility blocks of the Astra family that work without any other mod of it: energy interface, creative energy source,
-oxygen generator, containment shield, and the rules of air and cold. Minecraft 26.3 and 26.4.1; NeoForge, Fabric and
+oxygen generator, containment shield, and the rules of air and cold. Also the Assembly Drill, which picks boxes of
+blocks for the mods that ask. Minecraft 26.3 and 26.4.1; NeoForge, Fabric and
 Forge. [Astra Navis](../astra-navis/README.md) needs this mod.
 
 ## Build and test
@@ -21,6 +22,7 @@ modules/astra-fabrica/forge/gradlew -p modules/astra-fabrica/forge -PminecraftVe
 - `core/Rooms.sealed`: the closed in air around a generator; Astra Navis uses it aboard ships.
 - `data/<mod>/ship_module/<block>.json` with the kind `oxygen`, `containment` or `power`: what a block does for air.
 - `data/<mod>/airless/<name>.json` with `{"dimensions": [...]}`: dimensions without air.
+- `Drill.joining`: what the drill does with a box; Astra Navis joins it into a ship.
 - `config/astrafabrica.json`: air and cold of dimensions and biomes; taken over from `config/astranavis.json` once.
 
 Blocks that used to be of Astra Navis keep working under their old ids.

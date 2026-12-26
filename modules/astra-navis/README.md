@@ -15,7 +15,7 @@ energy interface, creative energy source, oxygen generator, containment shield, 
 
 ## Flying a ship
 
-1. Build from any blocks and join them with the Assembly Drill: use it on two opposite corners around the ship. Only
+1. Build from any blocks and join them with the Assembly Drill of Astra Fabrica: use it on two opposite corners around the ship. Only
    joined blocks that hang together with the helm are the ship, up to 300,000. The front of the ship is where you look
    when you place the helm. A ship needs power and engines: an energy interface fed by generators of other mods, or the
    creative energy source.

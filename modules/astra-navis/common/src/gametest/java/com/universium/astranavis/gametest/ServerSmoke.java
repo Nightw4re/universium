@@ -189,7 +189,7 @@ public final class ServerSmoke {
             minecraft.player.onUpdateAbilities();
         }
         switch (joining++) {
-            case 0 -> command(minecraft, "item replace entity @s weapon.mainhand with astranavis:assembly_drill");
+            case 0 -> command(minecraft, "item replace entity @s weapon.mainhand with astrafabrica:assembly_drill");
             case 1 -> {
                 if (go) {
                     teleport(minecraft, Vec3.atBottomCenterOf(from));

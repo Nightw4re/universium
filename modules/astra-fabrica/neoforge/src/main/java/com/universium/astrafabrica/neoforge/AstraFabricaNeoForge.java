@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.neoforge;
 
+import com.universium.astrafabrica.drill.Drill;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import com.universium.astrafabrica.block.CreativeSourceBlock;
 import com.universium.astrafabrica.AstraFabrica;
@@ -28,6 +30,13 @@ public final class AstraFabricaNeoForge {
         };
         modBus.addListener(RegisterCapabilitiesEvent.class, event -> event.registerBlockEntity(Capabilities.Energy.BLOCK,
                 Content.energyInterface.get(), (port, side) -> new EnergyPort(port)));
+        NeoForge.EVENT_BUS.addListener(PlayerInteractEvent.RightClickBlock.class, event -> {
+            var result = Drill.onBlock(event.getEntity(), event.getHand(), event.getPos());
+            if (result != null) {
+                event.setCancellationResult(result);
+                event.setCanceled(true);
+            }
+        });
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> Breathing.tick(event.getServer()));
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> Breathing.stopped(event.getServer()));
     }

@@ -2,17 +2,17 @@
 navigation:
   parent: blocks.md
   title: Montážní vrtaèka
-  icon: astranavis:assembly_drill
+  icon: astrafabrica:assembly_drill
   position: 0
 categories:
   - ship
 item_ids:
-  - astranavis:assembly_drill
+  - astrafabrica:assembly_drill
 ---
 
 # Montážní vrtaèka
 
-<ItemImage id="astranavis:assembly_drill" scale="4" />
+<ItemImage id="astrafabrica:assembly_drill" scale="4" />
 
 Spojuje bloky, ze kterých je loï. Kormidlo vezme jen spojené bloky, které s ním souvisí, takže strom nebo dùm, kterého
 se loï dotýká, zùstane na místì.
