@@ -281,8 +281,9 @@ Other points of the design:
   on a moved part should ideally keep working.
 - One drill for both: the Assembly Drill moves from Navis to Fabrica. With a controller chosen it selects the blocks
   of a group; without one, and with Navis installed, it joins a ship as today. The old item id keeps working.
-  Proposed for the clash of Shift (not yet confirmed): with a controller chosen a use adds or takes out one block,
-  Shift and a use marks the storage block, and Shift and a use in the air switches to selecting a box by two corners.
+  As built: a use on a controller chooses it, and on the chosen one lets it go. Then a use adds or takes out one
+  block, Shift and a use marks a storage block, and Shift and a use in the air switches between single blocks and boxes
+  by two corners. In a box, Shift at the second corner takes the box out.
 - Turrets: the owner's specification is still to come.
 
 ## Turrets and modules in a row (2026-12-26)
@@ -310,3 +311,10 @@ Added by the owner on the same day:
 - A turret needs a bearing: it turns (yaw) and tilts (pitch) to any angle, unlike the groups above.
 - Proposed: the blocks on the bearing stay in place and are drawn turned, as in constant rotation, so turrets come
   after step 8.
+
+## Notes for step 2
+
+- Run `Movable.refusal` on every block again when a movement starts: a picked place may hold another block by then.
+- A button or a lever may move only if the block it hangs on is in the same group.
+- Blocks that hang on a moving block without being picked, such as a torch on a door, would pop off: look for them
+  before the swap.

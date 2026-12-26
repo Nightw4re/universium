@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.gametest;
 
+import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import com.universium.astrafabrica.drill.Drill;
 import com.universium.astrafabrica.motion.ControllerBlockEntity;
 import com.universium.astrafabrica.motion.Movable;
@@ -380,9 +382,16 @@ public final class AstraFabricaGameTests {
                 check(helper, controller.group().blocks().isEmpty(), "and is not added: " + refused.getKey());
             }
         }
-        for (Block allowed : List.of(Blocks.STONE_BUTTON, Blocks.LEVER, Blocks.OAK_STAIRS, Blocks.OAK_SLAB)) {
-            level.setBlock(tried, allowed.defaultBlockState(), Block.UPDATE_CLIENTS);
-            check(helper, Movable.refusal(level.getBlockState(tried), level, tried) == null, allowed + " may move");
+        for (BlockState hangs : List.of(Blocks.COCOA.defaultBlockState(), Blocks.CHORUS_FLOWER.defaultBlockState(),
+                Blocks.AZALEA.defaultBlockState(),
+                Blocks.PISTON.defaultBlockState().setValue(PistonBaseBlock.EXTENDED, true))) {
+            check(helper, "forbidden".equals(Movable.refusal(hangs, level, tried)), hangs + " is refused");
+        }
+        for (BlockState allowed : List.of(Blocks.STONE_BUTTON.defaultBlockState(), Blocks.LEVER.defaultBlockState(),
+                Blocks.OAK_STAIRS.defaultBlockState(), Blocks.OAK_SLAB.defaultBlockState(),
+                Blocks.PISTON.defaultBlockState(), Blocks.OAK_FENCE_GATE.defaultBlockState(),
+                Blocks.OAK_FENCE_GATE.defaultBlockState().setValue(FenceGateBlock.OPEN, true))) {
+            check(helper, Movable.refusal(allowed, level, tried) == null, allowed + " may move");
         }
 
         // A box by two corners, with one block in it that cannot move.

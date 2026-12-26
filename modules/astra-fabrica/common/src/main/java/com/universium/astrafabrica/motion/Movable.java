@@ -11,7 +11,9 @@ import net.minecraft.world.level.block.ButtonBlock;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.Fallable;
+import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
@@ -47,11 +49,16 @@ public final class Movable {
         if (block instanceof DoorBlock || block instanceof BedBlock || block instanceof DoublePlantBlock) {
             return "half";
         }
+        // The head of an extended piston would stay behind.
+        if (block instanceof PistonBaseBlock && state.getValue(PistonBaseBlock.EXTENDED)) {
+            return "forbidden";
+        }
         if (state.is(IMMOVABLE)) {
             return "forbidden";
         }
         // What nothing can stand on or against hangs on a neighbour. Buttons and levers move for the redstone.
-        if (!(block instanceof ButtonBlock || block instanceof LeverBlock)
+        // An open fence gate has nothing to stand on either, but holds itself.
+        if (!(block instanceof ButtonBlock || block instanceof LeverBlock || block instanceof FenceGateBlock)
                 && state.getCollisionShape(level, pos).isEmpty()) {
             return "attached";
         }

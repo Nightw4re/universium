@@ -889,6 +889,28 @@ public final class AstraNavisGameTests {
         // The top and bottom of 400 blocks and the 80 faces around them.
         long slab = seen.stream().filter(at -> Math.abs(at.y - floor.getY() - 0.5) < 0.6).count();
         check(helper, slab >= 880, "every face comes up: " + slab);
+
+        // With a motion controller chosen the drill picks for it and joins nothing; let go, it joins again.
+        BlockPos controller = floor.above(4);
+        level.setBlockAndUpdate(controller, BuiltInRegistries.BLOCK.getValue(
+                com.universium.astrafabrica.Content.id("motion_controller")).defaultBlockState());
+        BlockPos one = controller.offset(2, 0, 0);
+        BlockPos two = controller.offset(3, 0, 0);
+        level.setBlockAndUpdate(one, Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(two, Blocks.STONE.defaultBlockState());
+        player.setItemInHand(InteractionHand.MAIN_HAND, drill);
+        int joined = Marks.of(level).size();
+        click(player, controller);
+        click(player, one);
+        click(player, two);
+        var picked = (com.universium.astrafabrica.motion.ControllerBlockEntity) level.getBlockEntity(controller);
+        check(helper, picked.group().blocks().size() == 2 && Marks.of(level).size() == joined,
+                "picked for the controller, not joined: " + picked.group().blocks().size());
+        click(player, controller);
+        click(player, one);
+        click(player, two);
+        check(helper, Marks.of(level).has(one) && Marks.of(level).has(two) && picked.group().blocks().size() == 2,
+                "joined again");
         helper.succeed();
     }
 
