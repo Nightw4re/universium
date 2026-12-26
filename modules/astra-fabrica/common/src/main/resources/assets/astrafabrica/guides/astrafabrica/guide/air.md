@@ -12,6 +12,6 @@ water, then drown. In the cold, frost comes over you as in powder snow; leather 
 
 Air held by a generator or a shield is warm.
 
-Space of Astra Mundis has rules of its own: a space suit or a ship protects there, a generator or a shield does not.
+In space of Astra Mundis their air protects as well as a space suit does.
 
 The server owner can set which dimensions and biomes have air and which are cold in `config/astrafabrica.json`.
