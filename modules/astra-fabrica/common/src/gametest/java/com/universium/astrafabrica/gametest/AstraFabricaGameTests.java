@@ -1,5 +1,8 @@
 package com.universium.astrafabrica.gametest;
 
+import com.universium.astrafabrica.motion.MovingBlock;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.level.block.StairBlock;
@@ -76,6 +79,10 @@ public final class AstraFabricaGameTests {
         BODIES.put("a_saved_movement_is_not_replayed", AstraFabricaGameTests::old);
         BODIES.put("a_group_moves_a_hundred_times", AstraFabricaGameTests::hundred);
         BODIES.put("a_carried_lamp_hears_of_its_new_place", AstraFabricaGameTests::lamp);
+        BODIES.put("a_group_takes_its_time_and_can_turn_back", AstraFabricaGameTests::onTheWay);
+        BODIES.put("a_held_place_traps_nobody", AstraFabricaGameTests::traps);
+        BODIES.put("a_copied_controller_makes_no_blocks", AstraFabricaGameTests::copied);
+        BODIES.put("the_latest_movement_of_a_place_counts", AstraFabricaGameTests::latest);
         BODIES.put("the_blocks_can_be_crafted", AstraFabricaGameTests::recipes);
         BODIES.put("what_was_of_astra_navis_is_found_under_its_old_id", AstraFabricaGameTests::oldIds);
     }
@@ -482,49 +489,49 @@ public final class AstraFabricaGameTests {
         level.setBlockAndUpdate(high, Blocks.OAK_PLANKS.defaultBlockState());
         ControllerBlockEntity controller = controller(level, at, Direction.UP, 1, low, high);
 
-        check(helper, Motion.move(level, controller) == null && controller.open(), "opens");
+        check(helper, now(level, controller) == null && controller.open(), "opens");
         check(helper, level.getBlockState(low).isAir() && is(level, high, Blocks.STONE)
                 && is(level, high.above(), Blocks.OAK_PLANKS), "into its own place too");
-        check(helper, Motion.move(level, controller) == null && !controller.open(), "closes");
+        check(helper, now(level, controller) == null && !controller.open(), "closes");
         check(helper, is(level, low, Blocks.STONE) && is(level, high, Blocks.OAK_PLANKS)
                 && level.getBlockState(high.above()).isAir(), "as before");
 
         level.setBlockAndUpdate(high.above(), Blocks.DIRT.defaultBlockState());
-        check(helper, "blocked".equals(Motion.move(level, controller)) && is(level, low, Blocks.STONE)
+        check(helper, "blocked".equals(now(level, controller)) && is(level, low, Blocks.STONE)
                 && is(level, high.above(), Blocks.DIRT), "nothing moves into a block");
         level.setBlockAndUpdate(high.above(), Blocks.AIR.defaultBlockState());
         Pig pig = pig(level, high.getX() + 0.5, high.getY() + 1, high.getZ() + 0.5);
-        check(helper, "occupied".equals(Motion.move(level, controller)), "nor into a pig");
+        check(helper, "occupied".equals(now(level, controller)), "nor into a pig");
         pig.discard();
 
         // A torch on a block of the group would fall off; a button that is picked goes along, unpressed.
         BlockPos torch = low.offset(1, 0, 0);
         level.setBlockAndUpdate(torch, Blocks.WALL_TORCH.defaultBlockState()
                 .setValue(WallTorchBlock.FACING, Direction.EAST));
-        check(helper, "hangs".equals(Motion.move(level, controller)) && !controller.open()
+        check(helper, "hangs".equals(now(level, controller)) && !controller.open()
                 && is(level, torch, Blocks.WALL_TORCH) && is(level, low, Blocks.STONE)
                 && is(level, high, Blocks.OAK_PLANKS), "a torch holds it back");
         BlockState button = Blocks.STONE_BUTTON.defaultBlockState()
                 .setValue(ButtonBlock.FACE, AttachFace.WALL).setValue(ButtonBlock.FACING, Direction.EAST);
         level.setBlockAndUpdate(torch, button.setValue(ButtonBlock.POWERED, true));
-        check(helper, "hangs".equals(Motion.move(level, controller)), "so does a button that is not picked");
+        check(helper, "hangs".equals(now(level, controller)), "so does a button that is not picked");
         controller.group().blocks().add(controller.local(torch));
-        check(helper, Motion.move(level, controller) == null && is(level, torch.above(), Blocks.STONE_BUTTON)
+        check(helper, now(level, controller) == null && is(level, torch.above(), Blocks.STONE_BUTTON)
                 && !level.getBlockState(torch.above()).getValue(ButtonBlock.POWERED), "a picked one comes");
         // A button picked without what it hangs on cannot go.
-        check(helper, Motion.move(level, controller) == null, "back");
+        check(helper, now(level, controller) == null, "back");
         controller.group().blocks().remove(controller.local(low));
-        check(helper, "hangs".equals(Motion.move(level, controller)) && is(level, torch, Blocks.STONE_BUTTON),
+        check(helper, "hangs".equals(now(level, controller)) && is(level, torch, Blocks.STONE_BUTTON),
                 "not without its hold");
         controller.group().blocks().remove(controller.local(torch));
         controller.group().blocks().add(controller.local(low));
         level.setBlockAndUpdate(torch, Blocks.AIR.defaultBlockState());
 
         // What was broken while open stays gone; what replaced it goes back instead.
-        check(helper, Motion.move(level, controller) == null, "open");
+        check(helper, now(level, controller) == null, "open");
         level.setBlockAndUpdate(high, Blocks.AIR.defaultBlockState());
         level.setBlockAndUpdate(high.above(), Blocks.GLASS.defaultBlockState());
-        check(helper, Motion.move(level, controller) == null && level.getBlockState(low).isAir()
+        check(helper, now(level, controller) == null && level.getBlockState(low).isAir()
                 && is(level, high, Blocks.GLASS) && level.getBlockState(high.above()).isAir(), "the real state");
 
         // Where it goes and whether it is open are saved.
@@ -549,13 +556,13 @@ public final class AstraFabricaGameTests {
         controller.moves(Direction.UP, 2);
         BlockPos signal = at.offset(-1, 0, 0);
         level.setBlockAndUpdate(signal, Blocks.REDSTONE_BLOCK.defaultBlockState());
-        helper.runAfterDelay(5, () -> {
+        helper.runAfterDelay(20, () -> {
             check(helper, is(level, door.above(2), Blocks.STONE), "the signal opened it");
             level.setBlockAndUpdate(signal, Blocks.AIR.defaultBlockState());
-            helper.runAfterDelay(5, () -> {
+            helper.runAfterDelay(20, () -> {
                 check(helper, is(level, door.above(2), Blocks.STONE), "it stays open");
                 level.setBlockAndUpdate(signal, Blocks.REDSTONE_BLOCK.defaultBlockState());
-                helper.runAfterDelay(5, () -> {
+                helper.runAfterDelay(20, () -> {
                     check(helper, is(level, door, Blocks.STONE), "the next signal closed it");
                     helper.succeed();
                 });
@@ -574,7 +581,7 @@ public final class AstraFabricaGameTests {
         level.setBlockAndUpdate(one, Blocks.STONE.defaultBlockState());
         level.setBlockAndUpdate(two, Blocks.OAK_PLANKS.defaultBlockState());
         ControllerBlockEntity controller = controller(level, at, Direction.EAST, 1, one, two);
-        check(helper, Motion.move(level, controller) == null, "opens");
+        check(helper, now(level, controller) == null, "opens");
         var kept = Journal.read(level.getServer()).stream()
                 .filter(movement -> movement.controller().pos().equals(at)).toList();
         check(helper, kept.size() == 1 && kept.getFirst().open() && kept.getFirst().steps().size() == 2, "journaled");
@@ -583,7 +590,7 @@ public final class AstraFabricaGameTests {
         level.setBlockAndUpdate(one.east(), Blocks.AIR.defaultBlockState());
         level.setBlockAndUpdate(two.east(), Blocks.AIR.defaultBlockState());
         controller.open(false);
-        Journal.recover(level.getServer());
+        Journal.recover(level.getServer(), movement -> movement.controller().pos().equals(at));
         check(helper, level.getBlockState(one).isAir() && level.getBlockState(two).isAir()
                 && is(level, one.east(), Blocks.STONE) && is(level, two.east(), Blocks.OAK_PLANKS), "finished, not lost");
         check(helper, controller.open(), "and known as open");
@@ -591,7 +598,7 @@ public final class AstraFabricaGameTests {
         // As if only the chunk they went to had been written: they would be doubled.
         level.setBlockAndUpdate(one, Blocks.STONE.defaultBlockState());
         level.setBlockAndUpdate(two, Blocks.OAK_PLANKS.defaultBlockState());
-        Journal.recover(level.getServer());
+        Journal.recover(level.getServer(), movement -> movement.controller().pos().equals(at));
         check(helper, level.getBlockState(one).isAir() && level.getBlockState(two).isAir()
                 && is(level, one.east(), Blocks.STONE) && is(level, two.east(), Blocks.OAK_PLANKS),
                 "finished, not doubled");
@@ -601,7 +608,7 @@ public final class AstraFabricaGameTests {
         level.setBlockAndUpdate(two.east(), Blocks.AIR.defaultBlockState());
         level.setBlockAndUpdate(one, Blocks.STONE.defaultBlockState());
         level.setBlockAndUpdate(two, Blocks.OAK_PLANKS.defaultBlockState());
-        Journal.recover(level.getServer());
+        Journal.recover(level.getServer(), movement -> movement.controller().pos().equals(at));
         check(helper, is(level, one, Blocks.STONE) && level.getBlockState(one.east()).isAir() && !controller.open(),
                 "taken back");
 
@@ -612,13 +619,13 @@ public final class AstraFabricaGameTests {
         controller.group().blocks().clear();
         controller.group().blocks().add(controller.local(row));
         controller.group().blocks().add(controller.local(row.east()));
-        check(helper, Motion.move(level, controller) == null, "a row along itself");
-        Journal.recover(level.getServer());
+        check(helper, now(level, controller) == null, "a row along itself");
+        Journal.recover(level.getServer(), movement -> movement.controller().pos().equals(at));
         check(helper, level.getBlockState(row).isAir() && is(level, row.east(), Blocks.STONE)
                 && is(level, row.east(2), Blocks.STONE) && controller.open(), "left whole");
         // The chunk in the east written, the other not.
         level.setBlockAndUpdate(row, Blocks.STONE.defaultBlockState());
-        Journal.recover(level.getServer());
+        Journal.recover(level.getServer(), movement -> movement.controller().pos().equals(at));
         check(helper, level.getBlockState(row).isAir() && is(level, row.east(), Blocks.STONE)
                 && is(level, row.east(2), Blocks.STONE), "neither doubled nor lost");
         helper.succeed();
@@ -640,12 +647,12 @@ public final class AstraFabricaGameTests {
         // Since then a player mined the open door and kept it.
         level.setBlockAndUpdate(from, Blocks.AIR.defaultBlockState());
         level.setBlockAndUpdate(to, Blocks.AIR.defaultBlockState());
-        Journal.recover(level.getServer());
+        Journal.recover(level.getServer(), movement -> movement.controller().pos().equals(at));
         check(helper, level.getBlockState(to).isAir(), "not given back");
         // Or built another stone where it used to stand.
         level.setBlockAndUpdate(from, Blocks.STONE.defaultBlockState());
         level.setBlockAndUpdate(to, Blocks.STONE.defaultBlockState());
-        Journal.recover(level.getServer());
+        Journal.recover(level.getServer(), movement -> movement.controller().pos().equals(at));
         check(helper, is(level, from, Blocks.STONE), "not taken away");
         helper.succeed();
     }
@@ -666,7 +673,7 @@ public final class AstraFabricaGameTests {
                 .map(BlockPos::immutable).toList();
         List<BlockState> start = around.stream().map(level::getBlockState).toList();
         for (int i = 0; i < 200; i++) {
-            check(helper, Motion.move(level, controller) == null, "movement " + i);
+            check(helper, now(level, controller) == null, "movement " + i);
         }
         check(helper, !controller.open() && around.stream().map(level::getBlockState).toList().equals(start),
                 "as at the start");
@@ -681,12 +688,128 @@ public final class AstraFabricaGameTests {
         level.setBlockAndUpdate(lamp, Blocks.REDSTONE_LAMP.defaultBlockState()
                 .setValue(RedstoneLampBlock.LIT, true));
         ControllerBlockEntity controller = controller(level, at, Direction.EAST, 3, lamp);
-        check(helper, Motion.move(level, controller) == null, "carried");
+        check(helper, now(level, controller) == null, "carried");
         helper.runAfterDelay(10, () -> {
             check(helper, is(level, lamp.east(3), Blocks.REDSTONE_LAMP)
                     && !level.getBlockState(lamp.east(3)).getValue(RedstoneLampBlock.LIT), "and dark there");
             helper.succeed();
         });
+    }
+
+    /** A movement with no wait: sets off and arrives. */
+    private static String now(ServerLevel level, ControllerBlockEntity controller) {
+        String no = Motion.move(level, controller);
+        Motion.finish(level, controller);
+        return no;
+    }
+
+    private static void onTheWay(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 24, 1));
+        BlockPos from = at.offset(2, 0, 0);
+        BlockPos to = from.above(4);
+        Block held = block("moving_part");
+        level.setBlockAndUpdate(from, Blocks.STONE.defaultBlockState());
+        ControllerBlockEntity controller = controller(level, at, Direction.UP, 4, from);
+        check(helper, Motion.move(level, controller) == null && controller.moving().duration() == 20, "sets off");
+        check(helper, is(level, from, held) && is(level, to, held) && !controller.open(), "both ends are held");
+
+        // Saved half way, it goes on where it was.
+        var read = (ControllerBlockEntity) BlockEntity.loadStatic(at, level.getBlockState(at),
+                controller.saveWithFullMetadata(level.registryAccess()), level.registryAccess());
+        check(helper, controller.moving().equals(read.moving()), "saved on the way");
+
+        // A crash now: the journal finishes it.
+        Journal.recover(level.getServer(), movement -> movement.controller().pos().equals(at));
+        check(helper, level.getBlockState(from).isAir() && is(level, to, Blocks.STONE) && controller.open()
+                && controller.moving() == null, "finished after a crash");
+        check(helper, Motion.move(level, controller) == null, "back again");
+        helper.runAfterDelay(8, () -> {
+            check(helper, is(level, from, held) && controller.moving() != null, "not there yet");
+            check(helper, Motion.move(level, controller) == null && controller.moving().open(), "turned back");
+            // Eight ticks done, eight ticks back.
+            helper.runAfterDelay(12, () -> {
+                check(helper, is(level, to, Blocks.STONE) && level.getBlockState(from).isAir() && controller.open()
+                        && controller.moving() == null, "back where it came from");
+                // Broken on the way, the controller lets the group arrive.
+                Motion.move(level, controller);
+                level.destroyBlock(at, false);
+                check(helper, is(level, from, Blocks.STONE) && level.getBlockState(to).isAir(), "arrived at once");
+                helper.succeed();
+            });
+        });
+    }
+
+    private static void traps(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 28, 1));
+        BlockPos wall = at.offset(2, 0, 0);
+        BlockPos button = wall.offset(1, 0, 0);
+        level.setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(button, Blocks.STONE_BUTTON.defaultBlockState()
+                .setValue(ButtonBlock.FACE, AttachFace.WALL).setValue(ButtonBlock.FACING, Direction.EAST));
+        ControllerBlockEntity controller = controller(level, at, Direction.UP, 3, wall, button);
+        Pig pig = pig(level, button.getX() + 0.5, button.getY(), button.getZ() + 0.5);
+        check(helper, Motion.move(level, controller) == null, "nobody is in the way of a button");
+        check(helper, !level.getBlockState(button).getValue(MovingBlock.SOLID)
+                && level.getBlockState(wall).getValue(MovingBlock.SOLID), "and its place holds nothing");
+        Motion.finish(level, controller);
+        pig.discard();
+
+        BlockPos slab = at.offset(0, 0, 3);
+        level.setBlockAndUpdate(slab, Blocks.STONE_SLAB.defaultBlockState());
+        controller = controller(level, at.offset(0, 0, 2), Direction.UP, 3, slab);
+        Pig standing = pig(level, slab.getX() + 0.5, slab.getY() + 0.5, slab.getZ() + 0.5);
+        check(helper, "occupied".equals(Motion.move(level, controller)), "a pig on a slab is in the way");
+        standing.discard();
+        helper.succeed();
+    }
+
+    private static void copied(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 32, 1));
+        BlockPos from = at.offset(2, 0, 0);
+        level.setBlockAndUpdate(from, Blocks.STONE.defaultBlockState());
+        ControllerBlockEntity controller = controller(level, at, Direction.UP, 2, from);
+        check(helper, Motion.move(level, controller) == null, "on its way");
+        var data = controller.saveWithFullMetadata(level.registryAccess());
+        BlockPos other = at.offset(0, 0, 3);
+        level.setBlockAndUpdate(other, block("motion_controller").defaultBlockState());
+        level.setBlockEntity(BlockEntity.loadStatic(other, level.getBlockState(other), data, level.registryAccess()));
+        ControllerBlockEntity copy = (ControllerBlockEntity) level.getBlockEntity(other);
+        check(helper, copy.moving() != null, "copied with the movement");
+        Motion.finish(level, copy);
+        check(helper, copy.moving() == null && is(level, from, block("moving_part"))
+                && is(level, from.above(2), block("moving_part")), "which it leaves alone");
+        level.destroyBlock(other, false);
+        check(helper, level.getEntitiesOfClass(ItemEntity.class, new AABB(from).inflate(3)).isEmpty(), "no items");
+        Motion.finish(level, controller);
+        check(helper, is(level, from.above(2), Blocks.STONE) && level.getBlockState(from).isAir(), "the real one does");
+        helper.succeed();
+    }
+
+    private static void latest(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 36, 1));
+        BlockPos middle = at.offset(2, 0, 0);
+        BlockPos east = middle.east();
+        BlockPos high = middle.above(2);
+        level.setBlockAndUpdate(east, Blocks.STONE.defaultBlockState());
+        ControllerBlockEntity controller = controller(level, at, Direction.WEST, 1, east);
+        check(helper, now(level, controller) == null, "into the middle");
+        // Set up anew: the block now goes from the middle upwards.
+        controller.open(false);
+        controller.group().blocks().clear();
+        controller.group().blocks().add(controller.local(middle));
+        controller.moves(Direction.UP, 2);
+        check(helper, Motion.move(level, controller) == null, "and off again");
+        for (boolean arrived : new boolean[] {false, true}) {
+            Journal.recover(level.getServer(), movement -> movement.controller().pos().equals(at));
+            check(helper, level.getBlockState(middle).isAir() && is(level, high, Blocks.STONE)
+                    && level.getBlockState(east).isAir() && controller.open() && controller.moving() == null,
+                    "one block, where it went last, " + arrived);
+        }
+        helper.succeed();
     }
 
     private static void use(ServerPlayer player, BlockPos pos) {

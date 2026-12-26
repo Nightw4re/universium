@@ -1,5 +1,8 @@
 package com.universium.astrafabrica.forge;
 
+import com.universium.astrafabrica.forge.client.AstraFabricaForgeClient;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.loading.FMLEnvironment;
 import com.universium.astrafabrica.motion.Motion;
 import com.universium.astrafabrica.drill.Drill;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -23,6 +26,9 @@ public final class AstraFabricaForge {
         Setup.register(registration);
         registration.register(context.getModBusGroup());
         EnergyPort.register();
+        if (FMLEnvironment.dist == Dist.CLIENT) {
+            AstraFabricaForgeClient.register(context.getModBusGroup());
+        }
         CreativeSourceBlock.feed = (level, pos, side) -> {
             var entity = level.getBlockEntity(pos);
             if (entity != null) {

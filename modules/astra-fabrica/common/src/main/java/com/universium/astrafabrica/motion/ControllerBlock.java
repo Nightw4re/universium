@@ -1,9 +1,11 @@
 package com.universium.astrafabrica.motion;
 
+import com.universium.astrafabrica.Content;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.BlockHitResult;
@@ -67,30 +69,17 @@ public class ControllerBlock extends Block implements EntityBlock {
             if (signal != controller.powered()) {
                 controller.powered(signal);
                 if (signal) {
-                    server.scheduleTick(pos, this, 1);
+                    controller.ask(level.getGameTime() + 1);
                 }
             }
         }
     }
 
     @Override
-    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-        if (!(level.getBlockEntity(pos) instanceof ControllerBlockEntity controller)) {
-            return;
-        }
-        String no = Motion.move(level, controller);
-        if (no == null) {
-            return;
-        }
-        ServerPlayer owner = controller.owner() == null ? null
-                : level.getServer().getPlayerList().getPlayer(controller.owner());
-        if (owner != null) {
-            owner.sendOverlayMessage(Component.translatable("astrafabrica.motion.stopped." + no));
-        }
-        // Whoever stands in the way will leave; the movement is tried again.
-        if (no.equals("occupied")) {
-            level.scheduleTick(pos, this, 20);
-        }
+    public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state,
+                                                                           BlockEntityType<T> type) {
+        return level.isClientSide() || type != Content.controller.get() ? null
+                : (in, pos, at, entity) -> ControllerBlockEntity.tick(in, pos, at, (ControllerBlockEntity) entity);
     }
 
     /** Until the controller has a screen: a use with an empty hand turns the way, a sneaking one adds distance. */
@@ -104,7 +93,7 @@ public class ControllerBlock extends Block implements EntityBlock {
                 && level.getBlockEntity(pos) instanceof ControllerBlockEntity controller) {
             if (!Selection.mayChange(one.level(), one, controller)) {
                 one.sendOverlayMessage(Component.translatable("astrafabrica.motion.not_yours"));
-            } else if (controller.open()) {
+            } else if (controller.busy()) {
                 one.sendOverlayMessage(Component.translatable("astrafabrica.motion.close_first"));
             } else {
                 Direction way = controller.way();

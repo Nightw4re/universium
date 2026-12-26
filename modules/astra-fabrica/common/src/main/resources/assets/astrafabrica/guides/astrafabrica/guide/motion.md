@@ -15,7 +15,7 @@ item_ids:
   <ItemImage id="astrafabrica:assembly_drill" scale="4" />
 </Row>
 
-Doors and hatches built of your own blocks. So far one group shifts into free space, at once and without animation.
+Doors and hatches built of your own blocks. So far one group shifts into free space.
 
 1. Place a Motion Controller and use it with the Assembly Drill to choose it.
 2. Use blocks to add them to its group. Use one again to take it out.
@@ -29,6 +29,7 @@ Doors and hatches built of your own blocks. So far one group shifts into free sp
   (`largest_move` in the config).
 - A redstone signal that comes on, as of a button, opens the group; the next one closes it.
 - It goes only into air. It waits while somebody stands in the way.
+- It moves four blocks a second; the way is free once it has arrived. A signal on the way turns it back. Its blocks may be up to 64 blocks from the controller.
 - It does not go when something would lose its hold, such as a torch on the door or a button whose wall stays.
 
 While you hold the drill, yellow dots show the group and blue dots the hiding places. Only who placed a controller,

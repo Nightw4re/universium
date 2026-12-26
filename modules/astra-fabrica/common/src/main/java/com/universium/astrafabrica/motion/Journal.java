@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.motion;
 
+import java.util.HashSet;
+import com.universium.astrafabrica.Content;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.universium.astrafabrica.core.Torn;
@@ -13,6 +15,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.nbt.CompoundTag;
@@ -128,16 +131,24 @@ public final class Journal {
 
     /** Finishes or takes back what the journal holds, loading the chunks it needs. */
     public static void recover(MinecraftServer server) {
-        for (Movement movement : read(server)) {
+        recover(server, movement -> true);
+    }
+
+    /** As {@link #recover(MinecraftServer)}, for some movements; a test repairs only its own. */
+    public static void recover(MinecraftServer server, Predicate<Movement> which) {
+        // Newest first: what a later movement says of a place counts, and only the latest one of a controller.
+        Set<GlobalPos> judged = new HashSet<>();
+        Set<GlobalPos> controllers = new HashSet<>();
+        for (Movement movement : read(server).stream().filter(which).toList().reversed()) {
             ServerLevel level = server.getLevel(movement.controller().dimension());
             if (level != null && movement.time() >= level.getGameTime() - SAVED_AFTER) {
-                recover(level, movement);
+                recover(level, movement, judged, controllers.add(movement.controller()));
             }
         }
     }
 
     /** A block moved along its own group leaves and fills places, so places are looked at, not single steps. */
-    private static void recover(ServerLevel level, Movement movement) {
+    private static void recover(ServerLevel level, Movement movement, Set<GlobalPos> judged, boolean latest) {
         Map<BlockPos, BlockState> before = new HashMap<>();
         Map<BlockPos, BlockState> after = new HashMap<>();
         Set<BlockPos> places = new LinkedHashSet<>();
@@ -151,15 +162,20 @@ public final class Journal {
         List<BlockPos> changed = new ArrayList<>();
         List<Torn.Place> found = new ArrayList<>();
         for (BlockPos pos : places) {
-            Block was = before.getOrDefault(pos, air).getBlock();
-            Block is = after.getOrDefault(pos, air).getBlock();
-            // A place that holds the same kind of block before and after tells nothing and needs nothing.
-            if (was == is) {
+            if (!judged.add(GlobalPos.of(level.dimension(), pos))) {
                 continue;
             }
+            Block was = before.getOrDefault(pos, air).getBlock();
+            Block is = after.getOrDefault(pos, air).getBlock();
             BlockState state = level.getBlockState(pos);
+            boolean held = state.is(Content.movingPart.get());
+            // A place that holds the same kind of block before and after tells nothing and needs nothing.
+            if (was == is && !held) {
+                continue;
+            }
             changed.add(pos);
-            found.add(new Torn.Place(ChunkPos.containing(pos).pack(), state.is(is) ? Torn.Found.AFTER
+            found.add(new Torn.Place(ChunkPos.containing(pos).pack(), held ? Torn.Found.UNFINISHED
+                    : state.is(is) ? Torn.Found.AFTER
                     : state.is(was) ? Torn.Found.BEFORE : Torn.Found.OTHER));
         }
         Torn.Plan plan = Torn.plan(found);
@@ -170,10 +186,11 @@ public final class Journal {
             LOG.warn("Finished a movement cut off by a crash at {}: {}", pos, level.getBlockState(pos));
         }
         plan.change().forEach(index -> Motion.tell(level, changed.get(index)));
-        if (level.getBlockEntity(movement.controller().pos()) instanceof ControllerBlockEntity controller) {
+        if (latest && level.getBlockEntity(movement.controller().pos()) instanceof ControllerBlockEntity controller) {
             // With nothing to judge by, the controller is left as it was read.
             if (!found.isEmpty()) {
                 controller.open(plan.moved() == movement.open());
+                controller.moving(null);
             }
         }
     }

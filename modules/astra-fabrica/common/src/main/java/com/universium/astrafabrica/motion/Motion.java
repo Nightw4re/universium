@@ -1,5 +1,12 @@
 package com.universium.astrafabrica.motion;
 
+import net.minecraft.world.phys.AABB;
+import com.universium.astrafabrica.Content;
+import java.util.HashMap;
+import java.util.Map;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import com.universium.astrafabrica.air.Breathing;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -18,13 +25,18 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ButtonBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
-/** Moves the group of a controller: all its blocks at once, or none of them. */
+/**
+ * Moves the group of a controller: all its blocks, or none of them. On the way their places are held by blocks that
+ * cannot be seen; the real ones are there again when the group arrives.
+ */
 public final class Motion {
     /** Sets a block without telling its neighbours, so that nothing falls off half way through a movement. */
     private static final int QUIET = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
+
+    /** Four blocks a second, until the screen of the controller lets a speed be set. */
+    private static final int TICKS_PER_BLOCK = 5;
 
     private static final Set<MinecraftServer> STARTED = Collections.newSetFromMap(new WeakHashMap<>());
 
@@ -52,13 +64,40 @@ public final class Motion {
         Selection.stopped();
     }
 
+    /** A signal came: starts the movement, and tells the owner why when it cannot. */
+    static void follow(ServerLevel level, ControllerBlockEntity controller) {
+        String no = move(level, controller);
+        if (no == null) {
+            return;
+        }
+        ServerPlayer owner = controller.owner() == null ? null
+                : level.getServer().getPlayerList().getPlayer(controller.owner());
+        if (owner != null) {
+            owner.sendOverlayMessage(Component.translatable("astrafabrica.motion.stopped." + no));
+        }
+        // Whoever stands in the way will leave; the movement is tried again.
+        if (no.equals("occupied")) {
+            controller.ask(level.getGameTime() + 20);
+        }
+    }
+
     /**
-     * Opens a closed group or closes an open one. Null when it moved; else why not, as the end of a language key, and
+     * Sets off to open a closed group or to close an open one, or turns a group on its way back. Null when it moved; else why not, as the end of a language key, and
      * then nothing changed.
      */
     public static @Nullable String move(ServerLevel level, ControllerBlockEntity controller) {
         // A scheduled tick of the first tick may get here before the loader's call does.
         start(level.getServer());
+        controller.dropForeign(level);
+        Moving on = controller.moving();
+        if (on != null) {
+            Moving back = on.back(level.getGameTime());
+            if (!write(level, controller, back)) {
+                return "journal";
+            }
+            controller.moving(back);
+            return null;
+        }
         boolean open = !controller.open();
         Vec3i offset = controller.offset();
         List<Journal.Step> steps = new ArrayList<>();
@@ -92,46 +131,99 @@ public final class Motion {
             return "empty";
         }
         for (Journal.Step step : steps) {
-            if (!sources.contains(step.to())) {
-                if (!level.getBlockState(step.to()).isAir()) {
-                    return "blocked";
-                }
-                if (occupied(level, step.to(), step.state())) {
-                    return "occupied";
-                }
+            if (!sources.contains(step.to()) && !level.getBlockState(step.to()).isAir()) {
+                return "blocked";
+            }
+        }
+        Set<BlockPos> solid = new HashSet<>();
+        for (Journal.Step step : steps) {
+            if (!level.getBlockState(step.from()).getCollisionShape(level, step.from()).isEmpty()) {
+                solid.add(step.from());
+            }
+            if (!step.state().getCollisionShape(level, step.to()).isEmpty()) {
+                solid.add(step.to());
+            }
+        }
+        for (BlockPos pos : solid) {
+            if (occupied(level, pos)) {
+                return "occupied";
             }
         }
         List<BlockState> before = steps.stream().map(step -> level.getBlockState(step.from())).toList();
-        if (!swap(level, steps)) {
+        // Whether all holds where it goes is found out by putting it there for a moment.
+        if (!holds(level, steps, before)) {
             return "hangs";
         }
+        Moving moving = new Moving(GlobalPos.of(level.dimension(), controller.getBlockPos()), level.getGameTime(),
+                (int) Math.max(1, Math.round(Math.sqrt(offset.distSqr(Vec3i.ZERO)))) * TICKS_PER_BLOCK, open, steps);
         // Nothing is saved within a tick, so writing after the change is as safe as before it.
-        if (!Journal.write(level.getServer(), new Journal.Movement(
-                GlobalPos.of(level.dimension(), controller.getBlockPos()), level.getGameTime(), open, steps))) {
-            back(level, steps, before);
-            tell(level, steps);
+        BlockState held = Content.movingPart.get().defaultBlockState();
+        Set<BlockPos> places = places(steps);
+        places.forEach(pos -> level.setBlock(pos, held.setValue(MovingBlock.SOLID, solid.contains(pos)), QUIET));
+        if (!write(level, controller, moving)) {
+            steps.forEach(step -> level.setBlock(step.to(), Blocks.AIR.defaultBlockState(), QUIET));
+            for (int i = 0; i < steps.size(); i++) {
+                level.setBlock(steps.get(i).from(), before.get(i), QUIET);
+            }
             return "journal";
         }
-        controller.open(open);
+        places.forEach(pos -> tell(level, pos));
+        controller.moving(moving);
         return null;
     }
 
-    private static boolean occupied(ServerLevel level, BlockPos pos, BlockState state) {
-        VoxelShape shape = state.getCollisionShape(level, pos);
-        return !shape.isEmpty() && !level.getEntitiesOfClass(LivingEntity.class, shape.bounds().move(pos),
-                entity -> entity.isAlive() && !entity.isSpectator()).isEmpty();
+    private static boolean write(ServerLevel level, ControllerBlockEntity controller, Moving moving) {
+        return Journal.write(level.getServer(), new Journal.Movement(
+                GlobalPos.of(level.dimension(), controller.getBlockPos()), moving.end(), moving.open(),
+                moving.steps()));
+    }
+
+    /** Puts the real blocks where the group has arrived. */
+    public static void finish(ServerLevel level, ControllerBlockEntity controller) {
+        controller.dropForeign(level);
+        Moving moving = controller.moving();
+        if (moving == null) {
+            return;
+        }
+        Map<BlockPos, BlockState> after = new HashMap<>();
+        moving.steps().forEach(step -> after.put(step.to(), step.state()));
+        Set<BlockPos> places = places(moving.steps());
+        for (BlockPos pos : places) {
+            BlockState there = level.getBlockState(pos);
+            BlockState comes = after.getOrDefault(pos, Blocks.AIR.defaultBlockState());
+            if (there.is(Content.movingPart.get()) || there.isAir()) {
+                level.setBlock(pos, comes, QUIET);
+            } else if (!comes.isAir()) {
+                // A command put something here meanwhile; what arrives drops.
+                Block.popResource(level, pos, new ItemStack(comes.getBlock()));
+            }
+        }
+        controller.open(moving.open());
+        controller.moving(null);
+        places.forEach(pos -> tell(level, pos));
+    }
+
+    private static Set<BlockPos> places(List<Journal.Step> steps) {
+        Set<BlockPos> places = new LinkedHashSet<>();
+        steps.forEach(step -> {
+            places.add(step.from());
+            places.add(step.to());
+        });
+        return places;
+    }
+
+    /** Whether a held place would close around somebody. A full block that is there already holds nobody. */
+    private static boolean occupied(ServerLevel level, BlockPos pos) {
+        return !level.getBlockState(pos).isCollisionShapeFullBlock(level, pos) && !level.getEntitiesOfClass(
+                LivingEntity.class, new AABB(pos), entity -> entity.isAlive() && !entity.isSpectator()).isEmpty();
     }
 
     /**
-     * Changes the blocks. When something beside them would lose its hold, or one of them would have none where it goes,
-     * everything is put back and the answer is false.
+     * Whether nothing beside the blocks would lose its hold, and every one of them has one where it goes. The world is
+     * left as it was.
      */
-    private static boolean swap(ServerLevel level, List<Journal.Step> steps) {
-        Set<BlockPos> touched = new HashSet<>();
-        steps.forEach(step -> {
-            touched.add(step.from());
-            touched.add(step.to());
-        });
+    private static boolean holds(ServerLevel level, List<Journal.Step> steps, List<BlockState> before) {
+        Set<BlockPos> touched = places(steps);
         List<BlockPos> beside = new ArrayList<>();
         for (BlockPos pos : touched) {
             for (var side : net.minecraft.core.Direction.values()) {
@@ -142,34 +234,15 @@ public final class Motion {
                 }
             }
         }
-        List<BlockState> before = steps.stream().map(step -> level.getBlockState(step.from())).toList();
         steps.forEach(step -> level.setBlock(step.from(), Blocks.AIR.defaultBlockState(), QUIET));
         steps.forEach(step -> level.setBlock(step.to(), step.state(), QUIET));
         boolean holds = beside.stream().allMatch(pos -> level.getBlockState(pos).canSurvive(level, pos))
                 && steps.stream().allMatch(step -> step.state().canSurvive(level, step.to()));
-        if (!holds) {
-            back(level, steps, before);
-            return false;
-        }
-        // Only now is the world told, so that shapes join up and redstone follows.
-        tell(level, steps);
-        return true;
-    }
-
-    private static void back(ServerLevel level, List<Journal.Step> steps, List<BlockState> before) {
         steps.forEach(step -> level.setBlock(step.to(), Blocks.AIR.defaultBlockState(), QUIET));
         for (int i = 0; i < steps.size(); i++) {
             level.setBlock(steps.get(i).from(), before.get(i), QUIET);
         }
-    }
-
-    private static void tell(ServerLevel level, List<Journal.Step> steps) {
-        Set<BlockPos> touched = new LinkedHashSet<>();
-        steps.forEach(step -> {
-            touched.add(step.from());
-            touched.add(step.to());
-        });
-        touched.forEach(pos -> tell(level, pos));
+        return holds;
     }
 
     /** Tells a place and those around it that it changed. */

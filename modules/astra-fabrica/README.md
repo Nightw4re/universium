@@ -3,7 +3,7 @@
 Utility blocks of the Astra family that work without any other mod of it: energy interface, creative energy source,
 oxygen generator, containment shield, and the rules of air and cold. Also the Assembly Drill, which picks blocks, and
 the motion controller, the first part of [moving parts](docs/MOVING-PARTS.md): a group of picked blocks shifts into
-free space on a redstone signal, without animation yet. Minecraft 26.3 and 26.4.1; NeoForge, Fabric and
+free space on a redstone signal. Minecraft 26.3 and 26.4.1; NeoForge, Fabric and
 Forge. [Astra Navis](../astra-navis/README.md) needs this mod.
 
 ## Build and test

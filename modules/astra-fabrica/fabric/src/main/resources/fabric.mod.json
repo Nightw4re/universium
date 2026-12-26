@@ -9,7 +9,8 @@
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
-    "main": ["com.universium.astrafabrica.fabric.AstraFabricaFabric"]
+    "main": ["com.universium.astrafabrica.fabric.AstraFabricaFabric"],
+    "client": ["com.universium.astrafabrica.fabric.client.AstraFabricaFabricClient"]
   },
   "depends": {
     "fabricloader": ">=0.20.1",

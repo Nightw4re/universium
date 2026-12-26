@@ -1,5 +1,6 @@
 package com.universium.astrafabrica;
 
+import net.minecraft.world.level.block.Block;
 import com.universium.astrafabrica.motion.ControllerBlockEntity;
 import com.universium.astrafabrica.block.EnergyInterfaceBlockEntity;
 import java.util.Map;
@@ -26,6 +27,7 @@ public final class Content {
             "heavy_reactor", "energy_interface");
 
     public static Supplier<Item> drill;
+    public static Supplier<Block> movingPart;
     public static Supplier<BlockEntityType<ControllerBlockEntity>> controller;
 
     /** Items that used to be of Astra Navis and are no blocks, by the path of their old id. */
