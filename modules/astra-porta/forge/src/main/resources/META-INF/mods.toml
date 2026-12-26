@@ -6,6 +6,8 @@ license="MIT"
 modId="astraporta"
 version="${mod_version}"
 displayName="Astra Porta"
+logoFile = "astraporta_logo.png"
+logoBlur = false
 authors="Nightware"
 description="Astra Porta."
 

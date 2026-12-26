@@ -3,6 +3,7 @@
   "id": "astraporta",
   "version": "${mod_version}",
   "name": "Astra Porta",
+  "icon": "astraporta_logo.png",
   "description": "Astra Porta.",
   "authors": ["Nightware"],
   "license": "MIT",
