@@ -20,7 +20,7 @@ item_ids:
 * **Portal Interface**: součást rámu. Přijímá energii; komparátor při spojení čte 15; redstone zavře odchozí spojení; s
   Automation Module mohou vytáčet stroje.
 
-Na stránce *Vzhled* v Core jsou tři sloty pro vzhled rámu, zámků a svítících zámků: přetáhni na ně plný blok.
+Na stránce *Vzhled* v Core jsou tři sloty pro vzhled rámu, zámků a svítících zámků: přetáhni na ně plný blok. Když se na bránu díváš skrz vodu nebo sklo před ní, hladina brány za nimi vidět není.
 
 ## Psaní a kopírování adres
 

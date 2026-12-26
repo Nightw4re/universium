@@ -20,7 +20,7 @@ item_ids:
 * **Portal Interface**: part of the ring. Takes energy; a comparator reads 15 while connected; redstone power closes the
   outgoing connection; with an Automation Module machines can dial.
 
-The Core's *Look* page has three slots for the look of the ring, the locks and the lit locks: drag a full block onto one.
+The Core's *Look* page has three slots for the look of the ring, the locks and the lit locks: drag a full block onto one. A gate seen through water or glass in front of it is hidden behind them.
 
 ## Typing and copying addresses
 

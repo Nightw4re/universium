@@ -126,6 +126,8 @@ On the Core's *Look* page three slots set the look of the whole gate: ring, lock
 onto a slot from your inventory, or from JEI on NeoForge; nothing is used up. Only full blocks work. Click a slot empty-handed to clear it.
 The *Colour (hex)* field takes a colour such as `FF8800` and tints the gate's blocks while connected.
 
+Seen through water or glass standing in front of the gate, its surface is not drawn.
+
 Use a full block on a ring block to borrow its look. With glowstone dust in your other hand you set the look used while
 connected. Sneak and use with an empty hand to undo. Water colour, tint, light and particles are on the Core's *Look*
 page.

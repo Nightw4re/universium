@@ -9,6 +9,13 @@ import com.universium.astraporta.block.CoreEntity;
 import com.universium.astraporta.block.GateBlock;
 import com.universium.astraporta.core.geometry.Plane;
 import com.universium.astraporta.core.geometry.Vec;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.SubmitNodeCollection;
+import net.minecraft.client.renderer.feature.CustomFeatureRenderer;
+import net.minecraft.client.renderer.feature.MovingBlockFeatureRenderer;
+import net.minecraft.client.renderer.feature.submit.SubmitNode;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import org.joml.Matrix4f;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.MovingBlockRenderState;
@@ -92,14 +99,20 @@ public final class GateRenderer<T extends CamoEntity> implements BlockEntityRend
     @Override
     public void submit(State state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
         if (state.camo != null) {
-            collector.submitMovingBlock(poseStack, state.camo, 0);
+            // A see-through block, such as ice, has to come after the water, or the water behind it is left out.
+            boolean clear = Minecraft.getInstance().getModelManager().getBlockStateModelSet()
+                    .get(state.camo.blockState).hasMaterialFlag(1);
+            if (!clear || !afterWater(collector, new MovingBlockFeatureRenderer.Submit(
+                    new Matrix4f(poseStack.last().pose()), state.camo, 0, true))) {
+                collector.submitMovingBlock(poseStack, state.camo, 0);
+            }
             camoDrawn++;
         }
         Appearance dress = state.dress;
         if (dress != null && (dress.tint() >= 0 || dress.glow())) {
             int light = dress.glow() ? FULL_BRIGHT : state.lightCoords;
             int colour = (dress.tint() >= 0 ? 110 : 60) << 24 | (dress.tint() >= 0 ? dress.tint() : 0xFFFFFF);
-            collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(SURFACE),
+            layer(collector, poseStack, RenderTypes.entityTranslucent(SURFACE),
                     (pose, consumer) -> skin(pose, consumer, colour, light));
         }
         CoreEntity.Surface surface = state.surface;
@@ -108,12 +121,31 @@ public final class GateRenderer<T extends CamoEntity> implements BlockEntityRend
             float time = state.time;
             float fade = state.fade;
             int light = surface.look().emissive() ? FULL_BRIGHT : state.lightCoords;
-            // Not the emissive type, even for a glowing surface: that one writes no depth, and water and clouds
-            // behind the gate, drawn later, would be painted over it.
-            collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(SURFACE),
+            // Not the emissive type, even for a glowing surface: that one writes no depth, and clouds behind the
+            // gate, drawn later, would be painted over it.
+            layer(collector, poseStack, RenderTypes.entityTranslucent(SURFACE),
                     (pose, consumer) -> water(pose, consumer, surface, origin, time, fade, light));
             waterDrawn++;
         }
+    }
+
+    private static void layer(SubmitNodeCollector collector, PoseStack poseStack, RenderType type,
+                              SubmitNodeCollector.CustomGeometryRenderer geometry) {
+        if (!afterWater(collector, new CustomFeatureRenderer.Submit(poseStack.last().copy(), type, geometry))) {
+            collector.submitCustomGeometry(poseStack, type, geometry);
+        }
+    }
+
+    /**
+     * Draws once the water and other see-through terrain are there, so that both what is behind shows through.
+     * The price: such terrain in front of the gate hides it.
+     */
+    private static boolean afterWater(SubmitNodeCollector collector, SubmitNode submit) {
+        if (collector.order(0) instanceof SubmitNodeCollection collection) {
+            collection.afterTerrain.submit(submit);
+            return true;
+        }
+        return false;
     }
 
     /** A thin coloured layer just outside the six faces of the block. */
@@ -125,8 +157,8 @@ public final class GateRenderer<T extends CamoEntity> implements BlockEntityRend
                 Vec facing = plane.vec(0, 0, side == 0 ? -1 : 1);
                 for (int i = 0; i < 4; i++) {
                     int corner = side == 0 ? 3 - i : i;
-                    float u = corner == 1 || corner == 2 ? high : low;
-                    float v = corner >= 2 ? high : low;
+                    float u = corner == 1 || corner == 2 ? 1 : 0;
+                    float v = corner >= 2 ? 1 : 0;
                     Vec at = plane.vec(u, v, side == 0 ? low : high);
                     consumer.addVertex(pose, (float) at.x(), (float) at.y(), (float) at.z())
                             .setColor(colour)
