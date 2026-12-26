@@ -26,3 +26,8 @@ config/webcraft-cache/
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Scratch game directories of scripts/playtest.py
+scripts/playtest/build/
+scripts/playtest/.gradle/
+scripts/playtest/run/

@@ -16,6 +16,18 @@ Universium targets Java 21, Minecraft 1.21.1 and NeoForge. Start with the [repos
 - Build affected modules for packaging, runtime dependency, asset or build changes. For broad changes and releases, run applicable full suites and build shipping artifacts. For Markdown-only changes, check content, links and diff.
 - Verify the integrated change once. Reuse valid results and coordinate jobs sharing resources. Report checks, failures and gaps, plus branch and commit when relevant. Where practical, reproduce suspected pre-existing failures on the starting state.
 
+## Starting the game
+
+Sessions share one machine. Never start a Minecraft client or server directly:
+
+- NeoForge game tests of a built mod go through the shared queue, so that mods for the same Minecraft version run in
+  one game. Build without the game test run, then `python scripts/playtest.py submit <module dir>` and
+  `python scripts/playtest.py wait <ticket>` (run it again while it exits with 3).
+- Hand a build to the user with the same `submit`, saying in `--note` what to look at. The user starts it with
+  `python scripts/playtest.py play`.
+- Wrap every other run that starts a game, such as a client smoke or a Fabric or Forge run:
+  `python scripts/playtest.py exec -- <command>`.
+
 ## Context, documentation and artifacts
 
 - Search paths, headings and symbols first. Read relevant sections and reuse valid context. Limit output, poll at meaningful intervals and open detailed logs for diagnosis. Use existing automation and delegate only when authorized and useful.

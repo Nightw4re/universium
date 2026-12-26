@@ -1,0 +1,39 @@
+// A game with no mod of its own: whatever jars lie in the mods folder of the game directory are loaded.
+plugins {
+    id "java"
+    id "net.neoforged.moddev" version "2.0.151"
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+def property = { String name, String otherwise -> providers.gradleProperty(name).getOrElse(otherwise) }
+// Written by the runner: system properties the mods of this batch ask for.
+def extra = file(property("jvmArgsFile", "none"))
+
+neoForge {
+    version = property("neoVersion", "26.3.0.119")
+    runs {
+        configureEach {
+            gameDirectory = file(property("gameDir", "run"))
+            jvmArgument "-Xmx" + property("heap", "3G")
+            if (extra.isFile()) {
+                extra.readLines("UTF-8").findAll { !it.isBlank() }.each { jvmArgument it }
+            }
+        }
+        gameTestServer {
+            type = "gameTestServer"
+            systemProperty "neoforge.enabledGameTestNamespaces", property("namespaces", "")
+        }
+        client {
+            client()
+            programArguments.addAll "--username", property("username", "Dev")
+            if (providers.gradleProperty("join").present) {
+                programArguments.addAll "--quickPlayMultiplayer", property("join", "")
+            }
+        }
+        server {
+            server()
+            programArgument "--nogui"
+        }
+    }
+}
