@@ -30,7 +30,8 @@ final class Climate {
                 "minecraft:the_end": {"air": true, "cold": false}
               },
               "biomes": {},
-              "largest_group": 4096
+              "largest_group": 4096,
+              "largest_move": 32
             }
             """;
 
@@ -38,6 +39,8 @@ final class Climate {
     private Map<String, Says> biomes = Map.of();
     /** How many blocks a group of a motion controller may hold. */
     private int largestGroup = 4096;
+    /** How many blocks a group may be moved. */
+    private int largestMove = 32;
 
     /** Reads the file again. A file that cannot be read leaves what was read before, and is told in the log. */
     void read(Path file) {
@@ -51,6 +54,7 @@ final class Climate {
             biomes = section(root, "biomes");
             dimensions = byDimension;
             largestGroup = root.has("largest_group") ? root.get("largest_group").getAsInt() : 4096;
+            largestMove = root.has("largest_move") ? Math.max(1, root.get("largest_move").getAsInt()) : 32;
         } catch (IOException | RuntimeException e) {
             LOG.error("Cannot read {}", file, e);
         }
@@ -73,6 +77,10 @@ final class Climate {
 
     Says dimension(String id) {
         return dimensions.getOrDefault(id, Says.NOTHING);
+    }
+
+    int largestMove() {
+        return largestMove;
     }
 
     int largestGroup() {

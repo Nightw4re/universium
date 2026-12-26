@@ -13,6 +13,7 @@ import java.util.function.ToIntFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.Vec3i;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -72,7 +73,7 @@ public final class Selection {
         say(player, "chosen");
     }
 
-    private static boolean mayChange(ServerLevel level, ServerPlayer player, ControllerBlockEntity controller) {
+    static boolean mayChange(ServerLevel level, ServerPlayer player, ControllerBlockEntity controller) {
         return controller.owner() == null || controller.owner().equals(player.getUUID())
                 || level.getServer().getPlayerList().isOp(player.nameAndId());
     }
@@ -107,6 +108,10 @@ public final class Selection {
         if (controller == null) {
             return;
         }
+        if (controller.open()) {
+            say(player, "close_first");
+            return;
+        }
         boolean sneaking = player.isShiftKeyDown();
         BlockPos local = controller.local(pos);
         Set<BlockPos> places = sneaking ? controller.group().storage() : controller.group().blocks();
@@ -137,6 +142,10 @@ public final class Selection {
     public static void box(ServerLevel level, ServerPlayer player, BlockPos from, BlockPos to, boolean out) {
         ControllerBlockEntity controller = controller(level, player);
         if (controller == null) {
+            return;
+        }
+        if (controller.open()) {
+            say(player, "close_first");
             return;
         }
         for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
@@ -204,8 +213,11 @@ public final class Selection {
             return;
         }
         BlockPos here = player.blockPosition();
-        dots(level, player, controller, controller.group().blocks(), here, new DustParticleOptions(0xFFC428, 1.0F));
-        dots(level, player, controller, controller.group().storage(), here, new DustParticleOptions(0x3C8CFF, 1.0F));
+        Vec3i moved = controller.open() ? controller.offset() : Vec3i.ZERO;
+        dots(level, player, controller, controller.group().blocks(), moved, here,
+                new DustParticleOptions(0xFFC428, 1.0F));
+        dots(level, player, controller, controller.group().storage(), Vec3i.ZERO, here,
+                new DustParticleOptions(0x3C8CFF, 1.0F));
         level.sendParticles(player, new DustParticleOptions(0xFFFFFF, 1.5F), false, false,
                 pos.getX() + 0.5, pos.getY() + 1.15, pos.getZ() + 0.5, 6, 0.15, 0.1, 0.15, 0);
         BlockPos first = Drill.corner(player);
@@ -217,16 +229,16 @@ public final class Selection {
 
     /** Dots on the faces that a set of places does not share among itself, a random lot of them when there are many. */
     private static void dots(ServerLevel level, ServerPlayer player, ControllerBlockEntity controller,
-                             Set<BlockPos> places, BlockPos here, DustParticleOptions dust) {
+                             Set<BlockPos> places, Vec3i moved, BlockPos here, DustParticleOptions dust) {
         List<Vec3> faces = new ArrayList<>();
         for (BlockPos local : places) {
-            BlockPos pos = controller.world(local);
+            BlockPos pos = controller.world(local).offset(moved);
             if (!pos.closerThan(here, SEEN) || !level.isLoaded(pos)) {
                 continue;
             }
             for (Direction side : Direction.values()) {
                 BlockPos next = pos.relative(side);
-                if (!places.contains(controller.local(next)) && !level.getBlockState(next).isSolidRender()) {
+                if (!places.contains(controller.local(next.subtract(moved))) && !level.getBlockState(next).isSolidRender()) {
                     faces.add(new Vec3(pos.getX() + 0.5 + side.getStepX() * 0.55,
                             pos.getY() + 0.5 + side.getStepY() * 0.55, pos.getZ() + 0.5 + side.getStepZ() * 0.55));
                 }

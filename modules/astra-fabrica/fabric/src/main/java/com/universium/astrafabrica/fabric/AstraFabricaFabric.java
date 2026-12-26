@@ -1,6 +1,6 @@
 package com.universium.astrafabrica.fabric;
 
-import com.universium.astrafabrica.motion.Selection;
+import com.universium.astrafabrica.motion.Motion;
 import com.universium.astrafabrica.drill.Drill;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.world.InteractionResult;
@@ -75,7 +75,7 @@ public final class AstraFabricaFabric implements ModInitializer {
         });
         ServerTickEvents.END_SERVER_TICK.register(Breathing::tick);
         ServerLifecycleEvents.SERVER_STOPPED.register(Breathing::stopped);
-        ServerTickEvents.END_SERVER_TICK.register(Selection::tick);
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> Selection.stopped());
+        ServerTickEvents.END_SERVER_TICK.register(Motion::tick);
+        ServerLifecycleEvents.SERVER_STOPPED.register(Motion::stopped);
     }
 }

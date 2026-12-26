@@ -1,6 +1,6 @@
 package com.universium.astrafabrica.forge;
 
-import com.universium.astrafabrica.motion.Selection;
+import com.universium.astrafabrica.motion.Motion;
 import com.universium.astrafabrica.drill.Drill;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
@@ -40,8 +40,8 @@ public final class AstraFabricaForge {
         });
         TickEvent.ServerTickEvent.Post.BUS.addListener(event -> Breathing.tick(event.server()));
         ServerStoppedEvent.BUS.addListener(event -> Breathing.stopped(event.getServer()));
-        TickEvent.ServerTickEvent.Post.BUS.addListener(event -> Selection.tick(event.server()));
-        ServerStoppedEvent.BUS.addListener(event -> Selection.stopped());
+        TickEvent.ServerTickEvent.Post.BUS.addListener(event -> Motion.tick(event.server()));
+        ServerStoppedEvent.BUS.addListener(event -> Motion.stopped(event.getServer()));
         // Forge has no aliases: what a world knows under an old id is moved to the new one as it is read.
         MissingMappingsEvent.BUS.addListener(event -> {
             move(event, Registries.BLOCK);

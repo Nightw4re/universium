@@ -1,5 +1,13 @@
 package com.universium.astrafabrica.gametest;
 
+import net.minecraft.core.GlobalPos;
+import net.minecraft.world.level.block.RedstoneLampBlock;
+import net.minecraft.world.level.block.StairBlock;
+import com.universium.astrafabrica.motion.Journal;
+import com.universium.astrafabrica.motion.Motion;
+import net.minecraft.world.level.block.ButtonBlock;
+import net.minecraft.world.level.block.WallTorchBlock;
+import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import com.universium.astrafabrica.drill.Drill;
@@ -63,6 +71,11 @@ public final class AstraFabricaGameTests {
         BODIES.put("the_creative_source_fills_what_takes_power", AstraFabricaGameTests::feeds);
         BODIES.put("the_settings_of_astra_navis_are_taken_over", AstraFabricaGameTests::takeover);
         BODIES.put("the_drill_picks_the_blocks_of_a_controller", AstraFabricaGameTests::picks);
+        BODIES.put("a_group_moves_and_comes_back", AstraFabricaGameTests::moves);
+        BODIES.put("a_movement_cut_by_a_crash_is_repaired", AstraFabricaGameTests::repaired);
+        BODIES.put("a_saved_movement_is_not_replayed", AstraFabricaGameTests::old);
+        BODIES.put("a_group_moves_a_hundred_times", AstraFabricaGameTests::hundred);
+        BODIES.put("a_carried_lamp_hears_of_its_new_place", AstraFabricaGameTests::lamp);
         BODIES.put("the_blocks_can_be_crafted", AstraFabricaGameTests::recipes);
         BODIES.put("what_was_of_astra_navis_is_found_under_its_old_id", AstraFabricaGameTests::oldIds);
     }
@@ -442,6 +455,238 @@ public final class AstraFabricaGameTests {
         use(owner, at);
         check(helper, !Selection.chosen(owner), "a second use lets it go");
         helper.succeed();
+    }
+
+    /** A controller at {@code at} whose group is the blocks given, going {@code way} by {@code distance}. */
+    private static ControllerBlockEntity controller(ServerLevel level, BlockPos at, Direction way, int distance,
+                                                    BlockPos... blocks) {
+        level.setBlockAndUpdate(at, block("motion_controller").defaultBlockState());
+        ControllerBlockEntity controller = (ControllerBlockEntity) level.getBlockEntity(at);
+        for (BlockPos pos : blocks) {
+            controller.group().blocks().add(controller.local(pos));
+        }
+        controller.moves(way, distance);
+        return controller;
+    }
+
+    private static boolean is(ServerLevel level, BlockPos pos, Block block) {
+        return level.getBlockState(pos).is(block);
+    }
+
+    private static void moves(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 3, 1));
+        BlockPos low = at.offset(2, 0, 0);
+        BlockPos high = low.above();
+        level.setBlockAndUpdate(low, Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(high, Blocks.OAK_PLANKS.defaultBlockState());
+        ControllerBlockEntity controller = controller(level, at, Direction.UP, 1, low, high);
+
+        check(helper, Motion.move(level, controller) == null && controller.open(), "opens");
+        check(helper, level.getBlockState(low).isAir() && is(level, high, Blocks.STONE)
+                && is(level, high.above(), Blocks.OAK_PLANKS), "into its own place too");
+        check(helper, Motion.move(level, controller) == null && !controller.open(), "closes");
+        check(helper, is(level, low, Blocks.STONE) && is(level, high, Blocks.OAK_PLANKS)
+                && level.getBlockState(high.above()).isAir(), "as before");
+
+        level.setBlockAndUpdate(high.above(), Blocks.DIRT.defaultBlockState());
+        check(helper, "blocked".equals(Motion.move(level, controller)) && is(level, low, Blocks.STONE)
+                && is(level, high.above(), Blocks.DIRT), "nothing moves into a block");
+        level.setBlockAndUpdate(high.above(), Blocks.AIR.defaultBlockState());
+        Pig pig = pig(level, high.getX() + 0.5, high.getY() + 1, high.getZ() + 0.5);
+        check(helper, "occupied".equals(Motion.move(level, controller)), "nor into a pig");
+        pig.discard();
+
+        // A torch on a block of the group would fall off; a button that is picked goes along, unpressed.
+        BlockPos torch = low.offset(1, 0, 0);
+        level.setBlockAndUpdate(torch, Blocks.WALL_TORCH.defaultBlockState()
+                .setValue(WallTorchBlock.FACING, Direction.EAST));
+        check(helper, "hangs".equals(Motion.move(level, controller)) && !controller.open()
+                && is(level, torch, Blocks.WALL_TORCH) && is(level, low, Blocks.STONE)
+                && is(level, high, Blocks.OAK_PLANKS), "a torch holds it back");
+        BlockState button = Blocks.STONE_BUTTON.defaultBlockState()
+                .setValue(ButtonBlock.FACE, AttachFace.WALL).setValue(ButtonBlock.FACING, Direction.EAST);
+        level.setBlockAndUpdate(torch, button.setValue(ButtonBlock.POWERED, true));
+        check(helper, "hangs".equals(Motion.move(level, controller)), "so does a button that is not picked");
+        controller.group().blocks().add(controller.local(torch));
+        check(helper, Motion.move(level, controller) == null && is(level, torch.above(), Blocks.STONE_BUTTON)
+                && !level.getBlockState(torch.above()).getValue(ButtonBlock.POWERED), "a picked one comes");
+        // A button picked without what it hangs on cannot go.
+        check(helper, Motion.move(level, controller) == null, "back");
+        controller.group().blocks().remove(controller.local(low));
+        check(helper, "hangs".equals(Motion.move(level, controller)) && is(level, torch, Blocks.STONE_BUTTON),
+                "not without its hold");
+        controller.group().blocks().remove(controller.local(torch));
+        controller.group().blocks().add(controller.local(low));
+        level.setBlockAndUpdate(torch, Blocks.AIR.defaultBlockState());
+
+        // What was broken while open stays gone; what replaced it goes back instead.
+        check(helper, Motion.move(level, controller) == null, "open");
+        level.setBlockAndUpdate(high, Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(high.above(), Blocks.GLASS.defaultBlockState());
+        check(helper, Motion.move(level, controller) == null && level.getBlockState(low).isAir()
+                && is(level, high, Blocks.GLASS) && level.getBlockState(high.above()).isAir(), "the real state");
+
+        // Where it goes and whether it is open are saved.
+        controller.moves(Direction.WEST, 4);
+        controller.open(true);
+        var read = (ControllerBlockEntity) BlockEntity.loadStatic(at, level.getBlockState(at),
+                controller.saveWithFullMetadata(level.registryAccess()), level.registryAccess());
+        check(helper, read.open() && read.distance() == 4 && read.way() == Direction.WEST, "saved");
+        controller.open(false);
+
+        // Turned a quarter, a way to the east is a way to the south.
+        controller.moves(Direction.EAST, 3);
+        level.setBlockAndUpdate(at, level.getBlockState(at).rotate(Rotation.CLOCKWISE_90));
+        controller = (ControllerBlockEntity) level.getBlockEntity(at);
+        check(helper, controller.way() == Direction.SOUTH && controller.distance() == 3, "turned with it");
+
+        // A signal that comes on moves it once; keeping it or losing it does nothing.
+        BlockPos door = at.offset(0, 0, 3);
+        level.setBlockAndUpdate(door, Blocks.STONE.defaultBlockState());
+        controller.group().blocks().clear();
+        controller.group().blocks().add(controller.local(door));
+        controller.moves(Direction.UP, 2);
+        BlockPos signal = at.offset(-1, 0, 0);
+        level.setBlockAndUpdate(signal, Blocks.REDSTONE_BLOCK.defaultBlockState());
+        helper.runAfterDelay(5, () -> {
+            check(helper, is(level, door.above(2), Blocks.STONE), "the signal opened it");
+            level.setBlockAndUpdate(signal, Blocks.AIR.defaultBlockState());
+            helper.runAfterDelay(5, () -> {
+                check(helper, is(level, door.above(2), Blocks.STONE), "it stays open");
+                level.setBlockAndUpdate(signal, Blocks.REDSTONE_BLOCK.defaultBlockState());
+                helper.runAfterDelay(5, () -> {
+                    check(helper, is(level, door, Blocks.STONE), "the next signal closed it");
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    private static void repaired(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        // Two places in neighbouring chunks, as only those can be written apart.
+        BlockPos base = helper.absolutePos(new BlockPos(0, 6, 0));
+        BlockPos at = new BlockPos((base.getX() & ~15) + 15, base.getY(), base.getZ());
+        BlockPos one = at.above();
+        BlockPos two = at.above(2);
+        level.setChunkForced((at.getX() >> 4) + 1, at.getZ() >> 4, true);
+        level.setBlockAndUpdate(one, Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(two, Blocks.OAK_PLANKS.defaultBlockState());
+        ControllerBlockEntity controller = controller(level, at, Direction.EAST, 1, one, two);
+        check(helper, Motion.move(level, controller) == null, "opens");
+        var kept = Journal.read(level.getServer()).stream()
+                .filter(movement -> movement.controller().pos().equals(at)).toList();
+        check(helper, kept.size() == 1 && kept.getFirst().open() && kept.getFirst().steps().size() == 2, "journaled");
+
+        // As if only the chunk the blocks came from had been written: they would be lost.
+        level.setBlockAndUpdate(one.east(), Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(two.east(), Blocks.AIR.defaultBlockState());
+        controller.open(false);
+        Journal.recover(level.getServer());
+        check(helper, level.getBlockState(one).isAir() && level.getBlockState(two).isAir()
+                && is(level, one.east(), Blocks.STONE) && is(level, two.east(), Blocks.OAK_PLANKS), "finished, not lost");
+        check(helper, controller.open(), "and known as open");
+
+        // As if only the chunk they went to had been written: they would be doubled.
+        level.setBlockAndUpdate(one, Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(two, Blocks.OAK_PLANKS.defaultBlockState());
+        Journal.recover(level.getServer());
+        check(helper, level.getBlockState(one).isAir() && level.getBlockState(two).isAir()
+                && is(level, one.east(), Blocks.STONE) && is(level, two.east(), Blocks.OAK_PLANKS),
+                "finished, not doubled");
+
+        // As if none had been written.
+        level.setBlockAndUpdate(one.east(), Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(two.east(), Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(one, Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(two, Blocks.OAK_PLANKS.defaultBlockState());
+        Journal.recover(level.getServer());
+        check(helper, is(level, one, Blocks.STONE) && level.getBlockState(one.east()).isAir() && !controller.open(),
+                "taken back");
+
+        // A row moved along itself, over the chunk border: one place is left by a block and filled by another.
+        BlockPos row = at.offset(-1, 3, 0);
+        level.setBlockAndUpdate(row, Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(row.east(), Blocks.STONE.defaultBlockState());
+        controller.group().blocks().clear();
+        controller.group().blocks().add(controller.local(row));
+        controller.group().blocks().add(controller.local(row.east()));
+        check(helper, Motion.move(level, controller) == null, "a row along itself");
+        Journal.recover(level.getServer());
+        check(helper, level.getBlockState(row).isAir() && is(level, row.east(), Blocks.STONE)
+                && is(level, row.east(2), Blocks.STONE) && controller.open(), "left whole");
+        // The chunk in the east written, the other not.
+        level.setBlockAndUpdate(row, Blocks.STONE.defaultBlockState());
+        Journal.recover(level.getServer());
+        check(helper, level.getBlockState(row).isAir() && is(level, row.east(), Blocks.STONE)
+                && is(level, row.east(2), Blocks.STONE), "neither doubled nor lost");
+        helper.succeed();
+    }
+
+    private static void old(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos base = helper.absolutePos(new BlockPos(0, 12, 0));
+        BlockPos at = new BlockPos((base.getX() & ~15) + 15, base.getY(), base.getZ() + 4);
+        BlockPos from = at.above();
+        BlockPos to = from.east();
+        level.setChunkForced(to.getX() >> 4, to.getZ() >> 4, true);
+        controller(level, at, Direction.EAST, 1, from);
+        // A movement that a save has long covered.
+        var step = new Journal.Step(from, to, Blocks.STONE.defaultBlockState());
+        long then = level.getGameTime() - 1000;
+        check(helper, Journal.write(level.getServer(), new Journal.Movement(
+                GlobalPos.of(level.dimension(), at), then, true, List.of(step))), "written");
+        // Since then a player mined the open door and kept it.
+        level.setBlockAndUpdate(from, Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(to, Blocks.AIR.defaultBlockState());
+        Journal.recover(level.getServer());
+        check(helper, level.getBlockState(to).isAir(), "not given back");
+        // Or built another stone where it used to stand.
+        level.setBlockAndUpdate(from, Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(to, Blocks.STONE.defaultBlockState());
+        Journal.recover(level.getServer());
+        check(helper, is(level, from, Blocks.STONE), "not taken away");
+        helper.succeed();
+    }
+
+    private static void hundred(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 16, 1));
+        List<BlockPos> door = List.of(at.offset(2, 0, 0), at.offset(3, 0, 0), at.offset(2, 1, 0),
+                at.offset(3, 1, 0));
+        level.setBlockAndUpdate(door.get(0), Blocks.OAK_STAIRS.defaultBlockState()
+                .setValue(StairBlock.FACING, Direction.EAST));
+        level.setBlockAndUpdate(door.get(1), Blocks.OAK_SLAB.defaultBlockState());
+        level.setBlockAndUpdate(door.get(2), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(door.get(3), Blocks.GLASS.defaultBlockState());
+        ControllerBlockEntity controller = controller(level, at, Direction.EAST, 1,
+                door.toArray(BlockPos[]::new));
+        List<BlockPos> around = BlockPos.betweenClosedStream(at.offset(1, -1, -1), at.offset(5, 2, 1))
+                .map(BlockPos::immutable).toList();
+        List<BlockState> start = around.stream().map(level::getBlockState).toList();
+        for (int i = 0; i < 200; i++) {
+            check(helper, Motion.move(level, controller) == null, "movement " + i);
+        }
+        check(helper, !controller.open() && around.stream().map(level::getBlockState).toList().equals(start),
+                "as at the start");
+        helper.succeed();
+    }
+
+    private static void lamp(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 20, 1));
+        BlockPos lamp = at.offset(3, 0, 0);
+        level.setBlockAndUpdate(lamp.above(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(lamp, Blocks.REDSTONE_LAMP.defaultBlockState()
+                .setValue(RedstoneLampBlock.LIT, true));
+        ControllerBlockEntity controller = controller(level, at, Direction.EAST, 3, lamp);
+        check(helper, Motion.move(level, controller) == null, "carried");
+        helper.runAfterDelay(10, () -> {
+            check(helper, is(level, lamp.east(3), Blocks.REDSTONE_LAMP)
+                    && !level.getBlockState(lamp.east(3)).getValue(RedstoneLampBlock.LIT), "and dark there");
+            helper.succeed();
+        });
     }
 
     private static void use(ServerPlayer player, BlockPos pos) {

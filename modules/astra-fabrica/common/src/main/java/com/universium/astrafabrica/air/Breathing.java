@@ -134,6 +134,12 @@ public final class Breathing {
         return climate.largestGroup();
     }
 
+    /** How many blocks a group may be moved, as the settings say. */
+    public int largestMove() {
+        refresh();
+        return climate.largestMove();
+    }
+
     /** Reads the config file now, and not only at the next look. */
     public void reread() {
         Path config = server.getServerDirectory().resolve("config");

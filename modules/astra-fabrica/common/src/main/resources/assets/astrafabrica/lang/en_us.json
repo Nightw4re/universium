@@ -37,5 +37,21 @@
   "astrafabrica.motion.refused.half": "Doors, beds and tall plants cannot be moved",
   "astrafabrica.motion.refused.forbidden": "This block is not allowed to move",
   "astrafabrica.motion.refused.attached": "A block that hangs on another cannot be moved",
-  "astrafabrica.motion.refused.other_use": "A block cannot both move and be a hiding place"
+  "astrafabrica.motion.refused.other_use": "A block cannot both move and be a hiding place",
+  "astrafabrica.motion.moves": "Moves %s by %s",
+  "astrafabrica.motion.close_first": "Close it first",
+  "astrafabrica.motion.way.down": "down",
+  "astrafabrica.motion.way.up": "up",
+  "astrafabrica.motion.way.north": "north",
+  "astrafabrica.motion.way.south": "south",
+  "astrafabrica.motion.way.west": "west",
+  "astrafabrica.motion.way.east": "east",
+  "astrafabrica.motion.stopped.unloaded": "Cannot move: part of it is not loaded",
+  "astrafabrica.motion.stopped.outside": "Cannot move: it would leave the world",
+  "astrafabrica.motion.stopped.changed": "Cannot move: a block of the group is one that cannot move",
+  "astrafabrica.motion.stopped.empty": "The group has no blocks",
+  "astrafabrica.motion.stopped.blocked": "Cannot move: something is in the way",
+  "astrafabrica.motion.stopped.occupied": "Waiting: somebody is in the way",
+  "astrafabrica.motion.stopped.hangs": "Cannot move: something would lose its hold",
+  "astrafabrica.motion.stopped.journal": "Cannot move: the world folder cannot be written"
 }
