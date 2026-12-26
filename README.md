@@ -4,6 +4,8 @@ Universium is a Minecraft mod monorepo. The same Gradle project builds WebCraft 
 
 [Additum](modules/additum/README.md) is a separate MIT mod for Minecraft 26.3 with its own Gradle build in the module folder.
 
+[Astra Fabrica](modules/astra-fabrica/README.md) is a separate MIT mod with utility blocks for power and air, for Minecraft 26.3 and 26.4.1; Astra Navis needs it.
+
 [Astra Navis](modules/astra-navis/README.md) is a separate MIT mod about flying ships for Minecraft 26.3 and 26.4.1 and for Rust. Ship physics and modules work outside the game; nothing is playable yet.
 
 ## Minecraft build targets
@@ -29,6 +31,7 @@ Shared Java sources and resources live in `src/main/`. Files that depend on a pa
 | Local mod builds, changelogs and CurseForge publication | [Release guide](docs/releases.md) |
 | WebCraft server, add-ons, API contracts, export pipeline and static client | [WebCraft index](modules/webcraft/README.md) |
 | Additum: armor, pets and blocks from JSON and `.glb` | [Additum](modules/additum/README.md) |
+| Astra Fabrica: blocks for power and air | [Astra Fabrica](modules/astra-fabrica/README.md) |
 | Astra Navis: flying ships, specification and open questions | [Astra Navis](modules/astra-navis/README.md) |
 | Trace architecture or dependencies across modules | [Graphify](docs/graphify.md) |
 | Maintain or measure documentation | [Documentation maintenance](docs/documentation.md) |
