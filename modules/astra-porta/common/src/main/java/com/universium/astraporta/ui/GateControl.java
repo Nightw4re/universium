@@ -58,7 +58,7 @@ public final class GateControl {
     }
 
     private static final Set<String> CONFIGURING = Set.of("shield_share", "open", "viewable", "look_through",
-            "exit_side", "entry_side", "color", "look", "create_key", "revoke_key", "allow", "deny", "eject");
+            "exit_side", "entry_side", "color", "look", "skin", "create_key", "revoke_key", "allow", "deny", "eject");
     private static final Set<String> OPERATING = Set.of("dial", "close", "unlock", "shield", "save", "forget");
 
     private static final double TOUCH = 8 * 8;
@@ -301,8 +301,8 @@ public final class GateControl {
                 if (allowed(player, gate, Permission.CONFIGURE)) {
                     if (GeneratedRules.unchangeable(player.level(), gate.pos())) {
                         say(player, "astraporta.gate.locked");
-                    } else {
-                        GateSkins.apply(player.level(), gate, argument);
+                    } else if (!GateSkins.apply(player.level(), gate, argument)) {
+                        say(player, "astraporta.fail.skin_block");
                     }
                 }
             }

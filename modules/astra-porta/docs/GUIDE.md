@@ -123,7 +123,7 @@ destroy them. Theft by players is stopped by your claim mod, not by the gate.
 ## Looks
 
 On the Core's *Look* page three slots set the look of the whole gate: ring, locks (nodes) and lit locks. Drag a block
-onto a slot from your inventory, or from JEI on NeoForge; nothing is used up. Click a slot empty-handed to clear it.
+onto a slot from your inventory, or from JEI on NeoForge; nothing is used up. Only full blocks work. Click a slot empty-handed to clear it.
 The *Colour (hex)* field takes a colour such as `FF8800` and tints the gate's blocks while connected.
 
 Use a full block on a ring block to borrow its look. With glowstone dust in your other hand you set the look used while

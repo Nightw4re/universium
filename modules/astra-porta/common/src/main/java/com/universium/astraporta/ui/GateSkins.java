@@ -23,19 +23,23 @@ public final class GateSkins {
     private GateSkins() {
     }
 
-    /** {@code argument} is a part and a block id, or a part alone to give the own look back. */
-    public static void apply(ServerLevel level, GateRecord gate, String argument) {
+    /**
+     * {@code argument} is a part and a block id, or a part alone to give the own look back.
+     *
+     * @return false when the block is not one a gate can borrow the look of
+     */
+    public static boolean apply(ServerLevel level, GateRecord gate, String argument) {
         String[] words = argument.split(" ");
         GateShape shape = shape(level, gate);
         if (shape == null || words.length > 2 || !PARTS.contains(words[0])) {
-            return;
+            return true;
         }
         Block block = null;
         if (words.length == 2) {
             Identifier id = Identifier.tryParse(words[1]);
             block = id == null ? null : BuiltInRegistries.BLOCK.getOptional(id).orElse(null);
             if (block == null || !GateBlock.lends(block)) {
-                return;
+                return false;
             }
         }
         boolean lit = words[0].equals("node_lit");
@@ -44,6 +48,7 @@ public final class GateSkins {
                 camo.look(lit, block == null ? null : block.defaultBlockState());
             }
         }
+        return true;
     }
 
     /** Puts into the view what each part borrows, going by its first block. */

@@ -184,24 +184,23 @@ public final class GateRenderer<T extends CamoEntity> implements BlockEntityRend
         int u = surface.uMin() + column;
         int v = surface.vMin() + row;
         // A swell: each corner gets its own brightness, shared with the neighbouring cells.
-        for (int side = 0; side < 2; side++) {
-            for (int i = 0; i < 4; i++) {
-                int corner = side == 0 ? i : 3 - i;
-                int du = corner == 1 || corner == 2 ? size : 0;
-                int dv = corner >= 2 ? size : 0;
-                float wave = (float) Math.sin(time * 0.08 * look.speed() + (u + du) * 0.9 + (v + dv) * 0.7)
-                        * look.ripples();
-                Vec at = plane.vec(u + du, v + dv, surface.w() + 0.5);
-                Vec facing = side == 0 ? normal : normal.scale(-1);
-                int alpha = (int) (Math.clamp(look.opacity() * 2.55F + 12 * wave, 0, 255) * fade);
-                consumer.addVertex(pose, (float) (at.x() - origin.getX()), (float) (at.y() - origin.getY()),
-                                (float) (at.z() - origin.getZ()))
-                        .setColor(shade(surface.color(), 1 + 0.15F * wave, alpha))
-                        .setUv(du == 0 ? 0 : 1, dv == 0 ? 0 : 1)
-                        .setOverlay(OverlayTexture.NO_OVERLAY)
-                        .setLight(light)
-                        .setNormal(pose, (float) facing.x(), (float) facing.y(), (float) facing.z());
-            }
+        // One quad, seen from both sides since nothing is culled. A second one in the same place fought it for depth.
+        for (int corner = 0; corner < 4; corner++) {
+            int du = corner == 1 || corner == 2 ? size : 0;
+            int dv = corner >= 2 ? size : 0;
+            float wave = (float) Math.sin(time * 0.08 * look.speed() + (u + du) * 0.9 + (v + dv) * 0.7)
+                    * look.ripples();
+            Vec at = plane.vec(u + du, v + dv, surface.w() + 0.5);
+            float one = Math.clamp((look.opacity() * 2.55F + 12 * wave) / 255, 0, 1);
+            // As dense as two layers of that opacity, which is how the surface has always looked.
+            int alpha = (int) (255 * (1 - (1 - one * fade) * (1 - one * fade)));
+            consumer.addVertex(pose, (float) (at.x() - origin.getX()), (float) (at.y() - origin.getY()),
+                            (float) (at.z() - origin.getZ()))
+                    .setColor(shade(surface.color(), 1 + 0.15F * wave, alpha))
+                    .setUv(du == 0 ? 0 : 1, dv == 0 ? 0 : 1)
+                    .setOverlay(OverlayTexture.NO_OVERLAY)
+                    .setLight(light)
+                    .setNormal(pose, (float) normal.x(), (float) normal.y(), (float) normal.z());
         }
     }
 

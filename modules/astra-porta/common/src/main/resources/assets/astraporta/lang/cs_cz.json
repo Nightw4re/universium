@@ -29,6 +29,7 @@
   "astraporta.core.foreign": "Tohle jádro funguje jen v dimenzi, kde jeho brána vznikla",
   "astraporta.core.fixed": "Tohle jádro funguje jen tam, kde ho svět postavil",
   "astraporta.gate.locked": "Tuhle bránu nelze upravovat",
+  "astraporta.fail.skin_block": "Vzhled lze převzít jen z plného bloku, který není součástí brány",
   "astraporta.fail.protected": "Bránu nelze obnovit: místo je chráněné",
   "astraporta.core.copy": "Tohle jádro je kopie: adresu drží originál",
   "astraporta.core.unverified": "Ověřuju, kde byla brána tohoto jádra; zkus to za chvíli znovu",

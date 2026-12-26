@@ -29,6 +29,7 @@
   "astraporta.core.foreign": "This Core works only in the dimension its gate was made in",
   "astraporta.core.fixed": "This Core works only where the world put it",
   "astraporta.gate.locked": "This gate cannot be changed",
+  "astraporta.fail.skin_block": "Only full blocks, other than gate blocks, can lend their look",
   "astraporta.fail.protected": "The gate cannot be made again: the place is protected",
   "astraporta.core.copy": "This Core is a copy: the original holds the address",
   "astraporta.core.unverified": "Checking where this Core's gate was; try again in a moment",

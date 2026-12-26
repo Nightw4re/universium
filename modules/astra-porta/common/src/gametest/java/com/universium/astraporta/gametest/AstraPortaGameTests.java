@@ -1066,6 +1066,13 @@ public final class AstraPortaGameTests {
         check(helper, core.own(false).is(Blocks.STONE), "only full blocks of other kinds");
         GateSkins.apply(level, record, "frame");
         check(helper, core.own(false) == null, "cleared");
+        // The way the screen of a Core asks for it.
+        ServerPlayer player = standAt(helper, record.pos());
+        record.access.owner(player.getUUID());
+        request(player, GateControl.Source.CORE, record.pos(), record, "skin", "frame minecraft:stone");
+        check(helper, core.own(false) != null && core.own(false).is(Blocks.STONE), "set from the screen");
+        request(player, GateControl.Source.CORE, record.pos(), record, "skin", "frame");
+        check(helper, core.own(false) == null, "cleared from the screen");
         helper.succeed();
     }
 
