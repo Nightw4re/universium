@@ -1,0 +1,60 @@
+package com.universium.astrafabrica.motion;
+
+import com.universium.astrafabrica.Content;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.ButtonBlock;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.DoublePlantBlock;
+import net.minecraft.world.level.block.Fallable;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.Nullable;
+
+/** Which blocks may be part of a group or be hidden into: what moving them could lose, double or break may not. */
+public final class Movable {
+    /** What a pack or a server forbids besides the rules here. */
+    public static final TagKey<Block> IMMOVABLE = TagKey.create(Registries.BLOCK, Content.id("immovable"));
+
+    private Movable() {
+    }
+
+    /** Why a block may not be moved, as the end of a language key, or null when it may. */
+    public static @Nullable String refusal(BlockState state, BlockGetter level, BlockPos pos) {
+        Block block = state.getBlock();
+        if (state.isAir()) {
+            return "air";
+        }
+        if (block instanceof ControllerBlock) {
+            return "controller";
+        }
+        if (state.hasBlockEntity()) {
+            return "data";
+        }
+        if (state.getDestroySpeed(level, pos) < 0) {
+            return "unbreakable";
+        }
+        if (!state.getFluidState().isEmpty()) {
+            return "fluid";
+        }
+        if (block instanceof Fallable) {
+            return "falls";
+        }
+        if (block instanceof DoorBlock || block instanceof BedBlock || block instanceof DoublePlantBlock) {
+            return "half";
+        }
+        if (state.is(IMMOVABLE)) {
+            return "forbidden";
+        }
+        // What nothing can stand on or against hangs on a neighbour. Buttons and levers move for the redstone.
+        if (!(block instanceof ButtonBlock || block instanceof LeverBlock)
+                && state.getCollisionShape(level, pos).isEmpty()) {
+            return "attached";
+        }
+        return null;
+    }
+}

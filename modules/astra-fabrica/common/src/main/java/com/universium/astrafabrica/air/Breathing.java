@@ -128,6 +128,12 @@ public final class Breathing {
                 });
     }
 
+    /** How many blocks a group of a motion controller may hold, as the settings say. */
+    public int largestGroup() {
+        refresh();
+        return climate.largestGroup();
+    }
+
     /** Reads the config file now, and not only at the next look. */
     public void reread() {
         Path config = server.getServerDirectory().resolve("config");

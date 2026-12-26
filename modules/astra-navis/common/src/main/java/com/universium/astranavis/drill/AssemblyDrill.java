@@ -1,6 +1,7 @@
 package com.universium.astranavis.drill;
 
 import com.universium.astrafabrica.drill.Drill;
+import com.universium.astrafabrica.motion.Selection;
 import com.universium.astranavis.block.HelmBlock;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import java.util.ArrayList;
@@ -92,8 +93,8 @@ public final class AssemblyDrill implements Drill.Joining {
             return;
         }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            if (player.getMainHandItem().getItem() instanceof Drill
-                    || player.getOffhandItem().getItem() instanceof Drill) {
+            if (!Selection.chosen(player) && (player.getMainHandItem().getItem() instanceof Drill
+                    || player.getOffhandItem().getItem() instanceof Drill)) {
                 show(player.level(), player);
             }
         }

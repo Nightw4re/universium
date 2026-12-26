@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.drill;
 
+import com.universium.astrafabrica.motion.ControllerBlock;
+import com.universium.astrafabrica.motion.Selection;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -49,17 +51,33 @@ public class Drill extends Item {
      * when the drill has nothing to do with it.
      */
     public static @Nullable InteractionResult onBlock(Player player, InteractionHand hand, BlockPos pos) {
-        if (!(player.getItemInHand(hand).getItem() instanceof Drill) || joining == null) {
+        if (!(player.getItemInHand(hand).getItem() instanceof Drill)) {
             return null;
         }
         Level level = player.level();
-        if (joining.leaves(player, pos, !level.isClientSide() && CORNERS.containsKey(player.getUUID()))) {
-            return null;
+        if (!(player instanceof ServerPlayer one && level instanceof ServerLevel server)) {
+            // Which controller is chosen only the server knows; it answers.
+            return joining != null && joining.leaves(player, pos, false) ? null : InteractionResult.SUCCESS;
         }
-        if (player instanceof ServerPlayer one && level instanceof ServerLevel server) {
+        if (level.getBlockState(pos).getBlock() instanceof ControllerBlock) {
+            Selection.choose(server, one, pos);
+        } else if (Selection.chosen(one)) {
+            if (Selection.boxes(one)) {
+                corner(server, one, pos);
+            } else {
+                Selection.block(server, one, pos);
+            }
+        } else if (joining == null || joining.leaves(player, pos, CORNERS.containsKey(player.getUUID()))) {
+            return null;
+        } else {
             corner(server, one, pos);
         }
         return InteractionResult.SUCCESS;
+    }
+
+    /** Forgets the first corner a player has set. */
+    public static void forget(Player player) {
+        CORNERS.remove(player.getUUID());
     }
 
     /** The first corner a player has set in this level, or null. */
@@ -71,17 +89,21 @@ public class Drill extends Item {
     /** In the air a corner is set a few blocks ahead, as corners around a build often are empty. */
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
-        if (joining == null) {
+        if (!(player instanceof ServerPlayer one && level instanceof ServerLevel server)) {
+            return InteractionResult.SUCCESS;
+        }
+        boolean chosen = Selection.chosen(one);
+        if (!chosen && joining == null) {
             return InteractionResult.PASS;
         }
-        if (player instanceof ServerPlayer one && level instanceof ServerLevel server) {
-            if (player.isShiftKeyDown()) {
-                if (CORNERS.remove(player.getUUID()) != null) {
-                    one.sendOverlayMessage(Component.translatable("astrafabrica.drill.cancelled"));
-                }
-            } else {
-                corner(server, one, BlockPos.containing(player.getEyePosition().add(player.getLookAngle().scale(4))));
+        if (player.isShiftKeyDown()) {
+            if (chosen) {
+                Selection.toggleBoxes(one);
+            } else if (CORNERS.remove(player.getUUID()) != null) {
+                one.sendOverlayMessage(Component.translatable("astrafabrica.drill.cancelled"));
             }
+        } else if (!chosen || Selection.boxes(one)) {
+            corner(server, one, BlockPos.containing(player.getEyePosition().add(player.getLookAngle().scale(4))));
         }
         return InteractionResult.SUCCESS;
     }
@@ -100,6 +122,10 @@ public class Drill extends Item {
             player.sendOverlayMessage(Component.translatable("astrafabrica.drill.too_big", MOST));
             return;
         }
-        joining.box(level, player, from, pos, player.isShiftKeyDown());
+        if (Selection.chosen(player)) {
+            Selection.box(level, player, from, pos, player.isShiftKeyDown());
+        } else if (joining != null) {
+            joining.box(level, player, from, pos, player.isShiftKeyDown());
+        }
     }
 }

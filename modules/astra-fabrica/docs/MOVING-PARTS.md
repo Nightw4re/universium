@@ -1,6 +1,6 @@
 # Moving parts from ordinary blocks
 
-Proposal. Nothing of this is built. The specification is the owner's, given on 2026-12-26, in their words (Czech); the
+Step 1 of the order of work is built: the controller, the drill and picking blocks. Nothing moves yet. The specification is the owner's, given on 2026-12-26, in their words (Czech); the
 plan and the open questions below it are Claude's.
 
 ## Specification

@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.neoforge;
 
+import com.universium.astrafabrica.motion.Selection;
 import com.universium.astrafabrica.drill.Drill;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
@@ -39,5 +40,7 @@ public final class AstraFabricaNeoForge {
         });
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> Breathing.tick(event.getServer()));
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> Breathing.stopped(event.getServer()));
+        NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> Selection.tick(event.getServer()));
+        NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> Selection.stopped());
     }
 }
