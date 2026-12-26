@@ -32,6 +32,10 @@ java {
 
 repositories {
     mavenCentral()
+    maven {
+        url = "https://maven.fabricmc.net/"
+        content { includeGroup "teamreborn" }
+    }
 }
 
 sourceSets {
@@ -94,6 +98,11 @@ dependencies {
     minecraft "com.mojang:minecraft:${minecraftVersion}"
     implementation "net.fabricmc:fabric-loader:0.20.1"
     implementation "net.fabricmc.fabric-api:fabric-api:${target.fabricApi}"
+    // Fabric has no energy interface of its own; this one is what its cables use. MIT, shipped inside the jar.
+    implementation("teamreborn:energy:5.0.0") {
+        transitive = false
+    }
+    include "teamreborn:energy:5.0.0"
 }
 
 apply from: new File(module, "native.gradle")

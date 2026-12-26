@@ -22,6 +22,6 @@ over you as in powder snow; leather armour keeps it away.
 - A <ItemLink id="astranavis:containment_shield" /> holds a ball of air 8 blocks around it, with no walls, under water
   too.
 
-Held air is warm. On a ship they use the ship's power. Standing in the world they work while a reactor touches them.
+Held air is warm. On a ship they use the ship's power. Standing in the world they work while a powered energy interface or an energy source touches them.
 
 The server owner can set which dimensions and biomes have air and which are cold in `config/astranavis.json`.

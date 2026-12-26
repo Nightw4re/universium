@@ -26,5 +26,5 @@ ship by itself. Placement does not matter.
 
 For comparison the helm alone levels with 400.
 
-It takes its power **all the time** the helm works, and before the upright engines. Check your [reactors](block-reactor.md)
+It takes its power **all the time** the helm works, and before the upright engines. Check your [power](block-energy.md)
 before adding a heavy one.

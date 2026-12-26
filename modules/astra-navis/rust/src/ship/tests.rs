@@ -131,8 +131,11 @@ fn without_gravity_upright_engines_move_a_ship_up_and_down() {
     assert!(top > 52.0, "climbed to {top}");
     run(&mut ship, Input { vertical: -1.0, ..Input::default() }, 80);
     assert!(ship.state().position[1] < top - 2.0, "sank");
+    // Nothing drags there: what it has it keeps until it is steered against.
+    let sinking = ship.state().velocity[1];
+    assert!(sinking < -1.0, "sinking at {sinking}");
     run(&mut ship, Input::default(), 60);
-    assert!(ship.state().velocity[1].abs() < 0.1, "and stopped");
+    assert!((ship.state().velocity[1] - sinking).abs() < 0.01, "coasts");
 }
 
 #[test]
@@ -730,4 +733,16 @@ fn a_ship_reports_what_holds_and_drives_it() {
     let report = ship.0.report(1).unwrap();
     assert!(report.upright_one_sided);
     assert_eq!(report.lift, 0.0);
+}
+
+#[test]
+fn energy_from_outside_fills_the_store_and_no_further() {
+    let mut world = World::new(Environment { gravity: 0.0, drag: 0.0 });
+    add_deck(&mut world, 1, [0.0, 100.0, 0.0]);
+    world.fit(1, Module::new(9, Kind::Power { output: 0.0, storage: 100.0 }, [0, 0, 0], Facing::Up));
+    let before = world.state(1).unwrap().energy;
+    let room = world.report(1).unwrap().storage - before;
+    assert_eq!(world.charge(1, 1e12), room);
+    assert_eq!(world.charge(1, 1.0), 0.0);
+    assert_eq!(world.charge(7, 1.0), 0.0);
 }

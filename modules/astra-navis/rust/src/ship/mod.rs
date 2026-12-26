@@ -144,6 +144,8 @@ struct Cargo {
     input: Input,
     /// Energy produced and taken in the last tick.
     made: f64,
+    /// Energy given from outside since the last tick.
+    received: f64,
     used: f64,
 }
 
@@ -358,6 +360,24 @@ impl World {
             energy: ship.cargo.energy,
             shield: ship.cargo.modules.values().map(|(_, memory)| memory.shield).sum(),
         })
+    }
+
+    /// Puts energy from outside into the store of a ship and returns how much of it fitted.
+    pub fn charge(&mut self, id: u32, amount: f64) -> f64 {
+        let Some(ship) = self.ships.get_mut(&id) else { return 0.0 };
+        let room: f64 = ship
+            .cargo
+            .modules
+            .values()
+            .filter_map(|(m, _)| match m.kind {
+                Kind::Power { storage, .. } if m.enabled => Some(storage),
+                _ => None,
+            })
+            .sum();
+        let taken = amount.min(room - ship.cargo.energy).max(0.0);
+        ship.cargo.energy += taken;
+        ship.cargo.received += taken;
+        taken
     }
 
     /// Whether a module that holds air has the power to do it.
@@ -665,7 +685,9 @@ fn steer(
     let climb = if piloted { axis(input.vertical) * 5.0 } else { 0.0 };
     let weightless = environment.gravity <= 0.0;
     let mut hold = if weightless {
-        if piloted { mass * (climb - speed_up) * 2.0 } else { 0.0 }
+        // Only ever the way that is asked: what nobody steers keeps the speed it has.
+        let force = mass * (climb - speed_up) * 2.0;
+        if force * climb > 0.0 { force } else { 0.0 }
     } else {
         (mass * (environment.gravity + (climb - speed_up) * 2.0)).max(0.0)
     };
@@ -822,7 +844,7 @@ fn steer(
             body.add_torque(flat + Vector::new(0.0, yaw, 0.0), true);
         }
     }
-    cargo.made = made;
+    cargo.made = made + std::mem::take(&mut cargo.received);
     cargo.used = stored - energy;
     cargo.energy = energy.min(room);
 }

@@ -6,7 +6,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "astranavis:reactor"
+          "name": "astranavis:energy_interface"
         }
       ],
       "conditions": [

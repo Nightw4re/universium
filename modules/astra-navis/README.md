@@ -4,8 +4,8 @@ A Minecraft mod about player-built flying ships that can also travel through spa
 idea from Valkyrien Skies and similar mods, with its own code, assets and mechanics. It is part of the Universium
 monorepo, beside [Astra Porta](../astra-porta/README.md), and does not depend on it.
 
-**Status:** early. On NeoForge, Fabric and Forge a ship can be built, put together, flown, taken to space and set
-down again; cannons and shields work in a simple form. Ships of a quarter of a million blocks fly (tried on NeoForge
+**Status:** early. On NeoForge, Fabric and Forge a ship can be built, put together, flown and set
+down again; [Astra Mundis](../astra-mundis/README.md) takes ships to space; cannons and shields work in a simple form. Ships of a quarter of a million blocks fly (tried on NeoForge
 26.3, see [large ships](docs/LARGE-SHIPS.md)). See [ships](docs/SHIPS.md) for what is missing. On Horizon only the
 physics is there. On a dedicated server only NeoForge 26.3 has been tried, with two players (see
 [testing](docs/TESTING.md)).
@@ -13,13 +13,13 @@ physics is there. On a dedicated server only NeoForge 26.3 has been tried, with 
 ## Flying a ship
 
 1. Build from any blocks, apart from the ground: everything that touches the helm by a face or an edge is the ship, up to
-   300,000 blocks. The front of the ship is where you look when you place the helm. A ship needs a reactor and engines.
+   300,000 blocks. The front of the ship is where you look when you place the helm. A ship needs power and engines: an energy interface fed by generators of other mods, or the creative energy source.
    An engine pushes either way along the line you look when you place it: placed looking down or up it holds the ship
    in the air, placed level it drives it. Engines have to be on both sides of the middle, or in the middle;
    a single one in the middle drives but cannot turn.
 2. Use the helm to put the ship together, then use the ship where the helm is to sit down at it.
 3. Forward and back drive the engines, left and right turn, jump climbs, sprint descends. Sneak gets you up. R fires the cannons of the active weapon group, B passes to
-   the next group and J sets them, V charges the travel drive and K is the autopilot. U calls a ship of yours while you
+   the next group and J sets them, K is the autopilot. U calls a ship of yours while you
    hold its compass. All can be rebound. In third person the camera shows the
    whole ship.
 4. Sneak and use the helm to set the ship down as blocks, turned to the nearest quarter.

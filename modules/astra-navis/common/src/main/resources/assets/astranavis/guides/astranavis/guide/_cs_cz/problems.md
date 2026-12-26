@@ -33,7 +33,7 @@ Hlášky jsou ve hře anglicky.
 
 | Co se děje | Pravděpodobná příčina |
 | --- | --- |
-| Neposlouchá klávesy | Chybí reaktor, nebo nesedíš u kormidla. |
+| Neposlouchá klávesy | Chybí energie, nebo nesedíš u kormidla. |
 | Padá | Chybí svislý motor, je moc těžká, nebo na motory nezbývá energie. |
 | Klesá na jednu stranu | Pod tou stranou chybí svislý motor. |
 | Jen se točí | Hnací motory jsou jen na jedné straně. |

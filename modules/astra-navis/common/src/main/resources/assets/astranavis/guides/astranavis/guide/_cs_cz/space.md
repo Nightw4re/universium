@@ -21,6 +21,6 @@ v prašanu; kožená zbroj tomu brání.
   neuzavřou.
 - <ItemLink id="astranavis:containment_shield" /> drží kouli vzduchu v okruhu 8 bloků i bez stěn a i pod vodou.
 
-Udržovaný vzduch je teplý. Na lodi berou energii lodi. Ve světě fungují, když se jich dotýká reaktor.
+Udržovaný vzduch je teplý. Na lodi berou energii lodi. Ve světě fungují, když se jich dotýká nabitý energetický vstup nebo zdroj energie.
 
 Majitel serveru nastaví v `config/astranavis.json`, které dimenze a biomy mají vzduch a kde mrzne.

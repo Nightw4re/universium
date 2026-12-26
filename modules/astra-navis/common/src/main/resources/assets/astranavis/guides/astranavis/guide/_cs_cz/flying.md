@@ -34,7 +34,7 @@ pod sebou; potom zase řídíš ty. Stiskem řídicí klávesy převezmeš říz
 ## Přivolání lodi
 
 Drž lodní kompas lodi, kterou jsi postavil, a stiskni <KeyBind id="key.astranavis.recall" />. Přiletí k tobě a sedne
-si vedle tebe, pokud u jejího kormidla nikdo nesedí a je ve stejné dimenzi. Starší loď se stane tvojí, když u jejího kormidla vezmeš kompas. Potřebuje reaktor, svislé motory a motor
+si vedle tebe, pokud u jejího kormidla nikdo nesedí a je ve stejné dimenzi. Starší loď se stane tvojí, když u jejího kormidla vezmeš kompas. Potřebuje energii, svislé motory a motor
 mířící vpřed. Do toho, co nevidí, může narazit: tunely a jeskyně nejsou pro ni.
 
 ## Výfuk, štíty a nastavení

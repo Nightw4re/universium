@@ -16,5 +16,5 @@ item_ids:
 
 Holds a ball of warm air of 8 blocks around it, with no walls, under water too. Takes 40 power a second.
 
-- On a ship it takes the ship's power. Standing in the world it works while a reactor touches it.
+- On a ship it takes the ship's power. Standing in the world it works while a powered energy interface or an energy source touches it.
 - It holds air only. It does not stop shots: that is the [Shield Generator](block-shield-generator.md).

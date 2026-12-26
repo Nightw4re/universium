@@ -1,5 +1,6 @@
 package com.universium.astranavis.gametest;
 
+import com.universium.astranavis.ShipApi;
 import net.minecraft.world.item.component.Fireworks;
 import net.minecraft.core.component.DataComponents;
 import com.universium.astranavis.block.AmmoStoreBlockEntity;
@@ -11,6 +12,7 @@ import org.joml.Vector3d;
 import com.universium.astranavis.Content;
 import com.universium.astranavis.air.Breathing;
 import com.universium.astranavis.block.AirBlock;
+import com.universium.astranavis.block.EnergyInterfaceBlockEntity;
 import com.universium.astranavis.block.ModuleBlock;
 import com.universium.astranavis.core.ShipWorld;
 import com.universium.astranavis.ship.ShipEntity;
@@ -75,6 +77,9 @@ import net.minecraft.world.phys.AABB;
 
 /** Ships in a running server. */
 public final class AstraNavisGameTests {
+    private static final ResourceKey<Level> STAND_IN = ResourceKey.create(Registries.DIMENSION,
+            Identifier.fromNamespaceAndPath("astramundis", "space"));
+
     private static final Map<String, Consumer<GameTestHelper>> BODIES = new LinkedHashMap<>();
 
     static {
@@ -96,6 +101,7 @@ public final class AstraNavisGameTests {
         BODIES.put("others_stay_aboard_and_the_hull_stops_shots", AstraNavisGameTests::hull);
         BODIES.put("an_arrow_cannon_shoots_what_its_store_holds", AstraNavisGameTests::arrows);
         BODIES.put("the_autopilot_holds_and_lands", AstraNavisGameTests::autopilot);
+        BODIES.put("an_energy_interface_feeds_a_flying_ship", AstraNavisGameTests::fed);
         BODIES.put("the_autopilot_passes_a_rise", AstraNavisGameTests::passesARise);
         BODIES.put("a_called_ship_comes", AstraNavisGameTests::comesWhenCalled);
         BODIES.put("a_plane_takes_off_by_its_speed", AstraNavisGameTests::takesOff);
@@ -103,6 +109,14 @@ public final class AstraNavisGameTests {
         BODIES.put("a_destroyed_ship_leaves_its_blocks", AstraNavisGameTests::wrecked);
         BODIES.put("what_is_knocked_off_in_space_stays_there", AstraNavisGameTests::adrift);
     }
+
+    /** Offers energy to the block at a place as a cable of the loader does, and takes it back unless it is to stay. */
+    public interface Cable {
+        long push(ServerLevel level, BlockPos at, long amount, boolean keep);
+    }
+
+    /** Set by the test entry point of the loader. */
+    public static Cable cable;
 
     private AstraNavisGameTests() {
     }
@@ -149,7 +163,7 @@ public final class AstraNavisGameTests {
             }
         }
         level.setBlockAndUpdate(helm, module("helm", front));
-        level.setBlockAndUpdate(helm.offset(new BlockPos(1, 0, 0).rotate(turn)), module("reactor", Direction.UP));
+        level.setBlockAndUpdate(helm.offset(new BlockPos(1, 0, 0).rotate(turn)), module("creative_reactor", Direction.UP));
         // Under the helm, in the middle: it holds the ship up.
         level.setBlockAndUpdate(corner, module("engine", Direction.UP));
         level.setBlockAndUpdate(helm.offset(new BlockPos(0, 0, 2).rotate(turn)), module("engine", front));
@@ -286,7 +300,7 @@ public final class AstraNavisGameTests {
                 }
             }
         }
-        level.setBlockAndUpdate(generator.below(), module("reactor", Direction.UP));
+        level.setBlockAndUpdate(generator.below(), module("creative_reactor", Direction.UP));
         level.setBlockAndUpdate(generator, module("oxygen_generator", Direction.UP));
     }
 
@@ -304,7 +318,7 @@ public final class AstraNavisGameTests {
         BlockPos generator = new BlockPos(8, 60, 8);
         room(level, generator);
         BlockPos shield = new BlockPos(30, 60, 8);
-        level.setBlockAndUpdate(shield.below(), module("reactor", Direction.UP));
+        level.setBlockAndUpdate(shield.below(), module("creative_reactor", Direction.UP));
         level.setBlockAndUpdate(shield, module("containment_shield", Direction.UP));
         Pig inside = pig(level, 9.5, 61, 9.5);
         Pig outside = pig(level, 8.5, 70, 8.5);
@@ -331,7 +345,7 @@ public final class AstraNavisGameTests {
                     check(helper, inside.getHealth() < then[0], "the air leaked: " + inside.getHealth());
                     check(helper, covered.getHealth() < then[2], "the shield is off: " + covered.getHealth());
                     // Under water the ball of air is breathed from as well.
-                    level.setBlockAndUpdate(shield.below(), module("reactor", Direction.UP));
+                    level.setBlockAndUpdate(shield.below(), module("creative_reactor", Direction.UP));
                     for (int x = 2; x <= 4; x++) {
                         for (int y = 0; y <= 3; y++) {
                             for (int z = -1; z <= 1; z++) {
@@ -504,7 +518,7 @@ public final class AstraNavisGameTests {
 
     /** In space there is nothing to fall onto, so what is knocked off stays where it is. */
     private static void adrift(GameTestHelper helper) {
-        ServerLevel space = helper.getLevel().getServer().getLevel(Content.SPACE);
+        ServerLevel space = helper.getLevel().getServer().getLevel(STAND_IN);
         BlockPos corner = new BlockPos(1200, 120, 1200);
         for (int x = (corner.getX() - 16) >> 4; x <= (corner.getX() + 16) >> 4; x++) {
             for (int z = (corner.getZ() - 16) >> 4; z <= (corner.getZ() + 16) >> 4; z++) {
@@ -576,7 +590,7 @@ public final class AstraNavisGameTests {
         BlockPos helm = corner.offset(1, 1, 2);
         level.setBlockAndUpdate(corner.offset(1, 0, 2), module("engine", Direction.UP));
         level.setBlockAndUpdate(helm, module("helm", Direction.SOUTH));
-        level.setBlockAndUpdate(corner.offset(2, 1, 2), module("reactor", Direction.UP));
+        level.setBlockAndUpdate(corner.offset(2, 1, 2), module("creative_reactor", Direction.UP));
         level.setBlockAndUpdate(corner.offset(0, 1, 0), module("engine", Direction.SOUTH));
         level.setBlockAndUpdate(corner.offset(2, 1, 0), module("engine", Direction.SOUTH));
         Shipyard yard = Shipyard.of(level.getServer());
@@ -852,6 +866,62 @@ public final class AstraNavisGameTests {
                 .thenSucceed();
     }
 
+    private static long stored(ServerLevel level, BlockPos at) {
+        return ((EnergyInterfaceBlockEntity) level.getBlockEntity(at)).stored();
+    }
+
+    private static void fed(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerLevel shipyard = level.getServer().getLevel(Content.SHIPYARD);
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 30, 0)), Direction.SOUTH);
+        BlockPos port = helm.offset(1, 0, 0);
+        level.setBlockAndUpdate(port, module("energy_interface", Direction.UP));
+        // A hopper into a chest: it moves an item every 8 ticks for as long as the plot ticks.
+        BlockPos chest = helm.offset(-1, 0, 0);
+        level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
+        level.setBlockAndUpdate(chest.above(), Blocks.HOPPER.defaultBlockState());
+        ((Container) level.getBlockEntity(chest.above())).setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+        // Standing by itself, an interface gives air holders what they draw.
+        BlockPos beside = helm.offset(8, 0, 0);
+        level.setBlockAndUpdate(beside, module("energy_interface", Direction.UP));
+        level.setBlockAndUpdate(beside.above(), module("containment_shield", Direction.UP));
+        check(helper, cable.push(level, beside, 5_000, true) == 5_000, "fed on the ground");
+
+        check(helper, cable.push(level, port, 60_000, false) == 60_000, "offered");
+        check(helper, stored(level, port) == 0, "what was not kept is gone: " + stored(level, port));
+        check(helper, cable.push(level, port, 1_000_000, true) == EnergyInterfaceBlockEntity.CAPACITY, "filled");
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = yard.assemble(level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        ShipEntity ship = yard.entity(made.ship());
+        // Where the interface and the chest wait in the shipyard: the plot of the ship, the helm at its origin.
+        BlockPos plot = new BlockPos(made.ship() * 1024, 256, 0);
+        BlockPos aboard = plot.offset(1, 0, 0);
+        double height = ship.getY();
+        helper.startSequence()
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    check(helper, stored(shipyard, aboard) == 0, "passed on to the ship");
+                    check(helper, yard.status(made.ship()).energy() > 9_000, "stored: " + yard.status(made.ship()).energy());
+                    check(helper, Math.abs(ship.getY() - height) < 1, "flies on it: " + (ship.getY() - height));
+                    check(helper, stored(level, beside) < 5_000, "the shield drew on it");
+                })
+                // Well past the 300 ticks after which a dimension without players stops by itself.
+                .thenIdle(460)
+                .thenExecute(() -> {
+                    int moved = ((Container) shipyard.getBlockEntity(plot.offset(-1, 0, 0))).getItem(0).getCount();
+                    check(helper, moved > 50, "the plot kept ticking: " + moved);
+                    check(helper, cable.push(shipyard, aboard, 700, true) == 700, "a cable aboard feeds it");
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    check(helper, stored(shipyard, aboard) < 700, "and the ship takes it: " + stored(shipyard, aboard));
+                    check(helper, yard.disassemble(made.ship()).done(), "set down");
+                    check(helper, stored(level, port) > 90_000, "what was stored comes down: " + stored(level, port));
+                })
+                .thenSucceed();
+    }
+
     private static void autopilot(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos ground = helper.absolutePos(new BlockPos(2, 1, 2));
@@ -998,7 +1068,7 @@ public final class AstraNavisGameTests {
         }
         BlockPos helm = start.above(2);
         level.setBlockAndUpdate(helm, module("helm", Direction.SOUTH));
-        level.setBlockAndUpdate(helm.offset(0, 0, 1), module("reactor", Direction.UP));
+        level.setBlockAndUpdate(helm.offset(0, 0, 1), module("creative_reactor", Direction.UP));
         level.setBlockAndUpdate(helm.offset(0, 0, -2), module("engine", Direction.SOUTH));
         Shipyard yard = Shipyard.of(level.getServer());
         Shipyard.Result made = yard.assemble(level, helm);
@@ -1016,10 +1086,9 @@ public final class AstraNavisGameTests {
 
     private static void travels(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        ServerLevel space = level.getServer().getLevel(Content.SPACE);
-        check(helper, space != null, "the server has the space dimension");
+        ServerLevel space = level.getServer().getLevel(STAND_IN);
+        check(helper, space != null, "the server has the stand-in for space");
         BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 40, 0)), Direction.SOUTH);
-        level.setBlockAndUpdate(helm.offset(1, 0, -1), module("travel_drive", Direction.UP));
         Shipyard yard = Shipyard.of(level.getServer());
         Shipyard.Result made = yard.assemble(level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
@@ -1027,40 +1096,45 @@ public final class AstraNavisGameTests {
         pilot.setGameMode(GameType.CREATIVE);
         pilot.teleportTo(helm.getX() + 0.5, helm.getY(), helm.getZ() - 0.5);
         check(helper, pilot.startRiding(yard.entity(made.ship())), "the pilot sits");
-        ShipKeys both = new ShipKeys(false, true);
         helper.onEachTick(() -> {
             if (!pilot.isRemoved()) {
                 pilot.level().getChunkSource().move(pilot);
             }
         });
+        Vec3 there = new Vec3(helm.getX() + 100.5, 200, helm.getZ() + 0.5);
+        // Somebody who only stands on the deck comes along.
+        ServerPlayer passenger = helper.makeMockServerPlayerInLevel();
+        passenger.setGameMode(GameType.CREATIVE);
+        passenger.teleportTo(helm.getX() - 0.5, helm.getY(), helm.getZ() + 1.5);
         helper.startSequence()
                 .thenIdle(10)
-                .thenExecute(() -> Shipyard.keys(pilot, both))
-                .thenIdle(130)
                 .thenExecute(() -> {
-                    Shipyard.keys(pilot, ShipKeys.NONE);
-                    ShipEntity there = yard.entity(made.ship());
-                    check(helper, there != null && there.level() == space, "the ship is in space: " + there);
-                    check(helper, pilot.level() == space, "and the pilot with it: " + pilot.level().dimension());
-                    check(helper, pilot.getVehicle() == there, "at the helm: " + pilot.getVehicle());
+                    check(helper, ShipApi.isAboard(pilot) && ShipApi.steers(pilot), "aboard and steering");
+                    check(helper, ShipApi.isAboard(passenger) && !ShipApi.steers(passenger), "the other one stands");
+                    check(helper, ShipApi.move(pilot, space, there), "moved");
                 })
                 .thenIdle(60)
                 .thenExecute(() -> {
+                    ShipEntity ship = yard.entity(made.ship());
+                    check(helper, ship != null && ship.level() == space, "the ship is in space: " + ship);
+                    check(helper, pilot.level() == space, "and the pilot with it: " + pilot.level().dimension());
+                    check(helper, pilot.getVehicle() == ship, "at the helm: " + pilot.getVehicle());
+                    check(helper, Math.abs(pilot.getX() - there.x) < 2 && Math.abs(pilot.getY() - there.y) < 3,
+                            "where asked: " + pilot.position());
                     ShipWorld.State state = yard.state(made.ship());
                     check(helper, Math.abs(state.pose().vy()) < 0.2, "it does not fall: " + state.pose());
-                    check(helper, !level.dimension().equals(pilot.level().dimension()), "still away");
+                    check(helper, passenger.level() == space && ShipApi.isAboard(passenger),
+                            "the passenger is left behind: " + passenger.level().dimension() + passenger.position());
+                    check(helper, ShipApi.move(pilot, level, Vec3.atCenterOf(helm).add(0, 2, 0)), "moved back");
                 })
-                // Until the drive is ready again.
-                .thenIdle(520)
-                .thenExecute(() -> Shipyard.keys(pilot, both))
-                .thenIdle(130)
+                .thenIdle(60)
                 .thenExecute(() -> {
-                    Shipyard.keys(pilot, ShipKeys.NONE);
                     ShipEntity back = yard.entity(made.ship());
                     check(helper, back != null && back.level() == level, "the ship is back: " + back);
+                    check(helper, pilot.getVehicle() == back, "with the pilot at the helm");
+                    check(helper, passenger.level() == level && ShipApi.isAboard(passenger), "and the passenger");
+                    passenger.discard();
                     pilot.stopRiding();
-                    Shipyard.Result down = yard.disassemble(made.ship());
-                    check(helper, down.done(), "set down: " + down.message().getString());
                     pilot.discard();
                 })
                 .thenSucceed();
@@ -1144,7 +1218,7 @@ public final class AstraNavisGameTests {
         }
         BlockPos helm = corner.offset(15, 1, 30);
         level.setBlockAndUpdate(helm, module("helm", Direction.SOUTH));
-        level.setBlockAndUpdate(helm.offset(2, 0, 0), module("heavy_reactor", Direction.UP));
+        level.setBlockAndUpdate(helm.offset(2, 0, 0), module("creative_reactor", Direction.UP));
         level.setBlockAndUpdate(helm.offset(-5, 0, 0), module("heavy_gyroscope", Direction.UP));
         for (int x : new int[] {-3, -1, 1, 3}) {
             level.setBlockAndUpdate(helm.offset(x, 0, 0), module("heavy_engine", Direction.UP));
