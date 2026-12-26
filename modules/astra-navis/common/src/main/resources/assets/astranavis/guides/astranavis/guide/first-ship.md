@@ -32,8 +32,8 @@ A small ship that drives, turns and hangs in the air. Drag to look around it.
   <IsometricCamera yaw="225" pitch="35" />
 </GameScene>
 
-1. Build it apart from the ground. Everything that touches the helm by a face or an edge becomes the ship, up to 300,000
-   blocks.
+1. Build it, then join its blocks with the [Assembly Drill](block-assembly-drill.md): use two opposite corners around it.
+   Only joined blocks that hang together with the helm become the ship, up to 300,000.
 2. The front of the ship is where you look when you place the <ItemLink id="astranavis:helm" />.
 3. Add an <ItemLink id="astranavis:energy_interface" /> and feed it energy before you take off.
 4. Add engines: one standing upright under the middle to hold the ship, two level at the back to drive and turn it.

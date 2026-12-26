@@ -35,6 +35,8 @@ public final class ServerSmoke {
     private int wait = 100;
     private int patience = 4800;
     private BlockPos helm = BlockPos.ZERO;
+    private int joining;
+    private boolean bigJoined;
     private Vec3 local = Vec3.ZERO;
     private Vec3 left = Vec3.ZERO;
     private int blocks;
@@ -174,6 +176,36 @@ public final class ServerSmoke {
                 new BlockHitResult(Vec3.atCenterOf(at), Direction.NORTH, at, false));
     }
 
+    /**
+     * Joins the blocks of a box with the assembly drill, a step at a time: the server runs a command later than what is
+     * clicked after it. With {@code go} the player is taken to each corner first, for corners out of one reach. True
+     * once done; until then the caller comes back after the wait.
+     */
+    private boolean joined(Minecraft minecraft, BlockPos from, BlockPos to, boolean go) {
+        switch (joining++) {
+            case 0 -> command(minecraft, "item replace entity @s weapon.mainhand with astranavis:assembly_drill");
+            case 1 -> {
+                if (go) {
+                    teleport(minecraft, Vec3.atBottomCenterOf(from));
+                }
+            }
+            case 2 -> press(minecraft, from);
+            case 3 -> {
+                if (go) {
+                    teleport(minecraft, Vec3.atBottomCenterOf(to));
+                }
+            }
+            case 4 -> press(minecraft, to);
+            case 5 -> command(minecraft, "item replace entity @s weapon.mainhand with minecraft:air");
+            default -> {
+                joining = 0;
+                return true;
+            }
+        }
+        wait = 20;
+        return false;
+    }
+
     private static void sit(Minecraft minecraft, ShipEntity ship) {
         minecraft.gameMode.interact(minecraft.player, ship, new EntityHitResult(ship), InteractionHand.MAIN_HAND);
     }
@@ -211,6 +243,9 @@ public final class ServerSmoke {
             case 2 -> {
                 minecraft.player.getAbilities().flying = true;
                 minecraft.player.onUpdateAbilities();
+                if (!joined(minecraft, helm.offset(-2, -1, -3), helm.offset(2, 1, 3), false)) {
+                    return;
+                }
                 press(minecraft, helm);
                 next(60);
             }
@@ -220,6 +255,9 @@ public final class ServerSmoke {
                 next(40);
             }
             case 4 -> {
+                if (!joined(minecraft, helm.offset(-2, -2, 17), helm.offset(2, 2, 23), false)) {
+                    return;
+                }
                 press(minecraft, helm.offset(0, -1, 20));
                 next(60);
             }
@@ -355,6 +393,9 @@ public final class ServerSmoke {
             case 2 -> {
                 minecraft.player.getAbilities().flying = true;
                 minecraft.player.onUpdateAbilities();
+                if (!joined(minecraft, helm.offset(-2, -1, -3), helm.offset(2, 1, 3), false)) {
+                    return;
+                }
                 press(minecraft, helm);
                 next(60);
             }
@@ -533,6 +574,14 @@ public final class ServerSmoke {
                     wait = 60;
                     return;
                 } else if (ship == null) {
+                    if (at == null && !bigJoined) {
+                        if (joined(minecraft, helm.offset(-15, -2, -31), helm.offset(15, 5, 31), true)) {
+                            bigJoined = true;
+                            teleport(minecraft, Vec3.atBottomCenterOf(helm.offset(0, 0, -2)));
+                            wait = 40;
+                        }
+                        return;
+                    }
                     press(minecraft, helm);
                     wait = 200;
                     return;

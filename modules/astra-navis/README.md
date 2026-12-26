@@ -12,11 +12,10 @@ physics is there. On a dedicated server only NeoForge 26.3 has been tried, with 
 
 ## Flying a ship
 
-1. Build from any blocks, apart from the ground: everything that touches the helm by a face or an edge is the ship, up to
-   300,000 blocks. The front of the ship is where you look when you place the helm. A ship needs power and engines: an energy interface fed by generators of other mods, or the creative energy source.
-   An engine pushes either way along the line you look when you place it: placed looking down or up it holds the ship
-   in the air, placed level it drives it. Engines have to be on both sides of the middle, or in the middle;
-   a single one in the middle drives but cannot turn.
+1. Build from any blocks and join them with the Assembly Drill: use it on two opposite corners around the ship. Only
+   joined blocks that hang together with the helm are the ship, up to 300,000. The front of the ship is where you look
+   when you place the helm. A ship needs power and engines: an energy interface fed by generators of other mods, or the
+   creative energy source.
 2. Use the helm to put the ship together, then use the ship where the helm is to sit down at it.
 3. Forward and back drive the engines, left and right turn, jump climbs, sprint descends. Sneak gets you up. R fires the cannons of the active weapon group, B passes to
    the next group and J sets them, K is the autopilot. U calls a ship of yours while you

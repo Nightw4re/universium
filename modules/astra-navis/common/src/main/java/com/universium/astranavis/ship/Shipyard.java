@@ -47,6 +47,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import com.universium.astranavis.drill.AssemblyDrill;
+import com.universium.astranavis.drill.Marks;
+import java.util.LinkedHashSet;
 import com.universium.astranavis.block.EnergyInterfaceBlock;
 import com.universium.astranavis.block.EnergyInterfaceBlockEntity;
 import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
@@ -192,6 +195,7 @@ public final class Shipyard {
 
     /** Called by the loader after every server tick. */
     public static void tick(MinecraftServer server) {
+        AssemblyDrill.tick(server);
         of(server).tick();
     }
 
@@ -464,10 +468,6 @@ public final class Shipyard {
         return new BlockPos(id * PLOT, PLOT_HEIGHT, 0);
     }
 
-    private static boolean belongs(BlockState state) {
-        return !state.isAir() && !(state.getBlock() instanceof LiquidBlock) && !state.is(Content.NOT_SHIP);
-    }
-
     private static List<ShipWorld.Cell> connected(ServerLevel level, BlockPos helm, boolean[] unloaded,
                                                   Predicate<BlockPos> takes) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -484,24 +484,32 @@ public final class Shipyard {
         });
     }
 
-    /** Everything that hangs together with the helm, or nothing when that reaches the ground. */
-    private static List<ShipWorld.Cell> floating(ServerLevel level, BlockPos helm) {
-        boolean[] unloaded = {false};
-        int[] ground = {0};
-        List<ShipWorld.Cell> found = connected(level, helm, unloaded, pos -> {
-            if (ground[0] > MOST_GROUND) {
-                return false;
-            }
+    /**
+     * The helm and the joined blocks that hang together with it, with the other halves of doors and beds. Empty when
+     * there are too many.
+     */
+    private static List<ShipWorld.Cell> joined(ServerLevel level, BlockPos helm, boolean[] unloaded) {
+        Marks marks = Marks.of(level);
+        List<ShipWorld.Cell> found = connected(level, helm, unloaded, pos -> pos.equals(helm)
+                || marks.has(pos) && AssemblyDrill.joins(level.getBlockState(pos)));
+        Set<BlockPos> all = found.stream().map(cell -> new BlockPos(cell.x(), cell.y(), cell.z()))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        for (BlockPos pos : List.copyOf(all)) {
             BlockState state = level.getBlockState(pos);
-            if (state.isAir() || state.is(Blocks.BEDROCK)) {
-                return false;
-            }
-            if (state.is(Content.NOT_SHIP)) {
-                ground[0]++;
-            }
-            return true;
-        });
-        return unloaded[0] || ground[0] > MOST_GROUND ? List.of() : found;
+            state.getOptionalValue(BlockStateProperties.DOUBLE_BLOCK_HALF).ifPresent(half -> other(level, all, state,
+                    half == DoubleBlockHalf.UPPER ? pos.below() : pos.above()));
+            state.getOptionalValue(BlockStateProperties.BED_PART).ifPresent(part -> other(level, all, state,
+                    pos.relative(part == BedPart.HEAD
+                            ? state.getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite()
+                            : state.getValue(BlockStateProperties.HORIZONTAL_FACING))));
+        }
+        return all.stream().map(pos -> new ShipWorld.Cell(pos.getX(), pos.getY(), pos.getZ())).toList();
+    }
+
+    private static void other(ServerLevel level, Set<BlockPos> all, BlockState half, BlockPos at) {
+        if (level.getBlockState(at).is(half.getBlock())) {
+            all.add(at);
+        }
     }
 
     /** What the one who put a ship together should hear about it: what it weighs, holds and lacks. */
@@ -561,17 +569,16 @@ public final class Shipyard {
         if (shipyard == null) {
             return Result.refused("no_shipyard");
         }
-        // Whatever floats free is a ship as a whole, gardens, soil and pools included.
-        List<ShipWorld.Cell> found = floating(level, helm);
+        boolean[] unloaded = {false};
+        List<ShipWorld.Cell> found = joined(level, helm, unloaded);
+        if (unloaded[0]) {
+            return Result.refused("unloaded");
+        }
         if (found.isEmpty()) {
-            boolean[] unloaded = {false};
-            found = connected(level, helm, unloaded, pos -> belongs(level.getBlockState(pos)));
-            if (unloaded[0]) {
-                return Result.refused("unloaded");
-            }
-            if (found.isEmpty()) {
-                return Result.refused("too_large", MOST_BLOCKS);
-            }
+            return Result.refused("too_large", MOST_BLOCKS);
+        }
+        if (found.size() == 1) {
+            return Result.refused("not_joined");
         }
         Direction front = helmState.getValue(ModuleBlock.FACING);
         // Within the ship the front is south; this is the turn from the ship to the world.
@@ -608,6 +615,8 @@ public final class Shipyard {
             return Result.refused("not_moved");
         }
 
+        Marks marks = Marks.of(level);
+        moves.forEach(move -> marks.remove(move.from()));
         Space space = space(level.dimension());
         double half = Math.toRadians(yaw(out)) / 2;
         Quaterniond rotation = new Quaterniond(0, Math.sin(half), 0, Math.cos(half));
@@ -707,6 +716,8 @@ public final class Shipyard {
             });
             return Result.refused("not_moved");
         }
+        // What was one ship stays joined, to be put together again as it is.
+        moves.forEach(move -> Marks.of(level).add(move.to()));
         // Moved blocks are not told that they were placed; the air holders need their ticks.
         for (BlockMover.Move move : moves) {
             if (move.state().getBlock() instanceof AirBlock) {
@@ -1030,6 +1041,7 @@ public final class Shipyard {
             }
         }
         if (BlockMover.move(shipyard, level, moves)) {
+            moves.forEach(move -> Marks.of(level).add(move.to()));
             for (BlockMover.Move move : moves) {
                 if (move.state().getBlock() instanceof AirBlock) {
                     level.scheduleTick(move.to(), move.state().getBlock(), 1);

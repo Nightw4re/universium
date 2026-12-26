@@ -26,7 +26,8 @@ Hlášky jsou ve hře anglicky.
 | The ship is moving too fast | Počkej, až zastaví. |
 | No room at x, y, z | Uvolni blok na tom místě, nebo odleť jinam. |
 | A ship needs a helm / only one helm | Nech právě jedno kormidlo. |
-| Too large | Stavba se dotýká země nebo jiné stavby. Odděl ji. |
+| Too large | Spojeno je přes 300 000 bloků. Část odeber vrtačkou. |
+| Nothing is joined to the helm | Spoj loď [montážní vrtačkou](block-assembly-drill.md). |
 | Part of the ship is not loaded | Přijď blíž k celé lodi. |
 
 ## Když nelétá

@@ -3,6 +3,8 @@ package com.universium.astranavis.forge;
 import com.universium.astranavis.AstraNavis;
 import com.universium.astranavis.Setup;
 import com.universium.astranavis.air.Breathing;
+import com.universium.astranavis.drill.AssemblyDrill;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import com.universium.astranavis.forge.client.AstraNavisForgeClient;
 import com.universium.astranavis.ship.ShipEntity;
 import com.universium.astranavis.ship.Shipyard;
@@ -27,6 +29,15 @@ public final class AstraNavisForge {
         Network.register();
         EnergyPort.register();
         Shipyard.network((player, message) -> Network.send(player, message));
+        // Returning true cancels the use of the block, so that a chest or a door can be a corner of a box.
+        PlayerInteractEvent.RightClickBlock.BUS.addListener(event -> {
+            var result = AssemblyDrill.onBlock(event.getEntity(), event.getHand(), event.getPos());
+            if (result == null) {
+                return false;
+            }
+            event.setCancellationResult(result);
+            return true;
+        });
         TickEvent.ServerTickEvent.Post.BUS.addListener(event -> {
             Shipyard.tick(event.server());
             Breathing.tick(event.server());
