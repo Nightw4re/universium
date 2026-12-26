@@ -34,7 +34,7 @@ land below; then you steer again. Press any steering key to take over. It climbs
 ## Calling your ship
 
 Hold the [ship compass](#the-ship-compass) of a ship you built and press <KeyBind id="key.astranavis.recall" />. It
-flies to you and sets down beside you, if nobody is at its helm and it is in your dimension. It needs a reactor,
+flies to you and sets down beside you, if nobody is at its helm and it is in your dimension. A ship built before this is yours once you take its compass at the helm. It needs a reactor,
 upright engines and an engine pointing ahead. It can hit what it cannot see: tunnels and caves are not for it.
 
 ## Exhaust, shields and settings

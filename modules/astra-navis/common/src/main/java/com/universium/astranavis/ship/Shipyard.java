@@ -1334,6 +1334,14 @@ public final class Shipyard {
         }
     }
 
+    /** A ship from before owners were kept belongs to the first who takes a compass at its helm. */
+    public void claim(int id, UUID player) {
+        ShipRecords.Ship ship = record(id);
+        if (ship != null && ship.owner == null) {
+            own(id, player);
+        }
+    }
+
     /** From steering to holding, to landing and back to steering. Returns what it is now. */
     public String cycle(int id) {
         ShipEntity entity = awake.get(id);
@@ -1388,8 +1396,16 @@ public final class Shipyard {
         }
         ShipRecords.Ship ship = record(id);
         ShipWorld world = space(ship.dimension).world;
-        ShipWorld.Input flown = auto.takenOver(keys) ? null : auto.steer(server.getLevel(ship.dimension),
-                world.state(id).pose(), world.bounds(id).orElseThrow(), Hull.yaw(entity.turning()));
+        ShipWorld.Input flown = null;
+        // Holding on with nobody left aboard would fly without end.
+        boolean deserted = auto.mode == Autopilot.Mode.HOLD && entity.pilot() == null && records.aboard.values()
+                .stream().noneMatch(one -> one.ship() == id && server.getPlayerList().getPlayer(one.player()) != null);
+        if (!deserted && !auto.takenOver(keys)) {
+            ShipWorld.Report report = world.report(id);
+            double brakes = Math.clamp(report.drive() / Math.max(1, report.mass()), 0.5, 15);
+            flown = auto.steer(server.getLevel(ship.dimension), world.state(id).pose(),
+                    world.bounds(id).orElseThrow(), Hull.yaw(entity.turning()), brakes);
+        }
         if (flown == null) {
             autos.remove(id);
             if (entity.pilot() instanceof ServerPlayer pilot) {

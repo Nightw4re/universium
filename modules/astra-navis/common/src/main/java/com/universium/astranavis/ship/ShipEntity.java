@@ -347,6 +347,7 @@ public class ShipEntity extends Entity {
             if (player.isSecondaryUseActive()) {
                 player.sendOverlayMessage(Shipyard.of(level.getServer()).disassemble(ship()).message());
             } else if (player.getItemInHand(hand).is(Items.COMPASS)) {
+                Shipyard.of(level.getServer()).claim(ship(), one.getUUID());
                 ShipCompass.bind(player.getItemInHand(hand).split(1), ship(), one);
             } else {
                 player.startRiding(this);

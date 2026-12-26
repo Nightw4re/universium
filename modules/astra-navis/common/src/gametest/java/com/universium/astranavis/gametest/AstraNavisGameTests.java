@@ -23,6 +23,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
@@ -95,6 +96,8 @@ public final class AstraNavisGameTests {
         BODIES.put("others_stay_aboard_and_the_hull_stops_shots", AstraNavisGameTests::hull);
         BODIES.put("an_arrow_cannon_shoots_what_its_store_holds", AstraNavisGameTests::arrows);
         BODIES.put("the_autopilot_holds_and_lands", AstraNavisGameTests::autopilot);
+        BODIES.put("the_autopilot_passes_a_rise", AstraNavisGameTests::passesARise);
+        BODIES.put("a_called_ship_comes", AstraNavisGameTests::comesWhenCalled);
         BODIES.put("a_plane_takes_off_by_its_speed", AstraNavisGameTests::takesOff);
         BODIES.put("a_crippled_ship_comes_down_and_can_be_repaired", AstraNavisGameTests::crippled);
         BODIES.put("a_destroyed_ship_leaves_its_blocks", AstraNavisGameTests::wrecked);
@@ -862,6 +865,10 @@ public final class AstraNavisGameTests {
         Shipyard.Result made = yard.assemble(level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
         ShipEntity ship = yard.entity(made.ship());
+        ServerPlayer pilot = helper.makeMockServerPlayerInLevel();
+        pilot.setGameMode(GameType.CREATIVE);
+        pilot.teleportTo(helm.getX() + 0.5, helm.getY(), helm.getZ() - 0.5);
+        check(helper, pilot.startRiding(ship), "the pilot sits");
         double[] height = new double[1];
         helper.startSequence()
                 .thenIdle(40)
@@ -878,29 +885,89 @@ public final class AstraNavisGameTests {
                         + (ship.getY() - ground.getY())))
                 // The deck of the ship built here is under its helm.
                 .thenExecute(() -> check(helper, ship.getY() - ground.getY() < 5, "down: " + (ship.getY() - ground.getY())))
+                .thenSucceed();
+    }
+
+    private static void passesARise(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(2, 110, 2)), Direction.SOUTH);
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = yard.assemble(level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        ShipEntity ship = yard.entity(made.ship());
+        for (int z = 0; z <= 160; z += 16) {
+            BlockPos at = helm.offset(0, 0, z);
+            level.setChunkForced(at.getX() >> 4, at.getZ() >> 4, true);
+        }
+        ServerPlayer pilot = helper.makeMockServerPlayerInLevel();
+        pilot.setGameMode(GameType.CREATIVE);
+        pilot.teleportTo(helm.getX() + 0.5, helm.getY(), helm.getZ() - 0.5);
+        check(helper, pilot.startRiding(ship), "the pilot sits");
+        double[] rise = new double[2];
+        List<BlockPos> wall = new ArrayList<>();
+        helper.startSequence()
+                .thenIdle(20)
+                .thenExecute(() -> pilot.setLastClientInput(new Input(true, false, false, false, false, false, false)))
+                .thenIdle(20)
                 .thenExecute(() -> {
+                    pilot.setLastClientInput(Input.EMPTY);
+                    check(helper, yard.cycle(made.ship()).equals("hold"), "holding");
+                    rise[0] = ship.getY();
+                    rise[1] = ship.getZ() + 40;
                     for (int x = -4; x <= 4; x++) {
-                        for (int z = 26; z <= 40; z++) {
-                            level.setBlockAndUpdate(ground.offset(x, 0, z), Blocks.STONE.defaultBlockState());
+                        for (int y = -6; y <= 1; y++) {
+                            for (int z = 0; z < 12; z++) {
+                                BlockPos at = BlockPos.containing(ship.getX() + x, ship.getY() + y, rise[1] + z);
+                                level.setBlockAndUpdate(at, Blocks.STONE.defaultBlockState());
+                                wall.add(at);
+                            }
                         }
                     }
-                    for (int z = -16; z <= 48; z += 16) {
-                        BlockPos at = ground.offset(0, 0, z);
-                        level.setChunkForced(at.getX() >> 4, at.getZ() >> 4, true);
-                    }
-                    ServerPlayer owner = helper.makeMockServerPlayerInLevel();
-                    owner.setGameMode(GameType.CREATIVE);
-                    owner.teleportTo(ground.getX() + 0.5, ground.getY() + 1, ground.getZ() + 36.5);
+                })
+                .thenWaitUntil(() -> check(helper, ship.getZ() > rise[1] + 20, "not past the rise, at "
+                        + (ship.getZ() - rise[1]) + " " + (ship.getY() - rise[0])))
+                .thenExecute(() -> {
+                    check(helper, yard.status(made.ship()).lost() == 0, "lost " + yard.status(made.ship()).lost());
+                    check(helper, yard.status(made.ship()).auto() == 1, "still holding");
+                    pilot.setLastClientInput(new Input(false, true, false, false, false, false, false));
+                })
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    check(helper, yard.status(made.ship()).auto() == 0, "a key takes over");
+                    pilot.setLastClientInput(Input.EMPTY);
+                    wall.forEach(at -> level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState()));
+                })
+                .thenSucceed();
+    }
+
+    /** A ship called from far off is kept loaded on the way, with nobody aboard. */
+    private static void comesWhenCalled(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(2, 150, 2)), Direction.SOUTH);
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = yard.assemble(level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        BlockPos there = helm.offset(0, -20, 180);
+        for (int x = -10; x <= 10; x++) {
+            for (int z = -16; z <= 10; z++) {
+                level.setBlockAndUpdate(there.offset(x, -1, z), Blocks.STONE.defaultBlockState());
+            }
+        }
+        ServerPlayer owner = helper.makeMockServerPlayerInLevel();
+        owner.setGameMode(GameType.CREATIVE);
+        owner.teleportTo(there.getX() + 0.5, there.getY(), there.getZ() + 0.5);
+        helper.startSequence()
+                .thenIdle(40)
+                .thenExecute(() -> {
                     check(helper, yard.recall(made.ship(), owner).equals("not_yours"), "a stranger cannot call it");
-                    yard.own(made.ship(), owner.getUUID());
+                    yard.claim(made.ship(), owner.getUUID());
                     check(helper, yard.recall(made.ship(), owner).equals("coming"), "it comes");
                 })
                 .thenWaitUntil(() -> check(helper, yard.status(made.ship()).auto() == 0, "still coming, at "
-                        + yard.entity(made.ship()).position().subtract(Vec3.atCenterOf(ground))))
+                        + yard.entity(made.ship()).position().subtract(Vec3.atCenterOf(there))))
                 .thenExecute(() -> {
-                    Vec3 from = yard.entity(made.ship()).position().subtract(Vec3.atCenterOf(ground));
-                    check(helper, Math.abs(from.z - 36) < 12 && Math.abs(from.x) < 6 && from.y < 6,
-                            "beside who called: " + from);
+                    Vec3 from = yard.entity(made.ship()).position().subtract(Vec3.atCenterOf(there));
+                    check(helper, Math.hypot(from.x, from.z) < 14 && from.y < 8, "beside who called: " + from);
                 })
                 .thenSucceed();
     }
