@@ -6,7 +6,7 @@ Handed over on 2026-12-26, when the module was split off Astra Navis (commit 93e
 
 - Blocks: energy interface, creative energy source, oxygen generator, containment shield; air and cold rules. All but
   the creative source can be crafted. An empty hand on an energy interface shows what it holds.
-- Build, the JUnit tests and 7 game tests pass for NeoForge, Fabric and Forge on 26.3 and 26.4.1. The game tests push
+- Build, the JUnit tests and 8 game tests pass for NeoForge, Fabric and Forge on 26.3 and 26.4.1. The game tests push
   energy as a cable does, take `config/astranavis.json` over and read old ids from saved data (not on Forge).
 - A NeoForge 26.3 client ran once with both mods, before the `hull` fix and the new textures.
 - Installed for play: an older NeoForge 26.3 jar, beside Astra Navis.
@@ -22,18 +22,17 @@ Handed over on 2026-12-26, when the module was split off Astra Navis (commit 93e
 
 ## Open, for the owner to decide
 
-1. Astra Mundis space protects nobody by these blocks: Mundis has its own suffocation (`Survival`, space suit or
-   aboard a ship) and does not ask Fabrica; Fabrica does not know Mundis space as airless. The guide page `air.md`
-   says so now. Changing it needs a change in Astra Mundis too.
-2. "Creative Energy Source" is also the name of Astra Porta's block; with both installed there are two. A new name
-   (such as "Creative Power Core") also changes a guide page of Astra Navis.
-3. The crafting costs are a first proposal (`data/astrafabrica/recipe/`).
-4. The textures of the Astra Navis blocks are still plain shapes, and its `hull` no longer matches this one.
+1. Moving parts (doors, landing gear, turrets): specified, not built. The plan and the open questions are in
+   [MOVING-PARTS.md](MOVING-PARTS.md).
+2. The crafting costs are a first proposal (`data/astrafabrica/recipe/`).
 
 ## Missing
 
 1. The root `README.md` lists the module on `feat/astra-navis` only; the one in the primary checkout holds someone
    else's uncommitted changes and was left as it is.
+2. The creative energy source is gone from Astra Porta on `feat/astra-porta-one-source`, not merged yet. Porta keeps the
+   old id pointing here; never tried on a saved world.
+3. The change that lets Astra Mundis ask for held air (`FabricaAir`) is in `modules/astra-mundis`, which is in no commit.
 
 ## Known limits
 

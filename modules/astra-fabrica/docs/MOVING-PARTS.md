@@ -1,0 +1,268 @@
+# Moving parts from ordinary blocks
+
+Proposal. Nothing of this is built. The specification is the owner's, given on 2026-12-26, in their words (Czech); the
+plan and the open questions below it are Claude's.
+
+## Specification
+
+### Astra Fabrica: pohyblivé části z obyčejných bloků
+
+Zadání pro Claude Code. Minecraft 26.3, stejně jako ostatní mody Astra pro NeoForge i Fabric. Společnou logiku drž
+odděleně od částí závislých na platformě.
+
+Astra Fabrica je samostatný pomocný mod vedle Astra Porta (brány), Astra Navis (lodě) a Astra Mundi (vesmír). Není to
+společná knihovna a žádný z nich na něm nesmí povinně záviset. Časem v něm mohou přibýt další užitečné věci, proto drž
+pohyblivé části jako oddělený celek.
+
+Než začneš psát větší kus kódu, navrhni postup a vypiš nejasnosti.
+
+#### Hlavní myšlenka
+
+Hráč si z obyčejných bloků postaví dveře, vrata nebo podvozek a sám určí, jak se mají pohybovat. Po signálu se plynule
+rozjedou a po dalším se vrátí zpátky.
+
+Nejsou to předem vyrobené dveře. Mod dodá jen řídicí blok a nástroj, tvar je na hráči.
+
+#### Jak to vidí hráč
+
+Příklad: dveře, které sjedou dolů do podlahy.
+
+1. Hráč postaví zeď s otvorem a do otvoru dá dveře z obyčejných bloků, například tři bloky vysoké. Stojí v zavřené
+   poloze.
+2. Vedle umístí řídicí blok.
+3. Vezme nástroj a kliknutím na řídicí blok ho vybere.
+4. Kliká na bloky dveří. Ty se zvýrazní, takže je vidět, co k nim patří. Dalším kliknutím je zase odebere.
+5. Se Shiftem klikne na blok v podlaze a tím ho označí jako místo, kam se dveře schovají.
+6. V řídicím bloku vybere druh pohybu a směr dolů, případně rychlost.
+7. Stiskne tlačítko vedle a dveře sjedou do podlahy.
+
+Pro větší skupiny ať jde vybrat i celá oblast dvěma rohy, podobně jako ve WorldEditu.
+
+V obrazovce řídicího bloku má být náhled pohybu, který ukáže cílovou polohu, aniž by se něco změnilo. Když nastavení
+nejde provést, napiš proč a překážející bloky zvýrazni.
+
+#### Co se dá nastavit
+
+- Jeden řídicí blok ovládá jednu nebo více skupin. Každá má vlastní směr, vzdálenost a rychlost.
+- Dvoukřídlé dveře jsou dvě skupiny: levá jede doleva, pravá doprava, obě najednou.
+- Křídla nemusí být rovná. Skupina může mít jakýkoli tvar, i schodovitý spoj uprostřed.
+
+#### Druhy pohybu
+
+Každá skupina má jeden z těchto pohybů. V jednom řídicím bloku jdou kombinovat.
+
+| Pohyb | Příklad | Kde bloky skončí |
+| --- | --- | --- |
+| Posun | vysunutí podvozku, vrata do strany | na novém místě jako skutečné bloky |
+| Schování | vysoké dveře do jednoho bloku podlahy | v bloku „složené dveře“ |
+| Zasunutí do sebe | vrata z několika plátů | v posledním plátu nebo v označeném bloku |
+| Otočení | křídlo dveří, rampa, sklápěcí noha | pootočené o 90 nebo 180 stupňů |
+| Stálé otáčení | radar, prstenec reaktoru, vrtule | po zastavení na původním místě |
+
+##### 1. Posun
+
+Skupina se přesune o zadaný počet bloků a zůstane tam. Když jsou v cíli jiné bloky, na tu dobu je nahradí. Řídicí blok
+si je zapamatuje i s natočením a stavem a při návratu je vrátí.
+
+##### 2. Schování
+
+Skupina zajede do označeného bloku, i když je větší než on.
+
+- Dveře jedou jako celek a mizí za hranou označeného bloku. Co je za hranou, se nekreslí. V místnosti pod podlahou proto
+  nic nevyčnívá.
+- Po dojetí zmizí a označený blok se vymění za „složené dveře“. Původní blok si řídicí blok pamatuje a při zavření ho
+  vrátí.
+- Široké dveře potřebují označený blok pod každým sloupcem. Hráč označí celou řadu najednou.
+- Jde to všemi směry: dolů, nahoru i do stran.
+
+Příklad: dveře 2 široké a 3 vysoké, pod nimi 2 bloky podlahy. Po otevření zmizí 6 bloků dveří a 2 bloky podlahy se
+změní na složené dveře. Po zavření je všech 8 bloků jako předtím.
+
+##### 3. Zasunutí do sebe
+
+Skupina se rozdělí na pláty, které zajíždějí jeden do druhého jako teleskop.
+
+- Pláty jsou řady bloků kolmé ke směru pohybu. Mod je rozdělí sám, ve výchozím nastavení po jednom bloku. Hráč může
+  tloušťku plátu změnit.
+- Nejdřív se pohne plát nejdál od cíle. Když se překryje s dalším, vezme ho s sebou a jedou dál spolu.
+- Překrývající se pláty kresli každý o trochu menší než předchozí, aby neproblikávaly.
+- Na konci zůstane vidět jen poslední plát, nebo celý sloupec zajede do označeného bloku jako u schování. Vybere si
+  hráč.
+- Bloky zasunutých plátů si pamatuje řídicí blok. Při zavírání běží všechno přesně obráceně.
+
+Příklad: vrata ze 4 řad zajíždějí doleva. Řada 4 najede na řadu 3, spolu na řadu 2 a potom na řadu 1. Otevřená vrata
+zabírají jedinou řadu.
+
+##### 4. Otočení
+
+Skupina se otočí kolem pantu a zůstane tam jako skutečné bloky.
+
+- Hráč nástrojem označí blok pantu a vybere osu: svislou pro dveře, vodorovnou pro rampy a sklápěcí nohy. Potom směr a
+  úhel 90 nebo 180 stupňů.
+- Osa prochází středem bloku pantu, takže bloky po otočení přesně sednou do mřížky.
+- Konec v šikmé poloze, například 45 stupňů, nejde. Minecraft neumí šikmo postavený skutečný blok.
+- Bloky se otočí i samy: schody, kmeny a podobně mají po dojetí správný směr.
+- Při otáčení kolem vodorovné osy některé bloky otočenou podobu nemají, například ležící deska nemůže stát na výšku.
+  Takový blok při nastavení zvýrazni a pohyb nepovol.
+- Volná musí být celá dráha, kterou skupina opíše, nejen cíl. Drobný přesah rohů těsně u pantu nevadí. Překážky zvýrazni
+  v náhledu.
+
+Příklad: křídlo 3 široké, pant na levém kraji. Po otočení o 90 stupňů míří z průchodu ven. Pant zůstal na místě, druhý
+blok se posunul o 1 a třetí o 2 bloky od zdi.
+
+##### 5. Stálé otáčení
+
+Skupina se točí kolem osy, dokud má signál.
+
+- Hráč vybere střed, osu, směr a rychlost. Rozjezd a zastavení jsou plynulé.
+- Skutečné bloky zůstávají ve světě na místě, jen se při otáčení nekreslí a místo nich je vidět točící se model. Nic se
+  tedy nemůže ztratit.
+- Pevné zůstává výchozí místo bloků. Točící se část hráče neodstrčí ani nezraní.
+- Při vypnutí se skupina dotočí do výchozí polohy a zase se ukážou skutečné bloky.
+
+##### Více skupin
+
+- Skupiny jedou najednou, nebo po sobě. U každé jde nastavit zpoždění, takže se nejdřív otevře kryt a potom vyjede
+  podvozek. Zavírání běží v opačném pořadí.
+- Skupiny si nesmějí překážet. Zkontroluj to v náhledu, ne až při pohybu.
+
+#### Jak má pohyb fungovat
+
+- Bloky se během jízdy neposouvají světem a nevzniká z nich pohybující se entita jako u Create contraptions. Plynulý
+  pohyb se jen vykresluje.
+- Skutečné bloky se změní najednou, v jednom okamžiku na serveru. Stálé otáčení je nemění vůbec.
+- Při jízdě nesmí být původní bloky vidět zároveň s těmi pohybujícími se a nesmí nic problikávat.
+- Při otevírání je průchod volný až po dojetí.
+- Rozjezd a dojezd jsou mírně zpomalené, ať pohyb nepůsobí trhaně.
+- Signál uprostřed jízdy pohyb otočí zpátky z místa, kde právě je.
+- Platný stav určuje server, klient jen kreslí. Kdo se připojí nebo přiletí během jízdy, uvidí správnou polohu.
+- Řídicí blok si ukládá polohy vůči sobě, ne absolutní souřadnice. Funguje tak i po otočení stavby nebo přesunu na loď.
+- Mimo jízdu mod nic nepočítá.
+
+#### Ovládání
+
+- Základem je redstone: tlačítko, páčka nebo nášlapná deska.
+- V nastavení jde vybrat, zda signál stav přepíná, nebo zda jsou dveře otevřené jen po dobu signálu.
+- Připrav rozhraní pro jiné mody: otevřít, zavřít, zjistit stav a zda je pohyb u konce. Astra Navis přes něj později
+  jedním tlačítkem v kokpitu vysune všechny nohy a Astra Mundi zjistí, zda jsou dveře vzduchotěsně zavřené.
+
+#### Bezpečnost bloků
+
+Tohle je nejdůležitější část. Nic se nesmí ztratit ani zdvojit.
+
+- Bloky s obsahem, například truhly nebo pece, nejde přidat do skupiny ani přepsat.
+- Stejně tak nejde použít nerozbitné bloky, bloky brány z Astra Porta, jiný řídicí blok a jednotlivé poloviny dveří nebo
+  postelí. Seznam zakázaných bloků ať jde upravit tagem.
+- Uložený stav musí přežít restart i pád serveru uprostřed jízdy. Po načtení se pohyb dokončí, nebo vrátí.
+- Pohyb se spustí, jen když jsou všechny dotčené bloky načtené a cíl je v pořádku.
+- Když hráč při otevřených dveřích rozbije řídicí blok, uložené bloky se vrátí na místo. Kde to nejde, vypadnou jako
+  předměty.
+- Když někdo mezitím do otvoru něco postaví, dveře se nezavřou a hráč dostane zprávu.
+- Když někdo během otevření rozbije nebo vymění blok skupiny, vezme se skutečný stav světa, ne uložená kopie.
+- Zkopírovaný řídicí blok (WorldEdit, schematika) nesmí vytvořit bloky navíc.
+- Respektuj claimovací mody. Nikdo nesmí řídicím blokem měnit bloky tam, kde sám stavět nesmí.
+- Největší velikost skupiny a vzdálenost pohybu jsou v nastavení serveru.
+
+#### Na později
+
+Teď to nedělej, jen si tím nezavři cestu:
+
+- **Zvuky a efekty**, například sykot vzduchu.
+
+#### Ještě nerozhodnuto
+
+Autor tyhle body zatím nepotvrdil. Použij navržené řešení, drž ho na jednom místě v kódu a upozorni na něj.
+
+1. **Hráč ve dveřích při zavírání.** Návrh: dveře se nezavřou, vrátí se do otevřené polohy a zkusí to znovu. Nikoho
+   nerozdrtí ani nezazdí. Totéž platí pro moby a předměty je odsunou.
+2. **Bloky tam, kam podvozek vyjíždí.** Návrh: automatické nahrazení platí jen pro bloky, které hráč při nastavení
+   potvrdí. Do čehokoli jiného skupina nevjede. Loď tak při přistání nepřepíše terén pod sebou.
+3. **Vzhled složených dveří.** Návrh: blok vypadá jako původní podlaha a nahoře je vidět hrana dveří.
+4. **Signál uprostřed jízdy.** Návrh: pohyb se obrátí zpátky.
+5. **Stálé otáčení.** Návrh: je jen na pohled, hráče neodstrkuje ani nezraňuje.
+
+#### Postup
+
+Po každém kroku mod sestav, spusť a napiš, co je opravdu vyzkoušené a co ne.
+
+1. Řídicí blok, nástroj a výběr bloků se zvýrazněním.
+2. Posun jedné skupiny na volné místo, nejdřív bez animace. Hned i ukládání a obnova po restartu.
+3. Plynulé vykreslení.
+4. Schování do označeného bloku a dočasné nahrazení bloků.
+5. Více skupin najednou i po sobě, tedy dvoukřídlé dveře a kryt s podvozkem.
+6. Zasunutí do sebe.
+7. Otočení, nejdřív kolem svislé osy, potom kolem vodorovné.
+8. Stálé otáčení.
+9. Obrazovka s nastavením a náhledem pro všechny druhy pohybu.
+10. Rozhraní pro ostatní mody a zkouška na malé lodi, až ji Astra Navis bude umět.
+
+#### Co otestovat
+
+| Situace | Očekávaný výsledek |
+| --- | --- |
+| Dveře vysoké tři bloky zajedou do jednoho bloku podlahy a zpět | Všechny bloky jsou zpátky, podlaha je původní |
+| Pod podlahou se schovanými dveřmi je místnost | Během jízdy ze stropu nic nevyčnívá |
+| Vrata ze čtyř řad se zasunou do jedné a zpět | Řady jsou ve správném pořadí a neproblikávají |
+| Křídlo se schody a kmeny se otočí o 90 stupňů a zpět | Bloky míří správně, po návratu jsou jako na začátku |
+| Překážka v oblouku, kterým se křídlo otáčí | Pohyb se nespustí a překážka se zvýrazní |
+| Deska v rampě otáčené kolem vodorovné osy | Nejde použít, je vidět důvod |
+| Restart, zatímco se radar točí | Bloky jsou na místě a otáčení pokračuje podle signálu |
+| Kryt a podvozek po sobě | Zavírají se v opačném pořadí |
+| Stokrát za sebou otevřít a zavřít | Žádný blok nechybí ani nepřibyl |
+| Restart serveru při otevřených dveřích i uprostřed jízdy | Dveře jdou dál normálně používat |
+| Rozbití řídicího bloku při otevřených dveřích | Bloky se vrátí nebo vypadnou |
+| Hráč stojí ve dveřích při zavírání | Nic se mu nestane, dveře se nezavřou |
+| Blok postavený do otvoru | Dveře zůstanou otevřené, přijde zpráva |
+| Truhla ve výběru nebo v cíli | Nejde použít, je vidět důvod |
+| Schody a desky ve skupině | Po návratu mají stejné natočení |
+| Zkopírování otevřených dveří WorldEditem | Nevzniknou bloky navíc |
+| Rychlé opakované mačkání tlačítka | Pohyb se nerozbije |
+| Dva hráči se dívají najednou, jeden se připojí během jízdy | Oba vidí stejný stav |
+| Řídicí blok na hranici cizího claimu | Cizí bloky se nezmění |
+
+## Proposed approach
+
+The moving parts stay a unit of their own, as the specification asks: package `motion` in each layer, nothing of it used
+by the air and power code.
+
+| Layer | What it holds |
+| --- | --- |
+| `core/` | Groups and offsets relative to the controller, timing and easing, slices of a telescope, rotation and the swept path, the states of a movement and its journal. Plain Java with unit tests. |
+| `common/` | Controller block, tool, selection, checks of blocks and claims, the swap of real blocks, saved data, screen, drawing. |
+| loaders | Registration, networking, the hook into drawing, claim events. |
+
+The owner's ten steps stay as they are, each ending with a build, game tests and a note of what was not tried. Two
+pieces of work come first:
+
+1. **Before step 2, the journal.** A swap in one tick is not one write on disk: the controller and the blocks may lie in
+   chunks saved at different times, so a crash could lose or double blocks. The saved data of the world holds each
+   movement (what was there, what will be, how far it got) and is compared with the real blocks on load. The controller
+   holds only the id of its record.
+2. **Before step 3, a prototype of hiding real blocks.** The biggest technical unknown. Either a hook into the drawing of
+   chunks (may clash with Sodium and alike), or the real blocks become invisible placeholders with the same collision
+   when a movement starts, which needs no hook. Constant rotation must not change blocks, so it may need the hook anyway.
+
+Other points of the design:
+
+- **Copy and move.** A record is bound to the position of its controller, so a copied controller owns nothing and makes
+  no blocks. Moving a building on purpose (a ship of Astra Navis) calls an explicit transfer of the record.
+- **Claims.** Redstone has no player. The controller stores who placed it and every change is checked as that player,
+  also while offline, through the break and place events of the loader.
+- **Network.** The server sends the start time and the movement; clients only draw. A client that joins gets the same.
+- **The five undecided points** are built as proposed, together in one place in the code.
+
+## Open questions
+
+1. **Turrets.** Asked for on 2026-12-26 together with moving parts (aiming, choice of targets, built from the player's own
+   blocks, like the Sentry Turret of PneumaticCraft). The specification does not mention them, and free aiming does not
+   fit rotation by 90 or 180 degrees. Proposed: a later, separate part that reuses the drawing of constant rotation.
+2. **Dependency.** The specification says no Astra mod may require Fabrica. Astra Navis does today: its power and air
+   blocks moved here, and it finds rooms with `core/Rooms`. Keep that exception?
+3. **Targets.** The specification names NeoForge and Fabric on 26.3; the module also builds Forge and 26.4.1.
+4. **Undecided points of the specification**, with its proposals: a player in a closing door makes it open again and
+   retry; blocks are replaced only where the player confirmed it; folded doors look like the floor with the edge on top;
+   a signal during a movement turns it back; constant rotation is for the eye only.
+5. **Which group the tool edits.** Proposed: the one chosen in the screen of the controller.
+6. **Blocks with data but no contents** (signs, banners, heads). Proposed: refused at first, like chests.
+7. **Attached and loose blocks** (torches, buttons, sand, water and waterlogged blocks). Proposed: refused at first.
+8. **Who may change a controller.** Proposed: who placed it, and operators.
