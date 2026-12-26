@@ -1,5 +1,6 @@
 package com.universium.astraporta.fabric;
 
+import com.universium.astraporta.Content;
 import com.universium.astraporta.AstraPorta;
 import com.universium.astraporta.portals.ImmersivePortalsVision;
 import com.universium.astraporta.portals.Views;
@@ -98,6 +99,8 @@ public final class AstraPortaFabric implements ModInitializer, Platform {
     public void onInitialize() {
         AstraPorta.init(this);
         Setup.register(new Registration());
+        BuiltInRegistries.BLOCK.addAlias(Content.SOURCE_WAS, Content.SOURCE_NOW);
+        BuiltInRegistries.ITEM.addAlias(Content.SOURCE_WAS, Content.SOURCE_NOW);
 
         PayloadTypeRegistry.serverboundPlay().register(GateActionPayload.TYPE, GateActionPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(GateViewPayload.TYPE, GateViewPayload.CODEC);

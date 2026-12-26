@@ -53,9 +53,8 @@ side has energy.
 
 A Core stores 50 million FE and takes 1 million FE per tick.
 
-**For testing:** the *Creative Energy Source* (creative inventory only) endlessly fills every gate whose Core or Portal
-Interface it touches, at the gate's input rate. Place it in front of or behind the ring, not in the opening. It does not
-power machines or cables of other mods.
+**For testing:** any endless source of another mod will do, such as the *Creative Energy Source* of
+[Astra Fabrica](../../astra-fabrica/README.md), put against the Core or a Portal Interface.
 
 ## Modules
 

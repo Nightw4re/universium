@@ -1,5 +1,10 @@
 package com.universium.astraporta.forge;
 
+import net.minecraftforge.registries.MissingMappingsEvent;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.core.Registry;
+import com.universium.astraporta.Content;
 import com.universium.astraporta.AstraPorta;
 import com.universium.astraporta.Platform;
 import com.universium.astraporta.Setup;
@@ -31,6 +36,11 @@ public final class AstraPortaForge implements Platform {
         Registration registration = new Registration();
         Setup.register(registration);
         registration.register(modBus);
+        // Forge has no aliases: the old id is moved as a world is read.
+        MissingMappingsEvent.BUS.addListener(event -> {
+            moved(event, Registries.BLOCK);
+            moved(event, Registries.ITEM);
+        });
         FindModifier.register(modBus);
         context.registerConfig(ModConfig.Type.SERVER, ServerConfig.SPEC);
         Network.register();
@@ -85,4 +95,16 @@ public final class AstraPortaForge implements Platform {
     public void send(ServerPlayer player, CustomPacketPayload payload) {
         Network.send(player, payload);
     }
+
+    private static <T> void moved(MissingMappingsEvent event, ResourceKey<? extends Registry<T>> kind) {
+        if (!event.getKey().equals(kind)) {
+            return;
+        }
+        for (MissingMappingsEvent.Mapping<T> missing : event.getMappings(kind, AstraPorta.MOD_ID)) {
+            if (missing.getKey().equals(Content.SOURCE_WAS) && missing.getRegistry().containsKey(Content.SOURCE_NOW)) {
+                missing.remap(missing.getRegistry().getValue(Content.SOURCE_NOW));
+            }
+        }
+    }
 }
+

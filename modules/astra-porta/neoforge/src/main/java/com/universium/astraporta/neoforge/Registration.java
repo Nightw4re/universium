@@ -1,6 +1,7 @@
 package com.universium.astraporta.neoforge;
 
 import com.universium.astraporta.AstraPorta;
+import com.universium.astraporta.Content;
 import com.universium.astraporta.Registrar;
 import com.universium.astraporta.Setup;
 import java.util.LinkedHashMap;
@@ -15,6 +16,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.level.block.Block;
@@ -31,6 +33,8 @@ final class Registration implements Registrar {
     static void register(IEventBus modBus) {
         Registration registration = new Registration();
         Setup.register(registration);
+        registration.registers.get(Registries.BLOCK).addAlias(Content.SOURCE_WAS, Content.SOURCE_NOW);
+        registration.registers.get(Registries.ITEM).addAlias(Content.SOURCE_WAS, Content.SOURCE_NOW);
         registration.registers.values().forEach(register -> register.register(modBus));
     }
 

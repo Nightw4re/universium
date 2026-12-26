@@ -8,7 +8,6 @@ item_ids:
   - astraporta:dialing_console
   - astraporta:portal_tablet
   - astraporta:portal_interface
-  - astraporta:creative_energy_source
 ---
 
 # Devices and energy
@@ -33,8 +32,8 @@ The dialing gate pays at least 2 million FE per opening, plus the distance and a
 second. Half of the spent energy arrives in the destination's storage. **You cannot always return**: check that the other
 side has energy. A Core stores 50 million FE and takes 1 million FE per tick.
 
-**For testing:** the Creative Energy Source (creative inventory only) endlessly fills a gate whose Core or Interface it
-touches, outside the opening. It does not power other mods.
+**For testing:** any endless source of another mod will do, such as the Creative Energy Source of Astra Fabrica, put
+against the Core or a Portal Interface.
 
 <RecipeFor id="astraporta:portal_tablet" />
 

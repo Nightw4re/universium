@@ -8,7 +8,6 @@ item_ids:
   - astraporta:dialing_console
   - astraporta:portal_tablet
   - astraporta:portal_interface
-  - astraporta:creative_energy_source
 ---
 
 # Zařízení a energie
@@ -33,8 +32,8 @@ Vytáčející brána platí nejméně 2 miliony FE za otevření, k tomu vzdál
 udržování. Polovina spotřebované energie dorazí do zásobníku cíle. **Cesta zpět není zaručená**: ověř, že druhá strana
 má energii. Core pojme 50 milionů FE a přijme 1 milion FE za tick.
 
-**Na testování:** Kreativní zdroj energie (jen v kreativním inventáři) donekonečna plní bránu, jejíhož Core nebo
-Interface se dotýká, mimo otvor. Jiné módy nenapájí.
+**Na testování:** poslouží nekonečný zdroj jiného módu, třeba Kreativní zdroj energie z Astra Fabrica, přiložený
+k Core nebo Portal Interface.
 
 <RecipeFor id="astraporta:portal_tablet" />
 
