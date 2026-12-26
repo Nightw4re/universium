@@ -73,23 +73,14 @@ final class PackGenerator {
                 if (companion.place != null) blockName(languages, companion.id, companion);
                 continue;
             }
-            byte[] glb;
-            if (companion.animations == null) {
-                glb = model(config, companion.model, companion.wear, companion.variant, companion.mirror);
-                float[] size = new float[3];
-                byte[] anchored = GlbSplitter.anchor(glb, companion.type.equals("follow"), size);
-                bounded(companion.id, size, companion.scale);
-                reach(definitions, companion, size);
-                model(assets, budget, "companion_" + companion.id, anchored);
-            } else {
-                GlbBaker.Result baked = baked(config, companion, companion.animations.names());
-                bounded(companion.id, baked.size(), companion.scale);
-                reach(definitions, companion, baked.size());
-                model(assets, budget, "companion_" + companion.id, baked.glb());
-                definitions.clips.put(companion.id, baked.clips());
-                // Set down, it stands still.
-                glb = baked(config, companion, List.of()).glb();
-            }
+            float[] size = new float[3];
+            Map<String, int[]> clips = new LinkedHashMap<>();
+            byte[] glb = bake(config, assets, budget, "companion_" + companion.id, companion.id, companion,
+                    companion.scale, size, clips);
+            reach(definitions, companion, size);
+            if (companion.animations != null) definitions.clips.put(companion.id, clips);
+            definitions.bodies.put("companion:" + companion.id, Definitions.Body.of("companion_" + companion.id,
+                    companion.yaw, companion.scale, companion.animations, definitions.clips.get(companion.id), size));
             if (companion.hasItem()) {
                 item(config, assets, data, budget, languages, companion.id, "companion", companion);
             }
@@ -105,6 +96,14 @@ final class PackGenerator {
             }
         }
         for (MobDef mob : definitions.mobs.values()) {
+            for (MobDef.Look look : mob.looks()) {
+                if (look.model == null || definitions.bodies.containsKey(look.shown())) continue;
+                float[] size = new float[3];
+                Map<String, int[]> clips = new LinkedHashMap<>();
+                bake(config, assets, budget, look.mesh(), mob.id, look.body(), look.scale, size, clips);
+                definitions.bodies.put(look.shown(), Definitions.Body.of(look.mesh(), look.yaw, 1, look.animations,
+                        look.animations == null ? null : clips, size));
+            }
             mob.name.forEach((language, text) -> languages
                     .computeIfAbsent(language, key -> new JsonObject())
                     .addProperty("entity." + MOD + "." + mob.id, text));
@@ -124,6 +123,28 @@ final class PackGenerator {
         } catch (IOException e) {
             throw new IOException(name + ": " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * Puts a model that stands or walks about into the pack as {@code mesh} and fills in its size and clips. Returns
+     * its shape at rest, for one that is set down.
+     */
+    private static byte[] bake(Path config, Path assets, Budget budget, String mesh, String id, Companion companion,
+            float scale, float[] size, Map<String, int[]> clips) throws IOException {
+        if (companion.animations == null) {
+            byte[] glb = model(config, companion.model, companion.wear, companion.variant, companion.mirror);
+            byte[] anchored = GlbSplitter.anchor(glb, companion.type.equals("follow"), size);
+            bounded(id, size, scale);
+            model(assets, budget, mesh, anchored);
+            return glb;
+        }
+        GlbBaker.Result baked = baked(config, companion, companion.animations.names());
+        System.arraycopy(baked.size(), 0, size, 0, size.length);
+        bounded(id, size, scale);
+        model(assets, budget, mesh, baked.glb());
+        clips.putAll(baked.clips());
+        // Set down, it stands still.
+        return baked(config, companion, List.of()).glb();
     }
 
     private static void reach(Definitions definitions, Companion companion, float[] size) {

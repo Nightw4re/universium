@@ -58,7 +58,7 @@ final class Mobs {
         event.put(HOSTILE.get(), AdditumMob.attributes().build());
     }
 
-    /** Width and height of a creature that looks like a companion, before its scale. */
+    /** Width and height of a creature with a .glb model whose size is not known, before its scale. */
     static final float COMPANION_SIZE = 0.65f;
 
     /** A new one of the given definition, or null if there is no such mob. */
@@ -121,10 +121,15 @@ final class Mobs {
     }
 
     private static EntityDimensions size(MobDef def) {
-        EntityDimensions size = def.look.companion != null
-                ? EntityDimensions.scalable(COMPANION_SIZE, COMPANION_SIZE)
-                : def.look.entity == null ? EntityDimensions.scalable(1, 1)
-                :BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(def.look.entity)).getDimensions();
+        EntityDimensions size;
+        if (def.look.companion != null || def.look.model != null) {
+            Definitions.Body body = Definitions.local().bodies.get(def.look.shown());
+            size = body == null ? EntityDimensions.scalable(COMPANION_SIZE, COMPANION_SIZE)
+                    : EntityDimensions.scalable(body.width(), body.height());
+        } else {
+            size = def.look.entity == null ? EntityDimensions.scalable(1, 1)
+                    : BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(def.look.entity)).getDimensions();
+        }
         return size.scale(def.look.scale);
     }
 
@@ -187,6 +192,8 @@ final class Mobs {
 
     private static void looks(MobDef def, MobDef.Look look) {
         if (look.entity != null) entity(def, look.entity);
+        // A model of its own was read and baked with the definitions.
+        else if (look.model != null) return;
         else if (look.companion != null) {
             known(def, Definitions.local().companions.stream()
                     .anyMatch(c -> c.id.equals(look.companion) && c.model != null),

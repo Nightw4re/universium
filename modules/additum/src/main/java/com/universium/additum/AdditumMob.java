@@ -77,11 +77,16 @@ import java.util.Optional;
  * else comes from the server's files, so editing a file changes the creatures already in the world.
  */
 public class AdditumMob extends PathfinderMob implements RangedAttackMob, Merchant {
-    /** What a client draws: "entity:<id>", "block:<id>" or "companion:<id>"; empty until the definition is applied. */
+    /** What a client draws, as {@link MobDef.Look#shown}; empty until the definition is applied. */
     private static final EntityDataAccessor<String> LOOK =
             SynchedEntityData.defineId(AdditumMob.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Boolean> BABY =
             SynchedEntityData.defineId(AdditumMob.class, EntityDataSerializers.BOOLEAN);
+    /** Of a look that is a .glb model, whose size a client may not know yet when it needs it. */
+    private static final EntityDataAccessor<Float> WIDTH =
+            SynchedEntityData.defineId(AdditumMob.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> HEIGHT =
+            SynchedEntityData.defineId(AdditumMob.class, EntityDataSerializers.FLOAT);
     /** So that a client knows a right click is the mob's, and does not use what is in hand. */
     private static final EntityDataAccessor<Boolean> TRADES =
             SynchedEntityData.defineId(AdditumMob.class, EntityDataSerializers.BOOLEAN);
@@ -184,13 +189,17 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
         super.defineSynchedData(builder);
         builder.define(LOOK, "");
         builder.define(BABY, false);
+        builder.define(WIDTH, Mobs.COMPANION_SIZE);
+        builder.define(HEIGHT, Mobs.COMPANION_SIZE);
         builder.define(TRADES, false);
     }
 
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         super.onSyncedDataUpdated(accessor);
-        if (LOOK.equals(accessor) || BABY.equals(accessor)) refreshDimensions();
+        if (LOOK.equals(accessor) || BABY.equals(accessor) || WIDTH.equals(accessor) || HEIGHT.equals(accessor)) {
+            refreshDimensions();
+        }
     }
 
     /** As large as what it looks like; the scale attribute is applied on top by the game. */
@@ -207,8 +216,9 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
             }
         } else if (look.startsWith("block:")) {
             return EntityDimensions.scalable(1, 1);
-        } else if (look.startsWith("companion:")) {
-            return EntityDimensions.scalable(Mobs.COMPANION_SIZE, Mobs.COMPANION_SIZE);
+        } else if (look.startsWith("companion:") || look.startsWith("model:")) {
+            return EntityDimensions.scalable(Definitions.Body.side(entityData.get(WIDTH)),
+                    Definitions.Body.side(entityData.get(HEIGHT)));
         }
         return super.getDefaultDimensions(pose);
     }
@@ -218,8 +228,11 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
         applied = true;
         if (home == null) home = blockPosition();
         MobDef.Look look = def.lookIn(phase);
-        entityData.set(LOOK, look.entity != null ? "entity:" + look.entity
-                : look.block != null ? "block:" + look.block : "companion:" + look.companion);
+        String shown = look.shown();
+        Definitions.Body body = Definitions.local().bodies.get(shown);
+        entityData.set(WIDTH, body == null ? Mobs.COMPANION_SIZE : body.width());
+        entityData.set(HEIGHT, body == null ? Mobs.COMPANION_SIZE : body.height());
+        entityData.set(LOOK, shown);
         entityData.set(BABY, look.baby);
         entityData.set(TRADES, !def.trades.isEmpty());
         var values = def.attributesIn(phase);

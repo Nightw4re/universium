@@ -1,6 +1,8 @@
 package com.universium.additum;
 
+import com.google.gson.Gson;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,6 +42,8 @@ public final class MobDef {
     public Natural natural;
     /** What it holds and wears, by slot: mainhand, offhand, head, chest, legs, feet. It never drops it. */
     public Map<String, Stack> equipment = new LinkedHashMap<>();
+    /** Only in what a client is told: the looks of later phases whose models it has to have. */
+    public List<Look> more = new ArrayList<>();
 
     public static final class Look {
         /** The entity whose appearance and size it has. */
@@ -48,8 +52,55 @@ public final class MobDef {
         public String block;
         /** Or the .glb model and animations of an Additum companion, by its id. */
         public String companion;
+        /** Or a .glb model of its own, from config/additum/models. */
+        public String model;
+        /** Of "model": the animations inside it, as for a companion. */
+        public Companion.Animations animations;
+        /** Of "model": degrees added to the facing, for one that does not look towards +Z. */
+        public float yaw;
+        /** Of "model": optional parts, a material variant and mirrored sides, as for a companion. */
+        public List<String> wear = new ArrayList<>();
+        public String variant;
+        public List<String> mirror = new ArrayList<>();
         public boolean baby;
         public float scale = 1;
+
+        /** What a client is told to draw. */
+        String shown() {
+            if (entity != null) return "entity:" + entity;
+            if (block != null) return "block:" + block;
+            return companion != null ? "companion:" + companion : "model:" + mesh();
+        }
+
+        /** The name of the baked "model"; looks that differ only in size share it. */
+        String mesh() {
+            String baked = new Gson().toJson(new Object[] {model, yaw, animations, wear, variant, mirror});
+            return "mob_" + Mirror.hash(baked.getBytes(StandardCharsets.UTF_8)).substring(0, 16);
+        }
+
+        /** The "model" as a following pet, which is what bakes and checks it. */
+        Companion body() {
+            Companion body = new Companion();
+            body.id = mesh();
+            body.type = "follow";
+            body.model = model;
+            body.animations = animations;
+            body.yaw = yaw;
+            body.wear = wear;
+            body.variant = variant;
+            body.mirror = mirror;
+            return body;
+        }
+    }
+
+    /** Every look this creature can have. */
+    List<Look> looks() {
+        List<Look> all = new ArrayList<>(List.of(look));
+        phases.forEach(phase -> {
+            if (phase.look != null) all.add(phase.look);
+        });
+        all.addAll(more);
+        return all;
     }
 
     public static final class Ai {
@@ -239,6 +290,8 @@ public final class MobDef {
                     && entry.getValue().length() <= 128, id + ": name " + entry.getKey());
         }
         validate(look, "look");
+        Guard.require(more != null && more.size() <= 16, id + ": at most 16 more looks");
+        for (Look other : more) validate(other, "more looks");
         validate(attributes, "attributes");
         if (ai != null) validate(ai, "ai");
         validate(abilities, "abilities");
@@ -290,11 +343,23 @@ public final class MobDef {
 
     private void validate(Look shown, String where) throws IOException {
         Guard.require(shown != null && (shown.entity != null ? 1 : 0) + (shown.block != null ? 1 : 0)
-                        + (shown.companion != null ? 1 : 0) == 1,
-                id + ": " + where + " names an \"entity\", a \"block\" or a \"companion\"");
+                        + (shown.companion != null ? 1 : 0) + (shown.model != null ? 1 : 0) == 1,
+                id + ": " + where + " names an \"entity\", a \"block\", a \"companion\" or a \"model\"");
+        Guard.range(shown.scale, 0.0625f, 16, id + ": " + where + ".scale");
+        if (shown.model != null) {
+            try {
+                shown.body().validate();
+            } catch (IOException e) {
+                throw new IOException(id + ": " + where + ": " + e.getMessage().replace(shown.mesh() + ": ", ""), e);
+            }
+            return;
+        }
+        Guard.require(shown.animations == null && shown.yaw == 0 && shown.variant == null
+                        && (shown.wear == null || shown.wear.isEmpty())
+                        && (shown.mirror == null || shown.mirror.isEmpty()),
+                id + ": " + where + ": \"animations\", \"yaw\", \"wear\", \"variant\" and \"mirror\" need a \"model\"");
         Guard.require(shown.companion != null ? shown.companion.matches("[a-z0-9_]{1,64}")
                 : Definitions.identifier(shown.entity != null ? shown.entity : shown.block), id + ": " + where);
-        Guard.range(shown.scale, 0.0625f, 16, id + ": " + where + ".scale");
     }
 
     private void validate(Map<String, Double> values, String where) throws IOException {

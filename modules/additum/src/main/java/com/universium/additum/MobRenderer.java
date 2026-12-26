@@ -2,7 +2,9 @@ package com.universium.additum;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.logging.LogUtils;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -39,7 +41,7 @@ final class MobRenderer extends EntityRenderer<AdditumMob, MobRenderer.State> {
         ItemStackRenderState item;
         float yaw;
         float scale;
-        /** The model of a companion look. */
+        /** The .glb model of a companion or model look. */
         String mesh;
         int scene;
         float turn;
@@ -47,7 +49,7 @@ final class MobRenderer extends EntityRenderer<AdditumMob, MobRenderer.State> {
         boolean hurt;
     }
 
-    /** The animation of one creature with a companion look. */
+    /** The animation of one creature with a .glb model. */
     private static final class Puppet {
         Map<String, int[]> clips;
         PetAnimator animator;
@@ -63,6 +65,8 @@ final class MobRenderer extends EntityRenderer<AdditumMob, MobRenderer.State> {
     /** How often a creature was drawn, and how often its look could not be; read by the client smoke test. */
     static int drawn;
     static int failures;
+    /** The .glb models that have been drawn; read by the client smoke test. */
+    static final Set<String> meshes = new HashSet<>();
 
     MobRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -92,8 +96,8 @@ final class MobRenderer extends EntityRenderer<AdditumMob, MobRenderer.State> {
             state.item = new ItemStackRenderState();
             Minecraft.getInstance().getItemModelResolver().updateForTopItem(state.item, new ItemStack(item),
                     ItemDisplayContext.NONE, Minecraft.getInstance().level, null, 0);
-        } else if (look.startsWith("companion:")) {
-            model(mob, state, look.substring(10));
+        } else if (look.startsWith("companion:") || look.startsWith("model:")) {
+            model(mob, state, look);
         } else if (look.startsWith("entity:")) {
             Entity stand = stand(mob, look);
             if (stand == null) return;
@@ -118,31 +122,28 @@ final class MobRenderer extends EntityRenderer<AdditumMob, MobRenderer.State> {
         }
     }
 
-    /** The companion's model, walking in step with the creature and settling down while it stands. */
-    private void model(AdditumMob mob, State state, String id) {
-        Companion companion = null;
-        for (Companion each : Definitions.client().companions) {
-            if (each.id.equals(id)) companion = each;
-        }
+    /** A .glb model, walking in step with the creature and settling down while it stands. */
+    private void model(AdditumMob mob, State state, String look) {
+        Definitions.Body body = Definitions.client().bodies.get(look);
         // Still loading, or MCglTF is missing.
-        if (companion == null || companion.model == null || !Gltf.ready("companion_" + id)) return;
-        state.mesh = "companion_" + id;
-        state.turn = companion.yaw;
-        state.size = companion.scale;
+        if (body == null || !Gltf.ready(body.mesh())) return;
+        state.mesh = body.mesh();
+        state.turn = body.yaw();
+        state.size = body.scale();
         state.hurt = mob.hurtTime > 0 || mob.deathTime > 0;
         state.scene = 0;
-        var clips = Definitions.client().clips.get(id);
+        var clips = body.clips();
         if (clips == null) return;
         Puppet puppet = puppets.computeIfAbsent(mob, key -> new Puppet());
         if (puppet.clips != clips) {
             puppet.clips = clips;
-            puppet.animator = new PetAnimator(companion.animations, clips);
+            puppet.animator = new PetAnimator(body.animations(), clips);
             puppet.tick = mob.tickCount;
         }
         float step = (float) Math.hypot(mob.getX() - mob.xo, mob.getZ() - mob.zo);
         boolean moving = step > 0.005f;
         // The creature does not wait for it to stand up, so it is up at once rather than sliding.
-        if (moving && puppet.animator.down()) puppet.animator = new PetAnimator(companion.animations, clips);
+        if (moving && puppet.animator.down()) puppet.animator = new PetAnimator(body.animations(), clips);
         // Out of sight it is not drawn; a few ticks are enough to catch up.
         puppet.tick = Math.max(puppet.tick, mob.tickCount - 5);
         for (; puppet.tick < mob.tickCount; puppet.tick++) {
@@ -222,6 +223,7 @@ final class MobRenderer extends EntityRenderer<AdditumMob, MobRenderer.State> {
             state.item.submit(pose, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
             pose.popPose();
         } else if (state.mesh != null) {
+            meshes.add(state.mesh);
             pose.pushPose();
             // glTF models look towards +Z, as a mob with yaw 0 does.
             pose.mulPose(new org.joml.Matrix4f().rotationY((float) Math.toRadians(state.turn - state.yaw)));

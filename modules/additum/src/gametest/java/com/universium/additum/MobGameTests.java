@@ -105,13 +105,7 @@ public final class MobGameTests {
 
     private static AdditumMob spawn(GameTestHelper helper, String id, int x, int z) {
         define();
-        // The test area is tiny; what stands beside it must still tick.
-        for (int dx = -16; dx <= 16; dx += 16) {
-            for (int dz = -16; dz <= 16; dz += 16) {
-                BlockPos near = helper.absolutePos(new BlockPos(x + dx, 0, z + dz));
-                helper.getLevel().setChunkForced(near.getX() >> 4, near.getZ() >> 4, true);
-            }
-        }
+        keepTicking(helper, x, z);
         for (int dx = -3; dx <= 3; dx++) {
             for (int dz = -3; dz <= 3; dz++) helper.setBlock(new BlockPos(x + dx, 0, z + dz), Blocks.STONE);
         }
@@ -119,6 +113,16 @@ public final class MobGameTests {
         AdditumMob mob = Mobs.spawn(helper.getLevel(), id, at, EntitySpawnReason.COMMAND);
         helper.assertTrue(mob != null, id + " did not spawn");
         return mob;
+    }
+
+    /** The test area is tiny; what stands beside it must still tick. */
+    private static void keepTicking(GameTestHelper helper, int x, int z) {
+        for (int dx = -16; dx <= 16; dx += 16) {
+            for (int dz = -16; dz <= 16; dz += 16) {
+                BlockPos near = helper.absolutePos(new BlockPos(x + dx, 0, z + dz));
+                helper.getLevel().setChunkForced(near.getX() >> 4, near.getZ() >> 4, true);
+            }
+        }
     }
 
     private static void examples(GameTestHelper helper) {
@@ -204,13 +208,17 @@ public final class MobGameTests {
         AdditumMob boss = spawn(helper, "storm_warden", 2, 2);
         var level = helper.getLevel();
         Definitions.local().mobs.get("storm_warden").reset_after = 1;
-        helper.runAfterDelay(10, () -> boss.hurtServer(level, level.damageSources().generic(), 120));
-        helper.runAfterDelay(80, () -> {
-            helper.assertTrue(boss.phase() == 0 && boss.getHealth() == 300,
-                    "phase " + boss.phase() + " health " + boss.getHealth());
-            boss.discard();
-            helper.succeed();
-        });
+        // Its first ticks may come late, so each step waits for them.
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(boss.tickCount > 2, "not ticking"))
+                .thenExecute(() -> {
+                    boss.hurtServer(level, level.damageSources().generic(), 120);
+                    helper.assertTrue(boss.getHealth() == 180, "health " + boss.getHealth());
+                })
+                .thenWaitUntil(() -> helper.assertTrue(boss.phase() == 0 && boss.getHealth() == 300,
+                        "phase " + boss.phase() + " health " + boss.getHealth()))
+                .thenExecute(boss::discard)
+                .thenSucceed();
     }
 
     private static void summons(GameTestHelper helper) {
@@ -220,13 +228,17 @@ public final class MobGameTests {
         pig.setNoAi(true);
         pig.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
         pig.setHealth(1000);
-        helper.runAfterDelay(100, () -> {
-            int count = helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.monster.Silverfish.class,
-                    caller.getBoundingBox().inflate(16)).size();
-            helper.assertTrue(count == 4, "summoned " + count);
-            caller.discard();
-            helper.succeed();
-        });
+        java.util.function.IntSupplier count = () -> helper.getLevel()
+                .getEntitiesOfClass(net.minecraft.world.entity.monster.Silverfish.class,
+                        caller.getBoundingBox().inflate(16)).size();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(count.getAsInt() >= 4, "summoned " + count.getAsInt()))
+                // Longer than it takes to call again.
+                .thenExecuteAfter(40, () -> {
+                    helper.assertTrue(count.getAsInt() == 4, "summoned " + count.getAsInt());
+                    caller.discard();
+                })
+                .thenSucceed();
     }
 
     private static void drops(GameTestHelper helper) {
@@ -297,6 +309,7 @@ public final class MobGameTests {
 
     private static void summonedKind(GameTestHelper helper) {
         define();
+        keepTicking(helper, 2, 2);
         for (int x = 0; x <= 4; x++) {
             for (int z = 0; z <= 4; z++) helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
         }

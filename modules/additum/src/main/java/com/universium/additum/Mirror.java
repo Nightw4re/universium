@@ -1,5 +1,6 @@
 package com.universium.additum;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.ByteArrayOutputStream;
@@ -62,6 +63,13 @@ final class Mirror {
             String icon = object.get("trim_icon").getAsString();
             files.put("icons/" + icon, config.resolve("icons").resolve(icon));
         }
+        // Of a creature: its look and those of its phases.
+        if (object.has("look") && object.get("look").isJsonObject()) {
+            references(config, object.getAsJsonObject("look"), files);
+        }
+        if (object.has("phases")) {
+            for (var phase : object.getAsJsonArray("phases")) references(config, phase.getAsJsonObject(), files);
+        }
         if (object.has("pieces")) {
             for (var piece : object.getAsJsonObject("pieces").entrySet()) {
                 references(config, piece.getValue().getAsJsonObject(), files);
@@ -106,6 +114,15 @@ final class Mirror {
         for (String key : List.of("id", "name", "look")) {
             if (whole.has(key)) told.add(key, whole.get(key));
         }
+        // A later phase may have a model of its own; only its look is told, not when or why it takes it.
+        JsonArray more = new JsonArray();
+        if (whole.has("phases")) {
+            for (var phase : whole.getAsJsonArray("phases")) {
+                var look = phase.getAsJsonObject().get("look");
+                if (look != null && look.isJsonObject() && look.getAsJsonObject().has("model")) more.add(look);
+            }
+        }
+        if (!more.isEmpty()) told.add("more", more);
         return told.toString().getBytes(StandardCharsets.UTF_8);
     }
 
