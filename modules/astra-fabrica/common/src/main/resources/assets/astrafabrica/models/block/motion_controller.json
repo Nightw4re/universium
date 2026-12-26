@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "astrafabrica:block/motion_controller_front",
+    "side": "astrafabrica:block/motion_controller_side",
+    "top": "astrafabrica:block/motion_controller_top"
+  }
+}

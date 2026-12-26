@@ -1,5 +1,12 @@
 package com.universium.astrafabrica.gametest;
 
+import com.universium.astrafabrica.drill.Drill;
+import com.universium.astrafabrica.motion.ControllerBlockEntity;
+import com.universium.astrafabrica.motion.Movable;
+import com.universium.astrafabrica.motion.Selection;
+import java.util.Set;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.air.Breathing;
 import com.universium.astrafabrica.block.AirBlock;
@@ -53,6 +60,7 @@ public final class AstraFabricaGameTests {
         BODIES.put("a_cable_only_fills_an_energy_interface", AstraFabricaGameTests::cabled);
         BODIES.put("the_creative_source_fills_what_takes_power", AstraFabricaGameTests::feeds);
         BODIES.put("the_settings_of_astra_navis_are_taken_over", AstraFabricaGameTests::takeover);
+        BODIES.put("the_drill_picks_the_blocks_of_a_controller", AstraFabricaGameTests::picks);
         BODIES.put("the_blocks_can_be_crafted", AstraFabricaGameTests::recipes);
         BODIES.put("what_was_of_astra_navis_is_found_under_its_old_id", AstraFabricaGameTests::oldIds);
     }
@@ -324,8 +332,116 @@ public final class AstraFabricaGameTests {
         helper.succeed();
     }
 
+    private static void picks(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 2, 1));
+        level.setBlockAndUpdate(at, block("motion_controller").defaultBlockState());
+        ControllerBlockEntity controller = (ControllerBlockEntity) level.getBlockEntity(at);
+        ServerPlayer owner = helper.makeMockServerPlayerInLevel();
+        ServerPlayer other = helper.makeMockServerPlayerInLevel();
+        ItemStack drill = new ItemStack(Content.drill.get());
+        owner.setItemInHand(InteractionHand.MAIN_HAND, drill);
+        other.setItemInHand(InteractionHand.MAIN_HAND, drill.copy());
+        block("motion_controller").setPlacedBy(level, at, level.getBlockState(at), owner, ItemStack.EMPTY);
+
+        use(other, at);
+        check(helper, !Selection.chosen(other), "another player cannot choose it");
+        use(owner, at);
+        check(helper, Selection.chosen(owner), "its owner can");
+
+        BlockPos stone = at.offset(1, 0, 0);
+        level.setBlockAndUpdate(stone, Blocks.STONE.defaultBlockState());
+        use(owner, stone);
+        check(helper, controller.group().blocks().equals(Set.of(controller.local(stone))), "a use adds");
+        use(owner, stone);
+        check(helper, controller.group().blocks().isEmpty(), "and takes out again");
+
+        owner.setShiftKeyDown(true);
+        use(owner, stone);
+        owner.setShiftKeyDown(false);
+        check(helper, controller.group().storage().size() == 1, "sneaking marks where to hide");
+        use(owner, stone);
+        check(helper, controller.group().blocks().isEmpty(), "which then does not move");
+        owner.setShiftKeyDown(true);
+        use(owner, stone);
+        owner.setShiftKeyDown(false);
+
+        BlockPos tried = at.offset(2, 0, 0);
+        level.setBlockAndUpdate(tried.below(), Blocks.STONE.defaultBlockState());
+        for (var refused : Map.of("data", Blocks.CHEST, "unbreakable", Blocks.BEDROCK, "fluid", Blocks.WATER,
+                "falls", Blocks.SAND, "half", Blocks.OAK_DOOR, "attached", Blocks.TORCH, "forbidden", Blocks.LADDER,
+                "controller", block("motion_controller")).entrySet()) {
+            level.setBlock(tried, refused.getValue().defaultBlockState(), Block.UPDATE_CLIENTS);
+            String why = Movable.refusal(level.getBlockState(tried), level, tried);
+            check(helper, refused.getKey().equals(why), refused.getValue() + " is refused as " + why);
+            // A use on a controller chooses it instead of adding it.
+            if (!refused.getKey().equals("controller")) {
+                use(owner, tried);
+                check(helper, controller.group().blocks().isEmpty(), "and is not added: " + refused.getKey());
+            }
+        }
+        for (Block allowed : List.of(Blocks.STONE_BUTTON, Blocks.LEVER, Blocks.OAK_STAIRS, Blocks.OAK_SLAB)) {
+            level.setBlock(tried, allowed.defaultBlockState(), Block.UPDATE_CLIENTS);
+            check(helper, Movable.refusal(level.getBlockState(tried), level, tried) == null, allowed + " may move");
+        }
+
+        // A box by two corners, with one block in it that cannot move.
+        BlockPos from = at.offset(0, 2, 0);
+        for (BlockPos pos : BlockPos.betweenClosed(from, from.offset(2, 1, 0))) {
+            level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+        }
+        level.setBlockAndUpdate(from, Blocks.CHEST.defaultBlockState());
+        owner.setShiftKeyDown(true);
+        drill.getItem().use(level, owner, InteractionHand.MAIN_HAND);
+        owner.setShiftKeyDown(false);
+        check(helper, Selection.boxes(owner), "sneaking in the air picks boxes");
+        use(owner, from);
+        use(owner, from.offset(2, 1, 0));
+        check(helper, controller.group().blocks().size() == 5, "a box: " + controller.group().blocks().size());
+
+        // Kept when saved and read back, and turned with the controller.
+        BlockEntity read = BlockEntity.loadStatic(at, level.getBlockState(at),
+                controller.saveWithFullMetadata(level.registryAccess()), level.registryAccess());
+        check(helper, read instanceof ControllerBlockEntity kept && owner.getUUID().equals(kept.owner())
+                && kept.group().blocks().equals(controller.group().blocks())
+                && kept.group().storage().equals(controller.group().storage()), "saved");
+        BlockPos local = controller.local(stone);
+        level.setBlockAndUpdate(at, level.getBlockState(at).rotate(Rotation.CLOCKWISE_90));
+        controller = (ControllerBlockEntity) level.getBlockEntity(at);
+        check(helper, controller.world(local).equals(at.offset(0, 0, 1)), "turned: " + controller.world(local));
+        check(helper, controller.local(controller.world(local)).equals(local), "and back");
+
+        // Turned, the picked blocks count as being to the south, where the box now has to be.
+        owner.setShiftKeyDown(true);
+        use(owner, from);
+        use(owner, from.offset(0, 1, 2));
+        owner.setShiftKeyDown(false);
+        check(helper, controller.group().blocks().isEmpty(), "taken out where they now count as being");
+
+        var largest = Selection.largest;
+        Selection.largest = server -> 5;
+        use(owner, from);
+        use(owner, from.offset(2, 1, 0));
+        check(helper, controller.group().blocks().size() == 5, "a box that fits");
+        BlockPos more = from.offset(3, 0, 0);
+        level.setBlockAndUpdate(more, Blocks.STONE.defaultBlockState());
+        use(owner, more);
+        use(owner, more);
+        Selection.largest = largest;
+        check(helper, controller.group().blocks().size() == 5, "no more than the group may hold");
+
+        use(owner, at);
+        check(helper, !Selection.chosen(owner), "a second use lets it go");
+        helper.succeed();
+    }
+
+    private static void use(ServerPlayer player, BlockPos pos) {
+        Drill.onBlock(player, InteractionHand.MAIN_HAND, pos);
+    }
+
     private static void recipes(GameTestHelper helper) {
-        for (String name : List.of("energy_interface", "oxygen_generator", "containment_shield")) {
+        for (String name : List.of("energy_interface", "oxygen_generator", "containment_shield", "motion_controller",
+                "assembly_drill")) {
             check(helper, helper.getLevel().getServer().getRecipeManager()
                     .byKey(ResourceKey.create(Registries.RECIPE, Content.id(name))).isPresent(), "a recipe of " + name);
         }

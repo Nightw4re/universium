@@ -1,5 +1,6 @@
 package com.universium.astrafabrica;
 
+import com.universium.astrafabrica.motion.ControllerBlockEntity;
 import com.universium.astrafabrica.block.EnergyInterfaceBlockEntity;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -25,6 +26,7 @@ public final class Content {
             "heavy_reactor", "energy_interface");
 
     public static Supplier<Item> drill;
+    public static Supplier<BlockEntityType<ControllerBlockEntity>> controller;
 
     /** Items that used to be of Astra Navis and are no blocks, by the path of their old id. */
     public static final Map<String, String> ITEMS_FROM_NAVIS = Map.of("assembly_drill", "assembly_drill");

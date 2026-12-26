@@ -1,6 +1,8 @@
 package com.universium.astrafabrica;
 
 import com.universium.astrafabrica.drill.Drill;
+import com.universium.astrafabrica.motion.ControllerBlock;
+import com.universium.astrafabrica.motion.ControllerBlockEntity;
 import com.universium.astrafabrica.block.AirBlock;
 import com.universium.astrafabrica.block.CreativeSourceBlock;
 import com.universium.astrafabrica.block.EnergyInterfaceBlock;
@@ -48,6 +50,9 @@ public final class Setup {
         Content.energyInterface = registrar.add(Registries.BLOCK_ENTITY_TYPE, "energy_interface",
                 key -> new BlockEntityType<>(EnergyInterfaceBlockEntity::new, Set.of(port.get())));
         block("creative_energy_source", CreativeSourceBlock::new);
+        Supplier<Block> controller = block("motion_controller", ControllerBlock::new);
+        Content.controller = registrar.add(Registries.BLOCK_ENTITY_TYPE, "motion_controller",
+                key -> new BlockEntityType<>(ControllerBlockEntity::new, Set.of(controller.get())));
         Content.drill = registrar.add(Registries.ITEM, "assembly_drill",
                 key -> new Drill(new Item.Properties().setId(key).stacksTo(1)));
         listed.add(Content.drill);
