@@ -214,6 +214,11 @@ public final class Breathing {
         }
     }
 
+    /** Whether a generator, a shield or another mod holds air at the point. Astra Mundis asks this by name. */
+    public boolean holdsAir(ServerLevel level, Vec3 at) {
+        return room(level, at) || bubble(level, at);
+    }
+
     /** Whether a ball of air, which keeps water away from a breath too, covers the point. */
     private boolean bubble(ServerLevel level, Vec3 at) {
         for (Map.Entry<GlobalPos, Source> entry : sources.entrySet()) {

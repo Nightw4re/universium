@@ -12,6 +12,6 @@ dusíš. V mrazu namrzáš jako v prašanu; kožená zbroj tomu brání.
 
 Vzduch udržovaný generátorem nebo štítem je teplý.
 
-Vesmír z Astra Mundis má vlastní pravidla: chrání tam skafandr nebo loď, generátor ani štít ne.
+Ve vesmíru Astra Mundis jejich vzduch chrání stejně jako skafandr.
 
 Majitel serveru nastaví v `config/astrafabrica.json`, které dimenze a biomy mají vzduch a kde mrzne.

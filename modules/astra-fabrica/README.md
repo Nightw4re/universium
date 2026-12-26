@@ -16,6 +16,7 @@ modules/astra-fabrica/forge/gradlew -p modules/astra-fabrica/forge -PminecraftVe
 
 ## What other mods use
 
+- `Breathing.holdsAir(level, point)`: whether held air is there; Astra Mundis asks it in space.
 - `Breathing.supply(AirSupply)`: air that another mod holds, such as that of a flying ship.
 - `core/Rooms.sealed`: the closed in air around a generator; Astra Navis uses it aboard ships.
 - `data/<mod>/ship_module/<block>.json` with the kind `oxygen`, `containment` or `power`: what a block does for air.
