@@ -19,6 +19,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -29,6 +30,8 @@ from pathlib import Path
 REPOSITORY = Path(__file__).resolve().parents[1]
 RUNTIME = REPOSITORY / "scripts/playtest"
 SCENARIOS = RUNTIME / "scenarios.json"
+CLIENT_OPTIONS = ("onboardAccessibility:false\nskipMultiplayerWarning:true\nnarrator:0\npauseOnLostFocus:false\n"
+                  "tutorialStep:none\nsoundCategory_master:0.0\n")
 NEOFORGE = {"26.3": "26.3.0.119", "26.4.1": "26.4.1.5-beta"}
 # How long a fresh submission waits for others to join its game.
 WINDOW = 90
@@ -360,10 +363,22 @@ def accepted_eula():
     return eula
 
 
+def free_port(preferred):
+    """The preferred port, or any free one when another run holds it."""
+    for port in (preferred, 0):
+        with socket.socket() as probe:
+            try:
+                probe.bind(("127.0.0.1", port))
+            except OSError:
+                continue
+            return probe.getsockname()[1]
+    raise OSError("no free port")
+
+
 def server_files(game, server, eula):
     shutil.copyfile(eula, game / "eula.txt")
     lines = ["server-ip=127.0.0.1", f"server-port={server['port']}", "online-mode=false",
-             "enforce-secure-profile=false", "gamemode=creative", "difficulty=peaceful",
+             "enforce-secure-profile=false", "white-list=false", "gamemode=creative", "difficulty=peaceful",
              "level-type=minecraft\\:flat", "level-seed=1", "spawn-protection=0"]
     (game / "server.properties").write_text("\n".join(lines) + "\n", encoding="utf-8")
     (game / "ops.json").write_text(operators(server.get("operators", [])), encoding="utf-8")
@@ -374,6 +389,8 @@ def run_scenario(mc, name, scenario, manifests, limit=900):
     root = state_root() / "scenarios" / mc / name
     tests = state_root() / "latest" / mc / "tests"
     server = scenario.get("server")
+    if server:
+        server = dict(server, port=free_port(server["port"]))
     eula = accepted_eula() if server else None
     parts = [("server", "runServer", server)] if server else []
     parts += [(client["name"], "runClient" if i == 0 else "runClient2", client)
@@ -387,7 +404,10 @@ def run_scenario(mc, name, scenario, manifests, limit=900):
             extra = [f"-PjvmArgsFile={jvm_arguments_file(game, properties)}", "-Pheap=2G", f"-Pusername={who}"]
             if who == "server":
                 server_files(game, server, eula)
-            elif server:
+            else:
+                # A fresh game would stop at its first screens instead of joining.
+                (game / "options.txt").write_text(CLIENT_OPTIONS, encoding="utf-8")
+            if who != "server" and server:
                 extra.append(f"-Pjoin=127.0.0.1:{server['port']}")
             logs[who] = game / "out.log"
             with open(logs[who], "w", encoding="utf-8", errors="replace") as out:

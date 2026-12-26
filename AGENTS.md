@@ -25,6 +25,8 @@ Sessions share one machine. Never start a Minecraft client or server directly:
   `python scripts/playtest.py wait <ticket>` (run it again while it exits with 3).
 - Hand a build to the user with the same `submit`, saying in `--note` what to look at. The user starts it with
   `python scripts/playtest.py play`.
+- Scripted runs of a server with two clients, or of one client, start with `python scripts/playtest.py scenario` after
+  the builds are handed in; see `scripts/playtest/scenarios.json`.
 - Wrap every other run that starts a game, such as a client smoke or a Fabric or Forge run:
   `python scripts/playtest.py exec -- <command>`.
 
