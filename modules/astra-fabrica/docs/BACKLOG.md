@@ -41,7 +41,8 @@ Handed over on 2026-12-26, when the module was split off Astra Navis (commit 93e
 - Sealed rooms are found twice: `core/Rooms.java` here, `rust/src/ship/fill.rs` in Navis for ships. They must agree;
   on 2026-12-26 the walk was the same in both.
 - Every working generator searches its room again every two seconds. Measured on 2026-12-26 (NeoForge 26.3, one
-  desktop PC): about 0.12 ms for a sealed room of 440 blocks and 0.36 ms for a leaking one. No need to change it now.
+  desktop PC): about 0.12 ms for a sealed room of 440 blocks and 0.36 ms for a leaking one. No need to change it now;
+  but holders placed together look in the same tick, so 100 leaking ones would take about 36 ms of that tick.
 
 ## Shared with Astra Navis: change only together
 
