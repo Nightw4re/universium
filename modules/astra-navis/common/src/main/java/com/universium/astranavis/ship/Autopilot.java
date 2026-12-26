@@ -1,0 +1,143 @@
+package com.universium.astranavis.ship;
+
+import com.universium.astranavis.core.ShipWorld;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Flies a ship by giving the orders a pilot would: holding speed, heading and height, coming to a place, or setting
+ * down. It sees the blocks of loaded land only.
+ */
+final class Autopilot {
+    enum Mode {
+        /** As it was flying when asked. */
+        HOLD,
+        /** To a place, and down there. */
+        COME,
+        LAND
+    }
+
+    /** How far down the ground is looked for. */
+    private static final int DEEP = 96;
+    Mode mode;
+    private final double height;
+    private final double heading;
+    private final double speed;
+    private final Vec3 target;
+    /** The pilot's keys have all been up, so that the next press is meant to take over. */
+    private boolean released;
+    private int still;
+
+    private Autopilot(Mode mode, double height, double heading, double speed, Vec3 target) {
+        this.mode = mode;
+        this.height = height;
+        this.heading = heading;
+        this.speed = speed;
+        this.target = target;
+    }
+
+    static Autopilot hold(ShipWorld.Pose pose, double heading) {
+        return new Autopilot(Mode.HOLD, pose.y(), heading, pose.vx() * Math.sin(heading) + pose.vz() * Math.cos(heading),
+                null);
+    }
+
+    static Autopilot come(Vec3 target, double heading) {
+        return new Autopilot(Mode.COME, target.y + 16, heading, 0, target);
+    }
+
+    /** Whether the pilot takes over: a key pressed after all had been let go. */
+    boolean takenOver(ShipWorld.Input keys) {
+        boolean any = keys.forward() != 0 || keys.turn() != 0 || keys.vertical() != 0;
+        released |= !any;
+        return released && any;
+    }
+
+    /** The orders for this tick; null when it is done. */
+    ShipWorld.Input steer(ServerLevel level, ShipWorld.Pose pose, ShipWorld.Bounds box, double facing) {
+        double ahead = pose.vx() * Math.sin(facing) + pose.vz() * Math.cos(facing);
+        double reach = Math.max(box.maxX() - box.minX(), box.maxZ() - box.minZ()) / 2;
+        double middleX = (box.minX() + box.maxX()) / 2;
+        double middleZ = (box.minZ() + box.maxZ()) / 2;
+        double below = clearance(level, box);
+        if (mode == Mode.LAND) {
+            double fall = -Mth.clamp(below / 10, 0.15, 0.8);
+            still = below < 1.5 && Math.abs(pose.vy()) < 0.2 ? still + 1 : 0;
+            return still > 20 ? null : new ShipWorld.Input(Mth.clamp(-ahead * 0.5, -1, 1), 0, fall, 0, false, false);
+        }
+        double course = heading;
+        double wanted = speed;
+        double level_ = height;
+        if (mode == Mode.COME) {
+            double dx = target.x - middleX;
+            double dz = target.z - middleZ;
+            // Down beside who called, not on them.
+            double left = Math.hypot(dx, dz) - reach - 4;
+            if (left < 2) {
+                mode = Mode.LAND;
+            }
+            course = Math.atan2(dx, dz);
+            wanted = Mth.clamp(left / 4, 0, 12);
+        }
+        double off = Math.IEEEremainder(course - facing, Math.PI * 2);
+        if (mode == Mode.COME && Math.abs(off) > 0.5) {
+            // Turning first: going on would take it away from where it is called.
+            wanted = 0;
+        }
+        double climb = Mth.clamp((level_ - pose.y()) * 0.3, -1, 1);
+        double push = Mth.clamp((wanted - ahead) * 0.5, -1, 1);
+        if (mode == Mode.COME && below < 4) {
+            climb = 1;
+        }
+        // What lies ahead, at the bottom, middle and top of the ship, over its width.
+        double far = reach + 6 + Math.max(0, ahead) * 3;
+        double near = nearest(level, box, middleX, middleZ, facing, reach, far);
+        if (near < far && (wanted > 0 || ahead > 0.5)) {
+            climb = 1;
+            if (near < reach + 3 + Math.max(0, ahead) * 1.5) {
+                push = Mth.clamp(-ahead, -1, 1);
+            }
+        }
+        return new ShipWorld.Input(push, 0, climb, Mth.clamp(off * 1.5, -1, 1), false, false);
+    }
+
+    private static double nearest(ServerLevel level, ShipWorld.Bounds box, double x, double z, double facing,
+                                  double reach, double far) {
+        double fx = Math.sin(facing);
+        double fz = Math.cos(facing);
+        for (double out = reach + 1; out < far; out += 1) {
+            for (double side = -1; side <= 1; side++) {
+                for (double y : new double[] {box.minY() + 0.5, (box.minY() + box.maxY()) / 2, box.maxY() - 0.5}) {
+                    if (solid(level, x + fx * out - fz * side * reach * 0.7, y, z + fz * out + fx * side * reach * 0.7)) {
+                        return out;
+                    }
+                }
+            }
+        }
+        return far;
+    }
+
+    /** How much air is under the ship, at most {@link #DEEP}. */
+    private static double clearance(ServerLevel level, ShipWorld.Bounds box) {
+        double best = DEEP;
+        for (double fx = 0; fx <= 1; fx += 0.5) {
+            for (double fz = 0; fz <= 1; fz += 0.5) {
+                double x = Mth.lerp(fx, box.minX() + 0.3, box.maxX() - 0.3);
+                double z = Mth.lerp(fz, box.minZ() + 0.3, box.maxZ() - 0.3);
+                for (int down = 0; down < best; down++) {
+                    if (solid(level, x, box.minY() - 0.1 - down, z)) {
+                        best = down;
+                        break;
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    private static boolean solid(ServerLevel level, double x, double y, double z) {
+        BlockPos at = BlockPos.containing(x, y, z);
+        return level.isLoaded(at) && !level.getBlockState(at).getCollisionShape(level, at).isEmpty();
+    }
+}

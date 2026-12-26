@@ -94,6 +94,7 @@ public final class AstraNavisGameTests {
         BODIES.put("a_long_fall_breaks_what_struck_first", AstraNavisGameTests::crashes);
         BODIES.put("others_stay_aboard_and_the_hull_stops_shots", AstraNavisGameTests::hull);
         BODIES.put("an_arrow_cannon_shoots_what_its_store_holds", AstraNavisGameTests::arrows);
+        BODIES.put("the_autopilot_holds_and_lands", AstraNavisGameTests::autopilot);
         BODIES.put("a_plane_takes_off_by_its_speed", AstraNavisGameTests::takesOff);
         BODIES.put("a_crippled_ship_comes_down_and_can_be_repaired", AstraNavisGameTests::crippled);
         BODIES.put("a_destroyed_ship_leaves_its_blocks", AstraNavisGameTests::wrecked);
@@ -844,6 +845,62 @@ public final class AstraNavisGameTests {
                         }
                     }
                     check(helper, left == 1000, "one store, emptied: " + left);
+                })
+                .thenSucceed();
+    }
+
+    private static void autopilot(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos ground = helper.absolutePos(new BlockPos(2, 1, 2));
+        for (int x = -4; x <= 4; x++) {
+            for (int z = -4; z <= 4; z++) {
+                level.setBlockAndUpdate(ground.offset(x, 0, z), Blocks.STONE.defaultBlockState());
+            }
+        }
+        BlockPos helm = build(level, ground.above(14), Direction.SOUTH);
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = yard.assemble(level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        ShipEntity ship = yard.entity(made.ship());
+        double[] height = new double[1];
+        helper.startSequence()
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    height[0] = ship.getY();
+                    check(helper, yard.cycle(made.ship()).equals("hold"), "holding");
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    check(helper, Math.abs(ship.getY() - height[0]) < 1.5, "held the height: " + (ship.getY() - height[0]));
+                    check(helper, yard.cycle(made.ship()).equals("land"), "landing");
+                })
+                .thenWaitUntil(() -> check(helper, yard.status(made.ship()).auto() == 0, "still landing at "
+                        + (ship.getY() - ground.getY())))
+                // The deck of the ship built here is under its helm.
+                .thenExecute(() -> check(helper, ship.getY() - ground.getY() < 5, "down: " + (ship.getY() - ground.getY())))
+                .thenExecute(() -> {
+                    for (int x = -4; x <= 4; x++) {
+                        for (int z = 26; z <= 40; z++) {
+                            level.setBlockAndUpdate(ground.offset(x, 0, z), Blocks.STONE.defaultBlockState());
+                        }
+                    }
+                    for (int z = -16; z <= 48; z += 16) {
+                        BlockPos at = ground.offset(0, 0, z);
+                        level.setChunkForced(at.getX() >> 4, at.getZ() >> 4, true);
+                    }
+                    ServerPlayer owner = helper.makeMockServerPlayerInLevel();
+                    owner.setGameMode(GameType.CREATIVE);
+                    owner.teleportTo(ground.getX() + 0.5, ground.getY() + 1, ground.getZ() + 36.5);
+                    check(helper, yard.recall(made.ship(), owner).equals("not_yours"), "a stranger cannot call it");
+                    yard.own(made.ship(), owner.getUUID());
+                    check(helper, yard.recall(made.ship(), owner).equals("coming"), "it comes");
+                })
+                .thenWaitUntil(() -> check(helper, yard.status(made.ship()).auto() == 0, "still coming, at "
+                        + yard.entity(made.ship()).position().subtract(Vec3.atCenterOf(ground))))
+                .thenExecute(() -> {
+                    Vec3 from = yard.entity(made.ship()).position().subtract(Vec3.atCenterOf(ground));
+                    check(helper, Math.abs(from.z - 36) < 12 && Math.abs(from.x) < 6 && from.y < 6,
+                            "beside who called: " + from);
                 })
                 .thenSucceed();
     }

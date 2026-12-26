@@ -58,6 +58,13 @@ helm destroys the ship. The ground is not harmed.
 Cushions lying on the blocks of a ship fly with it and can be sat on. Set down, they lie where they belong again; one
 whose block is lost drops.
 
+## Autopilot and calling
+
+K at the helm passes from steering to holding speed, heading and height, to landing and back; a steering key takes
+over. The owner of a ship, who assembled it, may hold its compass and press U: a ship without a pilot, in the same
+dimension, flies over and lands beside them, kept loaded on the way. The autopilot climbs over blocks it sees ahead in
+loaded land; it does not plan a way round. It is not saved: after a restart of the server it is off.
+
 ## The hull
 
 What is not a player stands on a ship and travels with it too. Arrows and other shots stop on the hull without harm,

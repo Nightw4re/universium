@@ -2,6 +2,7 @@ package com.universium.astranavis.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.universium.astranavis.Content;
+import com.universium.astranavis.ship.ShipAuto;
 import com.universium.astranavis.ship.ShipEntity;
 import com.universium.astranavis.ship.ShipGuns;
 import com.universium.astranavis.ship.ShipKeys;
@@ -30,6 +31,8 @@ public final class Keys {
     public static KeyMapping settings;
     public static KeyMapping group;
     public static KeyMapping guns;
+    public static KeyMapping autopilot;
+    public static KeyMapping recall;
     private static ShipKeys sent = ShipKeys.NONE;
 
     private Keys() {
@@ -43,7 +46,9 @@ public final class Keys {
         settings = new KeyMapping("key.astranavis.settings", InputConstants.KEY_O, category);
         group = new KeyMapping("key.astranavis.group", InputConstants.KEY_B, category);
         guns = new KeyMapping("key.astranavis.guns", InputConstants.KEY_J, category);
-        return List.of(fire, travel, hud, camera, settings, group, guns);
+        autopilot = new KeyMapping("key.astranavis.autopilot", InputConstants.KEY_K, category);
+        recall = new KeyMapping("key.astranavis.recall", InputConstants.KEY_U, category);
+        return List.of(fire, travel, hud, camera, settings, group, guns, autopilot, recall);
     }
 
     public static void tick(LocalPlayer player, Consumer<CustomPacketPayload> send) {
@@ -69,6 +74,14 @@ public final class Keys {
             if (player.getVehicle() instanceof ShipEntity ship) {
                 Minecraft.getInstance().gui.setScreen(new GunsScreen(ship, send::accept));
             }
+        }
+        while (autopilot.consumeClick()) {
+            if (player.getVehicle() instanceof ShipEntity) {
+                send.accept(new ShipAuto(false));
+            }
+        }
+        while (recall.consumeClick()) {
+            send.accept(new ShipAuto(true));
         }
         while (settings.consumeClick()) {
             Minecraft.getInstance().gui.setScreen(new SettingsScreen());

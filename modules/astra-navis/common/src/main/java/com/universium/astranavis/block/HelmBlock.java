@@ -24,6 +24,7 @@ public class HelmBlock extends ModuleBlock {
             Shipyard.Result result = yard.assemble(server, pos);
             player.sendOverlayMessage(result.message());
             if (result.done()) {
+                yard.own(result.ship(), one.getUUID());
                 yard.assemblyReport(result.ship()).forEach(one::sendSystemMessage);
             }
         }

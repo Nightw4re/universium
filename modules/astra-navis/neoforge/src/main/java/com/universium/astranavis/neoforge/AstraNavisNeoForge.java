@@ -8,6 +8,7 @@ import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
 import com.universium.astranavis.air.Breathing;
 import com.universium.astranavis.ship.ShipBlocks;
 import com.universium.astranavis.ship.ShipEntity;
+import com.universium.astranavis.ship.ShipAuto;
 import com.universium.astranavis.ship.ShipGuns;
 import com.universium.astranavis.ship.ShipKeys;
 import com.universium.astranavis.ship.ShipStatus;
@@ -36,6 +37,8 @@ public final class AstraNavisNeoForge {
                 .playToClient(ShipStatus.TYPE, ShipStatus.CODEC)
                 .playToServer(ShipGuns.TYPE, ShipGuns.CODEC,
                         (payload, context) -> Shipyard.guns((ServerPlayer) context.player(), payload))
+                .playToServer(ShipAuto.TYPE, ShipAuto.CODEC,
+                        (payload, context) -> Shipyard.auto((ServerPlayer) context.player(), payload))
                 .playToServer(ShipKeys.TYPE, ShipKeys.CODEC,
                         (payload, context) -> Shipyard.keys((ServerPlayer) context.player(), payload)));
         Shipyard.network((player, message) -> {

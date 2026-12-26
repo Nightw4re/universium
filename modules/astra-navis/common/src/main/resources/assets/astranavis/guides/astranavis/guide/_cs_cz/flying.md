@@ -26,6 +26,17 @@ spawnu.
 
 Obsah truhel a nápisy cestují s lodí. Za letu truhly otevřít nejde.
 
+## Autopilot
+
+U kormidla <KeyBind id="key.astranavis.autopilot" /> přepíná: drž rychlost, směr a výšku, které máš; potom přistaň
+pod sebou; potom zase řídíš ty. Stiskem řídicí klávesy převezmeš řízení. Překážky před sebou přelétá.
+
+## Přivolání lodi
+
+Drž lodní kompas lodi, kterou jsi postavil, a stiskni <KeyBind id="key.astranavis.recall" />. Přiletí k tobě a sedne
+si vedle tebe, pokud u jejího kormidla nikdo nesedí a je ve stejné dimenzi. Potřebuje reaktor, svislé motory a motor
+mířící vpřed. Do toho, co nevidí, může narazit: tunely a jeskyně nejsou pro ni.
+
 ## Výfuk, štíty a nastavení
 
 Běžící motory foukají plamen a kouř na opačnou stranu, než tlačí. Štíty se při zásahu ukážou jako koule z teček:

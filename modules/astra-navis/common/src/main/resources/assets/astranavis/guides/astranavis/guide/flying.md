@@ -26,6 +26,17 @@ gone, you appear where you would respawn.
 
 What is in chests and on signs travels with the ship. Containers cannot be opened while it flies.
 
+## Autopilot
+
+At the helm <KeyBind id="key.astranavis.autopilot" /> passes on: hold the speed, heading and height you have; then
+land below; then you steer again. Press any steering key to take over. It climbs over what it sees ahead.
+
+## Calling your ship
+
+Hold the [ship compass](#the-ship-compass) of a ship you built and press <KeyBind id="key.astranavis.recall" />. It
+flies to you and sets down beside you, if nobody is at its helm and it is in your dimension. It needs a reactor,
+upright engines and an engine pointing ahead. It can hit what it cannot see: tunnels and caves are not for it.
+
 ## Exhaust, shields and settings
 
 Working engines blow flame and smoke the other way than they push. Shields show as a ball of dots when struck: blue
