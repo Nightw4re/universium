@@ -123,6 +123,10 @@ public final class AdditumClient {
         for (Companion companion : definitions.companions) {
             if (companion.model != null) Gltf.register("companion_" + companion.id);
         }
+        definitions.bodies.forEach((look, body) -> {
+            // A creature's own model; a companion's is registered above.
+            if (look.startsWith("model:")) Gltf.register(body.mesh());
+        });
         for (Definitions.Def def : definitions.byName.values()) {
             if (def.source() instanceof WeaponDef) Gltf.register("weapon_" + def.name());
             // A look of the game set down has no model of its own; the game draws it.

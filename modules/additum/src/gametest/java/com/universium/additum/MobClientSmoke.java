@@ -23,6 +23,9 @@ import org.slf4j.Logger;
 /**
  * Plays the client once by itself, without sound and without anyone looking: a new world, the creatures in front of
  * the player, a boss through its phases to its death. It writes SMOKE PASSED or FAILED to the log.
+ *
+ * <p>Creatures of run/smoke/config/additum are shown too. Those with a .glb model must have been drawn with it, which
+ * needs MCglTF in run/smoke/mods.
  */
 @Mod(value = AdditumMod.ID, dist = Dist.CLIENT)
 public final class MobClientSmoke {
@@ -30,6 +33,7 @@ public final class MobClientSmoke {
     private static final String[] SHOWN = {"wandering_keeper", "grave_brute", "storm_warden", "test_cube"};
 
     private final List<AdditumMob> mobs = new ArrayList<>();
+    private final List<AdditumMob> own = new ArrayList<>();
     private int step;
     private int wait = 100;
     private int ticks;
@@ -70,6 +74,8 @@ public final class MobClientSmoke {
             }
             case 1 -> {
                 if (server == null || minecraft.player == null || minecraft.gui.screen() != null) return;
+                // Before the examples are added: these are the ones whose models were loaded.
+                List<String> configured = List.copyOf(Definitions.local().mobs.keySet());
                 MobGameTests.define();
                 MobGameTests.defineCube();
                 server.execute(() -> {
@@ -83,12 +89,24 @@ public final class MobClientSmoke {
                                 EntitySpawnReason.COMMAND);
                         mobs.add(mob);
                     }
+                    for (int i = 0; i < configured.size(); i++) {
+                        own.add(Mobs.spawn(player.level(), configured.get(i),
+                                new Vec3(player.getX() - 2 + i * 2, player.getY(), player.getZ() + 6),
+                                EntitySpawnReason.COMMAND));
+                    }
                 });
                 next(100);
             }
             case 2 -> {
                 check(mobs.size() == SHOWN.length && mobs.stream().allMatch(mob -> mob != null), "spawned " + mobs);
                 check(MobRenderer.drawn > 0, "nothing was drawn");
+                for (AdditumMob mob : own) {
+                    var body = Definitions.client().bodies.get(mob.look());
+                    if (body == null) continue;
+                    check(MobRenderer.meshes.contains(body.mesh()), "model of " + mob.definition() + " was not drawn");
+                    LOG.info("SMOKE drew {} of {}, hitbox {} x {}", body.mesh(), mob.definition(), mob.getBbWidth(),
+                            mob.getBbHeight());
+                }
                 server.execute(() -> {
                     var level = mobs.get(2).level();
                     mobs.get(2).hurtServer((net.minecraft.server.level.ServerLevel) level,

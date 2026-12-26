@@ -363,6 +363,53 @@ class CheckTest {
         assertEquals(0.75, follow.lift(3), 1e-6);
     }
 
+    @Test
+    void aCreatureMayHaveAModelOfItsOwn() throws IOException {
+        Path config = work.resolve("config");
+        Files.createDirectories(config.resolve("entities"));
+        Files.createDirectories(config.resolve("models"));
+        Files.write(config.resolve("models/a.glb"), dressed());
+        Files.write(config.resolve("models/b.glb"), dressed());
+        Files.writeString(config.resolve("entities/thing.json"), """
+                {"id": "thing", "look": {"model": "a.glb", "scale": 2}, "phases": [
+                  {"below": 0.5, "look": {"model": "b.glb", "yaw": 180}},
+                  {"below": 0.2, "look": {"model": "a.glb"}}]}
+                """);
+        Definitions loaded = Definitions.load(config, work.resolve("out"), true);
+        MobDef thing = loaded.mobs.get("thing");
+        String first = thing.look.shown();
+        assertTrue(first.startsWith("model:mob_"), first);
+        assertEquals(first, thing.phases.get(1).look.shown(), "size alone does not bake another model");
+        assertEquals(2, loaded.bodies.size());
+        Definitions.Body body = loaded.bodies.get(first);
+        assertTrue(Files.exists(work.resolve("out/resources/assets/additum/models/" + body.mesh() + ".glb")));
+        assertTrue(body.width() >= 0.2f && body.height() >= 0.2f && body.clips() == null);
+
+        // A player is sent both models and the looks, and bakes them under the same names.
+        var offer = Mirror.offer(config);
+        assertEquals(java.util.Set.of("entities/thing.json", "models/a.glb", "models/b.glb"), Mirror.files(config).keySet());
+        Path view = Files.createDirectories(work.resolve("view/entities")).getParent();
+        Files.createDirectories(view.resolve("models"));
+        Files.write(view.resolve("models/a.glb"), dressed());
+        Files.write(view.resolve("models/b.glb"), dressed());
+        String told = offer.files().values().stream()
+                .map(bytes -> new String(bytes, java.nio.charset.StandardCharsets.UTF_8))
+                .filter(text -> text.contains("\"thing\"")).findFirst().orElseThrow();
+        assertTrue(!told.contains("below"), told);
+        Files.writeString(view.resolve("entities/thing.json"), told);
+        assertEquals(loaded.bodies.keySet(), Definitions.load(view, work.resolve("seen"), false).bodies.keySet());
+    }
+
+    @Test
+    void aModelOfACreatureIsChecked() {
+        for (String bad : new String[] {"{\"model\": \"../a.glb\"}", "{\"model\": \"a.glb\", \"yaw\": 1e9}",
+                "{\"entity\": \"minecraft:pig\", \"yaw\": 90}", "{\"model\": \"a.glb\", \"entity\": \"minecraft:pig\"}",
+                "{\"model\": \"a.glb\", \"animations\": {\"walk_speed\": 0}}"}) {
+            MobDef def = new com.google.gson.Gson().fromJson("{\"id\": \"m\", \"look\": " + bad + "}", MobDef.class);
+            assertThrows(IOException.class, def::validate, bad);
+        }
+    }
+
     /** A body with a second skin and two optional parts, one triangle each, none with normals. */
     private static byte[] dressed() {
         String json = """

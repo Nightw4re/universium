@@ -49,6 +49,21 @@ public final class Definitions {
         }
     }
 
+    /** A .glb model that walks about: a companion's, or a creature's own. Sizes are in blocks. */
+    record Body(String mesh, float yaw, float scale, Companion.Animations animations, Map<String, int[]> clips,
+            float width, float height) {
+        static Body of(String mesh, float yaw, float scale, Companion.Animations animations,
+                Map<String, int[]> clips, float[] size) {
+            return new Body(mesh, yaw, scale, animations, clips, side((size[0] + size[2]) / 2 * scale),
+                    side(size[1] * scale));
+        }
+
+        /** A side of a hitbox, whatever the model or a server says. */
+        static float side(float length) {
+            return Math.max(0.2f, Math.min(8, length));
+        }
+    }
+
     private static final Definitions EMPTY = new Definitions(List.of(), List.of(), 0, null);
     private static volatile Definitions local = EMPTY;
     private static volatile Definitions client = EMPTY;
@@ -64,6 +79,8 @@ public final class Definitions {
     final Map<String, GlbBaker.Bow> bows = new LinkedHashMap<>();
     /** Animated companions: animation name to first scene and frame count in their model. */
     final Map<String, Map<String, int[]>> clips = new LinkedHashMap<>();
+    /** The models that walk about, by what a creature's look says: "companion:<id>" or "model:<mesh>". */
+    final Map<String, Body> bodies = new LinkedHashMap<>();
     /** Half the length of each companion in blocks, for keeping it out of the terrain. */
     final Map<String, Float> reach = new LinkedHashMap<>();
     /** Height of each companion in blocks. */
