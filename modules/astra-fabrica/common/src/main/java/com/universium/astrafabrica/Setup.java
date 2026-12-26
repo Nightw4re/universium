@@ -1,5 +1,6 @@
 package com.universium.astrafabrica;
 
+import com.universium.astrafabrica.motion.FoldedBlock;
 import com.universium.astrafabrica.motion.MovingBlock;
 import net.minecraft.world.level.material.PushReaction;
 import com.universium.astrafabrica.drill.Drill;
@@ -58,6 +59,10 @@ public final class Setup {
         // No item: it is only there while a group moves.
         Content.movingPart = registrar.add(Registries.BLOCK, "moving_part",
                 key -> new MovingBlock(BlockBehaviour.Properties.of().setId(key).strength(-1.0F, 3600000.0F)
+                        .noLootTable().noOcclusion().pushReaction(PushReaction.IMMOVEABLE)));
+        // No item: it is only there while a hidden group is inside.
+        Content.folded = registrar.add(Registries.BLOCK, "folded",
+                key -> new FoldedBlock(BlockBehaviour.Properties.of().setId(key).strength(1.5F, 6.0F)
                         .noLootTable().noOcclusion().pushReaction(PushReaction.IMMOVEABLE)));
         Content.drill = registrar.add(Registries.ITEM, "assembly_drill",
                 key -> new Drill(new Item.Properties().setId(key).stacksTo(1)));

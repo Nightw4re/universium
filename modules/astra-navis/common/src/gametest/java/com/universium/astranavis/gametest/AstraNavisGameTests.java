@@ -829,6 +829,12 @@ public final class AstraNavisGameTests {
         Shipyard.Result no = Shipyard.of(level.getServer()).assemble(level, helm);
         check(helper, !no.done() && !level.getBlockState(helm).isAir(), "not while a part is on its way: "
                 + no.message().getString());
+        level.setBlock(helm.below(), com.universium.astrafabrica.Content.folded.get().defaultBlockState(),
+                Block.UPDATE_CLIENTS);
+        check(helper, !Shipyard.of(level.getServer()).assemble(level, helm).done(), "nor while one is folded in");
+        check(helper, "aboard".equals(com.universium.astrafabrica.motion.Motion.forbidden
+                .apply(level.getServer().getLevel(com.universium.astranavis.Content.SHIPYARD)))
+                && com.universium.astrafabrica.motion.Motion.forbidden.apply(level) == null, "and nothing moves aboard");
         helper.succeed();
     }
 

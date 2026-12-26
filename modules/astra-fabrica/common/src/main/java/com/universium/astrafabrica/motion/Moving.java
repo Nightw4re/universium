@@ -1,33 +1,59 @@
 package com.universium.astrafabrica.motion;
 
-import net.minecraft.core.GlobalPos;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
+import java.util.Optional;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.world.level.block.state.BlockState;
 
-/** A group on its way: since which game time, for how many ticks, whether it is opening, and its blocks. */
-public record Moving(GlobalPos controller, long start, int duration, boolean open, List<Journal.Step> steps) {
+/**
+ * A group on its way: since which game time, for how many ticks, and whether it is opening.
+ *
+ * @param drawn the blocks a client shows on the way
+ * @param changes places that are held on the way and change on arrival
+ * @param floors the floors of a hiding group, told as for opening; they change on arriving open, and are put back as
+ *               soon as closing starts
+ * @param opened what the controller holds while the group is open
+ */
+public record Moving(GlobalPos controller, long start, int duration, boolean open, List<Drawn> drawn,
+                     List<Change> changes, List<Change> floors, Optional<Stored> opened) {
+    /** One block on its way; with a floor it is seen only until it is past the face of that. */
+    public record Drawn(BlockPos from, BlockPos to, BlockState state, Optional<BlockPos> floor) {
+        static final Codec<Drawn> CODEC = RecordCodecBuilder.create(drawn -> drawn.group(
+                BlockPos.CODEC.fieldOf("from").forGetter(Drawn::from),
+                BlockPos.CODEC.fieldOf("to").forGetter(Drawn::to),
+                BlockState.CODEC.fieldOf("state").forGetter(Drawn::state),
+                BlockPos.CODEC.optionalFieldOf("floor").forGetter(Drawn::floor)).apply(drawn, Drawn::new));
+    }
+
     static final Codec<Moving> CODEC = RecordCodecBuilder.create(moving -> moving.group(
             GlobalPos.CODEC.fieldOf("controller").forGetter(Moving::controller),
             Codec.LONG.fieldOf("start").forGetter(Moving::start),
             Codec.INT.fieldOf("duration").forGetter(Moving::duration),
             Codec.BOOL.fieldOf("open").forGetter(Moving::open),
-            Journal.Step.CODEC.listOf().fieldOf("steps").forGetter(Moving::steps)).apply(moving, Moving::new));
+            Drawn.CODEC.listOf().fieldOf("drawn").forGetter(Moving::drawn),
+            Change.CODEC.listOf().fieldOf("changes").forGetter(Moving::changes),
+            Change.CODEC.listOf().fieldOf("floors").forGetter(Moving::floors),
+            Stored.CODEC.optionalFieldOf("opened").forGetter(Moving::opened)).apply(moving, Moving::new));
 
     public long end() {
         return start + duration;
     }
 
-    /** How much of the way is behind at a time, slow to start and to stop. */
-    public float progress(double time) {
-        float part = (float) Math.clamp((time - start) / duration, 0, 1);
-        return part * part * (3 - 2 * part);
+    /** All that differs between the start of the way and its end. */
+    List<Change> all() {
+        var all = new java.util.ArrayList<>(changes);
+        floors.forEach(floor -> all.add(open ? floor : floor.reversed()));
+        return all;
     }
 
     /** The same way back, from where the blocks are now. */
     public Moving back(long now) {
         long done = Math.clamp(now - start, 0, duration);
         return new Moving(controller, now - (duration - done), duration, !open,
-                steps.stream().map(step -> new Journal.Step(step.to(), step.from(), step.state())).toList());
+                drawn.stream().map(one -> new Drawn(one.to(), one.from(), one.state(), one.floor())).toList(),
+                changes.stream().map(Change::reversed).toList(), floors, opened);
     }
 }

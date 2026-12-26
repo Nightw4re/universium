@@ -53,6 +53,9 @@ public final class Movable {
         if (block instanceof PistonBaseBlock && state.getValue(PistonBaseBlock.EXTENDED)) {
             return "forbidden";
         }
+        if (block instanceof FoldedBlock) {
+            return "forbidden";
+        }
         if (state.is(IMMOVABLE)) {
             return "forbidden";
         }

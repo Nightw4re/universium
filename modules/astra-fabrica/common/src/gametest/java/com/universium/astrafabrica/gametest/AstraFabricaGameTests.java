@@ -1,5 +1,12 @@
 package com.universium.astrafabrica.gametest;
 
+import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.level.block.SlabBlock;
+import java.util.ArrayList;
+import java.util.Optional;
+import com.universium.astrafabrica.motion.View;
+import com.universium.astrafabrica.motion.Moving;
+import com.universium.astrafabrica.motion.Change;
 import com.universium.astrafabrica.motion.MovingBlock;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.AABB;
@@ -83,6 +90,13 @@ public final class AstraFabricaGameTests {
         BODIES.put("a_held_place_traps_nobody", AstraFabricaGameTests::traps);
         BODIES.put("a_copied_controller_makes_no_blocks", AstraFabricaGameTests::copied);
         BODIES.put("the_latest_movement_of_a_place_counts", AstraFabricaGameTests::latest);
+        BODIES.put("a_door_hides_in_the_floor_and_returns", AstraFabricaGameTests::hides);
+        BODIES.put("an_open_door_survives_crashes", AstraFabricaGameTests::hiddenCrash);
+        BODIES.put("a_broken_controller_gives_back_what_it_holds", AstraFabricaGameTests::broken);
+        BODIES.put("a_door_waits_for_its_floor_and_its_way", AstraFabricaGameTests::waitsForFloor);
+        BODIES.put("a_copy_of_an_open_controller_makes_nothing", AstraFabricaGameTests::openCopy);
+        BODIES.put("only_what_was_marked_gives_way", AstraFabricaGameTests::replaces);
+        BODIES.put("the_largest_group_fits_what_clients_are_told", AstraFabricaGameTests::fits);
         BODIES.put("the_blocks_can_be_crafted", AstraFabricaGameTests::recipes);
         BODIES.put("what_was_of_astra_navis_is_found_under_its_old_id", AstraFabricaGameTests::oldIds);
     }
@@ -381,7 +395,7 @@ public final class AstraFabricaGameTests {
         owner.setShiftKeyDown(true);
         use(owner, stone);
         owner.setShiftKeyDown(false);
-        check(helper, controller.group().storage().size() == 1, "sneaking marks where to hide");
+        check(helper, controller.group().marks().size() == 1, "sneaking marks where to hide");
         use(owner, stone);
         check(helper, controller.group().blocks().isEmpty(), "which then does not move");
         owner.setShiftKeyDown(true);
@@ -433,7 +447,7 @@ public final class AstraFabricaGameTests {
                 controller.saveWithFullMetadata(level.registryAccess()), level.registryAccess());
         check(helper, read instanceof ControllerBlockEntity kept && owner.getUUID().equals(kept.owner())
                 && kept.group().blocks().equals(controller.group().blocks())
-                && kept.group().storage().equals(controller.group().storage()), "saved");
+                && kept.group().marks().equals(controller.group().marks()), "saved");
         BlockPos local = controller.local(stone);
         level.setBlockAndUpdate(at, level.getBlockState(at).rotate(Rotation.CLOCKWISE_90));
         controller = (ControllerBlockEntity) level.getBlockEntity(at);
@@ -584,7 +598,7 @@ public final class AstraFabricaGameTests {
         check(helper, now(level, controller) == null, "opens");
         var kept = Journal.read(level.getServer()).stream()
                 .filter(movement -> movement.controller().pos().equals(at)).toList();
-        check(helper, kept.size() == 1 && kept.getFirst().open() && kept.getFirst().steps().size() == 2, "journaled");
+        check(helper, kept.size() == 1 && kept.getFirst().open() && kept.getFirst().changes().size() == 4, "journaled");
 
         // As if only the chunk the blocks came from had been written: they would be lost.
         level.setBlockAndUpdate(one.east(), Blocks.AIR.defaultBlockState());
@@ -640,10 +654,12 @@ public final class AstraFabricaGameTests {
         level.setChunkForced(to.getX() >> 4, to.getZ() >> 4, true);
         controller(level, at, Direction.EAST, 1, from);
         // A movement that a save has long covered.
-        var step = new Journal.Step(from, to, Blocks.STONE.defaultBlockState());
+        var stone = Blocks.STONE.defaultBlockState();
+        var away = Blocks.AIR.defaultBlockState();
+        var changes = List.of(new Change(from, stone, away), new Change(to, away, stone));
         long then = level.getGameTime() - 1000;
         check(helper, Journal.write(level.getServer(), new Journal.Movement(
-                GlobalPos.of(level.dimension(), at), then, true, List.of(step))), "written");
+                GlobalPos.of(level.dimension(), at), then, true, changes, Optional.empty())), "written");
         // Since then a player mined the open door and kept it.
         level.setBlockAndUpdate(from, Blocks.AIR.defaultBlockState());
         level.setBlockAndUpdate(to, Blocks.AIR.defaultBlockState());
@@ -809,6 +825,201 @@ public final class AstraFabricaGameTests {
                     && level.getBlockState(east).isAir() && controller.open() && controller.moving() == null,
                     "one block, where it went last, " + arrived);
         }
+        helper.succeed();
+    }
+
+    /** A door two wide and three tall that goes so way into marked blocks next to it. */
+    private record Door(BlockPos at, List<BlockPos> blocks, List<BlockState> states, List<BlockPos> floors,
+                        ControllerBlockEntity controller) {
+        static Door build(GameTestHelper helper, int y, Direction way) {
+            ServerLevel level = helper.getLevel();
+            BlockPos at = helper.absolutePos(new BlockPos(1, y, 1));
+            Direction across = way.getAxis() == Direction.Axis.X ? Direction.SOUTH : Direction.EAST;
+            BlockPos corner = at.offset(3, 3, 3);
+            List<BlockPos> blocks = new ArrayList<>();
+            List<BlockState> states = new ArrayList<>();
+            List<BlockPos> floors = new ArrayList<>();
+            for (int wide = 0; wide < 2; wide++) {
+                for (int tall = 0; tall < 3; tall++) {
+                    BlockPos pos = corner.relative(across, wide).relative(way.getOpposite(), tall);
+                    BlockState state = tall == 1 ? Blocks.OAK_STAIRS.defaultBlockState()
+                            .setValue(StairBlock.FACING, Direction.EAST) : Blocks.OAK_PLANKS.defaultBlockState();
+                    level.setBlockAndUpdate(pos, state);
+                    blocks.add(pos);
+                    states.add(state);
+                }
+                BlockPos floor = corner.relative(across, wide).relative(way);
+                level.setBlockAndUpdate(floor, Blocks.STONE.defaultBlockState());
+                floors.add(floor);
+            }
+            ControllerBlockEntity controller = AstraFabricaGameTests.controller(level, at, way, 1,
+                    blocks.toArray(BlockPos[]::new));
+            floors.forEach(floor -> controller.group().marks().put(controller.local(floor),
+                    level.getBlockState(floor)));
+            controller.hides(true);
+            return new Door(at, blocks, states, floors, controller);
+        }
+
+        boolean closed(ServerLevel level) {
+            for (int i = 0; i < blocks.size(); i++) {
+                if (level.getBlockState(blocks.get(i)) != states.get(i)) {
+                    return false;
+                }
+            }
+            return floors.stream().allMatch(floor -> level.getBlockState(floor).is(Blocks.STONE));
+        }
+
+        boolean open(ServerLevel level) {
+            return blocks.stream().allMatch(pos -> level.getBlockState(pos).isAir())
+                    && floors.stream().allMatch(floor -> level.getBlockState(floor).is(block("folded")));
+        }
+    }
+
+    private static int items(ServerLevel level, BlockPos near, Block of) {
+        return level.getEntitiesOfClass(ItemEntity.class, new AABB(near).inflate(8), item -> item.getItem()
+                .is(of.asItem())).stream().mapToInt(item -> item.getItem().getCount()).sum();
+    }
+
+    private static void hides(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int y = 42;
+        for (Direction way : new Direction[] {Direction.DOWN, Direction.EAST, Direction.UP}) {
+            Door door = Door.build(helper, y, way);
+            y += 8;
+            for (int i = 0; i < (way == Direction.DOWN ? 100 : 2); i++) {
+                String no = now(level, door.controller());
+                check(helper, no == null && door.open(level) && door.controller().stored() != null,
+                        way + " opens " + i + " " + no);
+                no = now(level, door.controller());
+                check(helper, no == null && door.closed(level) && door.controller().stored() == null,
+                        way + " closes " + i + " " + no);
+            }
+            now(level, door.controller());
+            var read = (ControllerBlockEntity) BlockEntity.loadStatic(door.at(), level.getBlockState(door.at()),
+                    door.controller().saveWithFullMetadata(level.registryAccess()), level.registryAccess());
+            check(helper, read.hides() && door.controller().stored().equals(read.stored()), way + " saved open");
+        }
+        helper.succeed();
+    }
+
+    private static void hiddenCrash(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Door door = Door.build(helper, 68, Direction.DOWN);
+        BlockPos at = door.at();
+        var before = door.controller().saveWithFullMetadata(level.registryAccess());
+        now(level, door.controller());
+        // The blocks were written, the controller was not: the door would be lost.
+        level.setBlockEntity(BlockEntity.loadStatic(at, level.getBlockState(at), before, level.registryAccess()));
+        ControllerBlockEntity old = (ControllerBlockEntity) level.getBlockEntity(at);
+        check(helper, !old.open(), "the controller knows nothing");
+        Journal.recover(level.getServer(), movement -> movement.controller().pos().equals(at));
+        check(helper, old.open() && old.stored() != null && door.open(level), "until the journal tells it");
+        // The controller was written, the blocks were not: the door would be doubled.
+        for (int i = 0; i < door.blocks().size(); i++) {
+            level.setBlockAndUpdate(door.blocks().get(i), door.states().get(i));
+        }
+        door.floors().forEach(floor -> level.setBlockAndUpdate(floor, Blocks.STONE.defaultBlockState()));
+        Journal.recover(level.getServer(), movement -> movement.controller().pos().equals(at));
+        check(helper, !old.open() && old.stored() == null && door.closed(level), "it forgets what it held");
+        helper.succeed();
+    }
+
+    private static void broken(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Door door = Door.build(helper, 76, Direction.DOWN);
+        now(level, door.controller());
+        level.destroyBlock(door.at(), false);
+        check(helper, door.closed(level), "everything comes back");
+        check(helper, items(level, door.blocks().getFirst(), Blocks.OAK_PLANKS) == 0, "and nothing drops");
+
+        door = Door.build(helper, 92, Direction.DOWN);
+        now(level, door.controller());
+        level.setBlockAndUpdate(door.blocks().getFirst(), Blocks.GLASS.defaultBlockState());
+        level.destroyBlock(door.at(), false);
+        check(helper, is(level, door.blocks().getFirst(), Blocks.GLASS), "what was built stays");
+        check(helper, items(level, door.blocks().getFirst(), Blocks.OAK_PLANKS) == 1, "the block it replaced drops");
+        check(helper, is(level, door.blocks().get(2), Blocks.OAK_PLANKS)
+                && is(level, door.floors().getFirst(), Blocks.STONE), "the rest comes back");
+        helper.succeed();
+    }
+
+    private static void waitsForFloor(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Door door = Door.build(helper, 108, Direction.DOWN);
+        ControllerBlockEntity controller = door.controller();
+        now(level, controller);
+        level.setBlockAndUpdate(door.blocks().get(1), Blocks.GLASS.defaultBlockState());
+        check(helper, "blocked".equals(Motion.move(level, controller)), "something built in the doorway");
+        level.setBlockAndUpdate(door.blocks().get(1), Blocks.AIR.defaultBlockState());
+        check(helper, now(level, controller) == null && door.closed(level), "closes once it is gone");
+
+        check(helper, Motion.move(level, controller) == null, "opening");
+        BlockPos floor = door.floors().getFirst();
+        level.setBlockAndUpdate(floor, Blocks.AIR.defaultBlockState());
+        Motion.finish(level, controller);
+        check(helper, controller.moving() != null && !controller.moving().open(), "turns back without its floor");
+        Motion.finish(level, controller);
+        check(helper, !controller.open() && controller.stored() == null && level.getBlockState(floor).isAir()
+                && door.blocks().stream().allMatch(pos -> !level.getBlockState(pos).isAir()), "whole, floor as left");
+        check(helper, "no_floor".equals(Motion.move(level, controller)) || "bad_floor".equals(
+                Motion.move(level, controller)), "and does not open again");
+        helper.succeed();
+    }
+
+    private static void openCopy(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Door door = Door.build(helper, 116, Direction.DOWN);
+        now(level, door.controller());
+        BlockPos other = door.at().offset(0, 0, 8);
+        level.setBlockAndUpdate(other, block("motion_controller").defaultBlockState());
+        level.setBlockEntity(BlockEntity.loadStatic(other, level.getBlockState(other),
+                door.controller().saveWithFullMetadata(level.registryAccess()), level.registryAccess()));
+        ControllerBlockEntity copy = (ControllerBlockEntity) level.getBlockEntity(other);
+        Motion.move(level, copy);
+        check(helper, copy.stored() == null && !copy.open() && copy.moving() == null && door.open(level),
+                "the copy holds nothing and changes nothing");
+        level.destroyBlock(other, false);
+        check(helper, items(level, door.blocks().getFirst(), Blocks.OAK_PLANKS) == 0, "no items");
+        check(helper, now(level, door.controller()) == null && door.closed(level), "the real one still closes");
+        helper.succeed();
+    }
+
+    private static void replaces(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 124, 1));
+        BlockPos from = at.offset(2, 0, 0);
+        BlockPos to = from.above();
+        BlockState slab = Blocks.STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP);
+        level.setBlockAndUpdate(from, Blocks.OAK_PLANKS.defaultBlockState());
+        level.setBlockAndUpdate(to, slab);
+        ControllerBlockEntity controller = controller(level, at, Direction.UP, 1, from);
+        check(helper, "blocked".equals(Motion.move(level, controller)), "not what was not marked");
+        controller.group().marks().put(controller.local(to), Blocks.DIRT.defaultBlockState());
+        check(helper, "blocked".equals(Motion.move(level, controller)), "nor what has changed since");
+        controller.group().marks().put(controller.local(to), slab);
+        check(helper, now(level, controller) == null && is(level, to, Blocks.OAK_PLANKS)
+                && level.getBlockState(from).isAir() && controller.stored() != null, "takes its place");
+        check(helper, now(level, controller) == null && level.getBlockState(to) == slab
+                && is(level, from, Blocks.OAK_PLANKS) && controller.stored() == null, "and gives it back");
+        now(level, controller);
+        level.destroyBlock(at, false);
+        check(helper, level.getBlockState(to) == slab && is(level, from, Blocks.OAK_PLANKS),
+                "also without its controller");
+        helper.succeed();
+    }
+
+    private static void fits(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<Moving.Drawn> drawn = new ArrayList<>();
+        BlockState state = Blocks.OAK_STAIRS.defaultBlockState();
+        for (int i = 0; i < 4096; i++) {
+            BlockPos from = new BlockPos(i & 15, i >> 8, i >> 4 & 15);
+            drawn.add(new Moving.Drawn(from, from.above(32), state, Optional.of(from.below())));
+        }
+        View view = View.of(new Moving(GlobalPos.of(level.dimension(), BlockPos.ZERO), 0, 20, true, drawn,
+                List.of(), List.of(), Optional.empty()), null);
+        int size = View.CODEC.encodeStart(NbtOps.INSTANCE, view).getOrThrow().sizeInBytes();
+        check(helper, size < 200_000, "4096 blocks in " + size);
         helper.succeed();
     }
 

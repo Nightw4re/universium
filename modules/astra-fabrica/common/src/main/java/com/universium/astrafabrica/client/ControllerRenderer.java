@@ -2,8 +2,7 @@ package com.universium.astrafabrica.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.universium.astrafabrica.motion.ControllerBlockEntity;
-import com.universium.astrafabrica.motion.Journal;
-import com.universium.astrafabrica.motion.Moving;
+import com.universium.astrafabrica.motion.View;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -16,6 +15,7 @@ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -24,16 +24,23 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Draws the group of a controller between where it was and where it goes. What only a block entity draws has no part in
- * it, as such blocks cannot move.
+ * Draws the group of a controller between where it was and where it goes, and the floors an open group hid in. What
+ * only a block entity draws has no part in it, as such blocks cannot move.
  */
 public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEntity, ControllerRenderState> {
     private static final BlockDisplayContext CONTEXT = BlockDisplayContext.create();
     /** A group may be this far from its controller and still be drawn. */
     private static final int REACH = 96;
+    /** A block going into a floor is a touch smaller, so that their faces do not fight over the same pixels. */
+    private static final float INSIDE = 0.996F;
+    /** How thick the edge of a hidden group is, and how much of it stands out of the floor. */
+    private static final float EDGE = 0.07F;
+    private static final float PROUD = 0.008F;
 
     /** How many blocks on their way have been drawn; the client smoke test watches it. */
     public static int drawn;
+    /** How many floors of hidden groups have been drawn; the same. */
+    public static int floored;
 
     private final BlockModelResolver models;
 
@@ -55,23 +62,69 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
         if (level == null) {
             return;
         }
-        Moving moving = controller.drawn(level.getGameTime());
-        if (moving == null) {
-            return;
-        }
-        double done = moving.progress(level.getGameTime() + (double) partial);
         BlockPos base = controller.getBlockPos();
         Map<BlockState, BlockModelRenderState> resolved = new HashMap<>();
-        for (Journal.Step step : moving.steps()) {
-            BlockModelRenderState model = resolved.computeIfAbsent(step.state(), block -> {
-                BlockModelRenderState made = new BlockModelRenderState();
-                models.update(made, block, CONTEXT);
-                return made;
-            });
-            Vec3 from = Vec3.atLowerCornerOf(step.from().subtract(base));
-            Vec3 to = Vec3.atLowerCornerOf(step.to().subtract(base));
-            state.blocks.add(new ControllerRenderState.Shown(from.lerp(to, done),
-                    LightCoordsUtil.getLightCoords(level, step.from()), model));
+        double time = level.getGameTime() + (double) partial;
+        View now = controller.view();
+        if (now != null) {
+            blocks(now, level, base, time, state, resolved);
+            floors(now, level, base, state, resolved);
+        }
+        View arrived = controller.arrived(level.getGameTime());
+        if (arrived != null) {
+            blocks(arrived, level, base, time, state, resolved);
+        }
+    }
+
+    private BlockModelRenderState model(BlockState block, Map<BlockState, BlockModelRenderState> resolved) {
+        return resolved.computeIfAbsent(block, key -> {
+            BlockModelRenderState made = new BlockModelRenderState();
+            models.update(made, key, CONTEXT);
+            return made;
+        });
+    }
+
+    private void blocks(View view, Level level, BlockPos base, double time, ControllerRenderState state,
+                        Map<BlockState, BlockModelRenderState> resolved) {
+        double done = view.progress(time);
+        Vec3 way = Vec3.atLowerCornerOf(view.way().getUnitVec3i());
+        for (int i = 0; i < view.from().length; i++) {
+            BlockPos from = BlockPos.of(view.from()[i]);
+            Vec3 at = Vec3.atLowerCornerOf(from).lerp(Vec3.atLowerCornerOf(BlockPos.of(view.to()[i])), done);
+            float size = 1;
+            if (view.floor()[i] != View.NONE) {
+                // Past the near face of its floor a block is gone.
+                if (Vec3.atLowerCornerOf(BlockPos.of(view.floor()[i])).subtract(at).dot(way) <= 0.001) {
+                    continue;
+                }
+                size = INSIDE;
+            }
+            float off = (1 - size) / 2;
+            state.blocks.add(new ControllerRenderState.Shown(
+                    at.subtract(Vec3.atLowerCornerOf(base)).add(off, off, off), new Vec3(size, size, size),
+                    LightCoordsUtil.getLightCoords(level, from), model(view.palette().get(view.state()[i]), resolved),
+                    false));
+        }
+    }
+
+    private void floors(View view, Level level, BlockPos base, ControllerRenderState state,
+                        Map<BlockState, BlockModelRenderState> resolved) {
+        Direction way = view.way();
+        for (int i = 0; i < view.floors().length; i++) {
+            BlockPos pos = BlockPos.of(view.floors()[i]);
+            // The face the group went in through.
+            int light = LightCoordsUtil.getLightCoords(level, pos.relative(way.getOpposite()));
+            Vec3 at = Vec3.atLowerCornerOf(pos.subtract(base));
+            state.blocks.add(new ControllerRenderState.Shown(at, new Vec3(1, 1, 1), light,
+                    model(view.palette().get(view.floorState()[i]), resolved), true));
+            double[] from = {0.05, 0.05, 0.05};
+            double[] size = {0.9, 0.9, 0.9};
+            int axis = way.getAxis().ordinal();
+            from[axis] = way.getAxisDirection() == Direction.AxisDirection.POSITIVE ? -PROUD : 1 - EDGE + PROUD;
+            size[axis] = EDGE;
+            state.blocks.add(new ControllerRenderState.Shown(at.add(from[0], from[1], from[2]),
+                    new Vec3(size[0], size[1], size[2]), light,
+                    model(view.palette().get(view.edge()[i]), resolved), true));
         }
     }
 
@@ -81,8 +134,13 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
         for (ControllerRenderState.Shown block : state.blocks) {
             pose.pushPose();
             pose.translate(block.at().x, block.at().y, block.at().z);
+            pose.scale((float) block.size().x, (float) block.size().y, (float) block.size().z);
             block.model().submit(pose, collector, block.light(), OverlayTexture.NO_OVERLAY, 0);
-            drawn++;
+            if (block.floor()) {
+                floored++;
+            } else {
+                drawn++;
+            }
             pose.popPose();
         }
     }
