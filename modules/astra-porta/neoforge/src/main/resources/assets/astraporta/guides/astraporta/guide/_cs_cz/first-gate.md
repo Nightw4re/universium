@@ -29,6 +29,10 @@ item_ids:
 
 1. Postav uzavřený rovinný rámeček kolem otvoru, svisle nebo vodorovně: právě **1 Portal Core** a **8 Portal Node**,
    zbytek Portal Frame nebo Portal Interface. Rohy se nepočítají. Nejmenší otvory jsou 2x3 a 1x4.
+
+   **Každý Portal Node musí sousedit s otvorem stranou.** Uzel, který se otvoru dotýká jen rohem nebo je schovaný za
+   rámem, se nepočítá a brána hlásí špatný počet uzlů. Totéž platí pro Core a Interface.
+
 2. Otvor nech prázdný. Nejvýš 64 bloků napříč, 2048 bloků otvoru a 512 stavebních bloků.
 3. Ke Core nebo Interface připoj kabel či generátor.
 4. Do 16 bloků polož Dialing Console a použij ji. Se shiftem spáruje další bránu v dosahu.

@@ -14,6 +14,10 @@ destination.
 1. Build a closed, flat ring around an opening, standing or lying: exactly **1 Portal Core** and **8 Portal Nodes**, the
    rest Portal Frame or Portal Interface. Corners do not count, so the smallest openings (2×3 and 1×4) take 10 blocks.
    The opening must be empty. At most 64 blocks across, 2048 blocks of opening, 512 construction blocks.
+
+   **Every Node must share a side with the opening.** A Node touching it only by a corner, or hidden behind a Frame,
+   does not count, and the gate is refused for a wrong number of nodes. The same holds for the Core and Interfaces.
+
 2. Connect a cable or generator of another mod to the Core or a Portal Interface.
 3. Place a **Dialing Console** within 16 blocks of the Core and use it. With several gates in range, sneak and use it to
    pair the next one.
