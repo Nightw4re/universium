@@ -380,6 +380,27 @@ public final class ServerSmoke {
         }
     }
 
+    /** An open hull of some 3,000 blocks, with engines enough under its floor and astern. */
+    private static void largeShip(Minecraft minecraft, BlockPos helm) {
+        fill(minecraft, helm, -15, -1, -31, 15, -1, 31, "minecraft:oak_planks");
+        for (int side : new int[] {-15, 15}) {
+            fill(minecraft, helm, side, 0, -31, side, 5, 31, "minecraft:oak_planks");
+        }
+        for (int end : new int[] {-31, 31}) {
+            fill(minecraft, helm, -15, 0, end, 15, 5, end, "minecraft:oak_planks");
+        }
+        fill(minecraft, helm, -4, -2, -8, 4, -2, 8, "astranavis:engine[facing=up]");
+        fill(minecraft, helm, -8, 0, -30, 8, 0, -30, "astranavis:engine[facing=south]");
+        module(minecraft, helm, "helm", Direction.SOUTH);
+        module(minecraft, helm.offset(1, 0, 0), "creative_reactor", Direction.UP);
+    }
+
+    private static void fill(Minecraft minecraft, BlockPos at, int x, int y, int z, int toX, int toY, int toZ,
+                             String state) {
+        command(minecraft, "fill " + (at.getX() + x) + " " + (at.getY() + y) + " " + (at.getZ() + z) + " "
+                + (at.getX() + toX) + " " + (at.getY() + toY) + " " + (at.getZ() + toZ) + " " + state);
+    }
+
     private void captain(Minecraft minecraft) {
         boolean guest = present(minecraft, "Guest");
         switch (step) {
@@ -558,8 +579,25 @@ public final class ServerSmoke {
         ShipEntity ship = ships(minecraft).isEmpty() ? null : ships(minecraft).get(0);
         switch (step) {
             case 1 -> {
-                command(minecraft, "gamemode spectator");
-                command(minecraft, "tp @s " + System.getProperty("astranavis.ship"));
+                String at = System.getProperty("astranavis.ship");
+                if (at != null) {
+                    command(minecraft, "gamemode spectator");
+                    command(minecraft, "tp @s " + at);
+                } else if (helm.equals(BlockPos.ZERO)) {
+                    // No world with a large ship was given: one is built here.
+                    command(minecraft, "gamemode creative");
+                    helm = minecraft.player.blockPosition().offset(0, 12, 40);
+                    largeShip(minecraft, helm);
+                    teleport(minecraft, Vec3.atBottomCenterOf(helm.offset(0, 0, -2)));
+                    minecraft.player.getAbilities().flying = true;
+                    minecraft.player.onUpdateAbilities();
+                    wait = 60;
+                    return;
+                } else if (ship == null) {
+                    press(minecraft, helm);
+                    wait = 200;
+                    return;
+                }
                 next(0);
             }
             case 2 -> {
