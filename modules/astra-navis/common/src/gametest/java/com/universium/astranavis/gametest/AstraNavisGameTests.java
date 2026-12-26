@@ -1,6 +1,5 @@
 package com.universium.astranavis.gametest;
 
-import com.universium.astranavis.AstraNavis;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.network.Connection;
@@ -155,10 +154,7 @@ public final class AstraNavisGameTests {
     }
 
     private static Block block(String name) {
-        Block own = BuiltInRegistries.BLOCK.getValue(Content.id(name));
-        // What is not of this mod is of Astra Fabrica.
-        return own != Blocks.AIR && BuiltInRegistries.BLOCK.getKey(own).getNamespace().equals(AstraNavis.MOD_ID) ? own
-                : BuiltInRegistries.BLOCK.getValue(com.universium.astrafabrica.Content.id(name));
+        return BuiltInRegistries.BLOCK.getValue(Join.id(name));
     }
 
     private static BlockState module(String name, Direction facing) {
