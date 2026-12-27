@@ -5,6 +5,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -19,13 +20,23 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 public record Moving(GlobalPos controller, long start, int duration, boolean open, List<Drawn> drawn,
                      List<Change> changes, List<Change> floors, Optional<Stored> opened) {
-    /** One block on its way; with a floor it is seen only until it is past the face of that. */
-    public record Drawn(BlockPos from, BlockPos to, BlockState state, Optional<BlockPos> floor) {
+    /**
+     * One block on its way; with a floor it is seen only until it is past the face of that.
+     *
+     * @param delay ticks after the start of the movement at which it sets off
+     * @param length ticks it is on its way
+     * @param way the way its group opens
+     */
+    public record Drawn(BlockPos from, BlockPos to, BlockState state, Optional<BlockPos> floor, int delay, int length,
+                        Direction way) {
         static final Codec<Drawn> CODEC = RecordCodecBuilder.create(drawn -> drawn.group(
                 BlockPos.CODEC.fieldOf("from").forGetter(Drawn::from),
                 BlockPos.CODEC.fieldOf("to").forGetter(Drawn::to),
                 BlockState.CODEC.fieldOf("state").forGetter(Drawn::state),
-                BlockPos.CODEC.optionalFieldOf("floor").forGetter(Drawn::floor)).apply(drawn, Drawn::new));
+                BlockPos.CODEC.optionalFieldOf("floor").forGetter(Drawn::floor),
+                Codec.INT.fieldOf("delay").forGetter(Drawn::delay),
+                Codec.INT.fieldOf("length").forGetter(Drawn::length),
+                Direction.CODEC.fieldOf("way").forGetter(Drawn::way)).apply(drawn, Drawn::new));
     }
 
     static final Codec<Moving> CODEC = RecordCodecBuilder.create(moving -> moving.group(
@@ -53,7 +64,9 @@ public record Moving(GlobalPos controller, long start, int duration, boolean ope
     public Moving back(long now) {
         long done = Math.clamp(now - start, 0, duration);
         return new Moving(controller, now - (duration - done), duration, !open,
-                drawn.stream().map(one -> new Drawn(one.to(), one.from(), one.state(), one.floor())).toList(),
+                // Time runs backwards: who set off last is first now.
+                drawn.stream().map(one -> new Drawn(one.to(), one.from(), one.state(), one.floor(),
+                        duration - one.delay() - one.length(), one.length(), one.way())).toList(),
                 changes.stream().map(Change::reversed).toList(), floors, opened);
     }
 }

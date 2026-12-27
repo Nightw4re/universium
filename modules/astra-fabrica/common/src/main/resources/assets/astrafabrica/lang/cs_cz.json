@@ -60,5 +60,7 @@
   "astrafabrica.motion.hides": "Skupina se schová %s do označených bloků",
   "astrafabrica.motion.stopped.no_floor": "Část skupiny nemá před sebou označený blok",
   "astrafabrica.motion.stopped.bad_floor": "Do označeného bloku se skupina schovat nedá",
-  "astrafabrica.motion.stopped.aboard": "Na lodi pohyblivé části zatím nefungují"
+  "astrafabrica.motion.stopped.aboard": "Na lodi pohyblivé části zatím nefungují",
+  "astrafabrica.motion.group": "Skupina %s z %s",
+  "astrafabrica.motion.stopped.collide": "Dvě skupiny by skončily na stejném místě"
 }

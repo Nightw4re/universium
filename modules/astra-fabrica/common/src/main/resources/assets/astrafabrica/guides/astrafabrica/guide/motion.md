@@ -15,7 +15,7 @@ item_ids:
   <ItemImage id="astrafabrica:assembly_drill" scale="4" />
 </Row>
 
-Doors and hatches built of your own blocks. So far there is one group to a controller: it shifts, or hides into blocks next to it.
+Doors and hatches built of your own blocks. Each group shifts, or hides into blocks next to it.
 
 1. Place a Motion Controller and use it with the Assembly Drill to choose it.
 2. Use blocks to add them to its group. Use one again to take it out.
@@ -48,3 +48,7 @@ blocks, doors, beds, tall plants and blocks that hang on others. Buttons and lev
 With an empty hand on the controller go past the six ways of shifting to hiding. Sneak and use the drill on the blocks the group is to go into, such as the floor under a door. Every part of the door needs one straight ahead.
 
 A shifting group goes only into air, unless you mark the blocks in its way the same way: those give way while it is open and come back when it closes.
+
+## More groups
+
+A controller has up to eight groups, such as the two halves of a double door. With the controller chosen, sneak and use it again with the drill to go to the next group. All of them move on one signal; if one cannot, none does.

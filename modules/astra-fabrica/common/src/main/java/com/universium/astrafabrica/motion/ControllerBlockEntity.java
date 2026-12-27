@@ -15,6 +15,7 @@ import com.universium.astrafabrica.Content;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -45,21 +46,45 @@ public class ControllerBlockEntity extends ShownBlockEntity {
                     BlockState.CODEC.fieldOf("state").forGetter(Mark::state)).apply(mark, Mark::new));
         }
 
+        /** Ticks to go one block: four blocks a second. */
+        private static final int SPEED = 5;
+
         static final Codec<Group> CODEC = RecordCodecBuilder.create(group -> group.group(
                 BlockPos.CODEC.listOf().fieldOf("blocks").forGetter(one -> new ArrayList<>(one.blocks)),
                 Mark.CODEC.listOf().optionalFieldOf("marks", List.of()).forGetter(one -> one.marks.entrySet().stream()
-                        .map(mark -> new Mark(mark.getKey(), mark.getValue())).toList()))
-                .apply(group, Group::new));
+                        .map(mark -> new Mark(mark.getKey(), mark.getValue())).toList()),
+                Direction.CODEC.optionalFieldOf("way").forGetter(one -> Optional.of(one.way)),
+                Codec.INT.optionalFieldOf("distance").forGetter(one -> Optional.of(one.distance)),
+                Codec.BOOL.optionalFieldOf("hides").forGetter(one -> Optional.of(one.hides)),
+                Codec.INT.optionalFieldOf("delay", 0).forGetter(one -> one.delay),
+                Codec.INT.optionalFieldOf("speed", SPEED).forGetter(one -> one.speed)).apply(group, Group::new));
 
         private final Set<BlockPos> blocks = new LinkedHashSet<>();
         private final Map<BlockPos, BlockState> marks = new LinkedHashMap<>();
+        /** Which way the group goes, as the controller faces north, and how far. */
+        private Direction way = Direction.DOWN;
+        private int distance = 1;
+        /** Whether it hides into its marked floors; else it shifts. */
+        private boolean hides;
+        /** Ticks it waits after the signal on opening, and ticks it takes for a block. */
+        private int delay;
+        private int speed = SPEED;
+        /** Read from a save of before groups had their own way. */
+        private boolean old;
 
         private Group() {
         }
 
-        private Group(List<BlockPos> blocks, List<Mark> marks) {
+        private Group(List<BlockPos> blocks, List<Mark> marks, Optional<Direction> way, Optional<Integer> distance,
+                      Optional<Boolean> hides, int delay, int speed) {
             this.blocks.addAll(blocks);
             marks.forEach(mark -> this.marks.put(mark.pos(), mark.state()));
+            this.old = way.isEmpty();
+            this.way = way.orElse(Direction.DOWN);
+            this.distance = distance.orElse(1);
+            this.hides = hides.orElse(false);
+            this.delay = delay;
+            this.speed = Math.max(1, speed);
         }
 
         public Set<BlockPos> blocks() {
@@ -69,15 +94,31 @@ public class ControllerBlockEntity extends ShownBlockEntity {
         public Map<BlockPos, BlockState> marks() {
             return marks;
         }
+
+        public boolean hides() {
+            return hides;
+        }
+
+        public int distance() {
+            return distance;
+        }
+
+        public int delay() {
+            return delay;
+        }
+
+        public int speed() {
+            return speed;
+        }
     }
 
+    /** As many groups as a controller may have. */
+    public static final int MOST_GROUPS = 8;
+
     private final List<Group> groups = new ArrayList<>(List.of(new Group()));
+    /** The group that the drill and the empty hand change. */
+    private int editing;
     private @Nullable UUID owner;
-    /** Which way the group goes, as the controller faces north, and how far. */
-    private Direction way = Direction.DOWN;
-    private int distance = 1;
-    /** Whether the group hides into its marked floors; else it shifts. */
-    private boolean hides;
     private boolean open;
     private boolean powered;
     private @Nullable Moving moving;
@@ -105,9 +146,26 @@ public class ControllerBlockEntity extends ShownBlockEntity {
         setChanged();
     }
 
-    /** The group the drill edits. There is one until the screen of the controller can add more. */
+    public List<Group> groups() {
+        return groups;
+    }
+
+    /** The group the drill edits. */
     public Group group() {
-        return groups.getFirst();
+        return groups.get(editing);
+    }
+
+    public int editing() {
+        return editing;
+    }
+
+    /** Goes to a group to change, making it when it is the one after the last. */
+    public void edit(int index) {
+        if (index == groups.size() && index < MOST_GROUPS) {
+            groups.add(new Group());
+        }
+        editing = Math.clamp(index, 0, groups.size() - 1);
+        setChanged();
     }
 
     public boolean open() {
@@ -138,11 +196,18 @@ public class ControllerBlockEntity extends ShownBlockEntity {
     }
 
     public boolean hides() {
-        return hides;
+        return group().hides;
     }
 
     public void hides(boolean now) {
-        hides = now;
+        group().hides = now;
+        setChanged();
+    }
+
+    /** How long the edited group waits on opening, and how long it takes for a block, in ticks. */
+    public void timing(int delay, int speed) {
+        group().delay = Math.max(0, delay);
+        group().speed = Math.max(1, speed);
         setChanged();
     }
 
@@ -236,25 +301,33 @@ public class ControllerBlockEntity extends ShownBlockEntity {
         return ClientboundBlockEntityDataPacket.create(this);
     }
 
-    /** Which way the group goes in the level. */
+    /** Which way the edited group goes in the level. */
     public Direction way() {
-        return turn().rotate(way);
+        return way(group());
+    }
+
+    Direction way(Group group) {
+        return turn().rotate(group.way);
     }
 
     public int distance() {
-        return distance;
+        return group().distance;
     }
 
-    /** Sets where a closed group goes: a way of the level and a number of blocks. */
+    /** Sets where the edited group goes: a way of the level and a number of blocks. */
     public void moves(Direction towards, int blocks) {
-        way = back().rotate(towards);
-        distance = blocks;
+        group().way = back().rotate(towards);
+        group().distance = blocks;
         setChanged();
     }
 
-    /** From where a block of the group is when closed to where it is when open. */
+    /** From where a block of the edited group is when closed to where it is when open. */
     public Vec3i offset() {
-        return way().getUnitVec3i().multiply(distance);
+        return offset(group());
+    }
+
+    Vec3i offset(Group group) {
+        return way(group).getUnitVec3i().multiply(group.distance);
     }
 
     private Rotation turn() {
@@ -298,11 +371,8 @@ public class ControllerBlockEntity extends ShownBlockEntity {
             return;
         }
         owner = input.read("owner", UUIDUtil.CODEC).orElse(null);
-        way = input.read("way", Direction.CODEC).orElse(Direction.DOWN);
-        distance = input.getIntOr("distance", 1);
         open = input.getBooleanOr("open", false);
         powered = input.getBooleanOr("powered", false);
-        hides = input.getBooleanOr("hides", false);
         moving = input.read("moving", Moving.CODEC).orElse(null);
         stored = input.read("stored", Stored.CODEC).orElse(null);
         asked = input.getBooleanOr("asked", false);
@@ -313,17 +383,25 @@ public class ControllerBlockEntity extends ShownBlockEntity {
         if (groups.isEmpty()) {
             groups.add(new Group());
         }
+        // A save of before groups had their own way kept one for the controller.
+        for (Group group : groups) {
+            if (group.old) {
+                group.way = input.read("way", Direction.CODEC).orElse(Direction.DOWN);
+                group.distance = input.getIntOr("distance", 1);
+                group.hides = input.getBooleanOr("hides", false);
+                group.old = false;
+            }
+        }
+        editing = Math.clamp(input.getIntOr("editing", 0), 0, groups.size() - 1);
     }
 
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         output.storeNullable("owner", UUIDUtil.CODEC, owner);
-        output.store("way", Direction.CODEC, way);
-        output.putInt("distance", distance);
+        output.putInt("editing", editing);
         output.putBoolean("open", open);
         output.putBoolean("powered", powered);
-        output.putBoolean("hides", hides);
         output.storeNullable("moving", Moving.CODEC, moving);
         output.storeNullable("stored", Stored.CODEC, stored);
         output.putBoolean("asked", asked);

@@ -1,6 +1,6 @@
 # Moving parts from ordinary blocks
 
-Steps 1 to 4 of the order of work are built: the controller, the drill, picking blocks, and one group shifting into
+Steps 1 to 5 of the order of work are built: the controller, the drill, picking blocks, and one group shifting into
 free space, with a journal for crashes. The movement is animated; how it looks has not been seen in a client. The specification is the owner's, given on 2026-12-26, in their words (Czech); the
 plan and the open questions below it are Claude's.
 
@@ -368,3 +368,15 @@ Added by the owner on the same day:
 - Astra Navis refuses to assemble a ship with a group moving, hidden or holding replaced blocks, and nothing is set
   moving aboard a ship until step 10.
 - Not built: the choice between staying open and opening only while the signal lasts.
+
+## Step 5 as built
+
+- A controller has up to eight groups, each with its own way, distance, kind, delay and speed. A block or a mark belongs
+  to one group; the size limit counts them all.
+- Sneaking use of the drill on the chosen controller goes to the next group, or a new one after a last that holds
+  something. Delay and speed have no control yet and wait for the screen (step 9); only tests set them.
+- All groups are one movement: one record in the journal, and the real blocks change when the last group arrives. A
+  group that cannot go stops all. A group whose blocks are gone is left out.
+- Closing runs the opening backwards in time, so groups close in the opposite order, also when turned back half way.
+- A group may end where another one was. Two groups may not end in one place or share a floor.
+- Not checked: whether the ways of two groups cross on the way; only the ends are.
