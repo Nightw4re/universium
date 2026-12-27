@@ -35,7 +35,7 @@ Bullets hurt who they hit; they do not break blocks. A row of cannons fires once
 
 50 FE a shot from each cannon.
 
-On a ship of Astra Navis it still takes arrows, until Astra Navis learns the bullets.
+On a ship of Astra Navis the pilot fires it with the same bullets, unless it is part of a turret.
 
 <RecipeFor id="astrafabrica:arrow_cannon" />
 
