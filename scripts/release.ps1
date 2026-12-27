@@ -2,7 +2,9 @@
 param(
     [Parameter(Mandatory)][string]$Mod,
     [string]$Version,
-    [ValidateSet('1.21.1', '26.1.2')][string]$MinecraftVersion,
+    [ValidateSet('1.21.1', '26.1.2', '26.3', '26.4.1')][string]$MinecraftVersion,
+    [ValidateSet('neoforge', 'fabric', 'forge')][string]$Loader,
+    [string]$Ref,
     [ValidateSet('alpha', 'beta', 'release')][string]$ReleaseType,
     [switch]$DryRun,
     [switch]$BuildOnly,
@@ -24,6 +26,8 @@ if (-not $python) {
 }
 $releaseArgs = @('-B', (Join-Path $PSScriptRoot 'release.py'), '--mod', $Mod)
 if ($MinecraftVersion) { $releaseArgs += @('--minecraft-version', $MinecraftVersion) }
+if ($Loader) { $releaseArgs += @('--loader', $Loader) }
+if ($Ref) { $releaseArgs += @('--ref', $Ref) }
 if ($Version) { $releaseArgs += @('--version', $Version) }
 if ($ReleaseType) { $releaseArgs += @('--release-type', $ReleaseType) }
 if ($ApprovedChangelog) { $releaseArgs += @('--approved-changelog', $ApprovedChangelog) }

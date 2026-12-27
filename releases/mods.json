@@ -146,6 +146,234 @@
         }
       },
       "neoForgeRange": "[21.1.230,)"
+    },
+    "astra-fabrica": {
+      "name": "Astra Fabrica",
+      "directory": "modules/astra-fabrica",
+      "archive": "astra-fabrica",
+      "modId": "astrafabrica",
+      "tagPrefix": "astra-fabrica/v",
+      "historyPaths": [
+        "modules/astra-fabrica/**",
+        "gradle/**",
+        "gradlew",
+        "gradlew.bat"
+      ],
+      "license": "MIT",
+      "loaders": {
+        "neoforge": [
+          "26.3",
+          "26.4.1"
+        ],
+        "fabric": [
+          "26.3",
+          "26.4.1"
+        ],
+        "forge": [
+          "26.3",
+          "26.4.1"
+        ]
+      },
+      "dependencies": [],
+      "curseforge": {
+        "projectId": 1906993,
+        "slug": "astra-fabrica",
+        "gameVersionIds": {
+          "26.3": 17045,
+          "26.4.1": 17636,
+          "NeoForge": 10150,
+          "Fabric": 7499,
+          "Forge": 7498,
+          "Client": 9638,
+          "Server": 9639
+        }
+      },
+      "ref": "main",
+      "external": {
+        "fabric": [
+          {
+            "slug": "fabric-api",
+            "type": "requiredDependency"
+          }
+        ]
+      }
+    },
+    "astra-navis": {
+      "name": "Astra Navis",
+      "directory": "modules/astra-navis",
+      "archive": "astra-navis",
+      "modId": "astranavis",
+      "tagPrefix": "astra-navis/v",
+      "historyPaths": [
+        "modules/astra-navis/**",
+        "gradle/**",
+        "gradlew",
+        "gradlew.bat"
+      ],
+      "license": "MIT",
+      "loaders": {
+        "neoforge": [
+          "26.3",
+          "26.4.1"
+        ],
+        "fabric": [
+          "26.3",
+          "26.4.1"
+        ],
+        "forge": [
+          "26.3",
+          "26.4.1"
+        ]
+      },
+      "dependencies": [
+        {
+          "mod": "astra-fabrica",
+          "type": "requiredDependency"
+        }
+      ],
+      "curseforge": {
+        "projectId": 1907001,
+        "slug": "astra-navis",
+        "gameVersionIds": {
+          "26.3": 17045,
+          "26.4.1": 17636,
+          "NeoForge": 10150,
+          "Fabric": 7499,
+          "Forge": 7498,
+          "Client": 9638,
+          "Server": 9639
+        }
+      },
+      "ref": "main",
+      "external": {
+        "fabric": [
+          {
+            "slug": "fabric-api",
+            "type": "requiredDependency"
+          }
+        ]
+      }
+    },
+    "astra-porta": {
+      "name": "Astra Porta",
+      "directory": "modules/astra-porta",
+      "archive": "astra-porta",
+      "modId": "astraporta",
+      "tagPrefix": "astra-porta/v",
+      "historyPaths": [
+        "modules/astra-porta/**",
+        "gradle/**",
+        "gradlew",
+        "gradlew.bat"
+      ],
+      "license": "MIT",
+      "loaders": {
+        "neoforge": [
+          "26.3",
+          "26.4.1"
+        ],
+        "fabric": [
+          "26.3",
+          "26.4.1"
+        ],
+        "forge": [
+          "26.3",
+          "26.4.1"
+        ]
+      },
+      "dependencies": [
+        {
+          "mod": "astra-fabrica",
+          "type": "requiredDependency"
+        }
+      ],
+      "curseforge": {
+        "projectId": 1906998,
+        "slug": "astra-porta",
+        "gameVersionIds": {
+          "26.3": 17045,
+          "26.4.1": 17636,
+          "NeoForge": 10150,
+          "Fabric": 7499,
+          "Forge": 7498,
+          "Client": 9638,
+          "Server": 9639
+        }
+      },
+      "ref": "main",
+      "external": {
+        "fabric": [
+          {
+            "slug": "fabric-api",
+            "type": "requiredDependency"
+          }
+        ]
+      }
+    },
+    "astra-mundis": {
+      "name": "Astra Mundis",
+      "directory": "modules/astra-mundis",
+      "archive": "astra-mundis",
+      "modId": "astramundis",
+      "tagPrefix": "astra-mundis/v",
+      "historyPaths": [
+        "modules/astra-mundis/**",
+        "gradle/**",
+        "gradlew",
+        "gradlew.bat"
+      ],
+      "license": "MIT",
+      "loaders": {
+        "neoforge": [
+          "26.3",
+          "26.4.1"
+        ]
+      },
+      "dependencies": [],
+      "curseforge": {
+        "projectId": 1907003,
+        "slug": "astra-mundis",
+        "gameVersionIds": {
+          "26.3": 17045,
+          "26.4.1": 17636,
+          "NeoForge": 10150,
+          "Client": 9638,
+          "Server": 9639
+        }
+      }
+    },
+    "additum": {
+      "name": "Additum",
+      "directory": "modules/additum",
+      "archive": "additum",
+      "modId": "additum",
+      "tagPrefix": "additum/v",
+      "historyPaths": [
+        "modules/additum/**",
+        "gradle/**",
+        "gradlew",
+        "gradlew.bat"
+      ],
+      "license": "MIT",
+      "loaders": {
+        "neoforge": [
+          "26.3"
+        ]
+      },
+      "dependencies": [],
+      "curseforge": {
+        "projectId": null,
+        "slug": null,
+        "gameVersionIds": {
+          "26.3": 17045,
+          "NeoForge": 10150,
+          "Client": 9638,
+          "Server": 9639
+        }
+      },
+      "ref": "feat/additum-creature-models",
+      "layout": "single",
+      "requiresEnvironment": "MCGLTF_JAR"
     }
   },
   "buildTargets": {
