@@ -1,6 +1,6 @@
 # Moving parts from ordinary blocks
 
-Steps 1 to 6 of the order of work are built: the controller, the drill, picking blocks, and one group shifting into
+Steps 1 to 7 of the order of work are built: the controller, the drill, picking blocks, and one group shifting into
 free space, with a journal for crashes. The movement is animated; how it looks has not been seen in a client. The specification is the owner's, given on 2026-12-26, in their words (Czech); the
 plan and the open questions below it are Claude's.
 
@@ -393,3 +393,18 @@ Added by the owner on the same day:
   it is missing.
 - One eased movement for the whole group, so slats never come apart on the way; each is drawn a touch smaller than the
   one it slides into.
+
+## Step 7 as built
+
+- A fourth kind of group turns about its hinge: its one marked block, which may be of the group. The group's way is the
+  axis, by the right-hand rule, so up and down are the two senses of a door and a level way raises a ramp. The distance
+  is one or two quarter turns. A quarter takes a second at the normal speed.
+- The whole way is checked, opening and closing. What the block passes is computed with a square of 0.7 of a block, so
+  corners brushing a frame or the wall beside the hinge do not count (`core/Sweep`). What is on the axis itself never
+  counts. No block may be farther from the hinge than `largest_move`.
+- Blocks turn with the group. About a level axis only what has a form for it: pillars such as logs, six-way facings,
+  straight stairs across the axis, double slabs, and single slabs for a half turn. Anything else with a direction is
+  refused; so is a turn that could not be undone exactly.
+- Obstacles are shown to the owner as red dots.
+- A turned group is in the world as real blocks; closing takes it from where it is, as shifting does.
+- Not checked: players and mobs in the way of the swing, other than where a block starts and ends.

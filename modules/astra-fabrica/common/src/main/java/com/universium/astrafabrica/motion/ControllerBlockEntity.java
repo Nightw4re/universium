@@ -124,9 +124,11 @@ public class ControllerBlockEntity extends ShownBlockEntity {
         }
     }
 
-    /** What a group does: goes aside, goes into its marked floors, or slides into itself. */
+    /** What a group does: goes aside, goes into its marked floors, slides into itself, or turns. */
     public enum Kind {
-        SHIFT, HIDE, TELESCOPE
+        SHIFT, HIDE, TELESCOPE,
+        /** Turns about its marked hinge; its way is the axis, its distance the quarter turns. */
+        ROTATE
     }
 
     /** As many groups as a controller may have. */
@@ -147,6 +149,8 @@ public class ControllerBlockEntity extends ShownBlockEntity {
     private long arrivedAt;
     private static final int LINGER = 5;
     /** A signal waiting to be followed, and from which game time. */
+    /** What stood in the way of the last movement that could not start. */
+    private List<BlockPos> blocking = List.of();
     private boolean asked;
     private long due;
 
@@ -235,6 +239,14 @@ public class ControllerBlockEntity extends ShownBlockEntity {
         group().delay = Math.max(0, delay);
         group().speed = Math.max(1, speed);
         setChanged();
+    }
+
+    public List<BlockPos> blocking() {
+        return blocking;
+    }
+
+    void blocking(List<BlockPos> places) {
+        blocking = List.copyOf(places);
     }
 
     /** On a client: what to draw now. */

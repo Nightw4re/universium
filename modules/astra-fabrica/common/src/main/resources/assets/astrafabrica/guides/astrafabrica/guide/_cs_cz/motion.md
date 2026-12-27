@@ -56,3 +56,7 @@ Posouvaná skupina jede jen do vzduchu, ledaže bloky v cestě stejně označí�
 ## Zasouvání do sebe
 
 Třetí druh, po posunu a schování, zasune skupinu do sebe: řady zajedou jedna do druhé do řady na konci, jako pláty posuvných vrat. Když za tím koncem označíš bloky, zajedou celá vrata do nich.
+
+## Otáčení
+
+Čtvrtý druh otáčí skupinu kolem pantu: označ vrtačkou jeden blok, může patřit do skupiny. Svislý směr skupiny otevírá dveře, nahoru na jednu stranu a dolů na druhou; vodorovný zvedá rampu. Se Shiftem a prázdnou rukou přepneš mezi čtvrtinou a polovinou otáčky. Dráha skupiny musí být volná; co v ní stojí, zčervená.

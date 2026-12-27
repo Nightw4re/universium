@@ -15,6 +15,7 @@ import java.util.WeakHashMap;
 import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.network.chat.Component;
@@ -47,7 +48,11 @@ public final class Motion {
     public static Function<ServerLevel, @Nullable String> forbidden = level -> null;
 
     /** A movement ready to start, or why it cannot. */
-    private record Planned(@Nullable String no, @Nullable Moving moving) {
+    private record Planned(@Nullable String no, @Nullable Moving moving, List<BlockPos> blocking) {
+        Planned(@Nullable String no, @Nullable Moving moving) {
+            this(no, moving, List.of());
+        }
+
         static Planned no(String why) {
             return new Planned(why, null);
         }
@@ -87,6 +92,10 @@ public final class Motion {
                 : level.getServer().getPlayerList().getPlayer(controller.owner());
         if (owner != null) {
             owner.sendOverlayMessage(Component.translatable("astrafabrica.motion.stopped." + no));
+            for (BlockPos pos : controller.blocking()) {
+                level.sendParticles(owner, new DustParticleOptions(0xFF3030, 2.0F), false, false, pos.getX() + 0.5,
+                        pos.getY() + 0.5, pos.getZ() + 0.5, 12, 0.3, 0.3, 0.3, 0);
+            }
         }
         // Whoever stands in the way will leave; the movement is tried again.
         if (no.equals("occupied")) {
@@ -111,6 +120,7 @@ public final class Motion {
             return turnBack(level, controller, on.back(level.getGameTime()));
         }
         Planned planned = controller.open() ? closing(level, controller) : opening(level, controller);
+        controller.blocking(planned.blocking());
         if (planned.no() != null) {
             return planned.no();
         }
@@ -184,13 +194,14 @@ public final class Motion {
             if (Movable.refusal(state, level, at) != null) {
                 return "changed";
             }
-            // A pressed button would stay pressed: its own timer stays behind.
-            if (state.getBlock() instanceof ButtonBlock) {
-                state = state.setValue(ButtonBlock.POWERED, false);
-            }
-            found.put(at, state);
+            found.put(at, carried(state));
         }
         return null;
+    }
+
+    /** A block as it is taken along. A pressed button would stay pressed: its own timer stays behind. */
+    private static BlockState carried(BlockState state) {
+        return state.getBlock() instanceof ButtonBlock ? state.setValue(ButtonBlock.POWERED, false) : state;
     }
 
     private static @Nullable String reachable(ServerLevel level, BlockPos pos) {
@@ -211,6 +222,8 @@ public final class Motion {
         final List<Stored.Part> parts = new ArrayList<>();
         /** Where the real blocks of telescopes end, which closing reads. */
         final Set<BlockPos> ends = new HashSet<>();
+        /** What stands where a group would go. */
+        final List<BlockPos> blocking = new ArrayList<>();
 
         void draw(BlockPos from, BlockPos to, BlockState state, @Nullable BlockPos floor,
                   ControllerBlockEntity.Group group, int distance, Direction way) {
@@ -226,7 +239,7 @@ public final class Motion {
             // Closing is opening with time running backwards.
             List<Moving.Drawn> timed = open ? drawn : drawn.stream().map(one -> new Moving.Drawn(one.from(), one.to(),
                     one.state(), one.floor(), total - one.delay() - one.length(), one.length(), one.way(), one.lag(),
-                    one.slat())).toList();
+                    one.slat(), one.turn())).toList();
             Set<BlockPos> places = new LinkedHashSet<>(left);
             places.addAll(put.keySet());
             List<Change> changes = places.stream().map(pos -> new Change(pos, level.getBlockState(pos),
@@ -259,9 +272,10 @@ public final class Motion {
                 case SHIFT -> shift(level, controller, i, sources.get(i), plan);
                 case HIDE -> hide(level, controller, i, sources.get(i), plan);
                 case TELESCOPE -> telescope(level, controller, i, sources.get(i), plan);
+                case ROTATE -> rotate(level, controller, i, sources.get(i), plan);
             };
             if (no != null) {
-                return Planned.no(no);
+                return new Planned(no, null, plan.blocking);
             }
         }
         String no = apart(level, controller, plan);
@@ -275,11 +289,14 @@ public final class Motion {
     private static @Nullable String apart(ServerLevel level, ControllerBlockEntity controller, Plan plan) {
         Set<BlockPos> ends = new HashSet<>(plan.ends);
         for (ControllerBlockEntity.Group group : controller.groups()) {
-            if (group.kind() != ControllerBlockEntity.Kind.SHIFT) {
+            Turn turn = group.kind() == ControllerBlockEntity.Kind.ROTATE ? turn(controller, group) : null;
+            if (group.kind() != ControllerBlockEntity.Kind.SHIFT && turn == null) {
                 continue;
             }
             for (BlockPos local : group.blocks()) {
-                BlockPos end = controller.world(local).offset(controller.offset(group)).immutable();
+                BlockPos closed = controller.world(local);
+                BlockPos end = turn == null ? closed.offset(controller.offset(group)).immutable()
+                        : turn.of(closed).immutable();
                 if (!ends.add(end) || plan.floors.containsKey(end)) {
                     return "collide";
                 }
@@ -435,6 +452,15 @@ public final class Motion {
                 return "blocked";
             }
         }
+        // No slat goes through what is not of the group.
+        for (var slat : slats.entrySet()) {
+            for (int k = 1; k < slat.getValue() * thickness; k++) {
+                BlockPos between = slat.getKey().relative(way, k);
+                if (!sources.containsKey(between) && !level.getBlockState(between).isAir()) {
+                    return "blocked";
+                }
+            }
+        }
         int most = farthest(level.getServer());
         Map<BlockPos, BlockPos> into = new LinkedHashMap<>();
         int beyond = 0;
@@ -550,6 +576,93 @@ public final class Motion {
         return null;
     }
 
+    /** The turn of a group, or null while it has not exactly one hinge. */
+    private static @Nullable Turn turn(ControllerBlockEntity controller, ControllerBlockEntity.Group group) {
+        return group.marks().size() != 1 ? null : new Turn(
+                controller.world(group.marks().keySet().iterator().next()).immutable(), controller.way(group),
+                Math.clamp(group.distance(), 1, 2));
+    }
+
+    private static @Nullable String rotate(ServerLevel level, ControllerBlockEntity controller, int index,
+                                           Map<BlockPos, BlockState> sources, Plan plan) {
+        ControllerBlockEntity.Group group = controller.groups().get(index);
+        Turn turn = turn(controller, group);
+        if (turn == null) {
+            return "no_hinge";
+        }
+        for (var source : sources.entrySet()) {
+            BlockPos to = turn.of(source.getKey());
+            BlockState turned = turn.of(source.getValue());
+            if (turned == null) {
+                plan.blocking.add(source.getKey());
+                return "shape";
+            }
+            String no = arc(level, turn, source.getKey(), plan);
+            if (no != null) {
+                return no;
+            }
+            if (plan.put.containsKey(to) || plan.floors.containsKey(to)) {
+                return "collide";
+            }
+            plan.put.put(to, turned);
+            turning(plan, source.getKey(), to, source.getValue(), group, turn);
+        }
+        return plan.blocking.isEmpty() ? null : "blocked";
+    }
+
+    private static @Nullable String rotateBack(ServerLevel level, ControllerBlockEntity controller, int index,
+                                               Map<BlockPos, BlockState> sources, Plan plan) {
+        ControllerBlockEntity.Group group = controller.groups().get(index);
+        Turn turn = turn(controller, group);
+        if (turn == null) {
+            return "no_hinge";
+        }
+        for (var source : sources.entrySet()) {
+            BlockPos to = turn.back().of(source.getKey());
+            BlockState closed = turn.back().of(source.getValue());
+            if (closed == null) {
+                plan.blocking.add(source.getKey());
+                return "shape";
+            }
+            String no = arc(level, turn, to, plan);
+            if (no != null) {
+                return no;
+            }
+            if (plan.put.containsKey(to)) {
+                return "collide";
+            }
+            plan.put.put(to, closed);
+            turning(plan, source.getKey(), to, closed, group, turn);
+        }
+        return plan.blocking.isEmpty() ? null : "blocked";
+    }
+
+    /** A quarter turn takes as long as going four blocks. */
+    private static void turning(Plan plan, BlockPos from, BlockPos to, BlockState closed,
+                                ControllerBlockEntity.Group group, Turn turn) {
+        plan.drawn.add(new Moving.Drawn(from, to, closed, Optional.empty(), group.delay(),
+                turn.quarters() * 4 * group.speed(), turn.axis(), 0, 0, Optional.of(turn)));
+    }
+
+    /** Notes what stands where the block of a closed place passes on a turn. */
+    private static @Nullable String arc(ServerLevel level, Turn turn, BlockPos closed, Plan plan) {
+        if (turn.radius(closed) > farthest(level.getServer())) {
+            return "far";
+        }
+        for (BlockPos pos : turn.path(closed)) {
+            String no = reachable(level, pos);
+            if (no != null) {
+                return no;
+            }
+            // What is on the axis is the pivot; the block beside it brushes its corner.
+            if (turn.radius(pos) != 0 && !plan.left.contains(pos) && !level.getBlockState(pos).isAir()
+                    && !plan.blocking.contains(pos)) {
+                plan.blocking.add(pos);
+            }
+        }
+        return null;
+    }
+
     private static Planned closing(ServerLevel level, ControllerBlockEntity controller) {
         List<ControllerBlockEntity.Group> groups = controller.groups();
         Stored stored = controller.stored();
@@ -561,6 +674,23 @@ public final class Motion {
             String no = null;
             if (group.kind() == ControllerBlockEntity.Kind.SHIFT) {
                 no = gather(level, controller, group, controller.offset(group), found);
+            } else if (group.kind() == ControllerBlockEntity.Kind.ROTATE) {
+                Turn turn = turn(controller, group);
+                if (turn != null) {
+                    for (BlockPos local : group.blocks()) {
+                        BlockPos at = turn.of(controller.world(local)).immutable();
+                        if (!level.isLoaded(at)) {
+                            return Planned.no("unloaded");
+                        }
+                        BlockState state = level.getBlockState(at);
+                        if (!state.isAir()) {
+                            if (Movable.refusal(state, level, at) != null) {
+                                return Planned.no("changed");
+                            }
+                            found.put(at, carried(state));
+                        }
+                    }
+                }
             } else if (group.kind() == ControllerBlockEntity.Kind.TELESCOPE && stored != null
                     && stored.part(i) != null) {
                 // The blocks that stayed real; the others are kept by the controller.
@@ -575,7 +705,7 @@ public final class Motion {
                             if (Movable.refusal(state, level, at) != null) {
                                 return Planned.no("changed");
                             }
-                            found.put(at, state);
+                            found.put(at, carried(state));
                         }
                     }
                 }
@@ -592,9 +722,11 @@ public final class Motion {
                 case SHIFT -> shiftBack(level, controller, i, sources.get(i), part, plan);
                 case HIDE -> part == null ? null : unhide(level, controller, part, plan);
                 case TELESCOPE -> part == null ? null : extend(level, controller, part, sources.get(i), plan);
+                case ROTATE -> sources.get(i).isEmpty() ? null
+                        : rotateBack(level, controller, i, sources.get(i), plan);
             };
             if (no != null) {
-                return Planned.no(no);
+                return new Planned(no, null, plan.blocking);
             }
         }
         return plan.moving(level, controller, false);
@@ -734,7 +866,7 @@ public final class Motion {
                 if (!there.isAir() && Movable.refusal(there, level, at) == null) {
                     done.add(new Change(at, there, Blocks.AIR.defaultBlockState()));
                     level.setBlock(at, Blocks.AIR.defaultBlockState(), QUIET);
-                    lifted.put(one, there);
+                    lifted.put(one, carried(there));
                 }
             }
         }

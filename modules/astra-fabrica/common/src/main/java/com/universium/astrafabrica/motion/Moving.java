@@ -28,9 +28,15 @@ public record Moving(GlobalPos controller, long start, int duration, boolean ope
      * @param way the way its group opens
      * @param lag blocks the group goes before this one is taken along, in a telescope
      * @param slat which slat of a telescope it is of, from the end it slides to
+     * @param turn for a turning block the turn; its state is then the one of the closed group
      */
     public record Drawn(BlockPos from, BlockPos to, BlockState state, Optional<BlockPos> floor, int delay, int length,
-                        Direction way, int lag, int slat) {
+                        Direction way, int lag, int slat, Optional<Turn> turn) {
+        public Drawn(BlockPos from, BlockPos to, BlockState state, Optional<BlockPos> floor, int delay, int length,
+                     Direction way, int lag, int slat) {
+            this(from, to, state, floor, delay, length, way, lag, slat, Optional.empty());
+        }
+
         public Drawn(BlockPos from, BlockPos to, BlockState state, Optional<BlockPos> floor, int delay, int length,
               Direction way) {
             this(from, to, state, floor, delay, length, way, 0, 0);
@@ -45,7 +51,8 @@ public record Moving(GlobalPos controller, long start, int duration, boolean ope
                 Codec.INT.fieldOf("length").forGetter(Drawn::length),
                 Direction.CODEC.fieldOf("way").forGetter(Drawn::way),
                 Codec.INT.optionalFieldOf("lag", 0).forGetter(Drawn::lag),
-                Codec.INT.optionalFieldOf("slat", 0).forGetter(Drawn::slat)).apply(drawn, Drawn::new));
+                Codec.INT.optionalFieldOf("slat", 0).forGetter(Drawn::slat),
+                Turn.CODEC.optionalFieldOf("turn").forGetter(Drawn::turn)).apply(drawn, Drawn::new));
     }
 
     static final Codec<Moving> CODEC = RecordCodecBuilder.create(moving -> moving.group(
@@ -75,7 +82,8 @@ public record Moving(GlobalPos controller, long start, int duration, boolean ope
         return new Moving(controller, now - (duration - done), duration, !open,
                 // Time runs backwards: who set off last is first now.
                 drawn.stream().map(one -> new Drawn(one.to(), one.from(), one.state(), one.floor(),
-                        duration - one.delay() - one.length(), one.length(), one.way(), one.lag(), one.slat()))
+                        duration - one.delay() - one.length(), one.length(), one.way(), one.lag(), one.slat(),
+                        one.turn()))
                         .toList(),
                 changes.stream().map(Change::reversed).toList(), floors, opened);
     }

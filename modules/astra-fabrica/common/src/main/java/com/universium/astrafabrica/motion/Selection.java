@@ -154,7 +154,10 @@ public final class Selection {
         }
         String no = !pos.closerThan(controller.getBlockPos(), REACH) ? "far"
                 : Movable.refusal(level.getBlockState(pos), level, pos);
-        if (no == null && taken(controller, local)) {
+        boolean turns = controller.group().kind() == ControllerBlockEntity.Kind.ROTATE;
+        // The hinge of a turning group is often one of its own blocks.
+        if (no == null && taken(controller, local)
+                && !(turns && (sneaking ? blocks.contains(local) : marks.containsKey(local)))) {
             no = "other_use";
         }
         if (no != null) {
@@ -162,6 +165,10 @@ public final class Selection {
             return;
         }
         int most = largest.applyAsInt(level.getServer());
+        // There is one hinge: a new mark moves it.
+        if (sneaking && turns) {
+            marks.clear();
+        }
         if (count(controller, sneaking) >= most) {
             say(player, "full", most);
             return;
@@ -210,7 +217,8 @@ public final class Selection {
             }
             if (!pos.closerThan(controller.getBlockPos(), REACH)
                     || Movable.refusal(level.getBlockState(pos), level, pos) != null
-                    || taken(controller, local)) {
+                    || taken(controller, local) && !(controller.group().kind() == ControllerBlockEntity.Kind.ROTATE
+                    && controller.group().marks().containsKey(local))) {
                 refused++;
             } else {
                 add.add(local);

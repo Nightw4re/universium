@@ -99,7 +99,9 @@ public class ControllerBlock extends Block implements EntityBlock {
                 Direction way = controller.way();
                 int distance = controller.distance();
                 if (player.isShiftKeyDown()) {
-                    distance = distance % Motion.farthest(one.level().getServer()) + 1;
+                    // A turn is a quarter or a half.
+                    distance = distance % (controller.group().kind() == ControllerBlockEntity.Kind.ROTATE ? 2
+                            : Motion.farthest(one.level().getServer())) + 1;
                 } else {
                     way = Direction.values()[(way.ordinal() + 1) % Direction.values().length];
                     // After all six ways comes the next kind of movement.
@@ -114,6 +116,8 @@ public class ControllerBlock extends Block implements EntityBlock {
                     case SHIFT -> Component.translatable("astrafabrica.motion.moves", towards, distance);
                     case HIDE -> Component.translatable("astrafabrica.motion.hides", towards);
                     case TELESCOPE -> Component.translatable("astrafabrica.motion.telescopes", towards);
+                    case ROTATE -> Component.translatable("astrafabrica.motion.turns", towards,
+                            Math.min(distance, 2) * 90);
                 });
             }
         }
