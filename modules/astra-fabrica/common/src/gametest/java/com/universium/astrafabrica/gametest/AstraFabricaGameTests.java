@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.gametest;
 
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.core.component.DataComponents;
 import com.universium.astrafabrica.turret.Shots;
 import com.universium.astrafabrica.turret.Bullet;
 import com.universium.astrafabrica.air.Signal;
@@ -1079,7 +1081,14 @@ public final class AstraFabricaGameTests {
                 .thenIdle(2)
                 .thenExecute(() -> {
                     check(helper, emitter.charge() == 6000, "a card out takes its room: " + emitter.charge());
-                    level.destroyBlock(at, false);
+                    // Taken away without breaking, the item made of it carries them.
+                    ItemStack taken = new ItemStack(block("energy_shield"));
+                    taken.applyComponents(((ShieldBlockEntity) level.getBlockEntity(at)).collectComponents());
+                    ShieldBlockEntity again = new ShieldBlockEntity(at, level.getBlockState(at));
+                    again.applyComponentsFromItemStack(taken);
+                    check(helper, again.cards().countItem(Content.capacityCard.get()) == 1
+                            && again.cards().countItem(Content.rechargeCard.get()) == 1, "and with the item");
+                    level.destroyBlock(at, true);
                 })
                 .thenIdle(2)
                 .thenExecute(() -> {
@@ -1087,6 +1096,10 @@ public final class AstraFabricaGameTests {
                     int count = dropped.stream().mapToInt(item -> ShieldBlockEntity.isCard(item.getItem())
                             ? item.getItem().getCount() : 0).sum();
                     check(helper, count == 2, "the cards drop, once: " + count);
+                    check(helper, dropped.stream().anyMatch(item -> item.getItem().is(block("energy_shield").asItem()))
+                            && dropped.stream().allMatch(item -> !item.getItem().has(DataComponents.CONTAINER)
+                            || item.getItem().get(DataComponents.CONTAINER).equals(ItemContainerContents.EMPTY)),
+                            "and are not in the emitter too");
                     dropped.forEach(ItemEntity::discard);
                 })
                 .thenSucceed();
