@@ -1,6 +1,6 @@
 id = "astraporta"
 name = "Astra Porta"
-version = "0.1.0"
+version = "1.0.0"
 description = "Astra Porta."
 authors = ["Nightware"]
 # A native mod: Rust in src/, compiled by the launcher against the game build [native] pins.
