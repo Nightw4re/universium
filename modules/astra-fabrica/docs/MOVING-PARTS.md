@@ -1,6 +1,6 @@
 # Moving parts from ordinary blocks
 
-Steps 1 to 8 of the order of work are built: the controller, the drill, picking blocks, and one group shifting into
+Steps 1 to 9 of the order of work are built: the controller, the drill, picking blocks, and one group shifting into
 free space, with a journal for crashes. The movement is animated; how it looks has not been seen in a client. The specification is the owner's, given on 2026-12-26, in their words (Czech); the
 plan and the open questions below it are Claude's.
 
@@ -422,3 +422,16 @@ Added by the owner on the same day:
 - A ship is not assembled around a spinning controller.
 - Blocks that give light are likely to leave the client darker while they spin. Blocks with a block entity or a fluid
   put into a spinning place are left as they are.
+
+## Step 9 as built
+
+- A use of the controller with an empty hand opens its settings, for whoever may change it: group (go to, add, delete),
+  kind, direction or axis, distance or angle, delay, speed, slat thickness and the signal mode. The server checks each
+  change: the player is near and may change it, and nothing is open, moving or spinning. Values are kept within limits:
+  delay 0 to 200 ticks, speed 1 to 40 ticks a block, thickness 1 to 16.
+- The signal either switches between open and closed, as before, or holds the groups open for as long as it lasts.
+- While the screen is open its player sees small blocks where the groups would end, red around what is in the way and a
+  bar along each hinge. The reason is written under the settings. The preview is made with the same planning as a
+  movement; only whoever stands in the way and what would not hold at its new place are found out by moving.
+- A kind without a hinge drops marks that lie on blocks of the group.
+- Which blocks a group holds, and its marks, are still picked with the drill in the world.

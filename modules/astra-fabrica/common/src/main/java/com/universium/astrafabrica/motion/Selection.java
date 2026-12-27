@@ -83,7 +83,7 @@ public final class Selection {
     /** Goes to the next group of the chosen controller; after a last one that holds something comes a new one. */
     private static void next(ServerPlayer player, ControllerBlockEntity controller) {
         if (controller.busy()) {
-            say(player, "close_first");
+            say(player, controller.spinning() ? "signal_off" : "close_first");
             return;
         }
         int next = controller.editing() + 1;
@@ -140,7 +140,7 @@ public final class Selection {
             return;
         }
         if (controller.busy()) {
-            say(player, "close_first");
+            say(player, controller.spinning() ? "signal_off" : "close_first");
             return;
         }
         BlockPos local = controller.local(pos);
@@ -189,7 +189,7 @@ public final class Selection {
             return;
         }
         if (controller.busy()) {
-            say(player, "close_first");
+            say(player, controller.spinning() ? "signal_off" : "close_first");
             return;
         }
         for (BlockPos pos : BlockPos.betweenClosed(from, to)) {

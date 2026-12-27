@@ -1,5 +1,9 @@
 package com.universium.astrafabrica.gametest;
 
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.SimpleMenuProvider;
+import com.universium.astrafabrica.motion.ControllerMenu;
+import com.universium.astrafabrica.client.ControllerScreen;
 import com.universium.astrafabrica.AstraFabrica;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.client.ControllerRenderer;
@@ -262,6 +266,37 @@ public final class NeoForgeClientSmoke {
             }
             case 13 -> {
                 check(ControllerRenderer.spun == drawn, "no longer drawn spinning");
+                drawn = ControllerRenderer.previewed;
+                // The settings, as opened with an empty hand.
+                onServer(minecraft, level -> {
+                    var player = level.getServer().getPlayerList().getPlayers().getFirst();
+                    ControllerBlockEntity controller = (ControllerBlockEntity) level.getBlockEntity(at);
+                    controller.kind(ControllerBlockEntity.Kind.SHIFT);
+                    controller.moves(Direction.UP, 2);
+                    player.openMenu(new SimpleMenuProvider((id, inventory, who) -> new ControllerMenu(id, inventory,
+                            controller), Component.literal("smoke")));
+                });
+                next(20);
+            }
+            case 14 -> {
+                check(minecraft.gui.screen() instanceof ControllerScreen, "the settings are open");
+                check(ControllerRenderer.previewed > drawn, "the preview is drawn");
+                drawn = ((ControllerScreen) minecraft.gui.screen()).getMenu().get(ControllerMenu.DELAY);
+                ((ControllerScreen) minecraft.gui.screen()).press(ControllerMenu.MORE_DELAY);
+                next(10);
+            }
+            case 15 -> {
+                check(((ControllerScreen) minecraft.gui.screen()).getMenu().get(ControllerMenu.DELAY) == drawn + 5,
+                        "a button changes the delay");
+                minecraft.gui.screen().onClose();
+                next(10);
+            }
+            case 16 -> {
+                drawn = ControllerRenderer.previewed;
+                next(10);
+            }
+            case 17 -> {
+                check(minecraft.gui.screen() == null && ControllerRenderer.previewed == drawn, "the preview is gone");
                 finish(minecraft, "PASSED");
             }
             default -> {

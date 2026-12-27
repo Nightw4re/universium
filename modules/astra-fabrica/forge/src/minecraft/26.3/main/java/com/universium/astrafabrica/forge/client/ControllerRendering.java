@@ -1,5 +1,9 @@
 package com.universium.astrafabrica.forge.client;
 
+import net.minecraftforge.eventbus.api.bus.BusGroup;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.minecraft.client.gui.screens.MenuScreens;
+import com.universium.astrafabrica.client.ControllerScreen;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.client.ControllerRenderer;
 import net.minecraftforge.client.event.EntityRenderersEvent;
@@ -10,6 +14,8 @@ final class ControllerRendering {
     }
 
     static void register(Object modBus) {
+        FMLClientSetupEvent.getBus((BusGroup) modBus).addListener(event -> event.enqueueWork(
+                () -> MenuScreens.register(Content.controllerMenu.get(), ControllerScreen::new)));
         EntityRenderersEvent.RegisterRenderers.BUS.addListener(event -> event
                 .registerBlockEntityRenderer(Content.controller.get(), ControllerRenderer::new));
     }

@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.fabric.client;
 
+import net.minecraft.client.gui.screens.MenuScreens;
+import com.universium.astrafabrica.client.ControllerScreen;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.client.ControllerRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
@@ -11,5 +13,6 @@ final class ControllerRendering {
 
     static void register() {
         BlockEntityRenderers.register(Content.controller.get(), ControllerRenderer::new);
+        MenuScreens.register(Content.controllerMenu.get(), ControllerScreen::new);
     }
 }
