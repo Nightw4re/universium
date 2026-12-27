@@ -21,7 +21,9 @@ Obojí bere munici ze <ItemLink id="astrafabrica:ammunition_store" />. Stiskni <
 Pilot střílí z děl, která nejsou součástí turretu. Dělo vybrané do skupiny turretu ovladače patří tomu
 turretu; na lodi zatím turret ovládat nejde.
 
-<ItemLink id="astranavis:shield_generator" /> zachytí výbuchy dřív než trup a sám se dobíjí.
+<ItemLink id="astrafabrica:energy_shield" /> spojený s lodí je jejím štítem: zachytí výbuchy dřív než trup a sám se
+dobíjí. Vydrží 100, výstřel bere 10 a dobíjí se o 5 za sekundu za 10 energie lodi. Víc štítů se sčítá. Na lodi jeho
+vlastní nastavení a kartičky neplatí.
 
 - Výbuch, který projde, urazí nejbližší bloky. Ty vypadnou i s obsahem.
 - Zásah do kormidla loď zničí. Zbytek zůstane na místě jako bloky, truhly plné. Kormidlo vypadne.

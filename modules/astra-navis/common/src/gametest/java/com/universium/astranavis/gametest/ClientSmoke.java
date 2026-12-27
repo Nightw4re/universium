@@ -184,7 +184,8 @@ public final class ClientSmoke {
         place(level, helm.offset(-1, 0, -3), "engine", Direction.SOUTH);
         place(level, helm.offset(1, 0, -3), "engine", Direction.SOUTH);
         place(level, helm.offset(0, 0, -3), "engine", Direction.SOUTH);
-        place(level, helm.offset(2, 0, -3), "shield_generator", Direction.UP);
+        level.setBlockAndUpdate(helm.offset(2, 0, -3), BuiltInRegistries.BLOCK
+                .getValue(com.universium.astrafabrica.Content.id("energy_shield")).defaultBlockState());
         place(level, helm.offset(-2, 0, -3), "cannon", Direction.SOUTH);
         place(level, helm.offset(2, 0, 3), "travel_drive", Direction.UP);
         place(level, helm.offset(-2, 0, 3), "oxygen_generator", Direction.UP);

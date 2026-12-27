@@ -19,6 +19,7 @@ import com.universium.astranavis.Content;
 import com.universium.astrafabrica.air.Breathing;
 import com.universium.astrafabrica.block.AirBlock;
 import com.universium.astrafabrica.block.EnergyInterfaceBlockEntity;
+import com.universium.astrafabrica.shield.ShieldBlock;
 import com.universium.astranavis.block.ModuleBlock;
 import com.universium.astranavis.core.ShipWorld;
 import com.universium.astranavis.drill.AssemblyDrill;
@@ -116,6 +117,7 @@ public final class AstraNavisGameTests {
         BODIES.put("others_stay_aboard_and_the_hull_stops_shots", AstraNavisGameTests::hull);
         BODIES.put("a_bullet_cannon_shoots_what_its_store_holds", AstraNavisGameTests::bullets);
         BODIES.put("a_cannon_of_a_turret_is_not_the_pilots", AstraNavisGameTests::turret);
+        BODIES.put("a_shield_against_mobs_stops_a_ship", AstraNavisGameTests::walled);
         BODIES.put("the_autopilot_holds_and_lands", AstraNavisGameTests::autopilot);
         BODIES.put("an_energy_interface_feeds_a_flying_ship", AstraNavisGameTests::fed);
         BODIES.put("a_ship_waits_for_its_moving_parts", AstraNavisGameTests::waits);
@@ -839,6 +841,48 @@ public final class AstraNavisGameTests {
                 .thenSucceed();
     }
 
+    private static void walled(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 120, 0)), Direction.SOUTH);
+        // Under the way of the ship, its ball reaching into the deck.
+        BlockPos emitter = helm.offset(0, -3, 12);
+        // Nobody rides the ship: it stays awake only where the world ticks.
+        for (int z = -16; z <= 48; z += 16) {
+            BlockPos at = helm.offset(0, 0, z);
+            level.setChunkForced(at.getX() >> 4, at.getZ() >> 4, true);
+        }
+        level.setBlockAndUpdate(emitter.below(), module("creative_energy_source", Direction.UP));
+        level.setBlockAndUpdate(emitter, BuiltInRegistries.BLOCK
+                .getValue(com.universium.astrafabrica.Content.id("energy_shield")).defaultBlockState()
+                .setValue(ShieldBlock.RADIUS, 3).setValue(ShieldBlock.KEEPS, ShieldBlock.Keeps.MOBS));
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = assemble(yard, level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        int blocks = yard.entity(made.ship()).blocks().size();
+        double start = yard.entity(made.ship()).getZ();
+        helper.startSequence()
+                .thenIdle(40)
+                .thenExecute(() -> yard.steer(made.ship(), new ShipWorld.Input(1, 0, 0, 0, false, false)))
+                .thenIdle(120)
+                .thenExecute(() -> {
+                    double gone = yard.entity(made.ship()).getZ() - start;
+                    check(helper, gone > 2 && gone < 8, "held at the shield: " + gone);
+                    check(helper, yard.entity(made.ship()).blocks().size() == blocks, "stopping breaks nothing");
+                    level.setBlockAndUpdate(emitter, level.getBlockState(emitter)
+                            .setValue(ShieldBlock.KEEPS, ShieldBlock.Keeps.SHOTS));
+                })
+                .thenWaitUntil(() -> check(helper, yard.entity(made.ship()).getZ() - start > 14,
+                        "one against shots only lets it by"))
+                .thenExecute(() -> {
+                    yard.steer(made.ship(), ShipWorld.Input.NONE);
+                    level.removeBlock(emitter, false);
+                    level.removeBlock(emitter.below(), false);
+                    // It coasts on: rather than wait for it to slow down, it is done away with.
+                    yard.hit(made.ship(), BlockPos.ZERO);
+                })
+                .thenSucceed();
+    }
+
     private static Shipyard.Result assemble(Shipyard yard, ServerLevel level, BlockPos helm) {
         Join.all(level, helm);
         return yard.assemble(level, helm);
@@ -1253,7 +1297,8 @@ public final class AstraNavisGameTests {
         // On the middle line, so that its recoil does not turn the ship off its aim.
         level.setBlockAndUpdate(helm.above(), module("cannon", Direction.SOUTH));
         BlockPos other = build(level, helm.below().offset(0, 0, 20), Direction.SOUTH);
-        level.setBlockAndUpdate(other.offset(0, 0, -2), module("shield_generator", Direction.UP));
+        level.setBlockAndUpdate(other.offset(0, 0, -2), BuiltInRegistries.BLOCK
+                .getValue(com.universium.astrafabrica.Content.id("energy_shield")).defaultBlockState());
         // Something for the shot to meet, in line with the cannon.
         level.setBlockAndUpdate(other.offset(0, 1, -2), Blocks.OAK_PLANKS.defaultBlockState());
         level.setBlockAndUpdate(helm.above().west(), BuiltInRegistries.BLOCK

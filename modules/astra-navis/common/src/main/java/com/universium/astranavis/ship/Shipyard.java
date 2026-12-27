@@ -142,6 +142,7 @@ public final class Shipyard {
     private final Map<Integer, ShipEntity> awake = new HashMap<>();
     private final Cushions cushions = new Cushions();
     private final Guns guns = new Guns();
+    private final ShieldWalls walls = new ShieldWalls();
     private final Map<Integer, Autopilot> autos = new HashMap<>();
     /** The orders each ship flies by this tick. */
     private final Map<Integer, ShipWorld.Input> given = new HashMap<>();
@@ -841,6 +842,7 @@ public final class Shipyard {
         resting.remove(ship.id);
         holders.remove(ship.id);
         inlets.remove(ship.id);
+        walls.forget(ship.id);
         helm.remove(ship.id);
         records.ships.remove(ship);
         records.setDirty();
@@ -1677,6 +1679,16 @@ public final class Shipyard {
         return true;
     }
 
+    /** Puts back, standing still, the ships whose step a shield does not let through. */
+    private void stopAtShields(ServerLevel level, ShipWorld world, Map<Integer, ShipWorld.Pose> were) {
+        were.forEach((id, was) -> {
+            if (level != null && walls.stops(level, record(id), was, world.state(id).pose())) {
+                world.setPose(id, new ShipWorld.Pose(was.x(), was.y(), was.z(), was.qx(), was.qy(), was.qz(), was.qw(),
+                        0, 0, 0, 0, 0, 0));
+            }
+        });
+    }
+
     /** Gives moved ships their speed back. */
     private void release() {
         held.entrySet().removeIf(entry -> {
@@ -1971,6 +1983,7 @@ public final class Shipyard {
         for (Map.Entry<ResourceKey<Level>, Space> entry : spaces.entrySet()) {
             Space space = entry.getValue();
             ground(entry.getKey(), space);
+            Map<Integer, ShipWorld.Pose> were = new HashMap<>();
             awake.forEach((id, entity) -> {
                 if (record(id).dimension == entry.getKey()) {
                     ShipWorld.Input asked = orders(id, entity);
@@ -1980,6 +1993,7 @@ public final class Shipyard {
                         load(record(id), entity, space.world);
                     }
                     space.world.setInput(id, asked);
+                    were.put(id, space.world.state(id).pose());
                 }
             });
             for (ShipWorld.Event event : space.world.tick()) {
@@ -1991,6 +2005,7 @@ public final class Shipyard {
                     impacts.add(event);
                 }
             }
+            stopAtShields(server.getLevel(entry.getKey()), space.world, were);
         }
         // After the loop: going somewhere may open the physics of another dimension.
         shots.forEach(shot -> shoot(shot.getKey(), shot.getValue()));

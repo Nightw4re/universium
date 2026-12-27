@@ -3,6 +3,8 @@ package com.universium.astranavis.client;
 import com.universium.astranavis.ship.Hull;
 import com.universium.astranavis.ship.ShipEntity;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
@@ -120,6 +122,24 @@ public final class Deck {
     /** What is left of a movement once the blocks of the ship have stopped it. */
     public static Vec3 collide(Player player, Vec3 movement) {
         return loose(player) || ship == null || ship.isRemoved() ? movement : Hull.collide(ship, player, movement);
+    }
+
+    /**
+     * The same for what else this client moves, such as items lying on a deck: the server holds them on the ship, so
+     * a client that let them fall through would show them jumping up and down.
+     */
+    public static Vec3 others(Entity entity, Vec3 movement) {
+        if (entity instanceof Player || entity instanceof ShipEntity || entity instanceof Projectile
+                || entity.isPassenger() || entity.noPhysics) {
+            return movement;
+        }
+        for (ShipEntity found : entity.level().getEntitiesOfClass(ShipEntity.class,
+                entity.getBoundingBox().inflate(96))) {
+            if (found.position().distanceTo(entity.position()) < found.radius() * 2 + 4) {
+                movement = Hull.collide(found, entity, movement);
+            }
+        }
+        return movement;
     }
 
     /** The angle about the upward axis, from south towards east. */
