@@ -147,6 +147,6 @@ blast grows with the cube of its strength. A fire charge takes 1,750 from one ca
 ## Spells
 
 With the <ItemLink id="astrafabrica:warding_card" /> in its third place the shield also takes spells cast from outside at somebody inside: the sonic boom of a warden (500 of the charge), the
-fangs of an evoker and the beam of a guardian (100 each hit). Whoever casts from inside is not held back by it.
+fangs of an evoker and the beam of a guardian (100 each hit, and a beam hits twice). Whoever casts from inside is not held back by it.
 
 <RecipeFor id="astrafabrica:warding_card" />

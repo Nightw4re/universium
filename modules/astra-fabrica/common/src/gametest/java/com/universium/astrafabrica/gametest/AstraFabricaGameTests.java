@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.gametest;
 
+import net.minecraft.world.entity.monster.Guardian;
 import net.minecraft.world.entity.projectile.hurtingprojectile.WitherSkull;
 import com.universium.astrafabrica.AstraFabrica;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -1181,7 +1182,11 @@ public final class AstraFabricaGameTests {
             inside.hurtServer(level, level.damageSources().sonicBoom(caster), 4);
             inside.hurtServer(level, level.damageSources().indirectMagic(caster, caster), 4);
             check(helper, inside.getHealth() == whole, "spells are warded off: " + inside.getHealth());
-            check(helper, emitter.charge() == 1400, "and paid for: " + emitter.charge());
+            Guardian guardian = new Guardian(EntityTypes.GUARDIAN, level);
+            guardian.setPos(caster.position());
+            inside.hurtServer(level, level.damageSources().mobAttack(guardian), 4);
+            check(helper, inside.getHealth() == whole, "and the blow of a guardian's beam");
+            check(helper, emitter.charge() == 1300, "and paid for: " + emitter.charge());
             inside.hurtServer(level, level.damageSources().indirectMagic(near, near), 4);
             check(helper, inside.getHealth() < whole, "cast within, a spell lands");
             helper.succeed();

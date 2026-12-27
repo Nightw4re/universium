@@ -145,6 +145,6 @@ z jednoho kanonu bere 1750, ze dvou v řadě 10 500.
 ## Kouzla
 
 S kartou <ItemLink id="astrafabrica:warding_card" /> ve třetím místě zachytí štít i kouzla seslaná zvenku na někoho uvnitř: zvukový výstřel Wardena (500 z nálože), čelisti Evokera
-a paprsek Guardiana (100 za každý zásah). Kdo kouzlí zevnitř, tomu v tom nezabrání.
+a paprsek Guardiana (100 za každý zásah a paprsek zasahuje dvakrát). Kdo kouzlí zevnitř, tomu v tom nezabrání.
 
 <RecipeFor id="astrafabrica:warding_card" />
