@@ -209,6 +209,7 @@ public final class NeoForgeClientSmoke {
                 check(minecraft.level.getBlockState(at.offset(1, 1, 0)).is(Blocks.STONE)
                         && minecraft.level.getBlockState(at.offset(1, 0, 0)).is(Blocks.OAK_PLANKS),
                         "back on the client");
+                check(ControllerRenderer.unlit == 0, "what comes out of the ground is lit: " + ControllerRenderer.unlit);
                 drawn = ControllerRenderer.floored + ControllerRenderer.drawn;
                 next(10);
             }
