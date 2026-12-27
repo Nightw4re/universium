@@ -67,6 +67,14 @@ loom {
         }
     }
     runs {
+        // Plays the client once by itself and writes SMOKE PASSED or FAILED to the log.
+        clientSmoke {
+            client()
+            sourceSet = "gametest"
+            property "astrafabrica.smoke", "true"
+            vmArg "--enable-native-access=ALL-UNNAMED"
+            runDirectory = layout.projectDirectory.dir("run/smoke")
+        }
         gameTestServer {
             server()
             sourceSet = "gametest"
