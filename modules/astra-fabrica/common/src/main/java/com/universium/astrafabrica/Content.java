@@ -36,6 +36,9 @@ public final class Content {
             "heavy_reactor", "energy_interface");
 
     public static Supplier<Item> drill;
+    public static Supplier<Item> capacityCard;
+    public static Supplier<Item> rechargeCard;
+    public static Supplier<MenuType<com.universium.astrafabrica.screen.ShieldMenu>> shieldMenu;
     public static Supplier<Item> ironBullet;
     public static Supplier<net.minecraft.world.entity.EntityType<com.universium.astrafabrica.turret.Bullet>> bullet;
     public static Supplier<net.minecraft.sounds.SoundEvent> bulletShot;

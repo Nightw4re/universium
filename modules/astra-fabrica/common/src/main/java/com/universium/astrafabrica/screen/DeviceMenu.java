@@ -4,7 +4,6 @@ import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.air.Breathing;
 import com.universium.astrafabrica.air.Signal;
 import com.universium.astrafabrica.core.Load;
-import com.universium.astrafabrica.motion.Turret;
 import com.universium.astrafabrica.shield.ShieldBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -21,37 +20,28 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The window of an energy shield, a containment shield or an oxygen generator. It holds no items: what it shows comes as
- * data slots, what is changed goes as menu buttons.
+ * The window of a containment shield or of an oxygen generator. It holds no items: what it shows comes as data slots,
+ * what is changed goes as a menu button.
  */
 public class DeviceMenu extends AbstractContainerMenu {
     /** The data slots, in order. */
     public static final int KIND = 0;
-    public static final int RADIUS = 1;
-    public static final int STOPS = 2;
-    public static final int SIGNAL = 3;
-    public static final int STATE = 4;
-    public static final int SECONDS = 5;
-    public static final int BLOCKS = 6;
-    public static final int ENDLESS = 7;
+    public static final int SIGNAL = 1;
+    public static final int STATE = 2;
+    public static final int BLOCKS = 3;
+    public static final int ENDLESS = 4;
     /** Numbers of two slots each: {@link Wide}. */
-    public static final int USE = 8;
-    public static final int STORED = 10;
-    public static final int CAPACITY = 12;
-    public static final int ENTITIES = 14;
-    private static final int SLOTS = 15;
+    public static final int USE = 5;
+    public static final int STORED = 7;
+    public static final int CAPACITY = 9;
+    private static final int SLOTS = 11;
 
     /** The kinds. */
-    public static final int SHIELD = 0;
-    public static final int CONTAINMENT = 1;
-    public static final int OXYGEN = 2;
+    public static final int CONTAINMENT = 0;
+    public static final int OXYGEN = 1;
 
-    /** The buttons. */
-    public static final int LESS_RADIUS = 0;
-    public static final int MORE_RADIUS = 1;
-    public static final int NEXT_STOPS = 2;
-    public static final int NEXT_SIGNAL = 3;
-    public static final int TOGGLE_ENTITIES = 4;
+    /** The button. */
+    public static final int NEXT_SIGNAL = 0;
 
     private static final int NEAR = 8;
 
@@ -101,27 +91,10 @@ public class DeviceMenu extends AbstractContainerMenu {
         BlockState state = level.getBlockState(pos);
         Breathing breathing = Breathing.of(level.getServer());
         Breathing.Supply supply = breathing.supply(level, pos);
-        // An emitter on a turret is fed from beside the controller, when nothing stands beside itself.
-        Turret.Mount mount = block instanceof ShieldBlock && !supply.any() ? Turret.mounted(level, pos) : null;
-        if (mount != null) {
-            supply = breathing.supply(level, mount.power());
-        }
         data.set(SIGNAL, state.getValue(Signal.PROPERTY).ordinal());
         data.set(ENDLESS, supply.endless() ? 1 : 0);
         set(STORED, supply.stored());
         set(CAPACITY, supply.capacity());
-        if (block instanceof ShieldBlock) {
-            long[] report = ShieldBlock.report(level, pos);
-            data.set(KIND, SHIELD);
-            data.set(RADIUS, state.getValue(ShieldBlock.RADIUS));
-            data.set(STOPS, state.getValue(ShieldBlock.STOPS).ordinal());
-            data.set(ENTITIES, state.getValue(ShieldBlock.ENTITIES) ? 1 : 0);
-            data.set(STATE, (int) report[0]);
-            data.set(SECONDS, (int) Math.ceilDiv(report[1], 20L));
-            data.set(BLOCKS, (int) Math.min(32767, ShieldBlock.blocks(level, pos)));
-            set(USE, report[2]);
-            return;
-        }
         boolean works = state.getValue(Signal.PROPERTY).works(level.hasNeighborSignal(pos));
         long blocks = breathing.held(level, pos);
         boolean fills = breathing.fills(level, state);
@@ -146,23 +119,14 @@ public class DeviceMenu extends AbstractContainerMenu {
         if (level == null || !stillValid(player) || !player.mayBuild()) {
             return false;
         }
-        BlockState state = level.getBlockState(pos);
-        boolean shield = block instanceof ShieldBlock;
-        BlockState now = switch (button) {
-            case LESS_RADIUS, MORE_RADIUS -> shield ? state.setValue(ShieldBlock.RADIUS, Math.clamp(
-                    state.getValue(ShieldBlock.RADIUS) + (button == MORE_RADIUS ? 1 : -1), 3, 12)) : null;
-            case NEXT_STOPS -> shield ? state.cycle(ShieldBlock.STOPS) : null;
-            case TOGGLE_ENTITIES -> shield ? state.cycle(ShieldBlock.ENTITIES) : null;
-            case NEXT_SIGNAL -> state.cycle(Signal.PROPERTY);
-            default -> null;
-        };
-        if (now == null) {
+        if (button != NEXT_SIGNAL) {
             return false;
         }
+        BlockState now = level.getBlockState(pos).cycle(Signal.PROPERTY);
         level.setBlock(pos, now, Block.UPDATE_CLIENTS);
         // Only a change of whether it works is worth a look, which pays two seconds ahead.
         Breathing breathing = Breathing.of(level.getServer());
-        if (!shield && now.getValue(Signal.PROPERTY).works(level.hasNeighborSignal(pos)) != breathing.holds(level, pos)) {
+        if (now.getValue(Signal.PROPERTY).works(level.hasNeighborSignal(pos)) != breathing.holds(level, pos)) {
             breathing.look(level, pos, now);
         }
         return true;

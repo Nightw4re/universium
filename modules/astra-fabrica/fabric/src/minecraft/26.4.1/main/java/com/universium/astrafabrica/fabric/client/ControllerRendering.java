@@ -8,6 +8,8 @@ import com.universium.astrafabrica.motion.ControllerMenu;
 import com.universium.astrafabrica.client.ControllerScreen;
 import com.universium.astrafabrica.screen.DeviceMenu;
 import com.universium.astrafabrica.client.DeviceScreen;
+import com.universium.astrafabrica.client.ShieldScreen;
+import com.universium.astrafabrica.screen.ShieldMenu;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.client.ControllerRenderState;
 import com.universium.astrafabrica.client.ControllerRenderer;
@@ -33,5 +35,7 @@ final class ControllerRendering {
                 (MenuScreens.ScreenConstructor<ControllerMenu, ControllerScreen>) ControllerScreen::new);
         Registry.register((Registry<MenuScreens.ScreenConstructor<?, ?>>) BuiltInClientRegistries.MENU_SCREEN,
                 Content.id("device"), (MenuScreens.ScreenConstructor<DeviceMenu, DeviceScreen>) DeviceScreen::new);
+        Registry.register((Registry<MenuScreens.ScreenConstructor<?, ?>>) BuiltInClientRegistries.MENU_SCREEN,
+                Content.id("shield"), (MenuScreens.ScreenConstructor<ShieldMenu, ShieldScreen>) ShieldScreen::new);
     }
 }

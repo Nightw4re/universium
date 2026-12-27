@@ -25,6 +25,8 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -67,6 +69,15 @@ public final class Setup {
         return item;
     }
 
+    /** A card for an energy shield, which says under its name what it does. */
+    private Supplier<Item> card(String name) {
+        Supplier<Item> item = registrar.add(Registries.ITEM, name,
+                key -> new Item(new Item.Properties().setId(key).component(DataComponents.LORE, new ItemLore(List.of(
+                        Component.translatable("item.astrafabrica." + name + ".use"))))));
+        listed.add(item);
+        return item;
+    }
+
     private void all() {
         Supplier<Block> oxygen = block("oxygen_generator", AirBlock::new);
         block("containment_shield", AirBlock::new);
@@ -105,6 +116,10 @@ public final class Setup {
                 key -> new MenuType<>(ControllerMenu::new, FeatureFlags.DEFAULT_FLAGS));
         Content.deviceMenu = registrar.add(Registries.MENU, "device",
                 key -> new MenuType<>(com.universium.astrafabrica.screen.DeviceMenu::new, FeatureFlags.DEFAULT_FLAGS));
+        Content.shieldMenu = registrar.add(Registries.MENU, "shield",
+                key -> new MenuType<>(com.universium.astrafabrica.screen.ShieldMenu::new, FeatureFlags.DEFAULT_FLAGS));
+        Content.capacityCard = card("capacity_card");
+        Content.rechargeCard = card("recharge_card");
         Content.ironBullet = bullet("iron_bullet", 8);
         bullet("diamond_bullet", 11);
         bullet("netherite_bullet", 14);

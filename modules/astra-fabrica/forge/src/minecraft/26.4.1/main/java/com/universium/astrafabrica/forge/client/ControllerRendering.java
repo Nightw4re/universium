@@ -8,6 +8,8 @@ import com.universium.astrafabrica.motion.ControllerMenu;
 import com.universium.astrafabrica.client.ControllerScreen;
 import com.universium.astrafabrica.screen.DeviceMenu;
 import com.universium.astrafabrica.client.DeviceScreen;
+import com.universium.astrafabrica.client.ShieldScreen;
+import com.universium.astrafabrica.screen.ShieldMenu;
 import com.universium.astrafabrica.AstraFabrica;
 import com.universium.astrafabrica.client.ControllerRenderState;
 import com.universium.astrafabrica.client.ControllerRenderer;
@@ -35,6 +37,7 @@ final class ControllerRendering {
                 BuiltInClientRegistries.MENU_SCREEN.key(), AstraFabrica.MOD_ID);
         screens.register("motion_controller", ControllerRendering::screen);
         screens.register("device", ControllerRendering::device);
+        screens.register("shield", ControllerRendering::shield);
         screens.register((BusGroup) modBus);
     }
 
@@ -44,6 +47,10 @@ final class ControllerRendering {
 
     private static MenuScreens.ScreenConstructor<DeviceMenu, DeviceScreen> device() {
         return DeviceScreen::new;
+    }
+
+    private static MenuScreens.ScreenConstructor<ShieldMenu, ShieldScreen> shield() {
+        return ShieldScreen::new;
     }
 
     private static EntityRendererProvider<Bullet> bullet() {

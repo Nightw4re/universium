@@ -6,6 +6,8 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraft.client.gui.screens.MenuScreens;
 import com.universium.astrafabrica.client.ControllerScreen;
 import com.universium.astrafabrica.client.DeviceScreen;
+import com.universium.astrafabrica.client.ShieldScreen;
+import com.universium.astrafabrica.screen.ShieldMenu;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.client.ControllerRenderer;
 import net.minecraftforge.client.event.EntityRenderersEvent;
@@ -19,6 +21,7 @@ final class ControllerRendering {
         FMLClientSetupEvent.getBus((BusGroup) modBus).addListener(event -> event.enqueueWork(() -> {
             MenuScreens.register(Content.controllerMenu.get(), ControllerScreen::new);
             MenuScreens.register(Content.deviceMenu.get(), DeviceScreen::new);
+            MenuScreens.register(Content.shieldMenu.get(), ShieldScreen::new);
         }));
         EntityRenderersEvent.RegisterRenderers.BUS.addListener(event -> event
                 .registerEntityRenderer(Content.bullet.get(), ThrownItemRenderer::new));

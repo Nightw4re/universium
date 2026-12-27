@@ -4,6 +4,8 @@ import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import com.universium.astrafabrica.client.ControllerScreen;
 import com.universium.astrafabrica.client.DeviceScreen;
+import com.universium.astrafabrica.client.ShieldScreen;
+import com.universium.astrafabrica.screen.ShieldMenu;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.client.ControllerRenderer;
 import net.neoforged.bus.api.IEventBus;
@@ -23,5 +25,7 @@ final class ControllerRendering {
                 ControllerScreen::new));
         modBus.addListener(RegisterMenuScreensEvent.class, event -> event.register(Content.deviceMenu.get(),
                 DeviceScreen::new));
+        modBus.addListener(RegisterMenuScreensEvent.class, event -> event.register(Content.shieldMenu.get(),
+                ShieldScreen::new));
     }
 }

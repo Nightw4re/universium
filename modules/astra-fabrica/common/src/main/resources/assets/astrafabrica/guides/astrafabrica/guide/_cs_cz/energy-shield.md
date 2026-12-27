@@ -5,6 +5,8 @@ navigation:
   position: 31
 item_ids:
   - astrafabrica:energy_shield
+  - astrafabrica:capacity_card
+  - astrafabrica:recharge_card
 ---
 
 # Energetický štít
@@ -16,7 +18,23 @@ Dokud má energii, střely ani výbuchy jím neprojdou. Je to buď koule kolem v
 Přímo vedle vysílače postav energetický zdroj nebo naplněný energetický vstup.
 
 Kliknutím prázdnou rukou otevřeš jeho okno: poloměr koule (3 až 12 bloků), zda zastavuje dovnitř, ven, nebo oběma
-směry, co s ním dělá redstone, kolik energie má k dispozici a kolik spotřebuje.
+směry, co s ním dělá redstone, jeho nálož a karty, kolik energie má k dispozici a kolik spotřebuje.
+
+## Nálož a kartičky
+
+Štít má **nálož**, to je ten pruh v okně. Každá zastavená střela a výbuch z ní ubere tolik, co by napáchaly. Rána, na
+kterou nálož nestačí, projde a vybije ji. Nálož se doplňuje z tvé energie, dokud je štít zapnutý, i když se zotavuje.
+Nový štít začíná prázdný.
+
+Do okna vlož až čtyři karty, v libovolné kombinaci:
+
+- <ItemLink id="astrafabrica:capacity_card" />: o 4000 víc nálože. Bez karet 2000.
+- <ItemLink id="astrafabrica:recharge_card" />: nabíjí o 30 FE za tik rychleji. Bez karet 10.
+
+Železný náboj vezme 134, šíp 100, výbuch 5 za každý blok, který štít uchrání.
+
+<RecipeFor id="astrafabrica:capacity_card" />
+<RecipeFor id="astrafabrica:recharge_card" />
 
 ## 2. Postav svůj tvar
 
@@ -89,7 +107,7 @@ Dalším kliknutím vrtačkou na vysílač dostaneš bloky zpátky.
 - Stojí 1 FE za tik za každý blok, který vytváří: povrch koule (314 při poloměru 5), nebo bloky tvého tvaru.
 - Zastavení stojí tím víc, čím silnější věc to je: zachycená raketa nebo ohnivá koule roste s prostorem, který by
   její výbuch zaplnil, a u výbuchu se platí 5 FE za každý blok, který štít uchránil. Nejsilnější rány ho prorazí.
-- Štít, kterému došla energie, zůstane chvíli vypnutý. V `config/astrafabrica.json` se nastavují sekundy
+- Štít, kterému došla energie nebo dostal ránu nad svou nálož, zůstane chvíli vypnutý. V `config/astrafabrica.json` se nastavují sekundy
   (`shield_cooldown`) a obě ceny (`fe_per_block`, `fe_per_blast_block`).
 - Redstone signál ho vypne, pokud v okně nenastavíš jinak.
 - V okně ho můžeš nastavit, ať zastaví i hráče, moby a položené předměty, stejným směrem jako střely. Vrací je

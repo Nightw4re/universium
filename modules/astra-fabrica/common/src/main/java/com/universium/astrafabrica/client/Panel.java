@@ -21,6 +21,13 @@ final class Panel {
         return text.copy().withStyle(style -> style.withColor(INK).withoutShadow());
     }
 
+    /** A hollow sunk into the sheet, as a slot is. */
+    static void well(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
+        graphics.fill(x, y, x + width, y + height, LIGHT);
+        graphics.fill(x, y, x + width - 1, y + height - 1, 0xFF373737);
+        graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, 0xFF8B8B8B);
+    }
+
     static void draw(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
         int right = x + width;
         int bottom = y + height;
