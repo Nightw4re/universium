@@ -141,6 +141,12 @@ public final class Breathing {
         return climate.largestMove();
     }
 
+    /** Seconds an energy shield stays down after it ran out of power, as the settings say. */
+    public int shieldCooldown() {
+        refresh();
+        return climate.shieldCooldown();
+    }
+
     /** Reads the config file now, and not only at the next look. */
     public void reread() {
         Path config = server.getServerDirectory().resolve("config");

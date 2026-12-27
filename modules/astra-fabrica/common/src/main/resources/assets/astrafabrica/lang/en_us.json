@@ -106,5 +106,12 @@
   "astrafabrica.shield.stops.in": "coming in",
   "astrafabrica.shield.stops.out": "going out",
   "astrafabrica.shield.stops.both": "both ways",
-  "astrafabrica.turret.no_power": "No power for the shot"
+  "astrafabrica.turret.no_power": "No power for the shot",
+  "astrafabrica.shield.chosen": "Now use the drill on a block of the shape",
+  "astrafabrica.shield.unchosen": "Shape not picked",
+  "astrafabrica.shield.shaped": "The shield has the shape of %s blocks",
+  "astrafabrica.shield.released": "The blocks of the shape are back",
+  "astrafabrica.shield.refused": "Such a block cannot make a shape",
+  "astrafabrica.shield.full": "A shape may have %s blocks at the most",
+  "astrafabrica.shield.gone": "The emitter is gone"
 }

@@ -15,3 +15,10 @@ Hráče, moby ani výbuchy zvenčí nezastaví.
 
 Napájej ho zdrojem nebo energetickým rozhraním vedle něj. Vybraný do skupiny turretu se otáčí s ním a bere energii
 od jeho řídicího bloku.
+
+**Vlastní tvar.** Postav ho z jednoho druhu bloku, klikni vrtačkou na vysílač a pak na jeden z bloků: všechny stejné,
+které se ho dotýkají, i jen rohem, se stanou štítem a zmizí. Mezery zůstanou otevřené a funguje i plochá stěna.
+Vrtačkou na vysílač bloky dostaneš zpátky.
+
+Zničený vysílač si nechá poloměr, směr i tvar. Každá zastavená střela stojí energii. Štít, kterému došla, zůstane
+chvíli vypnutý; kolik sekund, říká `shield_cooldown` v `config/astrafabrica.json` (10).

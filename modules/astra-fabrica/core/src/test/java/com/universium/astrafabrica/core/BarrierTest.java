@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class BarrierTest {
@@ -26,6 +27,19 @@ class BarrierTest {
     void aShotThatPassesRightThroughIsStoppedWhereItEnters() {
         double along = cross(List.of(), 10, -10, true, false);
         assertTrue(along > 0.25 && along < 0.35, "" + along);
+    }
+
+    @Test
+    void aShapeStopsWhereItsCellsAreAndNowhereElse() {
+        // A wall at x = 5 with a hole in the middle; the emitter is at the origin.
+        var wall = Set.of(new Edges.Cell(5, 0, 0), new Edges.Cell(5, 0, 2));
+        double[] emitter = {0, 0, 0};
+        assertTrue(Barrier.entering(wall, emitter, new double[] {9, 0.5, 0.5}, new double[] {2, 0.5, 0.5}, true,
+                false) >= 0);
+        assertEquals(-1, Barrier.entering(wall, emitter, new double[] {9, 0.5, 1.5}, new double[] {2, 0.5, 1.5}, true,
+                true));
+        assertEquals(-1, Barrier.entering(wall, emitter, new double[] {2, 0.5, 0.5}, new double[] {9, 0.5, 0.5}, true,
+                false));
     }
 
     @Test
