@@ -13,6 +13,7 @@ import net.minecraft.world.entity.player.Player;
 import com.universium.astrafabrica.core.Rooms;
 import com.universium.astranavis.Content;
 import com.universium.astrafabrica.block.AirBlock;
+import com.universium.astrafabrica.block.CannonBlock;
 import com.universium.astranavis.block.HelmBlock;
 import com.universium.astranavis.block.ModuleBlock;
 import com.universium.astranavis.core.ModuleKind;
@@ -1351,8 +1352,8 @@ public final class Shipyard {
         if (entity == null || shipyard == null || local == null || !entity.blocks().containsKey(local)) {
             return;
         }
-        boolean arrows = arrowCannon(entity.blocks().get(local));
-        ItemStack ammunition = Guns.ammunition(shipyard, plot(ship.id), ship.cells, arrows);
+        boolean bullets = bulletCannon(entity.blocks().get(local));
+        ItemStack ammunition = Guns.ammunition(shipyard, plot(ship.id), ship.cells, bullets);
         if (ammunition == null) {
             return;
         }
@@ -1364,24 +1365,46 @@ public final class Shipyard {
                 new Vec3(pose.vx(), pose.vy(), pose.vz()).scale(0.05));
     }
 
-    private static boolean arrowCannon(BlockState state) {
-        return BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().equals("arrow_cannon");
+    private static boolean bulletCannon(BlockState state) {
+        return state.getBlock() == com.universium.astrafabrica.Content.arrowCannon.get();
     }
 
     private static boolean isCannon(BlockState state) {
-        return arrowCannon(state) || BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().equals("cannon");
+        return state.getBlock() instanceof CannonBlock;
+    }
+
+    /**
+     * The places of the ship that a turret of Astra Fabrica holds: the blocks of a turret group with its hinge, as
+     * that mod tells a turret from a half made one. A cannon there is the turret's, not the pilot's.
+     */
+    private Set<BlockPos> turretCells(ShipRecords.Ship ship) {
+        Set<BlockPos> held = new HashSet<>();
+        ServerLevel shipyard = server.getLevel(Content.SHIPYARD);
+        BlockPos plot = plot(ship.id);
+        for (BlockPos local : ship.cells) {
+            if (shipyard != null
+                    && shipyard.getBlockEntity(plot.offset(local)) instanceof ControllerBlockEntity controller) {
+                for (ControllerBlockEntity.Group group : controller.groups()) {
+                    if (group.kind() == ControllerBlockEntity.Kind.AIM && group.marks().size() == 1) {
+                        group.blocks().forEach(block -> held.add(controller.world(block).subtract(plot)));
+                    }
+                }
+            }
+        }
+        return held;
     }
 
     private static int groups(ShipRecords.Ship ship, int fitted) {
         return fitted < ship.groups.size() ? ship.groups.get(fitted) : 1;
     }
 
-    /** Tells those who see a ship which cannons it has and in which groups. */
-    private static void listGuns(ShipRecords.Ship ship, ShipEntity entity) {
+    /** Tells those who see a ship which cannons its pilot has and in which groups. */
+    private void listGuns(ShipRecords.Ship ship, ShipEntity entity) {
         List<ShipEntity.Gun> guns = new ArrayList<>();
+        Set<BlockPos> turrets = turretCells(ship);
         for (int i = 0; i < ship.fitted.size(); i++) {
             BlockState state = entity.blocks().get(ship.fitted.get(i));
-            if (state != null && isCannon(state)) {
+            if (state != null && isCannon(state) && !turrets.contains(ship.fitted.get(i))) {
                 guns.add(new ShipEntity.Gun(ship.fitted.get(i), groups(ship, i)));
             }
         }
@@ -1528,16 +1551,24 @@ public final class Shipyard {
     private void load(ShipRecords.Ship ship, ShipEntity entity, ShipWorld world) {
         ServerLevel shipyard = server.getLevel(Content.SHIPYARD);
         Boolean rockets = null;
-        Boolean arrows = null;
+        Boolean bullets = null;
+        Set<BlockPos> turrets = null;
         for (int i = 0; i < ship.fitted.size(); i++) {
             BlockState state = entity.blocks().get(ship.fitted.get(i));
             if (state == null) {
                 continue;
             }
-            if (arrowCannon(state)) {
-                arrows = arrows != null ? arrows : Guns.ammunition(shipyard, plot(ship.id), ship.cells, true) != null;
-                world.setEnabled(ship.id, i + 1, arrows && (groups(ship, i) & 1 << ship.group) != 0);
-            } else if (BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().equals("cannon")) {
+            if (!isCannon(state)) {
+                continue;
+            }
+            turrets = turrets != null ? turrets : turretCells(ship);
+            if (turrets.contains(ship.fitted.get(i))) {
+                world.setEnabled(ship.id, i + 1, false);
+            } else if (bulletCannon(state)) {
+                bullets = bullets != null ? bullets
+                        : Guns.ammunition(shipyard, plot(ship.id), ship.cells, true) != null;
+                world.setEnabled(ship.id, i + 1, bullets && (groups(ship, i) & 1 << ship.group) != 0);
+            } else {
                 rockets = rockets != null ? rockets
                         : Guns.ammunition(shipyard, plot(ship.id), ship.cells, false) != null;
                 world.setEnabled(ship.id, i + 1, rockets && (groups(ship, i) & 1 << ship.group) != 0);
