@@ -22,6 +22,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
@@ -167,6 +168,11 @@ public class ShieldBlockEntity extends BlockEntity {
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
+        // Not for the item that breaking drops, whose loot table leaves this out: it is for who takes the block away
+        // without breaking it, as a ship of Astra Navis going down does.
+        if (!cards.isEmpty()) {
+            components.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(cards.getItems()));
+        }
         if (!shape.isEmpty() && level != null) {
             CompoundTag tag = new CompoundTag();
             tag.put("shape", SHAPE.encodeStart(level.registryAccess().createSerializationContext(NbtOps.INSTANCE),
@@ -178,6 +184,7 @@ public class ShieldBlockEntity extends BlockEntity {
     @Override
     protected void applyImplicitComponents(DataComponentGetter components) {
         super.applyImplicitComponents(components);
+        components.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).copyInto(cards.getItems());
         CompoundTag tag = components.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
         if (tag.contains("shape") && level != null) {
             SHAPE.parse(level.registryAccess().createSerializationContext(NbtOps.INSTANCE), tag.get("shape"))
