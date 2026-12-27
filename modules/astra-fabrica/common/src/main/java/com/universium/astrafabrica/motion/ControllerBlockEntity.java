@@ -355,6 +355,13 @@ public class ControllerBlockEntity extends ShownBlockEntity {
         }
     }
 
+    /** Whether every block picked for a group that leaves its place is in the world. */
+    public boolean whole() {
+        return level != null && groups.stream().filter(group -> group.kind() != Kind.SPIN)
+                .flatMap(group -> group.blocks().stream()).map(this::world)
+                .allMatch(pos -> level.isLoaded(pos) && !level.getBlockState(pos).isAir());
+    }
+
     /** Whether a group is away from where it was picked, or spinning. */
     public boolean busy() {
         return open || moving != null || spinning();

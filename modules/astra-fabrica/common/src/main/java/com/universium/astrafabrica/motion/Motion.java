@@ -1,6 +1,7 @@
 package com.universium.astrafabrica.motion;
 
 import com.universium.astrafabrica.Content;
+import com.universium.astrafabrica.api.Movers;
 import com.universium.astrafabrica.core.Spin;
 import com.universium.astrafabrica.air.Breathing;
 import java.util.ArrayList;
@@ -14,7 +15,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
-import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -47,9 +47,6 @@ public final class Motion {
     private static final int QUIET = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
 
     private static final Set<MinecraftServer> STARTED = Collections.newSetFromMap(new WeakHashMap<>());
-
-    /** Why nothing may move in a level, as the end of a language key, or null. A mod with moving places sets this. */
-    public static Function<ServerLevel, @Nullable String> forbidden = level -> null;
 
     /** A movement ready to start, or why it cannot. */
     private record Planned(@Nullable String no, @Nullable Moving moving, List<BlockPos> blocking) {
@@ -132,7 +129,7 @@ public final class Motion {
             menu.reason(null);
             return Preview.of(List.of(), List.of(), controller);
         }
-        String no = forbidden.apply(level);
+        String no = Movers.refusal(level, controller.owner(), List.of(controller.getBlockPos()));
         List<Moving.Drawn> drawn = List.of();
         List<BlockPos> blocking = List.of();
         boolean spinsOnly = controller.groups().stream()
@@ -144,6 +141,8 @@ public final class Motion {
             blocking = planned.blocking();
             if (planned.moving() != null) {
                 drawn = planned.moving().drawn();
+                no = Movers.refusal(level, controller.owner(),
+                        planned.moving().all().stream().map(Change::pos).toList());
             }
         }
         if (no == null && controller.groups().stream().anyMatch(group -> group.kind() == ControllerBlockEntity.Kind.SPIN
@@ -176,7 +175,10 @@ public final class Motion {
 
     /** A signal for the spinning groups: they start, or give up a stop they have not begun. */
     static @Nullable String spin(ServerLevel level, ControllerBlockEntity controller) {
-        String no = forbidden.apply(level);
+        List<BlockPos> places = new ArrayList<>(List.of(controller.getBlockPos()));
+        controller.groups().stream().filter(group -> group.kind() == ControllerBlockEntity.Kind.SPIN)
+                .forEach(group -> group.blocks().forEach(local -> places.add(controller.world(local))));
+        String no = Movers.refusal(level, controller.owner(), places);
         if (no != null) {
             return no;
         }
@@ -236,7 +238,7 @@ public final class Motion {
         // A scheduled tick of the first tick may get here before the loader's call does.
         start(level.getServer());
         controller.dropForeign(level);
-        String no = forbidden.apply(level);
+        String no = Movers.refusal(level, controller.owner(), List.of(controller.getBlockPos()));
         if (no != null) {
             return no;
         }
@@ -251,6 +253,10 @@ public final class Motion {
         }
         Moving moving = planned.moving();
         List<Change> all = moving.all();
+        no = Movers.refusal(level, controller.owner(), all.stream().map(Change::pos).toList());
+        if (no != null) {
+            return no;
+        }
         Set<BlockPos> solid = new LinkedHashSet<>();
         for (Change change : all) {
             if (!change.before().getCollisionShape(level, change.pos()).isEmpty()
@@ -976,6 +982,7 @@ public final class Motion {
         }
         controller.settle(moving.open(), moving.open() ? moving.opened().orElse(null) : null);
         moving.all().forEach(change -> tell(level, change.pos()));
+        Movers.arrived(level, controller.getBlockPos(), moving.open());
     }
 
     /** The controller is going: what moves arrives, and what it holds goes back into the world. */

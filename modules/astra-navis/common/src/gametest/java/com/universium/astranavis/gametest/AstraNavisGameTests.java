@@ -832,9 +832,10 @@ public final class AstraNavisGameTests {
         level.setBlock(helm.below(), com.universium.astrafabrica.Content.folded.get().defaultBlockState(),
                 Block.UPDATE_CLIENTS);
         check(helper, !Shipyard.of(level.getServer()).assemble(level, helm).done(), "nor while one is folded in");
-        check(helper, "aboard".equals(com.universium.astrafabrica.motion.Motion.forbidden
-                .apply(level.getServer().getLevel(com.universium.astranavis.Content.SHIPYARD)))
-                && com.universium.astrafabrica.motion.Motion.forbidden.apply(level) == null, "and nothing moves aboard");
+        check(helper, "aboard".equals(com.universium.astrafabrica.api.Movers.refusal(
+                level.getServer().getLevel(com.universium.astranavis.Content.SHIPYARD), null, java.util.List.of()))
+                && com.universium.astrafabrica.api.Movers.refusal(level, null, java.util.List.of()) == null,
+                "and nothing moves aboard");
         helper.succeed();
     }
 
