@@ -34,7 +34,7 @@ Náboje zraní, koho trefí; bloky neničí. Řada kulkometů vystřelí jednou,
 
 50 FE za výstřel z každého kulkometu.
 
-Na lodi Astra Navis zatím bere šípy, dokud se Astra Navis náboje nenaučí.
+Na lodi Astra Navis z něj střílí pilot stejnými náboji, pokud není součástí turretu.
 
 <RecipeFor id="astrafabrica:arrow_cannon" />
 

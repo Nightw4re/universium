@@ -13,7 +13,7 @@ item_ids:
   <BlockImage id="astrafabrica:ammunition_store" scale="4" />
 </Row>
 
-Devět slotů na raketky, ohnivé koule a náboje; pro lodě Astra Navis i na šípy. Děla berou jen odsud, nikdy z truhel s nákladem.
+Devět slotů na raketky, ohnivé koule a náboje. Děla berou jen odsud, nikdy z truhel s nákladem.
 
 ## Plnění
 

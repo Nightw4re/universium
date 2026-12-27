@@ -489,5 +489,4 @@ model, aim and shots turned by the ship, and ammunition and power from what the 
 turret's groups, what each costs and how its blocks turn (`core.Aim`), and the shot (`turret.Shots`).
 
 **Bullets** are Fabrica's own items (`turret.BulletItem`): no bow or dispenser knows them. `turret.Shots.make` sends a
-`Bullet` for one, and still an arrow for an arrow, which the guns of Astra Navis use until they learn the bullets
-(`ship.Guns` picks ammunition by `ItemTags.ARROWS`; it would ask `instanceof BulletItem`).
+`Bullet` for one. The guns of Astra Navis load them too.
