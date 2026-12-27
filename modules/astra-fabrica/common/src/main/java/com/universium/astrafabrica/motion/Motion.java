@@ -89,7 +89,7 @@ public final class Motion {
     /** The reasons with words of their own; a rule of another mod may give any. */
     static final List<String> REASONS = List.of("unloaded", "changed", "empty", "collide", "blocked", "far",
             "no_floor", "bad_floor", "one_slat", "no_hinge", "shape", "outside", "aboard", "occupied", "hangs",
-            "journal", "other");
+            "journal", "claimed", "other");
 
     static String known(String why) {
         return REASONS.contains(why) ? why : "other";
@@ -160,6 +160,11 @@ public final class Motion {
         }
         menu.reason(no);
         return Preview.of(drawn, blocking, controller);
+    }
+
+    /** Whether a state is a block of the world, not air or a stand-in of this mod. */
+    static boolean real(BlockState state) {
+        return !state.isAir() && !state.is(Content.movingPart.get()) && !state.is(Content.folded.get());
     }
 
     /** How long a turn of a spinning group takes: four blocks for each quarter. */
@@ -282,6 +287,9 @@ public final class Motion {
         // Whether all holds where it goes is found out by putting it there for a moment.
         if (!holds(level, all)) {
             return "hangs";
+        }
+        if (!Claims.allow(level, controller, all)) {
+            return "claimed";
         }
         // Nothing is saved within a tick, so writing before the change is as safe as after it.
         if (!write(level, moving)) {

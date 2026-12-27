@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.neoforge;
 
+import com.universium.astrafabrica.motion.Claims;
 import com.universium.astrafabrica.motion.Motion;
 import com.universium.astrafabrica.drill.Drill;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
@@ -20,6 +21,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public final class AstraFabricaNeoForge {
     public AstraFabricaNeoForge(IEventBus modBus) {
         Registration.register(modBus);
+        Claims.loader = new NeoForgeClaims();
         CreativeSourceBlock.feed = (level, pos, side) -> {
             var energy = level.getCapability(Capabilities.Energy.BLOCK, pos, side);
             if (energy != null) {

@@ -90,7 +90,8 @@
   "astrafabrica.screen.preview_off": "Preview: hidden",
   "astrafabrica.screen.spinning": "Spinning: turn the signal off",
   "astrafabrica.screen.open": "Open: close it to change",
-  "astrafabrica.screen.ready": "Ready",
+  "astrafabrica.screen.ready": "Ready (claims are asked when it moves)",
   "astrafabrica.motion.signal_off": "Turn the signal off first",
-  "astrafabrica.motion.stopped.other": "It cannot move"
+  "astrafabrica.motion.stopped.other": "It cannot move",
+  "astrafabrica.motion.stopped.claimed": "Claimed land: the blocks may not move there"
 }

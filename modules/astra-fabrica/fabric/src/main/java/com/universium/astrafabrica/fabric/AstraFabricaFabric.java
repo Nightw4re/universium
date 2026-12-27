@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.fabric;
 
+import com.universium.astrafabrica.motion.Claims;
 import com.universium.astrafabrica.motion.Motion;
 import com.universium.astrafabrica.drill.Drill;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
@@ -53,6 +54,7 @@ public final class AstraFabricaFabric implements ModInitializer {
     public void onInitialize() {
         Setup.register(new Registration());
         EnergyPort.register();
+        Claims.loader = new FabricClaims();
         CreativeSourceBlock.feed = (level, pos, side) -> {
             EnergyStorage energy = EnergyStorage.SIDED.find(level, pos, side);
             if (energy != null && energy.supportsInsertion()) {

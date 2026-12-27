@@ -447,3 +447,16 @@ Added by the owner on the same day:
 - **Not done: the test on a small ship.** Nothing moves aboard yet. It needs work in Astra Navis: refusing to land while
   anything is away, keeping movements inside the ship, its block list and mass after one, people aboard standing in the
   way, and drawing.
+
+## Claims as built
+
+- Before a movement sets off, every place it changes is asked about as the one who placed the controller, through a
+  stand-in player with their id and name, also while they are online: spawn protection and the world border, a break
+  event where a block leaves and a place event where one arrives. A refusal stops all of it, with `claimed`.
+- Asked once, after all other checks and before the journal is written. Not by the preview, not while spinning, which
+  changes nothing, and never while blocks are being given back: on arriving, turning back, a broken controller or
+  recovery.
+- NeoForge and Forge fire both events. **Fabric has none for placing**, so there a place is asked about as breaking
+  would be; a mod that protects only placing is not heard.
+- A controller placed before this keeps its owner's id, but the name is `AstraFabrica` until it is chosen again by hand.
+- Tested with listeners of the loaders' own events, not with any particular claim mod.

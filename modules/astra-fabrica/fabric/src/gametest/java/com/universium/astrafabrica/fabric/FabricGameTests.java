@@ -4,6 +4,7 @@ import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.gametest.AstraFabricaGameTests;
 import java.util.List;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.registry.DynamicRegistrySetupCallback;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
@@ -40,6 +41,11 @@ public final class FabricGameTests implements ModInitializer {
                 }
             }
         };
+        // What a claim mod would do.
+        PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, entity) -> {
+            AstraFabricaGameTests.ASKED.add(pos.immutable());
+            return !AstraFabricaGameTests.PROTECTED.contains(pos);
+        });
         AstraFabricaGameTests.bodies().forEach((name, body) ->
                 Registry.register(BuiltInRegistries.TEST_FUNCTION, Content.id(name), body));
         // Tests are data of a world, so they go in whenever a server reads its data.
