@@ -65,3 +65,6 @@ quicker to speed up than 15 blocks a second each second.
 ## Crashing
 
 Hitting something at speed breaks blocks off the side that struck. Shields take it first; a gentle landing does nothing.
+
+An energy shield of Astra Fabrica set to keep mobs or players out stops ships too, and
+loses them nothing but their speed. It pays for every push, so a pilot who keeps at it drains its supply.

@@ -16,7 +16,6 @@ What each block of a ship does. Hold the guide key on a block to open its page.
 - [Gyroscopes](block-gyroscope.md)
 - [Stabilisers](block-stabiliser.md)
 - [Travel Drives](block-travel-drive.md)
-- [Shield Generator](block-shield-generator.md)
 - <ItemLink id="astrafabrica:cannon" />
 - <ItemLink id="astrafabrica:arrow_cannon" />
 - <ItemLink id="astrafabrica:ammunition_store" />

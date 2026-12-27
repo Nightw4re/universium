@@ -2,7 +2,6 @@
   "astranavis.ship.no_destination": "The travel drive has no destination. Fly high to reach space (Astra Mundis).",
   "block.astranavis.helm": "Helm",
   "block.astranavis.engine": "Engine",
-  "block.astranavis.shield_generator": "Shield Generator",
   "block.astranavis.travel_drive": "Travel Drive",
   "itemGroup.astranavis": "Astra Navis",
   "astranavis.guide": "Astra Navis Guide",

@@ -65,3 +65,6 @@ víc než o 15 bloků za sekundu každou sekundu.
 ## Náraz
 
 Náraz ve velké rychlosti odlomí bloky na straně, kterou loď narazila. Nejdřív ho berou štíty; měkké přistání neublíží.
+
+Energetický štít z Astra Fabrica nastavený proti mobům nebo hráčům zastaví i loď;
+ta přijde jen o rychlost. Štít platí za každý nápor, takže pilot, který tlačí dál, mu vyčerpává napájení.

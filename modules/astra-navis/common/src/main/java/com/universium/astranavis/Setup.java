@@ -44,7 +44,6 @@ public final class Setup {
     private void all() {
         Content.helm = block("helm", HelmBlock::new);
         block("engine", properties -> new ModuleBlock(properties, ModuleBlock.Aim.LOOK));
-        block("shield_generator", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         block("travel_drive", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         block("gyroscope", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         block("stabiliser", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
@@ -52,8 +51,6 @@ public final class Setup {
             block("heavy_" + heavy, properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         }
         block("heavy_engine", properties -> new ModuleBlock(properties, ModuleBlock.Aim.LOOK));
-        // The drill that joins a ship is Astra Fabrica's; it is shown here too.
-        listed.add(() -> com.universium.astrafabrica.Content.drill.get());
         Content.ship = registrar.add(Registries.ENTITY_TYPE, "ship",
                 key -> EntityType.Builder.<ShipEntity>of(ShipEntity::new, MobCategory.MISC)
                         .sized(1.0F, 1.0F).noSummon().clientTrackingRange(16).updateInterval(1).build(key));

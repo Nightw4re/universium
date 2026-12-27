@@ -2,7 +2,6 @@
   "astranavis.ship.no_destination": "Cestovní pohon nemá kam skočit. Do vesmíru se letí vzhůru (Astra Mundis).",
   "block.astranavis.helm": "Kormidlo",
   "block.astranavis.engine": "Motor",
-  "block.astranavis.shield_generator": "Generátor štítu",
   "block.astranavis.travel_drive": "Cestovní pohon",
   "itemGroup.astranavis": "Astra Navis",
   "astranavis.guide": "Příručka Astra Navis",

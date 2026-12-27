@@ -16,6 +16,8 @@ abstract class DeckMixin {
     private void astranavis$deck(Vec3 movement, CallbackInfoReturnable<Vec3> result) {
         if ((Object) this instanceof LocalPlayer player) {
             result.setReturnValue(Deck.collide(player, result.getReturnValue()));
+        } else if (((Entity) (Object) this).level().isClientSide()) {
+            result.setReturnValue(Deck.others((Entity) (Object) this, result.getReturnValue()));
         }
     }
 }

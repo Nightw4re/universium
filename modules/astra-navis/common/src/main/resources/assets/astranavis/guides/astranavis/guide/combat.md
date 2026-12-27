@@ -22,7 +22,9 @@ face. Both take their ammunition from an <ItemLink id="astrafabrica:ammunition_s
 The pilot fires the cannons that are not part of a turret. A cannon picked into a turret group of a controller
 belongs to that turret; a turret cannot be steered aboard a ship yet.
 
-A <ItemLink id="astranavis:shield_generator" /> takes blasts before the hull does and recharges.
+An <ItemLink id="astrafabrica:energy_shield" /> joined into the ship is its shield: it takes blasts before the hull
+does and recharges. It holds 100, a shot takes 10, and it recharges 5 a second for 10 of the ship's power. Several
+add up. Aboard, its own settings and cards do not count.
 
 - A blast that gets through knocks off the blocks nearest to it. They drop, with what was in them.
 - A blast through the helm destroys the ship. The rest stays where it was as blocks, chests still full. The helm drops.
