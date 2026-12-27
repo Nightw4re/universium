@@ -355,7 +355,7 @@ public class ShieldBlock extends Block implements EntityBlock {
         if (shot instanceof WitherSkull) {
             return Load.BURST;
         }
-        return shot instanceof Bullet bullet ? Load.arrow(bullet.damage() / 3) : Load.TRIFLE;
+        return shot instanceof Bullet bullet ? Load.bullet(bullet.damage()) : Load.TRIFLE;
     }
 
     private static List<Barrier.Ball> others(Map<BlockPos, Up> all, BlockPos pos) {

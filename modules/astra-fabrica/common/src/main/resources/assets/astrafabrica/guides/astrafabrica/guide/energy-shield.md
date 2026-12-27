@@ -128,7 +128,7 @@ Use the drill on the emitter again to get the blocks back.
   both costs (`fe_per_block`, `fe_per_blast_block`).
 - A redstone signal switches it off, unless its window says otherwise.
 - Its window can set it to stop players, mobs and dropped items too, the same way as shots. It pushes them back, at
-  20 FE each time. Spectators pass. A redstone signal lets you through.
+  40 FE each time. Spectators pass. A redstone signal lets you through.
 - Picked into a turret's group, it goes round with the turret and draws on its power.
 
 <RecipeFor id="astrafabrica:energy_shield" />

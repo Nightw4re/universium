@@ -117,7 +117,7 @@ public class ShieldScreen extends SheetContainerScreen<ShieldMenu> {
     private void stands(GuiGraphicsExtractor graphics) {
         long charge = menu.wide(ShieldMenu.CHARGE);
         write(graphics, say("shield.stands"), EDGE, 52, 54);
-        stands(graphics, new ItemStack(Content.ironBullet.get()), charge / Load.arrow(8.0 / 3), 64);
+        stands(graphics, new ItemStack(Content.ironBullet.get()), charge / Load.bullet(8), 64);
         stands(graphics, new ItemStack(Items.ARROW), charge / Load.arrow(2), 112);
         // A blast takes by the blocks spared from it.
         long each = Math.max(1, menu.wide(ShieldMenu.PER_BLAST));
