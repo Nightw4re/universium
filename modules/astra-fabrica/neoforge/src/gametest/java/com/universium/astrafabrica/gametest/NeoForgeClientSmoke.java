@@ -103,6 +103,14 @@ public final class NeoForgeClientSmoke {
                         controller.group().blocks().add(controller.local(pos));
                     }
                     controller.moves(Direction.UP, 8);
+                    // A second group that follows the first.
+                    controller.edit(1);
+                    BlockPos late = at.offset(2, 0, 0);
+                    level.setBlockAndUpdate(late, Blocks.GLASS.defaultBlockState());
+                    controller.group().blocks().add(controller.local(late));
+                    controller.moves(Direction.UP, 2);
+                    controller.timing(10, 5);
+                    controller.edit(0);
                 });
                 // Looking south, at the group.
                 minecraft.player.setYRot(0);
@@ -124,7 +132,8 @@ public final class NeoForgeClientSmoke {
                 next(60);
             }
             case 4 -> {
-                check(minecraft.level.getBlockState(at.offset(-4, 8, 0)).is(Blocks.STONE), "arrived on the client");
+                check(minecraft.level.getBlockState(at.offset(-4, 8, 0)).is(Blocks.STONE)
+                        && minecraft.level.getBlockState(at.offset(2, 2, 0)).is(Blocks.GLASS), "arrived on the client");
                 drawn = ControllerRenderer.drawn;
                 next(10);
             }
@@ -134,6 +143,7 @@ public final class NeoForgeClientSmoke {
                 onServer(minecraft, level -> {
                     ControllerBlockEntity controller = (ControllerBlockEntity) level.getBlockEntity(at);
                     controller.open(false);
+                    controller.groups().get(1).blocks().clear();
                     controller.group().blocks().clear();
                     for (int i = 0; i < GROUP.size(); i++) {
                         BlockPos pos = at.offset(i + 1, 1, 0);

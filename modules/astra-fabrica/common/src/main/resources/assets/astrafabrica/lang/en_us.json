@@ -60,5 +60,7 @@
   "astrafabrica.motion.hides": "The group hides %s into marked blocks",
   "astrafabrica.motion.stopped.no_floor": "Some of the group has no marked block ahead of it",
   "astrafabrica.motion.stopped.bad_floor": "A marked block cannot take the group",
-  "astrafabrica.motion.stopped.aboard": "Moving parts do not work aboard a ship yet"
+  "astrafabrica.motion.stopped.aboard": "Moving parts do not work aboard a ship yet",
+  "astrafabrica.motion.group": "Group %s of %s",
+  "astrafabrica.motion.stopped.collide": "Two groups would end in the same place"
 }

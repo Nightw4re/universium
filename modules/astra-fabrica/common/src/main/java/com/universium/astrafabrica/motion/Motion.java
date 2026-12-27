@@ -4,6 +4,7 @@ import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.air.Breathing;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -39,9 +40,6 @@ import org.jspecify.annotations.Nullable;
 public final class Motion {
     /** Sets a block without telling its neighbours, so that nothing falls off half way through a movement. */
     private static final int QUIET = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
-
-    /** Four blocks a second, until the screen of the controller lets a speed be set. */
-    private static final int TICKS_PER_BLOCK = 5;
 
     private static final Set<MinecraftServer> STARTED = Collections.newSetFromMap(new WeakHashMap<>());
 
@@ -112,9 +110,7 @@ public final class Motion {
         if (on != null) {
             return turnBack(level, controller, on.back(level.getGameTime()));
         }
-        Planned planned = !controller.open() ? controller.hides() ? hide(level, controller) : shift(level, controller)
-                : controller.stored() != null && controller.stored().hides() ? unhide(level, controller)
-                : shiftBack(level, controller);
+        Planned planned = controller.open() ? closing(level, controller) : opening(level, controller);
         if (planned.no() != null) {
             return planned.no();
         }
@@ -165,24 +161,18 @@ public final class Motion {
                 moving.all(), moving.opened()));
     }
 
-    private static Planned moving(ServerLevel level, ControllerBlockEntity controller, int distance, boolean open,
-                                  List<Moving.Drawn> drawn, List<Change> changes, List<Change> floors,
-                                  Optional<Stored> opened) {
-        return new Planned(null, new Moving(here(level, controller), level.getGameTime(),
-                Math.max(1, distance) * TICKS_PER_BLOCK, open, drawn, changes, floors, opened));
-    }
-
     private static GlobalPos here(ServerLevel level, ControllerBlockEntity controller) {
         return GlobalPos.of(level.dimension(), controller.getBlockPos());
     }
 
     /**
-     * The blocks of the group as the world holds them, so many blocks from their closed places. What was broken is
-     * gone; what was put in its place goes along if it can.
+     * The blocks of a group as the world holds them, so many blocks from their closed places. What was broken is gone;
+     * what was put in its place goes along if it can.
      */
-    private static @Nullable String gather(ServerLevel level, ControllerBlockEntity controller, Vec3i moved,
+    private static @Nullable String gather(ServerLevel level, ControllerBlockEntity controller,
+                                           ControllerBlockEntity.Group group, Vec3i moved,
                                            Map<BlockPos, BlockState> found) {
-        for (BlockPos local : controller.group().blocks()) {
+        for (BlockPos local : group.blocks()) {
             BlockPos at = controller.world(local).offset(moved).immutable();
             if (!level.isLoaded(at)) {
                 return "unloaded";
@@ -200,122 +190,153 @@ public final class Motion {
             }
             found.put(at, state);
         }
-        return found.isEmpty() ? "empty" : null;
+        return null;
     }
 
     private static @Nullable String reachable(ServerLevel level, BlockPos pos) {
         return !level.isLoaded(pos) ? "unloaded" : level.isOutsideBuildHeight(pos) ? "outside" : null;
     }
 
-    /** What each place of the sources and targets holds now and will hold. */
-    private static List<Change> changes(ServerLevel level, Set<BlockPos> sources, Map<BlockPos, BlockState> after) {
-        Set<BlockPos> places = new LinkedHashSet<>(sources);
-        places.addAll(after.keySet());
-        return places.stream().map(pos -> new Change(pos, level.getBlockState(pos),
-                after.getOrDefault(pos, Blocks.AIR.defaultBlockState()))).toList();
-    }
-
     private static Stored.Held held(Stored.Kind kind, BlockPos pos, BlockState state, @Nullable BlockPos other) {
         return new Stored.Held(kind, pos, state, Optional.ofNullable(other), Optional.empty());
     }
 
-    private static Planned shift(ServerLevel level, ControllerBlockEntity controller) {
-        Vec3i offset = controller.offset();
-        Map<BlockPos, BlockState> sources = new LinkedHashMap<>();
-        String no = gather(level, controller, Vec3i.ZERO, sources);
-        if (no != null) {
-            return Planned.no(no);
+    /** What all the groups of a controller do in one movement, gathered group by group. */
+    private static final class Plan {
+        /** Places that are left, and what is put where. */
+        final Set<BlockPos> left = new LinkedHashSet<>();
+        final Map<BlockPos, BlockState> put = new LinkedHashMap<>();
+        final List<Moving.Drawn> drawn = new ArrayList<>();
+        final Map<BlockPos, Change> floors = new LinkedHashMap<>();
+        final List<Stored.Part> parts = new ArrayList<>();
+
+        void draw(BlockPos from, BlockPos to, BlockState state, @Nullable BlockPos floor,
+                  ControllerBlockEntity.Group group, int distance, Direction way) {
+            drawn.add(new Moving.Drawn(from, to, state, Optional.ofNullable(floor), group.delay(),
+                    distance * group.speed(), way));
         }
-        Map<BlockPos, BlockState> targets = new LinkedHashMap<>();
-        List<Moving.Drawn> drawn = new ArrayList<>();
-        List<Stored.Held> replaced = new ArrayList<>();
-        List<Stored.Held> moved = new ArrayList<>();
-        for (var source : sources.entrySet()) {
-            BlockPos to = source.getKey().offset(offset);
-            no = reachable(level, to);
+
+        Planned moving(ServerLevel level, ControllerBlockEntity controller, boolean open) {
+            if (drawn.isEmpty()) {
+                return Planned.no("empty");
+            }
+            int total = drawn.stream().mapToInt(one -> one.delay() + one.length()).max().orElseThrow();
+            // Closing is opening with time running backwards.
+            List<Moving.Drawn> timed = open ? drawn : drawn.stream().map(one -> new Moving.Drawn(one.from(), one.to(),
+                    one.state(), one.floor(), total - one.delay() - one.length(), one.length(), one.way())).toList();
+            Set<BlockPos> places = new LinkedHashSet<>(left);
+            places.addAll(put.keySet());
+            List<Change> changes = places.stream().map(pos -> new Change(pos, level.getBlockState(pos),
+                    put.getOrDefault(pos, Blocks.AIR.defaultBlockState()))).toList();
+            Optional<Stored> opened = parts.isEmpty() ? Optional.empty()
+                    : Optional.of(new Stored(here(level, controller), parts));
+            return new Planned(null, new Moving(here(level, controller), level.getGameTime(), total, open, timed,
+                    changes, List.copyOf(floors.values()), opened));
+        }
+    }
+
+    private static Planned opening(ServerLevel level, ControllerBlockEntity controller) {
+        List<ControllerBlockEntity.Group> groups = controller.groups();
+        List<Map<BlockPos, BlockState>> sources = new ArrayList<>();
+        Plan plan = new Plan();
+        for (ControllerBlockEntity.Group group : groups) {
+            Map<BlockPos, BlockState> found = new LinkedHashMap<>();
+            String no = gather(level, controller, group, Vec3i.ZERO, found);
             if (no != null) {
                 return Planned.no(no);
             }
+            sources.add(found);
+            plan.left.addAll(found.keySet());
+        }
+        for (int i = 0; i < groups.size(); i++) {
+            if (sources.get(i).isEmpty()) {
+                continue;
+            }
+            String no = groups.get(i).hides() ? hide(level, controller, i, sources.get(i), plan)
+                    : shift(level, controller, i, sources.get(i), plan);
+            if (no != null) {
+                return Planned.no(no);
+            }
+        }
+        String no = apart(level, controller, plan);
+        return no != null ? Planned.no(no) : plan.moving(level, controller, true);
+    }
+
+    /**
+     * Every picked block of a shifting group, there or not, is looked for at its open place when closing. So no two may
+     * share that place, and where a block is missing, nothing that stays may be taken for it later.
+     */
+    private static @Nullable String apart(ServerLevel level, ControllerBlockEntity controller, Plan plan) {
+        Set<BlockPos> ends = new HashSet<>();
+        for (ControllerBlockEntity.Group group : controller.groups()) {
+            if (group.hides()) {
+                continue;
+            }
+            for (BlockPos local : group.blocks()) {
+                BlockPos end = controller.world(local).offset(controller.offset(group)).immutable();
+                if (!ends.add(end) || plan.floors.containsKey(end)) {
+                    return "collide";
+                }
+                if (!plan.put.containsKey(end) && !plan.left.contains(end) && !level.getBlockState(end).isAir()) {
+                    return "blocked";
+                }
+            }
+        }
+        return null;
+    }
+
+    private static @Nullable String shift(ServerLevel level, ControllerBlockEntity controller, int index,
+                                          Map<BlockPos, BlockState> sources, Plan plan) {
+        ControllerBlockEntity.Group group = controller.groups().get(index);
+        Vec3i offset = controller.offset(group);
+        List<Stored.Held> moved = new ArrayList<>();
+        List<Stored.Held> replaced = new ArrayList<>();
+        for (var source : sources.entrySet()) {
+            BlockPos to = source.getKey().offset(offset);
+            String no = reachable(level, to);
+            if (no != null) {
+                return no;
+            }
+            if (plan.put.containsKey(to) || plan.floors.containsKey(to)) {
+                return "collide";
+            }
             BlockState there = level.getBlockState(to);
-            if (!sources.containsKey(to) && !there.isAir()) {
+            if (!plan.left.contains(to) && !there.isAir()) {
                 // Only what was marked, and still is what was marked, gives way.
-                BlockState marked = controller.group().marks().get(controller.local(to));
+                BlockState marked = group.marks().get(controller.local(to));
                 if (marked == null || !there.is(marked.getBlock()) || Movable.refusal(there, level, to) != null) {
-                    return Planned.no("blocked");
+                    return "blocked";
                 }
                 replaced.add(held(Stored.Kind.REPLACED, to, there, null));
             }
-            targets.put(to, source.getValue());
-            drawn.add(new Moving.Drawn(source.getKey(), to, source.getValue(), Optional.empty()));
+            plan.put.put(to, source.getValue());
+            plan.draw(source.getKey(), to, source.getValue(), null, group, group.distance(), controller.way(group));
             moved.add(held(Stored.Kind.MOVED, source.getKey(), source.getValue(), to));
         }
-        return moving(level, controller, controller.distance(), true, drawn,
-                changes(level, sources.keySet(), targets), List.of(),
-                replaced(level, controller, controller.distance(), moved, replaced));
+        keep(controller, index, plan, moved, replaced);
+        return null;
     }
 
     /** A shifted group holds something only when it took the place of blocks. */
-    private static Optional<Stored> replaced(ServerLevel level, ControllerBlockEntity controller, int distance,
-                                             List<Stored.Held> moved, List<Stored.Held> replaced) {
+    private static void keep(ControllerBlockEntity controller, int index, Plan plan, List<Stored.Held> moved,
+                             List<Stored.Held> replaced) {
         if (replaced.isEmpty()) {
-            return Optional.empty();
+            return;
         }
+        ControllerBlockEntity.Group group = controller.groups().get(index);
         List<Stored.Held> all = new ArrayList<>(moved);
         all.addAll(replaced);
-        return Optional.of(new Stored(here(level, controller), controller.way(), distance, all));
-    }
-
-    private static Planned shiftBack(ServerLevel level, ControllerBlockEntity controller) {
-        Vec3i offset = controller.offset();
-        Map<BlockPos, BlockState> sources = new LinkedHashMap<>();
-        String no = gather(level, controller, offset, sources);
-        if (no != null) {
-            return Planned.no(no);
-        }
-        Map<BlockPos, BlockState> targets = new LinkedHashMap<>();
-        List<Moving.Drawn> drawn = new ArrayList<>();
-        List<Stored.Held> moved = new ArrayList<>();
-        for (var source : sources.entrySet()) {
-            BlockPos to = source.getKey().subtract(offset);
-            no = reachable(level, to);
-            if (no != null) {
-                return Planned.no(no);
-            }
-            if (!sources.containsKey(to) && !level.getBlockState(to).isAir()) {
-                return Planned.no("blocked");
-            }
-            targets.put(to, source.getValue());
-            drawn.add(new Moving.Drawn(source.getKey(), to, source.getValue(), Optional.empty()));
-            moved.add(held(Stored.Kind.MOVED, to, source.getValue(), source.getKey()));
-        }
-        List<Stored.Held> replaced = controller.stored() == null ? List.of() : controller.stored().held().stream()
-                .filter(one -> one.kind() == Stored.Kind.REPLACED).toList();
-        Set<BlockPos> left = new LinkedHashSet<>(sources.keySet());
-        for (Stored.Held one : replaced) {
-            if (!level.isLoaded(one.pos())) {
-                return Planned.no("unloaded");
-            }
-            if (!sources.containsKey(one.pos()) && !level.getBlockState(one.pos()).isAir()) {
-                return Planned.no("blocked");
-            }
-            targets.put(one.pos(), one.state());
-            left.add(one.pos());
-        }
-        return moving(level, controller, controller.distance(), false, drawn, changes(level, left, targets), List.of(),
-                replaced(level, controller, controller.distance(), moved, replaced));
+        plan.parts.add(new Stored.Part(index, controller.way(group), group.distance(), all));
     }
 
     /**
      * Every block goes straight on until it is in a marked floor, with only air and blocks of the group before it. The
      * group goes as far as its farthest block needs.
      */
-    private static Planned hide(ServerLevel level, ControllerBlockEntity controller) {
-        Direction way = controller.way();
-        Map<BlockPos, BlockState> sources = new LinkedHashMap<>();
-        String no = gather(level, controller, Vec3i.ZERO, sources);
-        if (no != null) {
-            return Planned.no(no);
-        }
+    private static @Nullable String hide(ServerLevel level, ControllerBlockEntity controller, int index,
+                                         Map<BlockPos, BlockState> sources, Plan plan) {
+        ControllerBlockEntity.Group group = controller.groups().get(index);
+        Direction way = controller.way(group);
         int most = farthest(level.getServer());
         int distance = 0;
         Map<BlockPos, BlockPos> into = new LinkedHashMap<>();
@@ -331,22 +352,25 @@ public final class Motion {
                     continue;
                 }
                 if (!level.isLoaded(next)) {
-                    return Planned.no("unloaded");
+                    return "unloaded";
                 }
-                if (controller.group().marks().containsKey(controller.local(next))) {
+                if (group.marks().containsKey(controller.local(next))) {
                     floor = next;
                     break;
                 }
                 if (!level.getBlockState(next).isAir()) {
-                    return Planned.no("blocked");
+                    return "blocked";
                 }
             }
             if (floor == null) {
-                return Planned.no("no_floor");
+                return "no_floor";
+            }
+            if (plan.floors.containsKey(floor) || plan.put.containsKey(floor)) {
+                return "collide";
             }
             BlockState state = level.getBlockState(floor);
             if (Movable.refusal(state, level, floor) != null || !state.isCollisionShapeFullBlock(level, floor)) {
-                return Planned.no("bad_floor");
+                return "bad_floor";
             }
             into.put(source.getKey(), floor);
             floors.put(floor, state);
@@ -356,49 +380,122 @@ public final class Motion {
                 edges.put(floor, source.getValue());
             }
         }
-        List<Moving.Drawn> drawn = new ArrayList<>();
         List<Stored.Held> held = new ArrayList<>();
         for (var source : sources.entrySet()) {
             BlockPos floor = into.get(source.getKey());
-            drawn.add(new Moving.Drawn(source.getKey(), source.getKey().relative(way, distance), source.getValue(),
-                    Optional.of(floor)));
+            plan.draw(source.getKey(), source.getKey().relative(way, distance), source.getValue(), floor, group,
+                    distance, way);
             held.add(held(Stored.Kind.HIDDEN, source.getKey(), source.getValue(), floor));
         }
         BlockState folded = Content.folded.get().defaultBlockState();
-        floors.forEach((pos, state) -> held.add(new Stored.Held(Stored.Kind.FLOOR, pos, state, Optional.empty(),
-                Optional.of(edges.get(pos)))));
-        return moving(level, controller, distance, true, drawn, changes(level, sources.keySet(), Map.of()),
-                floors.entrySet().stream().map(floor -> new Change(floor.getKey(), floor.getValue(), folded)).toList(),
-                Optional.of(new Stored(here(level, controller), way, distance, held)));
+        floors.forEach((pos, state) -> {
+            held.add(new Stored.Held(Stored.Kind.FLOOR, pos, state, Optional.empty(), Optional.of(edges.get(pos))));
+            plan.floors.put(pos, new Change(pos, state, folded));
+        });
+        plan.parts.add(new Stored.Part(index, way, distance, held));
+        return null;
     }
 
-    private static Planned unhide(ServerLevel level, ControllerBlockEntity controller) {
+    private static Planned closing(ServerLevel level, ControllerBlockEntity controller) {
+        List<ControllerBlockEntity.Group> groups = controller.groups();
         Stored stored = controller.stored();
-        List<Moving.Drawn> drawn = new ArrayList<>();
-        Map<BlockPos, BlockState> targets = new LinkedHashMap<>();
-        List<Change> floors = new ArrayList<>();
-        BlockState folded = Content.folded.get().defaultBlockState();
-        for (Stored.Held one : stored.held()) {
+        List<Map<BlockPos, BlockState>> sources = new ArrayList<>();
+        Plan plan = new Plan();
+        for (int i = 0; i < groups.size(); i++) {
+            Map<BlockPos, BlockState> found = new LinkedHashMap<>();
+            // A hidden group is in no place of the world.
+            if (!groups.get(i).hides()) {
+                String no = gather(level, controller, groups.get(i), controller.offset(groups.get(i)), found);
+                if (no != null) {
+                    return Planned.no(no);
+                }
+            }
+            sources.add(found);
+            plan.left.addAll(found.keySet());
+        }
+        for (int i = 0; i < groups.size(); i++) {
+            Stored.Part part = stored == null ? null : stored.part(i);
+            String no = part != null && part.hides() ? unhide(level, controller, part, plan)
+                    : shiftBack(level, controller, i, sources.get(i), part, plan);
+            if (no != null) {
+                return Planned.no(no);
+            }
+        }
+        return plan.moving(level, controller, false);
+    }
+
+    private static @Nullable String shiftBack(ServerLevel level, ControllerBlockEntity controller, int index,
+                                              Map<BlockPos, BlockState> sources, Stored.@Nullable Part part,
+                                              Plan plan) {
+        ControllerBlockEntity.Group group = controller.groups().get(index);
+        Vec3i offset = controller.offset(group);
+        List<Stored.Held> moved = new ArrayList<>();
+        for (var source : sources.entrySet()) {
+            BlockPos to = source.getKey().subtract(offset);
+            String no = reachable(level, to);
+            if (no != null) {
+                return no;
+            }
+            if (plan.put.containsKey(to)) {
+                return "collide";
+            }
+            if (!plan.left.contains(to) && !level.getBlockState(to).isAir()) {
+                return "blocked";
+            }
+            plan.put.put(to, source.getValue());
+            plan.draw(source.getKey(), to, source.getValue(), null, group, group.distance(), controller.way(group));
+            moved.add(held(Stored.Kind.MOVED, to, source.getValue(), source.getKey()));
+        }
+        if (part == null) {
+            return null;
+        }
+        List<Stored.Held> replaced = part.held().stream().filter(one -> one.kind() == Stored.Kind.REPLACED).toList();
+        for (Stored.Held one : replaced) {
             if (!level.isLoaded(one.pos())) {
-                return Planned.no("unloaded");
+                return "unloaded";
+            }
+            if (plan.put.containsKey(one.pos())) {
+                return "collide";
+            }
+            if (!plan.left.contains(one.pos()) && !level.getBlockState(one.pos()).isAir()) {
+                return "blocked";
+            }
+            plan.put.put(one.pos(), one.state());
+            plan.left.add(one.pos());
+        }
+        keep(controller, index, plan, moved, replaced);
+        return null;
+    }
+
+    private static @Nullable String unhide(ServerLevel level, ControllerBlockEntity controller, Stored.Part part,
+                                           Plan plan) {
+        ControllerBlockEntity.Group group = controller.groups().get(part.group());
+        BlockState folded = Content.folded.get().defaultBlockState();
+        for (Stored.Held one : part.held()) {
+            if (!level.isLoaded(one.pos())) {
+                return "unloaded";
             }
             BlockState there = level.getBlockState(one.pos());
             if (one.kind() == Stored.Kind.HIDDEN) {
-                if (!there.isAir()) {
-                    return Planned.no("blocked");
+                if (plan.put.containsKey(one.pos())) {
+                    return "collide";
                 }
-                targets.put(one.pos(), one.state());
-                drawn.add(new Moving.Drawn(one.pos().relative(stored.way(), stored.distance()), one.pos(), one.state(),
-                        one.other()));
+                // Another group may be there now and leaving.
+                if (!there.isAir() && !plan.left.contains(one.pos())) {
+                    return "blocked";
+                }
+                plan.put.put(one.pos(), one.state());
+                plan.draw(one.pos().relative(part.way(), part.distance()), one.pos(), one.state(),
+                        one.other().orElseThrow(), group, part.distance(), part.way());
             } else if (one.kind() == Stored.Kind.FLOOR) {
                 if (!there.is(Content.folded.get()) && !there.isAir()) {
-                    return Planned.no("blocked");
+                    return "blocked";
                 }
-                floors.add(new Change(one.pos(), one.state(), folded));
+                plan.floors.put(one.pos(), new Change(one.pos(), one.state(), folded));
             }
         }
-        return moving(level, controller, stored.distance(), false, drawn, changes(level, Set.of(), targets), floors,
-                Optional.of(stored));
+        plan.parts.add(part);
+        return null;
     }
 
     /** Puts the real blocks where the group has arrived, or turns it back when a floor it needs is gone. */
@@ -453,7 +550,8 @@ public final class Motion {
         List<Change> done = new ArrayList<>();
         // Shifted blocks leave their places first, so that what stood there can return.
         Map<Stored.Held, BlockState> lifted = new LinkedHashMap<>();
-        for (Stored.Held one : stored.held()) {
+        List<Stored.Held> all = stored.parts().stream().flatMap(part -> part.held().stream()).toList();
+        for (Stored.Held one : all) {
             if (one.kind() == Stored.Kind.MOVED) {
                 BlockPos at = one.other().orElseThrow();
                 BlockState there = level.getBlockState(at);
@@ -464,7 +562,7 @@ public final class Motion {
                 }
             }
         }
-        for (Stored.Held one : stored.held()) {
+        for (Stored.Held one : all) {
             BlockState state = one.kind() == Stored.Kind.MOVED ? lifted.get(one) : one.state();
             if (state == null) {
                 continue;

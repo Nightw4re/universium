@@ -86,11 +86,11 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
 
     private void blocks(View view, Level level, BlockPos base, double time, ControllerRenderState state,
                         Map<BlockState, BlockModelRenderState> resolved) {
-        double done = view.progress(time);
-        Vec3 way = Vec3.atLowerCornerOf(view.way().getUnitVec3i());
         for (int i = 0; i < view.from().length; i++) {
             BlockPos from = BlockPos.of(view.from()[i]);
-            Vec3 at = Vec3.atLowerCornerOf(from).lerp(Vec3.atLowerCornerOf(BlockPos.of(view.to()[i])), done);
+            Vec3 at = Vec3.atLowerCornerOf(from)
+                    .lerp(Vec3.atLowerCornerOf(BlockPos.of(view.to()[i])), view.progress(i, time));
+            Vec3 way = Vec3.atLowerCornerOf(Direction.from3DDataValue(view.way()[i]).getUnitVec3i());
             float size = 1;
             if (view.floor()[i] != View.NONE) {
                 // Past the near face of its floor a block is gone.
@@ -109,8 +109,8 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
 
     private void floors(View view, Level level, BlockPos base, ControllerRenderState state,
                         Map<BlockState, BlockModelRenderState> resolved) {
-        Direction way = view.way();
         for (int i = 0; i < view.floors().length; i++) {
+            Direction way = Direction.from3DDataValue(view.floorWay()[i]);
             BlockPos pos = BlockPos.of(view.floors()[i]);
             // The face the group went in through.
             int light = LightCoordsUtil.getLightCoords(level, pos.relative(way.getOpposite()));

@@ -15,7 +15,7 @@ item_ids:
   <ItemImage id="astrafabrica:assembly_drill" scale="4" />
 </Row>
 
-Dveře a poklopy postavené z vlastních bloků. Zatím má řídicí blok jednu skupinu: posune se, nebo se schová do bloků vedle.
+Dveře a poklopy postavené z vlastních bloků. Každá skupina se posune, nebo se schová do bloků vedle.
 
 1. Polož řídicí blok a klikni na něj montážní vrtačkou, tím ho vybereš.
 2. Klikáním na bloky je přidáváš do skupiny, dalším kliknutím odebíráš.
@@ -48,3 +48,7 @@ postelemi, vysokými rostlinami a bloky přichycenými na jiných. Tlačítky a 
 Prázdnou rukou na řídicím bloku projdi šest směrů posunu až ke schování. Se Shiftem označ vrtačkou bloky, do kterých má skupina zajet, například podlahu pod dveřmi. Každá část dveří potřebuje takový blok přímo před sebou.
 
 Posouvaná skupina jede jen do vzduchu, ledaže bloky v cestě stejně označíš: ty po dobu otevření ustoupí a po zavření se vrátí.
+
+## Více skupin
+
+Řídicí blok má až osm skupin, třeba dvě křídla vrat. Vyber ho a se Shiftem na něj klikni vrtačkou znovu: přejdeš na další skupinu. Všechny jedou na jeden signál; když jedna nemůže, nejede žádná.

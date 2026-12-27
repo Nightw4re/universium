@@ -59,6 +59,10 @@ public final class Selection {
         GlobalPos at = GlobalPos.of(level.dimension(), pos.immutable());
         Drill.forget(player);
         Chosen before = CHOSEN.get(player.getUUID());
+        if (before != null && before.controller().equals(at) && player.isShiftKeyDown()) {
+            next(player, controller);
+            return;
+        }
         if (before != null && before.controller().equals(at)) {
             CHOSEN.remove(player.getUUID());
             say(player, "unchosen");
@@ -74,6 +78,30 @@ public final class Selection {
         }
         CHOSEN.put(player.getUUID(), new Chosen(at, false));
         say(player, "chosen");
+    }
+
+    /** Goes to the next group of the chosen controller; after a last one that holds something comes a new one. */
+    private static void next(ServerPlayer player, ControllerBlockEntity controller) {
+        if (controller.busy()) {
+            say(player, "close_first");
+            return;
+        }
+        int next = controller.editing() + 1;
+        boolean more = next < controller.groups().size()
+                || next < ControllerBlockEntity.MOST_GROUPS && !controller.group().blocks().isEmpty();
+        controller.edit(more ? next : 0);
+        say(player, "group", controller.editing() + 1, controller.groups().size());
+    }
+
+    /** Whether any group of the controller holds or marks a place. */
+    private static boolean taken(ControllerBlockEntity controller, BlockPos local) {
+        return controller.groups().stream()
+                .anyMatch(group -> group.blocks().contains(local) || group.marks().containsKey(local));
+    }
+
+    private static int count(ControllerBlockEntity controller, boolean marks) {
+        return controller.groups().stream()
+                .mapToInt(group -> marks ? group.marks().size() : group.blocks().size()).sum();
     }
 
     static boolean mayChange(ServerLevel level, ServerPlayer player, ControllerBlockEntity controller) {
@@ -126,7 +154,7 @@ public final class Selection {
         }
         String no = !pos.closerThan(controller.getBlockPos(), REACH) ? "far"
                 : Movable.refusal(level.getBlockState(pos), level, pos);
-        if (no == null && (sneaking ? blocks.contains(local) : marks.containsKey(local))) {
+        if (no == null && taken(controller, local)) {
             no = "other_use";
         }
         if (no != null) {
@@ -134,7 +162,7 @@ public final class Selection {
             return;
         }
         int most = largest.applyAsInt(level.getServer());
-        if ((sneaking ? marks.size() : blocks.size()) >= most) {
+        if (count(controller, sneaking) >= most) {
             say(player, "full", most);
             return;
         }
@@ -182,14 +210,14 @@ public final class Selection {
             }
             if (!pos.closerThan(controller.getBlockPos(), REACH)
                     || Movable.refusal(level.getBlockState(pos), level, pos) != null
-                    || controller.group().marks().containsKey(local)) {
+                    || taken(controller, local)) {
                 refused++;
             } else {
                 add.add(local);
             }
         }
         int most = largest.applyAsInt(level.getServer());
-        if (blocks.size() + add.size() > most) {
+        if (count(controller, false) + add.size() > most) {
             say(player, "full", most);
             return;
         }
@@ -223,7 +251,7 @@ public final class Selection {
             return;
         }
         BlockPos here = player.blockPosition();
-        Vec3i moved = controller.open() && controller.stored() == null ? controller.offset() : Vec3i.ZERO;
+        Vec3i moved = controller.open() && !controller.hides() ? controller.offset() : Vec3i.ZERO;
         dots(level, player, controller, controller.group().blocks(), moved, here,
                 new DustParticleOptions(0xFFC428, 1.0F));
         dots(level, player, controller, controller.group().marks().keySet(), Vec3i.ZERO, here,

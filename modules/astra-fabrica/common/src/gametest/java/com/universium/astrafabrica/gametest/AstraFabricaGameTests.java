@@ -99,6 +99,12 @@ public final class AstraFabricaGameTests {
         BODIES.put("a_copy_of_an_open_controller_makes_nothing", AstraFabricaGameTests::openCopy);
         BODIES.put("only_what_was_marked_gives_way", AstraFabricaGameTests::replaces);
         BODIES.put("the_largest_group_fits_what_clients_are_told", AstraFabricaGameTests::fits);
+        BODIES.put("a_double_door_opens_both_halves", AstraFabricaGameTests::doubleDoor);
+        BODIES.put("groups_follow_one_another_and_close_in_turn", AstraFabricaGameTests::inTurn);
+        BODIES.put("groups_move_all_or_not_at_all", AstraFabricaGameTests::allOrNone);
+        BODIES.put("groups_keep_together_through_a_crash_and_a_breaking", AstraFabricaGameTests::groupsCut);
+        BODIES.put("a_save_of_one_group_loads", AstraFabricaGameTests::oneGroupSave);
+        BODIES.put("the_drill_goes_from_group_to_group", AstraFabricaGameTests::nextGroup);
         BODIES.put("the_blocks_can_be_crafted", AstraFabricaGameTests::recipes);
         BODIES.put("what_was_of_astra_navis_is_found_under_its_old_id", AstraFabricaGameTests::oldIds);
     }
@@ -1059,12 +1065,203 @@ public final class AstraFabricaGameTests {
         BlockState state = Blocks.OAK_STAIRS.defaultBlockState();
         for (int i = 0; i < 4096; i++) {
             BlockPos from = new BlockPos(i & 15, i >> 8, i >> 4 & 15);
-            drawn.add(new Moving.Drawn(from, from.above(32), state, Optional.of(from.below())));
+            drawn.add(new Moving.Drawn(from, from.above(32), state, Optional.of(from.below()), 0, 20, Direction.UP));
         }
         View view = View.of(new Moving(GlobalPos.of(level.dimension(), BlockPos.ZERO), 0, 20, true, drawn,
                 List.of(), List.of(), Optional.empty()), null);
         int size = View.CODEC.encodeStart(NbtOps.INSTANCE, view).getOrThrow().sizeInBytes();
         check(helper, size < 200_000, "4096 blocks in " + size);
+        helper.succeed();
+    }
+
+    /** A second group of a controller, which is left editing the first. */
+    private static void second(ControllerBlockEntity controller, Direction way, int distance, BlockPos... blocks) {
+        controller.edit(1);
+        for (BlockPos pos : blocks) {
+            controller.group().blocks().add(controller.local(pos));
+        }
+        controller.moves(way, distance);
+        controller.edit(0);
+    }
+
+    private static void doubleDoor(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 156, 1));
+        BlockPos left = at.offset(3, 0, 0);
+        BlockPos right = left.east();
+        level.setBlockAndUpdate(left, Blocks.OAK_PLANKS.defaultBlockState());
+        level.setBlockAndUpdate(right, Blocks.STONE.defaultBlockState());
+        ControllerBlockEntity controller = controller(level, at, Direction.WEST, 1, left);
+        second(controller, Direction.EAST, 1, right);
+        for (int i = 0; i < 100; i++) {
+            check(helper, now(level, controller) == null && is(level, left.west(), Blocks.OAK_PLANKS)
+                    && is(level, right.east(), Blocks.STONE) && level.getBlockState(left).isAir()
+                    && level.getBlockState(right).isAir(), "both open " + i);
+            check(helper, now(level, controller) == null && is(level, left, Blocks.OAK_PLANKS)
+                    && is(level, right, Blocks.STONE) && level.getBlockState(left.west()).isAir()
+                    && level.getBlockState(right.east()).isAir(), "both closed " + i);
+        }
+        helper.succeed();
+    }
+
+    /** A cover that goes aside, and then gear that comes down to where it was. */
+    private static ControllerBlockEntity gear(ServerLevel level, BlockPos at, BlockPos cover) {
+        level.setBlockAndUpdate(cover, Blocks.OAK_PLANKS.defaultBlockState());
+        level.setBlockAndUpdate(cover.above(), Blocks.STONE.defaultBlockState());
+        ControllerBlockEntity controller = controller(level, at, Direction.EAST, 1, cover);
+        second(controller, Direction.DOWN, 1, cover.above());
+        controller.edit(1);
+        controller.timing(5, 5);
+        controller.edit(0);
+        return controller;
+    }
+
+    private static void inTurn(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 164, 1));
+        BlockPos cover = at.offset(3, 0, 0);
+        ControllerBlockEntity controller = gear(level, at, cover);
+        check(helper, Motion.move(level, controller) == null && controller.moving().duration() == 10
+                && delays(controller).equals(List.of(0, 5)), "cover first");
+        Motion.finish(level, controller);
+        check(helper, is(level, cover.east(), Blocks.OAK_PLANKS) && is(level, cover, Blocks.STONE)
+                && level.getBlockState(cover.above()).isAir(), "gear where the cover was");
+        check(helper, Motion.move(level, controller) == null && delays(controller).equals(List.of(5, 0)),
+                "gear first on the way back");
+        Motion.finish(level, controller);
+        check(helper, is(level, cover, Blocks.OAK_PLANKS) && is(level, cover.above(), Blocks.STONE)
+                && level.getBlockState(cover.east()).isAir(), "as before");
+        Motion.move(level, controller);
+        // Only the cover has set off; it comes back and the gear never leaves.
+        helper.runAfterDelay(3, () -> {
+            check(helper, Motion.move(level, controller) == null && !controller.moving().open()
+                    && delays(controller).equals(List.of(5, 0)), "turned back");
+            helper.runAfterDelay(8, () -> {
+                check(helper, controller.moving() == null && !controller.open()
+                        && is(level, cover, Blocks.OAK_PLANKS) && is(level, cover.above(), Blocks.STONE)
+                        && level.getBlockState(cover.east()).isAir(), "closed in three ticks, not ten");
+                helper.succeed();
+            });
+        });
+    }
+
+    private static List<Integer> delays(ControllerBlockEntity controller) {
+        return controller.moving().drawn().stream().map(Moving.Drawn::delay).toList();
+    }
+
+    private static void allOrNone(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 172, 1));
+        BlockPos one = at.offset(3, 0, 0);
+        BlockPos two = one.offset(0, 0, 2);
+        level.setBlockAndUpdate(one, Blocks.OAK_PLANKS.defaultBlockState());
+        level.setBlockAndUpdate(two, Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(two.above(), Blocks.GLASS.defaultBlockState());
+        ControllerBlockEntity controller = controller(level, at, Direction.UP, 1, one);
+        second(controller, Direction.UP, 1, two);
+        check(helper, "blocked".equals(Motion.move(level, controller)) && is(level, one, Blocks.OAK_PLANKS)
+                && is(level, two, Blocks.STONE) && level.getBlockState(one.above()).isAir(), "nothing moved");
+        // Two groups may not end in one place.
+        controller.edit(1);
+        controller.group().blocks().clear();
+        controller.group().blocks().add(controller.local(one.above(2)));
+        controller.moves(Direction.DOWN, 1);
+        level.setBlockAndUpdate(one.above(2), Blocks.STONE.defaultBlockState());
+        check(helper, "collide".equals(Motion.move(level, controller)), "not into one place");
+        // Not even when one of them is gone: closing would look for both there.
+        level.setBlockAndUpdate(one.above(2), Blocks.AIR.defaultBlockState());
+        check(helper, "collide".equals(Motion.move(level, controller)), "nor for a block that is gone");
+        // A block that is gone, over something that stays: closing would drag that into its place.
+        controller.group().blocks().clear();
+        controller.group().blocks().add(controller.local(one.above(4)));
+        level.setBlockAndUpdate(one.above(3), Blocks.STONE.defaultBlockState());
+        check(helper, "blocked".equals(Motion.move(level, controller)), "not over what stays");
+        level.setBlockAndUpdate(one.above(3), Blocks.AIR.defaultBlockState());
+        // A group that is gone is left out.
+        check(helper, now(level, controller) == null && is(level, one.above(), Blocks.OAK_PLANKS), "the other goes");
+        check(helper, now(level, controller) == null && is(level, one, Blocks.OAK_PLANKS)
+                && level.getBlockState(one.above()).isAir() && level.getBlockState(one.above(4)).isAir(),
+                "and comes back, once");
+        helper.succeed();
+    }
+
+    private static void groupsCut(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Door door = Door.build(helper, 180, Direction.DOWN);
+        ControllerBlockEntity controller = door.controller();
+        BlockPos extra = door.blocks().getFirst().offset(0, 0, 3);
+        level.setBlockAndUpdate(extra, Blocks.GLASS.defaultBlockState());
+        second(controller, Direction.UP, 2, extra);
+        controller.edit(1);
+        controller.timing(20, 5);
+        controller.edit(0);
+        check(helper, Motion.move(level, controller) == null, "both set off");
+        Journal.recover(level.getServer(), movement -> movement.controller().pos().equals(door.at()));
+        check(helper, door.open(level) && is(level, extra.above(2), Blocks.GLASS)
+                && level.getBlockState(extra).isAir() && controller.open(), "both arrived after a crash");
+        check(helper, now(level, controller) == null && door.closed(level) && is(level, extra, Blocks.GLASS),
+                "both close");
+        check(helper, Motion.move(level, controller) == null, "off again");
+        level.destroyBlock(door.at(), false);
+        check(helper, door.closed(level) && is(level, extra.above(2), Blocks.GLASS)
+                && level.getBlockState(extra).isAir(), "the hidden one returns, the shifted one arrives");
+        helper.succeed();
+    }
+
+    private static void oneGroupSave(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 188, 1));
+        ControllerBlockEntity controller = controller(level, at, Direction.DOWN, 1, at.offset(2, 0, 0));
+        CompoundTag saved = controller.saveWithFullMetadata(level.registryAccess());
+        // As a controller of one group was saved: the way, the distance and the kind beside the groups.
+        CompoundTag group = saved.getListOrEmpty("groups").getCompoundOrEmpty(0);
+        for (String key : new String[] {"way", "distance", "hides", "delay", "speed", "marks"}) {
+            group.remove(key);
+        }
+        saved.putString("way", Direction.EAST.getSerializedName());
+        saved.putInt("distance", 3);
+        saved.putBoolean("hides", true);
+        saved.remove("editing");
+        var read = (ControllerBlockEntity) BlockEntity.loadStatic(at, level.getBlockState(at), saved,
+                level.registryAccess());
+        check(helper, read.groups().size() == 1 && read.group().blocks().equals(controller.group().blocks())
+                && read.group().distance() == 3 && read.group().hides() && read.group().speed() == 5, "loads");
+
+        // And an open door as that controller held it.
+        Door door = Door.build(helper, 204, Direction.DOWN);
+        now(level, door.controller());
+        CompoundTag open = door.controller().saveWithFullMetadata(level.registryAccess());
+        CompoundTag stored = open.getCompoundOrEmpty("stored");
+        CompoundTag part = stored.getListOrEmpty("parts").getCompoundOrEmpty(0);
+        for (String key : new String[] {"way", "distance", "held"}) {
+            stored.put(key, part.get(key));
+        }
+        stored.remove("parts");
+        level.setBlockEntity(BlockEntity.loadStatic(door.at(), level.getBlockState(door.at()), open,
+                level.registryAccess()));
+        var old = (ControllerBlockEntity) level.getBlockEntity(door.at());
+        check(helper, old.stored() != null && now(level, old) == null && door.closed(level), "an open save closes");
+        helper.succeed();
+    }
+
+    private static void nextGroup(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 196, 1));
+        ControllerBlockEntity controller = controller(level, at, Direction.UP, 1);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        controller.own(player.getUUID());
+        Selection.choose(level, player, at);
+        player.setShiftKeyDown(true);
+        Selection.choose(level, player, at);
+        check(helper, controller.groups().size() == 1, "no new group after an empty one");
+        controller.group().blocks().add(controller.local(at.east(2)));
+        Selection.choose(level, player, at);
+        check(helper, controller.groups().size() == 2 && controller.editing() == 1, "a second group");
+        Selection.choose(level, player, at);
+        check(helper, controller.editing() == 0 && Selection.chosen(player), "back to the first, still chosen");
+        player.setShiftKeyDown(false);
+        Selection.choose(level, player, at);
+        check(helper, !Selection.chosen(player), "let go");
         helper.succeed();
     }
 
