@@ -127,8 +127,12 @@ Use the drill on the emitter again to get the blocks back.
 - A shield that runs out of power, or takes a blow beyond its charge, stays down for a while. `config/astrafabrica.json` sets the seconds (`shield_cooldown`) and
   both costs (`fe_per_block`, `fe_per_blast_block`).
 - A redstone signal switches it off, unless its window says otherwise.
-- Its window can set it to stop players, mobs and dropped items too, the same way as shots. It pushes them back, at
-  40 FE each time. Spectators pass. A redstone signal lets you through.
+- **Filter** in its window: shots and blasts only (the first), mobs too, or players too. The third also stops dropped
+  items, boats and carts. Who is stopped is pushed back, at 40 FE each time; a player is
+  thrown off and stung for one heart. Spectators pass. A redstone signal lets
+  you through.
+- **Sparks** in its window: seen all the time, or only for a moment when something runs into the shield, which is
+  then unseen otherwise.
 - Picked into a turret's group, it goes round with the turret and draws on its power.
 
 <RecipeFor id="astrafabrica:energy_shield" />

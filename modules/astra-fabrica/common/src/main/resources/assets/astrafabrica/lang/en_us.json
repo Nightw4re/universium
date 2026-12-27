@@ -146,12 +146,15 @@
   "astrafabrica.screen.shield.signal.stops": "Redstone: off",
   "astrafabrica.screen.shield.signal.starts": "Redstone: on",
   "astrafabrica.screen.shield.signal.ignored": "Redstone: ignored",
-  "astrafabrica.screen.shield.entities.stopped": "Beings: stopped",
-  "astrafabrica.screen.shield.entities.pass": "Beings: pass",
   "item.astrafabrica.advanced_capacity_card": "Advanced Shield Capacity Card",
   "item.astrafabrica.elite_capacity_card": "Elite Shield Capacity Card",
   "item.astrafabrica.advanced_recharge_card": "Advanced Shield Recharge Card",
   "item.astrafabrica.elite_recharge_card": "Elite Shield Recharge Card",
   "item.astrafabrica.netherite_capacity_card": "Netherite Shield Capacity Card",
-  "item.astrafabrica.netherite_recharge_card": "Netherite Shield Recharge Card"
+  "item.astrafabrica.netherite_recharge_card": "Netherite Shield Recharge Card",
+  "astrafabrica.screen.shield.keeps.shots": "Against: shots",
+  "astrafabrica.screen.shield.keeps.mobs": "Against: mobs too",
+  "astrafabrica.screen.shield.keeps.players": "Against: players too",
+  "astrafabrica.screen.shield.shown.always": "Sparks: seen",
+  "astrafabrica.screen.shield.shown.hit": "Sparks: when hit"
 }

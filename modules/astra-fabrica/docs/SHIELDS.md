@@ -36,10 +36,15 @@ and goes down with the sounds of a beacon.
 
 Explosions are reached by a mixin into `ServerExplosion` on each loader (`shield.Blast`).
 
-**Entities** (off by default, in the window): whoever went through the surface since the last tick is put back where
-they were, the way the shield is set to stop. That is on the server only, so a player is pulled back rather than
-bumping into it; a wall the client knows of would need the shield told to the client and a collision mixin. Spectators,
-riders and marker stands pass. 4 × `fe_per_blast_block` of energy each time, not of the charge.
+**Filter** (`keeps`): shots and blasts only (default), mobs too, or players and everything pushable too. A player who went through is thrown back the way they came and takes 2 magic damage; if ten ticks later they are
+still on the wrong side, they are put back. Anything else that went
+through the surface since the last tick is put back where it was, the way the shield is set to stop. That is on the
+server only, so a player is pulled back rather than bumping into it; a wall the client knows of would need the shield
+told to the client and a collision mixin. Spectators, riders and marker stands pass. 4 × `fe_per_blast_block` of energy
+each time, not of the charge.
+
+**Sparks** (`shown`, on by default): off, the shield is drawn only for a moment after a shot, a blast or a push. At most
+160 sparks a drawing, every ten ticks, so a large shield is no denser than that.
 
 Not stopped: blocks.
 

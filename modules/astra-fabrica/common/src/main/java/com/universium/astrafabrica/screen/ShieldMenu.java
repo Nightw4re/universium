@@ -34,7 +34,7 @@ public class ShieldMenu extends AbstractContainerMenu {
     public static final int SECONDS = 4;
     public static final int BLOCKS = 5;
     public static final int ENDLESS = 6;
-    public static final int ENTITIES = 7;
+    public static final int KEEPS = 7;
     /** Numbers of two slots each: {@link Wide}. */
     public static final int USE = 8;
     public static final int STORED = 10;
@@ -45,14 +45,16 @@ public class ShieldMenu extends AbstractContainerMenu {
     public static final int RATE = 18;
     /** FE one block spared from a blast takes out of the charge. */
     public static final int PER_BLAST = 20;
-    private static final int SLOTS = 22;
+    public static final int SHOWN = 22;
+    private static final int SLOTS = 23;
 
     /** The buttons. */
     public static final int LESS_RADIUS = 0;
     public static final int MORE_RADIUS = 1;
     public static final int NEXT_STOPS = 2;
     public static final int NEXT_SIGNAL = 3;
-    public static final int TOGGLE_ENTITIES = 4;
+    public static final int NEXT_KEEPS = 4;
+    public static final int TOGGLE_SHOWN = 5;
 
     /** The size of the window, and where the slots lie on it. */
     public static final int WIDTH = 256;
@@ -130,7 +132,8 @@ public class ShieldMenu extends AbstractContainerMenu {
         data.set(RADIUS, state.getValue(ShieldBlock.RADIUS));
         data.set(STOPS, state.getValue(ShieldBlock.STOPS).ordinal());
         data.set(SIGNAL, state.getValue(Signal.PROPERTY).ordinal());
-        data.set(ENTITIES, state.getValue(ShieldBlock.ENTITIES) ? 1 : 0);
+        data.set(KEEPS, state.getValue(ShieldBlock.KEEPS).ordinal());
+        data.set(SHOWN, state.getValue(ShieldBlock.SHOWN) ? 1 : 0);
         data.set(STATE, (int) report[0]);
         data.set(SECONDS, (int) Math.ceilDiv(report[1], 20L));
         data.set(BLOCKS, (int) Math.min(32767, ShieldBlock.blocks(level, pos)));
@@ -164,7 +167,8 @@ public class ShieldMenu extends AbstractContainerMenu {
                     state.getValue(ShieldBlock.RADIUS) + (button == MORE_RADIUS ? 1 : -1), 3, 12));
             case NEXT_STOPS -> state.cycle(ShieldBlock.STOPS);
             case NEXT_SIGNAL -> state.cycle(Signal.PROPERTY);
-            case TOGGLE_ENTITIES -> state.cycle(ShieldBlock.ENTITIES);
+            case NEXT_KEEPS -> state.cycle(ShieldBlock.KEEPS);
+            case TOGGLE_SHOWN -> state.cycle(ShieldBlock.SHOWN);
             default -> null;
         };
         if (now == null) {

@@ -127,8 +127,10 @@ Dalším kliknutím vrtačkou na vysílač dostaneš bloky zpátky.
 - Štít, kterému došla energie nebo dostal ránu nad svou nálož, zůstane chvíli vypnutý. V `config/astrafabrica.json` se nastavují sekundy
   (`shield_cooldown`) a obě ceny (`fe_per_block`, `fe_per_blast_block`).
 - Redstone signál ho vypne, pokud v okně nenastavíš jinak.
-- V okně ho můžeš nastavit, ať zastaví i hráče, moby a položené předměty, stejným směrem jako střely. Vrací je
-  zpátky, pokaždé za 40 FE. Diváci projdou. Redstone signál tě pustí dovnitř.
+- **Filtr** v okně: jen střely a výbuchy (první), i moby, nebo i hráče. Třetí stupeň zastaví také položené předměty,
+  lodě a vozíky. Koho zastaví, toho vrátí zpátky, pokaždé za 40 FE; hráče odhodí a
+  ubere mu jedno srdíčko. Diváci projdou. Redstone signál tě pustí dovnitř.
+- **Částice** v okně: vidět pořád, nebo jen na okamžik, když do štítu něco narazí. Jinak je pak neviditelný.
 - Vybraný do skupiny turretu se otáčí s ním a bere jeho energii.
 
 <RecipeFor id="astrafabrica:energy_shield" />
