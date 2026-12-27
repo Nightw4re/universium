@@ -462,7 +462,9 @@ public class ControllerBlockEntity extends ShownBlockEntity {
         super.loadAdditional(input);
         if (input.getBooleanOr("shown", false)) {
             View now = input.read("view", View.CODEC).orElse(null);
-            if (level != null && view != null && view.from().length > 0 && (now == null || now.from().length == 0)) {
+            // What ends is drawn a little longer: the real blocks are not there yet.
+            if (level != null && view != null && (view.from().length > 0 && (now == null || now.from().length == 0)
+                    || !view.spins().isEmpty() && (now == null || now.spins().isEmpty()))) {
                 arrived = view;
                 arrivedAt = level.getGameTime();
             }

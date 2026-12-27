@@ -420,3 +420,5 @@ Added by the owner on the same day:
 - Nothing is pushed, hit or checked for room: the turning is only seen. A spinning group may pass through walls.
 - Other groups of the same controller still open and close on each new signal.
 - A ship is not assembled around a spinning controller.
+- Blocks that give light are likely to leave the client darker while they spin. Blocks with a block entity or a fluid
+  put into a spinning place are left as they are.

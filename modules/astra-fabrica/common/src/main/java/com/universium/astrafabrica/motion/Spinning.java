@@ -45,6 +45,14 @@ public final class Spinning {
         return real == null ? state : real;
     }
 
+    /**
+     * Whether a block may be taken out of a client's level and drawn elsewhere: one with a block entity would lose it,
+     * and what is only liquid is not drawn as a block.
+     */
+    public static boolean spinnable(BlockState state) {
+        return !state.isAir() && !state.hasBlockEntity() && state.getFluidState().isEmpty();
+    }
+
     static void tick(Level level, ControllerBlockEntity controller) {
         View view = controller.view();
         boolean seen = level.getGameTime() - controller.seen() <= UNSEEN;
@@ -71,7 +79,7 @@ public final class Spinning {
         if (state.is(Content.spinning.get())) {
             return;
         }
-        if (state.isAir()) {
+        if (!spinnable(state)) {
             forget(level, pos);
             controller.hidden().remove(pos);
             return;

@@ -217,7 +217,8 @@ public final class NeoForgeClientSmoke {
                     controller.group().marks().clear();
                     for (int i = -1; i <= 1; i++) {
                         BlockPos pos = at.offset(i, 3, 0);
-                        level.setBlockAndUpdate(pos, Blocks.IRON_BLOCK.defaultBlockState());
+                        level.setBlockAndUpdate(pos, (i == 0 ? Blocks.IRON_BLOCK : Blocks.STONE_SLAB)
+                                .defaultBlockState());
                         controller.group().blocks().add(controller.local(pos));
                     }
                     controller.moves(Direction.UP, 1);
@@ -235,17 +236,21 @@ public final class NeoForgeClientSmoke {
                         "hidden on the client");
                 check(!minecraft.level.getBlockState(at.offset(1, 3, 0))
                         .getCollisionShape(minecraft.level, at.offset(1, 3, 0)).isEmpty(), "still solid");
+                check(minecraft.level.getBlockState(at.offset(1, 3, 0))
+                        .getCollisionShape(minecraft.level, at.offset(1, 3, 0)).bounds().maxY == 0.5,
+                        "with the shape of its slab");
                 // Changed while it spins.
                 onServer(minecraft, level -> {
-                    check(level.getBlockState(at.offset(1, 3, 0)).is(Blocks.IRON_BLOCK), "real on the server");
+                    check(level.getBlockState(at.offset(1, 3, 0)).is(Blocks.STONE_SLAB), "real on the server");
                     level.setBlockAndUpdate(at.offset(1, 3, 0), Blocks.GOLD_BLOCK.defaultBlockState());
-                    level.setBlockAndUpdate(at.offset(-1, 3, 0), Blocks.AIR.defaultBlockState());
+                    level.setBlockAndUpdate(at.offset(-1, 3, 0), Blocks.OAK_SIGN.defaultBlockState());
                 });
                 next(20);
             }
             case 11 -> {
                 check(minecraft.level.getBlockState(at.offset(1, 3, 0)).is(Content.spinning.get())
-                        && minecraft.level.getBlockState(at.offset(-1, 3, 0)).isAir(), "follows the changes");
+                        && minecraft.level.getBlockState(at.offset(-1, 3, 0)).is(Blocks.OAK_SIGN)
+                        && minecraft.level.getBlockEntity(at.offset(-1, 3, 0)) != null, "follows the changes");
                 onServer(minecraft, level -> level.setBlockAndUpdate(at.above(), Blocks.AIR.defaultBlockState()));
                 next(160);
             }
