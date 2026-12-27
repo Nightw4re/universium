@@ -68,5 +68,6 @@
   "astrafabrica.motion.stopped.far": "Skupina by musela zajet moc daleko",
   "astrafabrica.motion.turns": "Skupina se otáčí kolem osy mířící %s o %s°",
   "astrafabrica.motion.stopped.no_hinge": "Otáčená skupina potřebuje jeden označený blok jako pant",
-  "astrafabrica.motion.stopped.shape": "Některý blok skupiny se takhle otočit nedá"
+  "astrafabrica.motion.stopped.shape": "Některý blok skupiny se takhle otočit nedá",
+  "astrafabrica.motion.spins": "Skupina se točí kolem osy mířící %s, dokud je signál"
 }

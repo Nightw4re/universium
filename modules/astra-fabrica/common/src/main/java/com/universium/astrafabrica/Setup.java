@@ -2,6 +2,7 @@ package com.universium.astrafabrica;
 
 import com.universium.astrafabrica.motion.FoldedBlock;
 import com.universium.astrafabrica.motion.MovingBlock;
+import com.universium.astrafabrica.motion.SpinningBlock;
 import net.minecraft.world.level.material.PushReaction;
 import com.universium.astrafabrica.drill.Drill;
 import com.universium.astrafabrica.motion.ControllerBlock;
@@ -63,6 +64,9 @@ public final class Setup {
         // No item: it is only there while a hidden group is inside.
         Content.folded = registrar.add(Registries.BLOCK, "folded",
                 key -> new FoldedBlock(BlockBehaviour.Properties.of().setId(key).strength(1.5F, 6.0F)
+                        .noLootTable().noOcclusion().pushReaction(PushReaction.IMMOVEABLE)));
+        Content.spinning = registrar.add(Registries.BLOCK, "spinning",
+                key -> new SpinningBlock(BlockBehaviour.Properties.of().setId(key).strength(1.5F, 6.0F)
                         .noLootTable().noOcclusion().pushReaction(PushReaction.IMMOVEABLE)));
         Content.drill = registrar.add(Registries.ITEM, "assembly_drill",
                 key -> new Drill(new Item.Properties().setId(key).stacksTo(1)));

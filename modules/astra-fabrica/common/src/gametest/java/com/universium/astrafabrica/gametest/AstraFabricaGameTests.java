@@ -113,6 +113,8 @@ public final class AstraFabricaGameTests {
         BODIES.put("a_telescope_survives_crashes_and_breakings", AstraFabricaGameTests::telescopeCut);
         BODIES.put("a_wing_turns_in_its_frame_and_back", AstraFabricaGameTests::wing);
         BODIES.put("a_wing_turns_with_its_controller", AstraFabricaGameTests::turnedWing);
+        BODIES.put("a_group_spins_while_signalled", AstraFabricaGameTests::spinning);
+        BODIES.put("a_door_and_a_spinner_share_a_controller", AstraFabricaGameTests::spinningBeside);
         BODIES.put("a_group_mined_away_can_still_be_closed", AstraFabricaGameTests::minedAway);
         BODIES.put("wings_turn_halfway_round_and_mirrored", AstraFabricaGameTests::wings);
         BODIES.put("a_turn_stops_at_what_is_in_its_way", AstraFabricaGameTests::turnBlocked);
@@ -1081,7 +1083,7 @@ public final class AstraFabricaGameTests {
             drawn.add(new Moving.Drawn(from, from.above(32), state, Optional.of(from.below()), 0, 20, Direction.UP));
         }
         View view = View.of(new Moving(GlobalPos.of(level.dimension(), BlockPos.ZERO), 0, 20, true, drawn,
-                List.of(), List.of(), Optional.empty()), null);
+                List.of(), List.of(), Optional.empty()), null, List.of());
         int size = View.CODEC.encodeStart(NbtOps.INSTANCE, view).getOrThrow().sizeInBytes();
         check(helper, size < 200_000, "4096 blocks in " + size);
         helper.succeed();
@@ -1474,6 +1476,66 @@ public final class AstraFabricaGameTests {
                 check(helper, !wing.controller().open() && wing.closed(level), "whole again");
                 helper.succeed();
             });
+        });
+    }
+
+    private static void spinning(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Wing wing = Wing.build(helper, 96);
+        ControllerBlockEntity controller = wing.controller();
+        controller.kind(ControllerBlockEntity.Kind.SPIN);
+        controller.timing(0, 1);
+        BlockPos signal = wing.at().above();
+        level.setBlockAndUpdate(signal, Blocks.REDSTONE_BLOCK.defaultBlockState());
+        helper.runAfterDelay(5, () -> {
+            check(helper, controller.spinning() && controller.busy() && !controller.open()
+                    && controller.moving() == null && wing.closed(level), "goes round and stays put");
+            var read = (ControllerBlockEntity) BlockEntity.loadStatic(wing.at(), level.getBlockState(wing.at()),
+                    controller.saveWithFullMetadata(level.registryAccess()), level.registryAccess());
+            check(helper, read.spinSince() == controller.spinSince() && read.spinStop() == -1, "saved spinning");
+            level.setBlockAndUpdate(signal, Blocks.AIR.defaultBlockState());
+        });
+        helper.runAfterDelay(8, () -> {
+            check(helper, controller.spinning() && controller.spinStop() >= 0, "stopping");
+            // A signal before it slows down keeps it going.
+            level.setBlockAndUpdate(signal, Blocks.REDSTONE_BLOCK.defaultBlockState());
+        });
+        helper.runAfterDelay(12, () -> {
+            check(helper, controller.spinStop() == -1, "runs on");
+            level.setBlockAndUpdate(signal, Blocks.AIR.defaultBlockState());
+        });
+        // A turn of 16 ticks, up to speed for 20, slowing down for 20: stands by then.
+        helper.runAfterDelay(90, () -> {
+            check(helper, !controller.spinning() && !controller.busy() && wing.closed(level), "stands as it was");
+            helper.succeed();
+        });
+    }
+
+    private static void spinningBeside(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Wing wing = Wing.build(helper, 104);
+        ControllerBlockEntity controller = wing.controller();
+        BlockPos fan = wing.at().offset(1, 0, 1);
+        level.setBlockAndUpdate(fan, Blocks.IRON_BLOCK.defaultBlockState());
+        controller.edit(1);
+        controller.group().blocks().add(controller.local(fan));
+        controller.kind(ControllerBlockEntity.Kind.SPIN);
+        BlockPos signal = wing.at().above();
+        level.setBlockAndUpdate(signal, Blocks.REDSTONE_BLOCK.defaultBlockState());
+        helper.runAfterDelay(2, () -> check(helper, !controller.spinning() && controller.moving() != null,
+                "without a hinge only the door moves"));
+        helper.runAfterDelay(30, () -> {
+            check(helper, wing.open(level), "the door is open");
+            controller.group().marks().put(controller.local(fan), Blocks.IRON_BLOCK.defaultBlockState());
+            level.setBlockAndUpdate(signal, Blocks.AIR.defaultBlockState());
+        });
+        helper.runAfterDelay(32, () -> level.setBlockAndUpdate(signal, Blocks.REDSTONE_BLOCK.defaultBlockState()));
+        helper.runAfterDelay(60, () -> {
+            check(helper, controller.spinning() && !controller.open() && wing.closed(level)
+                    && is(level, fan, Blocks.IRON_BLOCK), "the door shuts while the other spins");
+            level.destroyBlock(wing.at(), false);
+            check(helper, is(level, fan, Blocks.IRON_BLOCK), "and it stays when the controller goes");
+            helper.succeed();
         });
     }
 

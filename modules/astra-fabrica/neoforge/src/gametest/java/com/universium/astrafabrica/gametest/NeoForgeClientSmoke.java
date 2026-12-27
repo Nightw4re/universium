@@ -1,6 +1,7 @@
 package com.universium.astrafabrica.gametest;
 
 import com.universium.astrafabrica.AstraFabrica;
+import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.client.ControllerRenderer;
 import com.universium.astrafabrica.motion.ControllerBlockEntity;
 import com.universium.astrafabrica.motion.Motion;
@@ -209,6 +210,53 @@ public final class NeoForgeClientSmoke {
             }
             case 9 -> {
                 check(ControllerRenderer.floored + ControllerRenderer.drawn == drawn, "nothing is left drawn");
+                // A rotor: its blocks stay on the server and are stand-ins here.
+                onServer(minecraft, level -> {
+                    ControllerBlockEntity controller = (ControllerBlockEntity) level.getBlockEntity(at);
+                    controller.group().blocks().clear();
+                    controller.group().marks().clear();
+                    for (int i = -1; i <= 1; i++) {
+                        BlockPos pos = at.offset(i, 3, 0);
+                        level.setBlockAndUpdate(pos, Blocks.IRON_BLOCK.defaultBlockState());
+                        controller.group().blocks().add(controller.local(pos));
+                    }
+                    controller.moves(Direction.UP, 1);
+                    controller.kind(ControllerBlockEntity.Kind.SPIN);
+                    controller.group().marks().put(controller.local(at.offset(0, 3, 0)),
+                            Blocks.IRON_BLOCK.defaultBlockState());
+                    level.setBlockAndUpdate(at.above(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+                });
+                drawn = ControllerRenderer.spun;
+                next(30);
+            }
+            case 10 -> {
+                check(ControllerRenderer.spun > drawn, "the spinning blocks are drawn");
+                check(minecraft.level.getBlockState(at.offset(1, 3, 0)).is(Content.spinning.get()),
+                        "hidden on the client");
+                check(!minecraft.level.getBlockState(at.offset(1, 3, 0))
+                        .getCollisionShape(minecraft.level, at.offset(1, 3, 0)).isEmpty(), "still solid");
+                // Changed while it spins.
+                onServer(minecraft, level -> {
+                    check(level.getBlockState(at.offset(1, 3, 0)).is(Blocks.IRON_BLOCK), "real on the server");
+                    level.setBlockAndUpdate(at.offset(1, 3, 0), Blocks.GOLD_BLOCK.defaultBlockState());
+                    level.setBlockAndUpdate(at.offset(-1, 3, 0), Blocks.AIR.defaultBlockState());
+                });
+                next(20);
+            }
+            case 11 -> {
+                check(minecraft.level.getBlockState(at.offset(1, 3, 0)).is(Content.spinning.get())
+                        && minecraft.level.getBlockState(at.offset(-1, 3, 0)).isAir(), "follows the changes");
+                onServer(minecraft, level -> level.setBlockAndUpdate(at.above(), Blocks.AIR.defaultBlockState()));
+                next(160);
+            }
+            case 12 -> {
+                check(minecraft.level.getBlockState(at.offset(1, 3, 0)).is(Blocks.GOLD_BLOCK)
+                        && minecraft.level.getBlockState(at.offset(0, 3, 0)).is(Blocks.IRON_BLOCK), "restored");
+                drawn = ControllerRenderer.spun;
+                next(10);
+            }
+            case 13 -> {
+                check(ControllerRenderer.spun == drawn, "no longer drawn spinning");
                 finish(minecraft, "PASSED");
             }
             default -> {

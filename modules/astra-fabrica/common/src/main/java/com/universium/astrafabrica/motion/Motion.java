@@ -1,6 +1,7 @@
 package com.universium.astrafabrica.motion;
 
 import com.universium.astrafabrica.Content;
+import com.universium.astrafabrica.core.Spin;
 import com.universium.astrafabrica.air.Breathing;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -90,7 +91,18 @@ public final class Motion {
 
     /** A signal came: starts the movement, and tells the owner why when it cannot. */
     static void follow(ServerLevel level, ControllerBlockEntity controller) {
-        String no = move(level, controller);
+        boolean spins = controller.groups().stream()
+                .anyMatch(group -> group.kind() == ControllerBlockEntity.Kind.SPIN);
+        String no = null;
+        if (spins && controller.powered()) {
+            no = spin(level, controller);
+        }
+        // With nothing but spinning groups there is nothing to open.
+        if (!spins || controller.open() || controller.moving() != null || controller.groups().stream()
+                .anyMatch(group -> group.kind() != ControllerBlockEntity.Kind.SPIN && !group.blocks().isEmpty())) {
+            String stopped = move(level, controller);
+            no = stopped != null ? stopped : no;
+        }
         if (no == null) {
             return;
         }
@@ -106,6 +118,80 @@ public final class Motion {
         // Whoever stands in the way will leave; the movement is tried again.
         if (no.equals("occupied")) {
             controller.ask(level.getGameTime() + 20);
+        }
+    }
+
+    /** How long a turn of a spinning group takes: four blocks for each quarter. */
+    private static int period(ControllerBlockEntity.Group group) {
+        return Math.max(1, 16 * group.speed());
+    }
+
+    /** The spinning groups of a controller that have a hinge, as clients draw them; none while they stand. */
+    static List<View.Spinner> spinners(ControllerBlockEntity controller) {
+        if (!controller.spinning()) {
+            return List.of();
+        }
+        return controller.groups().stream()
+                .filter(group -> group.kind() == ControllerBlockEntity.Kind.SPIN && group.marks().size() == 1
+                        && !group.blocks().isEmpty())
+                .map(group -> new View.Spinner(
+                        controller.world(group.marks().keySet().iterator().next()).asLong(), controller.way(group),
+                        group.blocks().stream().mapToLong(pos -> controller.world(pos).asLong()).toArray(),
+                        period(group), controller.spinSince(), controller.spinStop()))
+                .toList();
+    }
+
+    /** A signal for the spinning groups: they start, or give up a stop they have not begun. */
+    static @Nullable String spin(ServerLevel level, ControllerBlockEntity controller) {
+        String no = forbidden.apply(level);
+        if (no != null) {
+            return no;
+        }
+        if (controller.spinning()) {
+            // Once slowing down it stops first; spun() starts it again.
+            long passed = level.getGameTime() - controller.spinSince();
+            if (controller.spinStop() != Spin.RUNNING && passed <= slowsAt(controller)) {
+                controller.spin(controller.spinSince(), Spin.RUNNING);
+            }
+            return null;
+        }
+        boolean any = false;
+        for (ControllerBlockEntity.Group group : controller.groups()) {
+            if (group.kind() != ControllerBlockEntity.Kind.SPIN || group.blocks().isEmpty()) {
+                continue;
+            }
+            if (group.marks().size() != 1) {
+                return "no_hinge";
+            }
+            any = true;
+        }
+        if (!any) {
+            return "empty";
+        }
+        controller.spin(level.getGameTime(), Spin.RUNNING);
+        return null;
+    }
+
+    /** The first tick after the start at which one of the groups would begin to slow down. */
+    private static long slowsAt(ControllerBlockEntity controller) {
+        return spinners(controller).stream().mapToLong(one -> Spin.brakes(one.stop(), one.period())).min().orElse(0);
+    }
+
+    /** Every tick while spinning: tells it to stop when the signal is gone, and ends it when all stand. */
+    static void spun(ServerLevel level, ControllerBlockEntity controller) {
+        long passed = level.getGameTime() - controller.spinSince();
+        if (controller.spinStop() == Spin.RUNNING) {
+            if (!controller.powered()) {
+                controller.spin(controller.spinSince(), passed);
+            }
+            return;
+        }
+        long end = spinners(controller).stream().mapToLong(one -> Spin.ends(one.stop(), one.period())).max().orElse(0);
+        if (passed >= end) {
+            controller.spin(-1, Spin.RUNNING);
+            if (controller.powered()) {
+                spin(level, controller);
+            }
         }
     }
 
@@ -266,7 +352,9 @@ public final class Motion {
         Plan plan = new Plan();
         for (ControllerBlockEntity.Group group : groups) {
             Map<BlockPos, BlockState> found = new LinkedHashMap<>();
-            String no = gather(level, controller, group, Vec3i.ZERO, found);
+            // Spinning blocks stay where they are.
+            String no = group.kind() == ControllerBlockEntity.Kind.SPIN ? null
+                    : gather(level, controller, group, Vec3i.ZERO, found);
             if (no != null) {
                 return Planned.no(no);
             }
@@ -278,6 +366,7 @@ public final class Motion {
                 continue;
             }
             String no = switch (groups.get(i).kind()) {
+                case SPIN -> null;
                 case SHIFT -> shift(level, controller, i, sources.get(i), plan);
                 case HIDE -> hide(level, controller, i, sources.get(i), plan);
                 case TELESCOPE -> telescope(level, controller, i, sources.get(i), plan);
@@ -689,6 +778,9 @@ public final class Motion {
             String no = null;
             if (group.kind() == ControllerBlockEntity.Kind.SHIFT) {
                 no = gather(level, controller, group, controller.offset(group), found);
+            } else if (group.kind() == ControllerBlockEntity.Kind.SPIN) {
+                // It never left.
+                found.clear();
             } else if (group.kind() == ControllerBlockEntity.Kind.ROTATE) {
                 Turn turn = turn(controller, group);
                 if (turn != null) {
@@ -737,6 +829,7 @@ public final class Motion {
                 case SHIFT -> shiftBack(level, controller, i, sources.get(i), part, plan);
                 case HIDE -> part == null ? null : unhide(level, controller, part, plan);
                 case TELESCOPE -> part == null ? null : extend(level, controller, part, sources.get(i), plan);
+                case SPIN -> null;
                 case ROTATE -> sources.get(i).isEmpty() ? null
                         : rotateBack(level, controller, i, sources.get(i), plan);
             };

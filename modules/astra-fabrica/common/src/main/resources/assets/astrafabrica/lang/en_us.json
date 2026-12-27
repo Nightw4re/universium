@@ -68,5 +68,6 @@
   "astrafabrica.motion.stopped.far": "The group would have to go too far",
   "astrafabrica.motion.turns": "The group turns about an axis pointing %s, by %s°",
   "astrafabrica.motion.stopped.no_hinge": "A turning group needs one marked block as its hinge",
-  "astrafabrica.motion.stopped.shape": "A block of the group cannot be turned that way"
+  "astrafabrica.motion.stopped.shape": "A block of the group cannot be turned that way",
+  "astrafabrica.motion.spins": "The group spins about an axis pointing %s while there is a signal"
 }

@@ -29,6 +29,8 @@ public final class Content {
     public static Supplier<Item> drill;
     public static Supplier<Block> movingPart;
     public static Supplier<Block> folded;
+    /** Only ever in a client's level, under a spinning model. */
+    public static Supplier<Block> spinning;
     public static Supplier<BlockEntityType<ControllerBlockEntity>> controller;
 
     /** Items that used to be of Astra Navis and are no blocks, by the path of their old id. */

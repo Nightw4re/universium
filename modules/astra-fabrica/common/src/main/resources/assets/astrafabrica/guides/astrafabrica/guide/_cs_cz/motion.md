@@ -60,3 +60,7 @@ Třetí druh, po posunu a schování, zasune skupinu do sebe: řady zajedou jedn
 ## Otáčení
 
 Čtvrtý druh otáčí skupinu kolem pantu: označ vrtačkou jeden blok, může patřit do skupiny. Svislý směr skupiny otevírá dveře, nahoru na jednu stranu a dolů na druhou; vodorovný zvedá rampu. Se Shiftem a prázdnou rukou přepneš mezi čtvrtinou a polovinou otáčky. Dráha skupiny musí být volná; co v ní stojí, zčervená.
+
+## Točení
+
+Pátý druh se točí kolem pantu, dokud je signál: radar, větrák, kolo. Bloky zůstávají na místě a jen vypadají, že se otáčejí, takže nic neodstrkují. Bez signálu zpomalí a skončí tak, jak začaly.
