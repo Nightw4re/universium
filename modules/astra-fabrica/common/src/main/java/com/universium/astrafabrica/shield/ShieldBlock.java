@@ -86,7 +86,7 @@ public class ShieldBlock extends Block implements EntityBlock {
     private static final Map<ServerLevel, Map<BlockPos, Up>> UP = new WeakHashMap<>();
     /** What a shield is doing, as its window tells it. */
     public enum State {
-        WORKING, SWITCHED_OFF, NO_POWER, COOLING
+        WORKING, SWITCHED_OFF, NO_POWER, COOLING, LEAKING
     }
     /** Ticks between two drawings of the surface. */
     private static final int DRAWN = 10;
@@ -149,10 +149,12 @@ public class ShieldBlock extends Block implements EntityBlock {
         Turret.Mount mount = Turret.mounted(level, pos);
         // Switched off is not run out: it comes back as soon as it is switched on.
         if (!works(level, pos, state, mount)) {
+            WERE.remove(emitter);
             all.remove(pos);
             return;
         }
         if (time < emitter.downUntil()) {
+            WERE.remove(emitter);
             all.remove(pos);
             return;
         }
@@ -163,6 +165,7 @@ public class ShieldBlock extends Block implements EntityBlock {
         // What it makes is paid for every tick.
         long cost = Load.passive(blocks(state, emitter), 1, breathing.perBlock());
         if (!has(breathing, level, pos, mount) || !pay(breathing, level, pos, mount, cost)) {
+            WERE.remove(emitter);
             // One that was up and ran out stays down a while.
             if (all.containsKey(pos)) {
                 down(level, pos, emitter, all);
@@ -240,7 +243,10 @@ public class ShieldBlock extends Block implements EntityBlock {
      */
     private static boolean holdBack(Breathing breathing, ServerLevel level, BlockPos pos, Turret.@Nullable Mount mount,
                                     AABB around, BiFunction<Vec3, Vec3, Double> crosses, Map<Entity, Vec3> were) {
-        for (Entity entity : level.getEntitiesOfClass(Entity.class, around, ShieldBlock::heldBack)) {
+        List<Entity> near = level.getEntitiesOfClass(Entity.class, around, ShieldBlock::heldBack);
+        // Who went out of reach starts afresh when they come back.
+        were.keySet().retainAll(new HashSet<>(near));
+        for (Entity entity : near) {
             Vec3 half = new Vec3(0, entity.getBbHeight() / 2, 0);
             Vec3 now = entity.position();
             Vec3 before = were.get(entity);

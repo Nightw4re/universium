@@ -707,6 +707,10 @@ public final class AstraFabricaGameTests {
             level.addFreshEntity(coming);
             helper.runAfterDelay(6, () -> {
                 check(helper, coming.isRemoved(), "fed from the controller, it stops shots");
+                DeviceMenu window = new DeviceMenu(1, helper.makeMockServerPlayerInLevel().getInventory(), level,
+                        emitter, level.getBlockState(emitter).getBlock());
+                window.broadcastChanges();
+                check(helper, window.get(DeviceMenu.ENDLESS) == 1, "its window shows what feeds the controller");
                 helper.succeed();
             });
         });
@@ -982,9 +986,18 @@ public final class AstraFabricaGameTests {
             helper.runAfterDelay(3, () -> {
                 check(helper, coming.getX() > middle.x + 3, "put back out: " + (coming.getX() - middle.x));
                 check(helper, going.getX() > middle.x + 3, "but let out: " + (going.getX() - middle.x));
-                coming.discard();
                 going.discard();
-                helper.succeed();
+                // Switched off by redstone it lets in, and switched on again it leaves them there.
+                level.setBlockAndUpdate(at.west(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+                helper.runAfterDelay(3, () -> {
+                    coming.setPos(middle.x + 2, at.getY(), middle.z);
+                    level.setBlockAndUpdate(at.west(), Blocks.AIR.defaultBlockState());
+                    helper.runAfterDelay(4, () -> {
+                        check(helper, coming.getX() < middle.x + 2.5, "stays in: " + (coming.getX() - middle.x));
+                        coming.discard();
+                        helper.succeed();
+                    });
+                });
             });
         });
     }

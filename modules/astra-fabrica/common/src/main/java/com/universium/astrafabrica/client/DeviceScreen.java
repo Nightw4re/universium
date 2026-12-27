@@ -11,7 +11,7 @@ import net.minecraft.world.entity.player.Inventory;
 public class DeviceScreen extends BareScreen implements MenuAccess<DeviceMenu> {
     private static final String[] STOPS = {"in", "out", "both"};
     private static final String[] SIGNALS = {"stops", "starts", "ignored"};
-    private static final String[] STATES = {"working", "switched_off", "no_power", "cooling"};
+    private static final String[] STATES = {"working", "switched_off", "no_power", "cooling", "leaking"};
     private static final int ROW = 20;
     private static final int TEXT = 210;
 
@@ -81,7 +81,7 @@ public class DeviceScreen extends BareScreen implements MenuAccess<DeviceMenu> {
         lines[4].setMessage(say("use", menu.wide(DeviceMenu.USE)));
         lines[5].setMessage(Energy.line(menu.get(DeviceMenu.ENDLESS) == 1, menu.wide(DeviceMenu.STORED),
                 menu.wide(DeviceMenu.CAPACITY)));
-        lines[6].setMessage(say("state." + STATES[Math.floorMod(menu.get(DeviceMenu.STATE), 4)],
+        lines[6].setMessage(say("state." + STATES[Math.floorMod(menu.get(DeviceMenu.STATE), STATES.length)],
                 menu.get(DeviceMenu.SECONDS)));
     }
 
