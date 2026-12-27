@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.fabric;
 
+import com.universium.astrafabrica.client.Disguises;
+import com.universium.astrafabrica.camo.Camouflage;
 import net.minecraft.world.item.ItemStack;
 import com.universium.astrafabrica.turret.Shots;
 import com.universium.astrafabrica.screen.DeviceMenu;
@@ -98,6 +100,8 @@ public final class FabricClientSmoke implements ClientModInitializer {
                 at = minecraft.player.blockPosition().offset(0, 0, 4);
                 onServer(minecraft, level -> {
                     level.setBlockAndUpdate(at, BuiltInRegistries.BLOCK.getValue(Content.id("motion_controller")).defaultBlockState());
+                    // Disguised from the start: all that the controller draws has to show still.
+                    Camouflage.set(level, at, Blocks.BOOKSHELF.defaultBlockState());
                     ControllerBlockEntity controller = (ControllerBlockEntity) level.getBlockEntity(at);
                     BlockPos stone = at.offset(1, 0, 0);
                     level.setBlockAndUpdate(stone, Blocks.STONE.defaultBlockState());
@@ -108,6 +112,7 @@ public final class FabricClientSmoke implements ClientModInitializer {
                 next(60);
             }
             case 2 -> {
+                check(Disguises.built > 0, "the chunk is built with the borrowed look");
                 drawn = ControllerRenderer.drawn;
                 onServer(minecraft, level -> {
                     String no = Motion.move(level, (ControllerBlockEntity) level.getBlockEntity(at));

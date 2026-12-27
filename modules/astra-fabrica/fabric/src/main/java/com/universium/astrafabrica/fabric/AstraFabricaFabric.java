@@ -1,5 +1,9 @@
 package com.universium.astrafabrica.fabric;
 
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import com.universium.astrafabrica.camo.Camouflage;
+import com.universium.astrafabrica.camo.CamoLooks;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import com.universium.astrafabrica.shield.ShieldBlock;
 import com.universium.astrafabrica.motion.Claims;
@@ -76,8 +80,19 @@ public final class AstraFabricaFabric implements ModInitializer {
                 BuiltInRegistries.ITEM.addAlias(Content.navisId(old), Content.id(now)));
         // Spells have nothing flying that a shield could meet: they are met as they would hurt.
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((victim, source, amount) -> !ShieldBlock.wards(victim, source));
+        PayloadTypeRegistry.clientboundPlay().register(CamoLooks.TYPE, CamoLooks.CODEC);
+        Camouflage.network((player, message) -> {
+            if (ServerPlayNetworking.canSend(player, CamoLooks.TYPE)) {
+                ServerPlayNetworking.send(player, message);
+            }
+        });
+        ServerTickEvents.END_SERVER_TICK.register(Camouflage::tick);
+        ServerLifecycleEvents.SERVER_STOPPED.register(Camouflage::stopped);
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
             InteractionResult result = Drill.onBlock(player, hand, hit.getBlockPos());
+            if (result == null) {
+                result = Camouflage.onBlock(player, hand, hit.getBlockPos());
+            }
             return result == null ? InteractionResult.PASS : result;
         });
         ServerTickEvents.END_SERVER_TICK.register(Breathing::tick);

@@ -37,6 +37,7 @@
   "astrafabrica.motion.unloaded": "Part of the box is not loaded",
   "astrafabrica.motion.refused.air": "There is no block",
   "astrafabrica.motion.refused.controller": "A controller cannot be moved",
+  "astrafabrica.motion.refused.disguised": "A disguised block cannot be moved; sneak and click it with empty hands first",
   "astrafabrica.motion.refused.data": "A block that keeps data or items cannot be moved",
   "astrafabrica.motion.refused.unbreakable": "An unbreakable block cannot be moved",
   "astrafabrica.motion.refused.fluid": "Fluids and waterlogged blocks cannot be moved",

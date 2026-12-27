@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.forge;
 
+import com.universium.astrafabrica.camo.Camouflage;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import com.universium.astrafabrica.shield.ShieldBlock;
 import com.universium.astrafabrica.motion.Claims;
@@ -43,6 +44,9 @@ public final class AstraFabricaForge {
         PlayerInteractEvent.RightClickBlock.BUS.addListener(event -> {
             var result = Drill.onBlock(event.getEntity(), event.getHand(), event.getPos());
             if (result == null) {
+                result = Camouflage.onBlock(event.getEntity(), event.getHand(), event.getPos());
+            }
+            if (result == null) {
                 return false;
             }
             event.setCancellationResult(result);
@@ -51,6 +55,9 @@ public final class AstraFabricaForge {
         // Spells have nothing flying that a shield could meet: they are met as they would hurt. True cancels.
         LivingAttackEvent.BUS.addListener((LivingAttackEvent event) ->
                 ShieldBlock.wards(event.getEntity(), event.getSource()));
+        Network.register();
+        TickEvent.ServerTickEvent.Post.BUS.addListener(event -> Camouflage.tick(event.server()));
+        ServerStoppedEvent.BUS.addListener(event -> Camouflage.stopped(event.getServer()));
         TickEvent.ServerTickEvent.Post.BUS.addListener(event -> Breathing.tick(event.server()));
         ServerStoppedEvent.BUS.addListener(event -> Breathing.stopped(event.getServer()));
         TickEvent.ServerTickEvent.Post.BUS.addListener(event -> Motion.tick(event.server()));
