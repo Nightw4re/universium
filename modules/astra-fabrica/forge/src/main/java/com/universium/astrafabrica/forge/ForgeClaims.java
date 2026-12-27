@@ -35,7 +35,14 @@ final class ForgeClaims implements Claims.Loader {
 
     @Override
     public ServerPlayer actor(ServerLevel level, GameProfile profile) {
-        return new Actor(level, profile);
+        ServerPlayer actor = new Actor(level, profile);
+        // Making a player hands it the advancements of its id; an owner who is online takes theirs back.
+        var players = level.getServer().getPlayerList();
+        ServerPlayer real = players.getPlayer(profile.id());
+        if (real != null) {
+            players.getPlayerAdvancements(real);
+        }
+        return actor;
     }
 
     @Override
