@@ -2,6 +2,7 @@ package com.universium.astrafabrica.client;
 
 import com.universium.astrafabrica.motion.ControllerMenu;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.MultiLineTextWidget;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.screens.inventory.MenuAccess;
 import net.minecraft.core.Direction;
@@ -14,12 +15,14 @@ import net.minecraft.world.entity.player.Inventory;
  */
 public class ControllerScreen extends BareScreen implements MenuAccess<ControllerMenu> {
     private static final String[] KINDS = {"shift", "hide", "telescope", "rotate", "spin", "aim"};
-    private static final int LEFT = 8;
+    private static final int LEFT = 10;
     private static final int ROW = 20;
-    private static final int TEXT = 150;
+    private static final int TEXT = 170;
+    private static final int WIDE = TEXT + 92;
 
     private final ControllerMenu menu;
     private final StringWidget[] lines = new StringWidget[11];
+    private MultiLineTextWidget state;
 
     public ControllerScreen(ControllerMenu menu, Inventory inventory, Component title) {
         super(title);
@@ -33,11 +36,16 @@ public class ControllerScreen extends BareScreen implements MenuAccess<Controlle
 
     @Override
     protected void init() {
-        int top = Math.max(4, height / 2 - 6 * ROW);
+        int tall = lines.length * ROW - 2;
+        int top = Math.max(Panel.PAD, height / 2 - tall / 2);
+        sheet(LEFT - Panel.PAD, top - Panel.PAD, WIDE + 2 * Panel.PAD, tall + 2 * Panel.PAD, false);
         for (int i = 0; i < lines.length; i++) {
-            lines[i] = addRenderableWidget(new StringWidget(LEFT, top + i * ROW + 5, TEXT, 10, Component.empty(),
-                    font));
+            lines[i] = addRenderableWidget(new StringWidget(LEFT, top + i * ROW + 5, i < 9 ? TEXT : WIDE, 10,
+                    Component.empty(), font));
         }
+        // Why a group cannot move takes a sentence: it has the row's height for two lines.
+        state = addRenderableWidget(new MultiLineTextWidget(LEFT, top + 9 * ROW + 1, Component.empty(), font)
+                .setMaxWidth(WIDE));
         buttons(top, "<", ControllerMenu.PREVIOUS_GROUP, ">", ControllerMenu.NEXT_GROUP);
         add(LEFT + TEXT + 48, top, "+", ControllerMenu.ADD_GROUP);
         add(LEFT + TEXT + 72, top, "x", ControllerMenu.DELETE_GROUP);
@@ -90,14 +98,14 @@ public class ControllerScreen extends BareScreen implements MenuAccess<Controlle
         set(8, menu.get(ControllerMenu.PREVIEW) == 1 ? "preview_on" : "preview_off");
         int reason = menu.get(ControllerMenu.REASON);
         int busy = menu.get(ControllerMenu.BUSY);
-        Component state = busy == 2 ? Component.translatable("astrafabrica.screen.spinning")
+        Component why = busy == 2 ? Component.translatable("astrafabrica.screen.spinning")
                 : busy == 1 ? Component.translatable("astrafabrica.screen.open")
                 : reason > 0 && reason <= ControllerMenu.REASONS.size() ? Component.translatable(
                         "astrafabrica.motion.stopped." + ControllerMenu.REASONS.get(reason - 1))
                 : Component.translatable("astrafabrica.screen.ready");
-        lines[9].setMessage(state);
-        lines[10].setMessage(Energy.line(menu.get(ControllerMenu.ENDLESS) == 1, menu.wide(ControllerMenu.STORED),
-                menu.wide(ControllerMenu.CAPACITY)));
+        state.setMessage(Panel.ink(why));
+        lines[10].setMessage(Panel.ink(Energy.line(menu.get(ControllerMenu.ENDLESS) == 1,
+                menu.wide(ControllerMenu.STORED), menu.wide(ControllerMenu.CAPACITY))));
     }
 
     private static String seconds(int ticks) {
@@ -105,7 +113,7 @@ public class ControllerScreen extends BareScreen implements MenuAccess<Controlle
     }
 
     private void set(int line, String key, Object... values) {
-        lines[line].setMessage(Component.translatable("astrafabrica.screen." + key, values));
+        lines[line].setMessage(Panel.ink(Component.translatable("astrafabrica.screen." + key, values)));
     }
 
     @Override
