@@ -28,9 +28,9 @@ public final class Load {
         return BURST + (long) Math.ceil(perBlock * power * power * power);
     }
 
-    /** A bullet, by what it hurts: a third of an arrow of that damage, as arrows are counted before their speed. */
+    /** A bullet, by what it hurts. No bullet takes as much as any blast: the strongest takes less than a skull. */
     public static long bullet(double damage) {
-        return (long) Math.ceil(50 * damage);
+        return (long) Math.ceil(35 * damage);
     }
 
     /** An arrow, by the damage it was shot with; a plain one has 2 and takes 300. */

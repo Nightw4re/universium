@@ -32,6 +32,9 @@ public class ShieldScreen extends SheetContainerScreen<ShieldMenu> {
     private Button signal;
     private Button keeps;
     private Button shown;
+    private Button row;
+    /** The cannons of a row the counts are told for; only this window keeps it. */
+    private int inRow = 1;
     private boolean overflowed;
 
     public ShieldScreen(ShieldMenu menu, Inventory inventory, Component title) {
@@ -54,6 +57,10 @@ public class ShieldScreen extends SheetContainerScreen<ShieldMenu> {
         keeps = add(right, topPos + 86, HALF, Component.empty(), ShieldMenu.NEXT_KEEPS);
         // Beside the places of the cards.
         shown = add(right, topPos + ShieldMenu.CARDS_Y, HALF, Component.empty(), ShieldMenu.TOGGLE_SHOWN);
+        row = addRenderableWidget(Button.builder(Component.empty(), pressed -> {
+            inRow = inRow % 4 + 1;
+            label();
+        }).bounds(leftPos + imageWidth - EDGE - 56, topPos + 48, 56, 16).build());
         label();
     }
 
@@ -73,6 +80,7 @@ public class ShieldScreen extends SheetContainerScreen<ShieldMenu> {
     }
 
     private void label() {
+        row.setMessage(say("shield.row", inRow));
         radius.setMessage(say("radius", menu.get(ShieldMenu.RADIUS)));
         stops.setMessage(say("shield.stops." + STOPS[Math.floorMod(menu.get(ShieldMenu.STOPS), 3)]));
         signal.setMessage(say("shield.signal." + SIGNALS[Math.floorMod(menu.get(ShieldMenu.SIGNAL), 3)]));
@@ -118,21 +126,24 @@ public class ShieldScreen extends SheetContainerScreen<ShieldMenu> {
         graphics.centeredText(font, amount, x + LINE / 2, y + 3, 0xFFFFFFFF);
     }
 
-    /** How much of each the charge stops, shown as the thing itself. */
+    /**
+     * How many shots of each kind the charge stops, from a row of as many cannons as the button tells: a row fires as
+     * one, that many times as strong.
+     */
     private void stands(GuiGraphicsExtractor graphics) {
         long charge = menu.wide(ShieldMenu.CHARGE);
-        write(graphics, say("shield.stands"), EDGE, 52, 54);
-        stands(graphics, new ItemStack(Content.ironBullet.get()), charge / Load.bullet(8), 64);
-        stands(graphics, new ItemStack(Items.ARROW), charge / Load.arrow(2), 112);
-        // A blast takes by the blocks spared from it.
-        long each = Math.max(1, menu.wide(ShieldMenu.PER_BLAST));
-        stands(graphics, new ItemStack(Items.TNT), charge / each, 160);
-        write(graphics, say("shield.blocks"), 207, 52, 41);
+        double perBlast = menu.wide(ShieldMenu.PER_BLAST);
+        stands(graphics, new ItemStack(Content.ironBullet.get()), charge / Load.bullet(8 * inRow), 0);
+        stands(graphics, new ItemStack(Items.ARROW), charge / Load.arrow(2 * inRow), 1);
+        // The shortest rocket blows with strength 2, a fire charge with 5.
+        stands(graphics, new ItemStack(Items.FIREWORK_ROCKET), charge / Load.fireball(2 * inRow, perBlast), 2);
+        stands(graphics, new ItemStack(Items.FIRE_CHARGE), charge / Load.fireball(5 * inRow, perBlast), 3);
     }
 
-    private void stands(GuiGraphicsExtractor graphics, ItemStack thing, long count, int at) {
+    private void stands(GuiGraphicsExtractor graphics, ItemStack thing, long count, int place) {
+        int at = EDGE + place * 46;
         graphics.item(thing, leftPos + at, topPos + 48);
-        write(graphics, Component.literal("\u00d7" + count), at + 17, 52, 30);
+        write(graphics, Component.literal("\u00d7" + count), at + 17, 52, 28);
     }
 
     private void write(GuiGraphicsExtractor graphics, Component text, int x, int y, int room) {

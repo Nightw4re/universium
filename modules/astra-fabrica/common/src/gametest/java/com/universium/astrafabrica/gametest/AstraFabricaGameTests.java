@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.gametest;
 
+import net.minecraft.world.entity.projectile.hurtingprojectile.WitherSkull;
 import com.universium.astrafabrica.AstraFabrica;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.CraftingInput;
@@ -125,6 +126,7 @@ public final class AstraFabricaGameTests {
         BODIES.put("a_shield_takes_its_shape_from_blocks", AstraFabricaGameTests::shaped);
         BODIES.put("a_shield_on_a_turret_is_fed_by_it", AstraFabricaGameTests::carried);
         BODIES.put("an_energy_shield_stops_shots", AstraFabricaGameTests::shield);
+        BODIES.put("a_shield_catches_a_skull_shot_close_to_it", AstraFabricaGameTests::skull);
         BODIES.put("redstone_switches_a_shield_and_air", AstraFabricaGameTests::switched);
         BODIES.put("a_shield_pays_by_the_block_and_the_window_shows_it", AstraFabricaGameTests::paid);
         BODIES.put("a_shield_keeps_off_a_blast", AstraFabricaGameTests::blast);
@@ -1030,7 +1032,9 @@ public final class AstraFabricaGameTests {
                     "one cut through is let go");
             coming.setPos(middle.x + 2, at.getY(), middle.z);
             going.setPos(middle.x + 4, at.getY(), middle.z);
-            helper.runAfterDelay(3, () -> {
+            // Thrown back and stung; whoever the throw leaves inside is put back after ten ticks.
+            helper.runAfterDelay(15, () -> {
+                check(helper, coming.getHealth() == coming.getMaxHealth() - 2, "stung: " + coming.getHealth());
                 check(helper, coming.getX() > middle.x + 3, "put back out: " + (coming.getX() - middle.x));
                 check(helper, going.getX() > middle.x + 3, "but let out: " + (going.getX() - middle.x));
                 going.discard();
@@ -1128,6 +1132,29 @@ public final class AstraFabricaGameTests {
         use(player, controller);
         check(helper, Drill.stored(drill) == 9_900 && Selection.chosen(player), "a use costs: " + Drill.stored(drill));
         helper.succeed();
+    }
+
+    /** A skull speeds up before its first step: shot close to the surface it must not get over it unseen. */
+    private static void skull(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 100, 1));
+        level.setBlockAndUpdate(at, block("energy_shield").defaultBlockState()
+                .setValue(com.universium.astrafabrica.shield.ShieldBlock.RADIUS, 3));
+        level.setBlockAndUpdate(at.below(), block("creative_energy_source").defaultBlockState());
+        entities(level, at);
+        Vec3 middle = Vec3.atCenterOf(at);
+        helper.runAfterDelay(20, () -> {
+            charge(level, at, 2000);
+            WitherSkull skull = new WitherSkull(EntityTypes.WITHER_SKULL, level);
+            skull.setPos(middle.x + 3.15, middle.y, middle.z);
+            skull.setDeltaMovement(-0.1, 0, 0);
+            level.addFreshEntity(skull);
+            helper.runAfterDelay(4, () -> {
+                check(helper, skull.isRemoved() && skull.getX() > middle.x + 2.9,
+                        "stopped at the surface: " + (skull.getX() - middle.x) + " " + skull.isRemoved());
+                helper.succeed();
+            });
+        });
     }
 
     private static void charge(ServerLevel level, BlockPos at, long charge) {

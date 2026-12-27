@@ -137,8 +137,6 @@
   "item.astrafabrica.recharge_card.use": "Energetický štít: rychleji se nabíjí (×%s)",
   "astrafabrica.screen.shield.charge": "Nálož %s / %s",
   "astrafabrica.screen.shield.flow": "Nabíjí %s FE/t, držení %s FE/t",
-  "astrafabrica.screen.shield.stands": "Ustojí:",
-  "astrafabrica.screen.shield.blocks": "bloků",
   "astrafabrica.screen.shield.cards": "Karty:",
   "astrafabrica.screen.shield.stops.in": "Brání: dovnitř",
   "astrafabrica.screen.shield.stops.out": "Brání: ven",
@@ -169,5 +167,6 @@
   "block.astrafabrica.motion_receiver": "Přijímač pohybu",
   "astrafabrica.motion.refused.loose": "Nenavazuje: vybírej od ovladače, nebo tam dej přijímač pohybu",
   "astrafabrica.motion.box_loose": "Přidáno %s, %s nenavazuje: chce to přijímač pohybu",
-  "astrafabrica.motion.left_loose": "%s vybraných bloků už nenavazuje"
+  "astrafabrica.motion.left_loose": "%s vybraných bloků už nenavazuje",
+  "astrafabrica.screen.shield.row": "V řadě: %s"
 }

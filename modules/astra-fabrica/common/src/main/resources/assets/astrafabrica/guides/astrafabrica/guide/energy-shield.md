@@ -39,7 +39,7 @@ Its window has two places for cards: the first for capacity, the second for rech
 | <ItemLink id="astrafabrica:capacity_card" />: more charge than the 2000 without cards | 2000 | 4000 | 8000 | 16000 |
 | <ItemLink id="astrafabrica:recharge_card" />: FE a tick faster than the 5 without cards | 15 | 30 | 60 | 120 |
 
-An arrow takes 300, an iron bullet 400, a netherite one 700, a wither skull or a fireball at least 500, a blast 10
+An arrow takes 300, an iron bullet 280, a netherite one 490, a wither skull or a fireball at least 500, a blast 10
 for every block the shield saves. The colour of the shield tells its
 charge: light blue when full, turning white, all white under a fifth.
 
@@ -128,11 +128,17 @@ Use the drill on the emitter again to get the blocks back.
   both costs (`fe_per_block`, `fe_per_blast_block`).
 - A redstone signal switches it off, unless its window says otherwise.
 - **Filter** in its window: shots and blasts only (the first), mobs too, or players too. The third also stops dropped
-  items, boats and carts. Who is stopped is pushed back, at 40 FE each time; a player is
-  thrown off and stung for one heart. Spectators pass. A redstone signal lets
+  items, boats and carts. Who is stopped is pushed back, at 40 FE each time; a being is
+  thrown off and stung for one heart; things are only put back. Spectators pass. A redstone signal lets
   you through.
 - **Sparks** in its window: seen all the time, or only for a moment when something runs into the shield, which is
   then unseen otherwise.
 - Picked into a turret's group, it goes round with the turret and draws on its power.
 
 <RecipeFor id="astrafabrica:energy_shield" />
+
+## What the window counts
+
+Under the bar: how many shots the charge stops now, of iron bullets, arrows, the shortest firework rocket and fire
+charges. The button beside them says how many cannons of a row fire them: a row hits that many times harder, and a
+blast grows with the cube of its strength. A fire charge takes 1,750 from one cannon, 10,500 from two in a row.

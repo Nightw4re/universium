@@ -103,11 +103,11 @@ public class ShieldBlock extends Block implements EntityBlock {
     }
 
     private static final Map<ServerLevel, Map<BlockPos, Up>> UP = new WeakHashMap<>();
-    /** A player thrown off: where they were stopped, and until when their flight is their own. */
+    /** A being thrown off: where they were stopped, and until when their flight is their own. */
     private record Thrown(Vec3 back, long until) {
     }
 
-    private static final Map<ServerPlayer, Thrown> THROWN = new WeakHashMap<>();
+    private static final Map<LivingEntity, Thrown> THROWN = new WeakHashMap<>();
     private static final int FLIGHT = 10;
     private static final float STING = 2;
     /** What a shield is doing, as its window tells it. */
@@ -230,7 +230,10 @@ public class ShieldBlock extends Block implements EntityBlock {
                 new AABB(middle, middle).inflate(reach))) {
             // Block ticks come before entities move: this is the way it is about to go.
             Vec3 from = shot.position();
-            Vec3 to = from.add(shot.getDeltaMovement().scale(1.1));
+            // Fireballs and skulls speed up before they move, most of all just after they are shot: without the added
+            // reach one fired close to the surface steps over it between two looks and is inside for good.
+            Vec3 speed = shot.getDeltaMovement();
+            Vec3 to = from.add(speed.scale(1.1)).add(speed.normalize().scale(0.2));
             double along = along(all.get(pos), pos, others, from, to, in, out);
             if (along < 0) {
                 continue;
@@ -285,19 +288,18 @@ public class ShieldBlock extends Block implements EntityBlock {
             Vec3 half = new Vec3(0, entity.getBbHeight() / 2, 0);
             Vec3 now = entity.position();
             Vec3 before = were.get(entity);
-            Thrown thrown = entity instanceof ServerPlayer player ? THROWN.get(player) : null;
+            Thrown thrown = entity instanceof LivingEntity being ? THROWN.get(being) : null;
             if (thrown != null) {
                 if (level.getGameTime() < thrown.until()) {
                     // On the way back they may cross it, whichever way it stops.
                     were.put(entity, now);
                     continue;
                 }
-                THROWN.remove((ServerPlayer) entity);
+                THROWN.remove((LivingEntity) entity);
                 // Whoever the throw did not bring back is put there.
                 if (thrown.back().distanceToSqr(now) <= 64
                         && crosses.apply(thrown.back().add(half), now.add(half)) >= 0) {
-                    ((ServerPlayer) entity).connection.teleport(
-                            new PositionMoveRotation(thrown.back(), Vec3.ZERO, 0, 0), Relative.ROTATION);
+                    put(entity, thrown.back());
                     were.put(entity, thrown.back());
                     continue;
                 }
@@ -312,23 +314,33 @@ public class ShieldBlock extends Block implements EntityBlock {
                 return false;
             }
             emitter.hit();
-            if (entity instanceof ServerPlayer player) {
-                // Thrown rather than moved: a player set back every step only stutters at the surface.
+            // Thrown rather than moved: one set back every step only stutters at the surface. What rides or is ridden
+            // and what is not alive is put back whole, unhurt.
+            if (entity instanceof LivingEntity being && !(entity instanceof ArmorStand)) {
                 Vec3 away = before.subtract(now).normalize();
-                player.hurtServer(level, level.damageSources().magic(), STING);
-                player.setDeltaMovement(away.x * 0.9, away.y < -0.5 ? away.y * 0.6 : Math.max(0.35, away.y * 0.9),
+                being.hurtServer(level, level.damageSources().magic(), STING);
+                being.setDeltaMovement(away.x * 0.9, away.y < -0.5 ? away.y * 0.6 : Math.max(0.35, away.y * 0.9),
                         away.z * 0.9);
-                player.syncVelocity = true;
-                THROWN.put(player, new Thrown(before, level.getGameTime() + FLIGHT));
+                being.syncVelocity = true;
+                THROWN.put(being, new Thrown(before, level.getGameTime() + FLIGHT));
                 were.put(entity, now);
             } else {
-                entity.setPos(before);
-                entity.setDeltaMovement(Vec3.ZERO);
-                entity.syncPosition = true;
-                entity.syncVelocity = true;
+                put(entity, before);
             }
         }
         return true;
+    }
+
+    private static void put(Entity entity, Vec3 at) {
+        if (entity instanceof ServerPlayer player) {
+            // The way they look stays theirs.
+            player.connection.teleport(new PositionMoveRotation(at, Vec3.ZERO, 0, 0), Relative.ROTATION);
+        } else {
+            entity.setPos(at);
+            entity.setDeltaMovement(Vec3.ZERO);
+            entity.syncPosition = true;
+            entity.syncVelocity = true;
+        }
     }
 
     private static boolean heldBack(Entity entity, Keeps keeps) {
