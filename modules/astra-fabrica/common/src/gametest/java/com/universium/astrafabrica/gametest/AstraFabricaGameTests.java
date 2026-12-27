@@ -112,6 +112,8 @@ public final class AstraFabricaGameTests {
         BODIES.put("a_telescope_goes_into_a_floor", AstraFabricaGameTests::telescopeFloor);
         BODIES.put("a_telescope_survives_crashes_and_breakings", AstraFabricaGameTests::telescopeCut);
         BODIES.put("a_wing_turns_in_its_frame_and_back", AstraFabricaGameTests::wing);
+        BODIES.put("a_wing_turns_with_its_controller", AstraFabricaGameTests::turnedWing);
+        BODIES.put("a_group_mined_away_can_still_be_closed", AstraFabricaGameTests::minedAway);
         BODIES.put("wings_turn_halfway_round_and_mirrored", AstraFabricaGameTests::wings);
         BODIES.put("a_turn_stops_at_what_is_in_its_way", AstraFabricaGameTests::turnBlocked);
         BODIES.put("a_turn_survives_crashes_and_breakings", AstraFabricaGameTests::turnCut);
@@ -1473,6 +1475,39 @@ public final class AstraFabricaGameTests {
                 helper.succeed();
             });
         });
+    }
+
+    private static void turnedWing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Wing wing = Wing.build(helper, 80);
+        // The same wing from a controller placed the other way round: its local axis is not the world's.
+        ControllerBlockEntity controller = wing.controller();
+        level.setBlockAndUpdate(wing.at(), level.getBlockState(wing.at()).rotate(Rotation.CLOCKWISE_90));
+        controller = (ControllerBlockEntity) level.getBlockEntity(wing.at());
+        controller.group().blocks().clear();
+        controller.group().marks().clear();
+        for (int i = 0; i < 3; i++) {
+            controller.group().blocks().add(controller.local(wing.hinge().east(i)));
+        }
+        controller.group().marks().put(controller.local(wing.hinge()), wing.states().getFirst());
+        controller.moves(Direction.DOWN, 1);
+        controller.kind(ControllerBlockEntity.Kind.ROTATE);
+        check(helper, now(level, controller) == null && wing.open(level), "swings out");
+        check(helper, now(level, controller) == null && wing.closed(level), "and back");
+        helper.succeed();
+    }
+
+    /** Nothing left to carry: it closes all the same, and what it replaced comes back. */
+    private static void minedAway(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Wing wing = Wing.build(helper, 88);
+        check(helper, now(level, wing.controller()) == null && wing.open(level), "opens");
+        for (BlockPos pos : List.of(wing.hinge(), wing.hinge().south(), wing.hinge().south(2))) {
+            level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        }
+        check(helper, now(level, wing.controller()) == null && !wing.controller().open()
+                && !wing.controller().busy(), "closed with nothing");
+        helper.succeed();
     }
 
     private static void wings(GameTestHelper helper) {

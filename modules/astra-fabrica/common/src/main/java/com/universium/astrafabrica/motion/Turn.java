@@ -78,6 +78,12 @@ public record Turn(BlockPos hinge, Direction axis, int quarters) {
         return Math.max(Math.abs(dot(from, across[0])), Math.abs(dot(from, across[1])));
     }
 
+    /** The one of the places beside each other along the axis that is level with the hinge. */
+    BlockPos level(BlockPos pos) {
+        Vec3i about = axis.getUnitVec3i();
+        return pos.immutable().subtract(about.multiply(dot(pos.subtract(hinge), about)));
+    }
+
     /** The places the block of a closed place passes through. */
     List<BlockPos> path(BlockPos pos) {
         Vec3i from = pos.subtract(hinge);

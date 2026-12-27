@@ -4,6 +4,7 @@ import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.air.Breathing;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -28,6 +29,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ButtonBlock;
 import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.properties.StairsShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.phys.AABB;
@@ -49,6 +52,9 @@ public final class Motion {
 
     /** A movement ready to start, or why it cannot. */
     private record Planned(@Nullable String no, @Nullable Moving moving, List<BlockPos> blocking) {
+        /** As many obstacles are shown. */
+        private static final int SHOWN = 64;
+
         Planned(@Nullable String no, @Nullable Moving moving) {
             this(no, moving, List.of());
         }
@@ -223,7 +229,9 @@ public final class Motion {
         /** Where the real blocks of telescopes end, which closing reads. */
         final Set<BlockPos> ends = new HashSet<>();
         /** What stands where a group would go. */
-        final List<BlockPos> blocking = new ArrayList<>();
+        final Set<BlockPos> blocking = new LinkedHashSet<>();
+        /** The ways already worked out: blocks along one axis share theirs. */
+        final Map<BlockPos, List<BlockPos>> paths = new HashMap<>();
 
         void draw(BlockPos from, BlockPos to, BlockState state, @Nullable BlockPos floor,
                   ControllerBlockEntity.Group group, int distance, Direction way) {
@@ -232,10 +240,11 @@ public final class Motion {
         }
 
         Planned moving(ServerLevel level, ControllerBlockEntity controller, boolean open) {
-            if (drawn.isEmpty()) {
+            // Closing goes ahead with nothing left to carry: the group must not stay open for good.
+            if (drawn.isEmpty() && open) {
                 return Planned.no("empty");
             }
-            int total = drawn.stream().mapToInt(one -> one.delay() + one.length()).max().orElseThrow();
+            int total = drawn.stream().mapToInt(one -> one.delay() + one.length()).max().orElse(1);
             // Closing is opening with time running backwards.
             List<Moving.Drawn> timed = open ? drawn : drawn.stream().map(one -> new Moving.Drawn(one.from(), one.to(),
                     one.state(), one.floor(), total - one.delay() - one.length(), one.length(), one.way(), one.lag(),
@@ -275,7 +284,7 @@ public final class Motion {
                 case ROTATE -> rotate(level, controller, i, sources.get(i), plan);
             };
             if (no != null) {
-                return new Planned(no, null, plan.blocking);
+                return new Planned(no, null, plan.blocking.stream().limit(Planned.SHOWN).toList());
             }
         }
         String no = apart(level, controller, plan);
@@ -619,7 +628,10 @@ public final class Motion {
         }
         for (var source : sources.entrySet()) {
             BlockPos to = turn.back().of(source.getKey());
-            BlockState closed = turn.back().of(source.getValue());
+            // A raised stair takes a corner shape beside another; it was straight when it was raised.
+            BlockState found = source.getValue();
+            BlockState closed = turn.back().of(found.getBlock() instanceof StairBlock
+                    ? found.setValue(StairBlock.SHAPE, StairsShape.STRAIGHT) : found);
             if (closed == null) {
                 plan.blocking.add(source.getKey());
                 return "shape";
@@ -649,14 +661,17 @@ public final class Motion {
         if (turn.radius(closed) > farthest(level.getServer())) {
             return "far";
         }
-        for (BlockPos pos : turn.path(closed)) {
+        // The way is that of the block level with the hinge, moved along the axis.
+        BlockPos level0 = turn.level(closed);
+        for (BlockPos step : plan.paths.computeIfAbsent(level0, turn::path)) {
+            BlockPos pos = step.offset(closed.subtract(level0));
             String no = reachable(level, pos);
             if (no != null) {
                 return no;
             }
             // What is on the axis is the pivot; the block beside it brushes its corner.
             if (turn.radius(pos) != 0 && !plan.left.contains(pos) && !level.getBlockState(pos).isAir()
-                    && !plan.blocking.contains(pos)) {
+                    && plan.blocking.size() < Planned.SHOWN) {
                 plan.blocking.add(pos);
             }
         }
@@ -726,7 +741,7 @@ public final class Motion {
                         : rotateBack(level, controller, i, sources.get(i), plan);
             };
             if (no != null) {
-                return new Planned(no, null, plan.blocking);
+                return new Planned(no, null, plan.blocking.stream().limit(Planned.SHOWN).toList());
             }
         }
         return plan.moving(level, controller, false);
