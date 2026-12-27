@@ -1,6 +1,6 @@
 package com.universium.astrafabrica.forge.client;
 
-import net.minecraft.client.renderer.entity.ThrownItemRenderer;
+import com.universium.astrafabrica.client.BulletRenderer;
 import net.minecraftforge.eventbus.api.bus.BusGroup;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraft.client.gui.screens.MenuScreens;
@@ -24,7 +24,7 @@ final class ControllerRendering {
             MenuScreens.register(Content.shieldMenu.get(), ShieldScreen::new);
         }));
         EntityRenderersEvent.RegisterRenderers.BUS.addListener(event -> event
-                .registerEntityRenderer(Content.bullet.get(), ThrownItemRenderer::new));
+                .registerEntityRenderer(Content.bullet.get(), BulletRenderer::new));
         EntityRenderersEvent.RegisterRenderers.BUS.addListener(event -> event
                 .registerBlockEntityRenderer(Content.controller.get(), ControllerRenderer::new));
     }
