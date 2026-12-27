@@ -4,6 +4,7 @@ import com.universium.astrafabrica.motion.Claims;
 import com.universium.astrafabrica.motion.Motion;
 import com.universium.astrafabrica.drill.Drill;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import com.universium.astrafabrica.block.CreativeSourceBlock;
 import com.universium.astrafabrica.AstraFabrica;
@@ -33,6 +34,9 @@ public final class AstraFabricaNeoForge {
         };
         modBus.addListener(RegisterCapabilitiesEvent.class, event -> event.registerBlockEntity(Capabilities.Energy.BLOCK,
                 Content.energyInterface.get(), (port, side) -> new EnergyPort(port)));
+        // Pipes and other mods' transporters reach the store through this; hoppers need nothing.
+        modBus.addListener(RegisterCapabilitiesEvent.class, event -> event.registerBlockEntity(Capabilities.Item.BLOCK,
+                Content.ammoStore.get(), (store, side) -> VanillaContainerWrapper.of(store)));
         NeoForge.EVENT_BUS.addListener(PlayerInteractEvent.RightClickBlock.class, event -> {
             var result = Drill.onBlock(event.getEntity(), event.getHand(), event.getPos());
             if (result != null) {

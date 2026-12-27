@@ -4,6 +4,7 @@ import com.universium.astrafabrica.motion.ControllerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.block.Block;
 import com.universium.astrafabrica.motion.ControllerBlockEntity;
+import com.universium.astrafabrica.block.AmmoStoreBlockEntity;
 import com.universium.astrafabrica.block.EnergyInterfaceBlockEntity;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -14,6 +15,8 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 /** What the mod adds, once the loader has registered it. */
 public final class Content {
     public static Supplier<BlockEntityType<EnergyInterfaceBlockEntity>> energyInterface;
+    public static Supplier<BlockEntityType<AmmoStoreBlockEntity>> ammoStore;
+    public static Supplier<Block> arrowCannon;
 
     /**
      * Blocks and items that used to be of Astra Navis, by the path of their old id, and what they are now. Loaders make
@@ -26,6 +29,9 @@ public final class Content {
             "creative_reactor", "creative_energy_source",
             // The reactors of its earliest builds.
             "reactor", "energy_interface",
+            "cannon", "cannon",
+            "arrow_cannon", "arrow_cannon",
+            "ammunition_store", "ammunition_store",
             "heavy_reactor", "energy_interface");
 
     public static Supplier<Item> drill;

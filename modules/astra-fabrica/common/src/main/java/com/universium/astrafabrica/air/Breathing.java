@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.air;
 
+import org.jspecify.annotations.Nullable;
 import com.google.gson.JsonParser;
 import com.universium.astrafabrica.block.AirBlock;
 import com.universium.astrafabrica.block.EnergyInterfaceBlockEntity;
@@ -181,16 +182,28 @@ public final class Breathing {
         return cold != null && cold;
     }
 
-    /** A block that holds air looks around again, or gives up when no power reaches it. */
-    public void look(ServerLevel level, BlockPos pos, BlockState state) {
+    /** Whether power reaches an emitter; an energy interface beside it pays for the next two seconds. */
+    public boolean powered(ServerLevel level, BlockPos pos, BlockState state) {
         refresh();
-        GlobalPos key = GlobalPos.of(level.dimension(), pos);
-        Holders.Holder holder = holders.air().get(BuiltInRegistries.BLOCK.getKey(state.getBlock()));
-        boolean powered = false;
-        EnergyInterfaceBlockEntity port = null;
+        return pay(level, pos, holders.air().get(BuiltInRegistries.BLOCK.getKey(state.getBlock())));
+    }
+
+    /** Takes the energy of one shot of a cannon, from what stands beside a place; false when there is not enough. */
+    public boolean shoot(ServerLevel level, BlockPos beside, int units) {
+        refresh();
+        return take(level, beside, (long) units * EnergyInterfaceBlockEntity.PER_SHIP_UNIT);
+    }
+
+    private boolean pay(ServerLevel level, BlockPos pos, Holders.@Nullable Holder holder) {
         // What one look costs an energy interface: two seconds of what the holder draws aboard a ship.
         long cost = holder == null ? 0
                 : (long) Math.ceil(holder.power() * AirBlock.PERIOD / 20 * EnergyInterfaceBlockEntity.PER_SHIP_UNIT);
+        return take(level, pos, cost);
+    }
+
+    private boolean take(ServerLevel level, BlockPos pos, long cost) {
+        boolean powered = false;
+        EnergyInterfaceBlockEntity port = null;
         for (Direction side : Direction.values()) {
             BlockPos beside = pos.relative(side);
             if (!level.isLoaded(beside)) {
@@ -209,6 +222,15 @@ public final class Breathing {
             port.store(port.stored() - cost);
             powered = true;
         }
+        return powered;
+    }
+
+    /** A block that holds air looks around again, or gives up when no power reaches it. */
+    public void look(ServerLevel level, BlockPos pos, BlockState state) {
+        refresh();
+        GlobalPos key = GlobalPos.of(level.dimension(), pos);
+        Holders.Holder holder = holders.air().get(BuiltInRegistries.BLOCK.getKey(state.getBlock()));
+        boolean powered = pay(level, pos, holder);
         // It looks again before this runs out.
         long until = level.getGameTime() + 60;
         if (powered && holder != null && holder.volume() > 0) {

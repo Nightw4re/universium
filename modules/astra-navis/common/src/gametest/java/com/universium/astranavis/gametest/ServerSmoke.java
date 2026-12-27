@@ -156,7 +156,7 @@ public final class ServerSmoke {
     }
 
     private static void module(Minecraft minecraft, BlockPos pos, String name, Direction facing) {
-        block(minecraft, pos, Join.id(name) + "[facing=" + facing.getSerializedName() + "]");
+        block(minecraft, pos, (name.endsWith("cannon") ? "astrafabrica:" + name : Join.id(name)) + "[facing=" + facing.getSerializedName() + "]");
     }
 
     private static void deck(Minecraft minecraft, BlockPos helm) {
@@ -231,7 +231,7 @@ public final class ServerSmoke {
                 module(minecraft, helm.offset(0, 0, -3), "engine", Direction.SOUTH);
                 module(minecraft, helm.above(), "cannon", Direction.SOUTH);
                 BlockPos store = helm.offset(-1, 0, 0);
-                block(minecraft, store, "astranavis:ammunition_store");
+                block(minecraft, store, "astrafabrica:ammunition_store");
                 command(minecraft, "item replace block " + store.getX() + " " + store.getY() + " " + store.getZ()
                         + " container.0 with minecraft:firework_rocket 64");
                 // Not for flying, and a travel drive without a destination does no harm.

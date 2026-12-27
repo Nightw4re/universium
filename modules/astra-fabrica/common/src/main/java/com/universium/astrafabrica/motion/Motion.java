@@ -107,7 +107,7 @@ public final class Motion {
         boolean headed = controller.moving() != null ? controller.moving().open() : controller.open();
         if ((!controller.held() || headed != controller.powered())
                 && (!spins || controller.open() || controller.moving() != null || controller.groups().stream()
-                .anyMatch(group -> group.kind() != ControllerBlockEntity.Kind.SPIN && !group.blocks().isEmpty()))) {
+                .anyMatch(group -> !group.kind().stays() && !group.blocks().isEmpty()))) {
             String stopped = move(level, controller);
             no = stopped != null ? stopped : no;
         }
@@ -142,7 +142,7 @@ public final class Motion {
         List<Moving.Drawn> drawn = List.of();
         List<BlockPos> blocking = List.of();
         boolean spinsOnly = controller.groups().stream()
-                .allMatch(group -> group.blocks().isEmpty() || group.kind() == ControllerBlockEntity.Kind.SPIN)
+                .allMatch(group -> group.blocks().isEmpty() || group.kind().stays())
                 && controller.groups().stream().anyMatch(group -> !group.blocks().isEmpty());
         if (no == null && !spinsOnly) {
             Planned planned = opening(level, controller);
@@ -206,7 +206,7 @@ public final class Motion {
         }
         boolean any = false;
         for (ControllerBlockEntity.Group group : controller.groups()) {
-            if (group.kind() != ControllerBlockEntity.Kind.SPIN || group.blocks().isEmpty()) {
+            if (!group.kind().stays() || group.blocks().isEmpty()) {
                 continue;
             }
             if (group.marks().size() != 1) {
@@ -409,7 +409,7 @@ public final class Motion {
         for (ControllerBlockEntity.Group group : groups) {
             Map<BlockPos, BlockState> found = new LinkedHashMap<>();
             // Spinning blocks stay where they are.
-            String no = group.kind() == ControllerBlockEntity.Kind.SPIN ? null
+            String no = group.kind().stays() ? null
                     : gather(level, controller, group, Vec3i.ZERO, found);
             if (no != null) {
                 return Planned.no(no);
@@ -422,7 +422,7 @@ public final class Motion {
                 continue;
             }
             String no = switch (groups.get(i).kind()) {
-                case SPIN -> null;
+                case SPIN, AIM -> null;
                 case SHIFT -> shift(level, controller, i, sources.get(i), plan);
                 case HIDE -> hide(level, controller, i, sources.get(i), plan);
                 case TELESCOPE -> telescope(level, controller, i, sources.get(i), plan);
@@ -834,7 +834,7 @@ public final class Motion {
             String no = null;
             if (group.kind() == ControllerBlockEntity.Kind.SHIFT) {
                 no = gather(level, controller, group, controller.offset(group), found);
-            } else if (group.kind() == ControllerBlockEntity.Kind.SPIN) {
+            } else if (group.kind().stays()) {
                 // It never left.
                 found.clear();
             } else if (group.kind() == ControllerBlockEntity.Kind.ROTATE) {
@@ -885,7 +885,7 @@ public final class Motion {
                 case SHIFT -> shiftBack(level, controller, i, sources.get(i), part, plan);
                 case HIDE -> part == null ? null : unhide(level, controller, part, plan);
                 case TELESCOPE -> part == null ? null : extend(level, controller, part, sources.get(i), plan);
-                case SPIN -> null;
+                case SPIN, AIM -> null;
                 case ROTATE -> sources.get(i).isEmpty() ? null
                         : rotateBack(level, controller, i, sources.get(i), plan);
             };

@@ -11,6 +11,9 @@ import com.universium.astrafabrica.drill.Drill;
 import com.universium.astrafabrica.motion.ControllerBlock;
 import com.universium.astrafabrica.motion.ControllerBlockEntity;
 import com.universium.astrafabrica.block.AirBlock;
+import com.universium.astrafabrica.block.AmmoStoreBlock;
+import com.universium.astrafabrica.block.AmmoStoreBlockEntity;
+import com.universium.astrafabrica.block.CannonBlock;
 import com.universium.astrafabrica.block.CreativeSourceBlock;
 import com.universium.astrafabrica.block.EnergyInterfaceBlock;
 import com.universium.astrafabrica.block.EnergyInterfaceBlockEntity;
@@ -53,11 +56,20 @@ public final class Setup {
     private void all() {
         Supplier<Block> oxygen = block("oxygen_generator", AirBlock::new);
         block("containment_shield", AirBlock::new);
+        block("energy_shield", com.universium.astrafabrica.shield.ShieldBlock::new);
         Supplier<Block> port = block("energy_interface", EnergyInterfaceBlock::new);
         Content.energyInterface = registrar.add(Registries.BLOCK_ENTITY_TYPE, "energy_interface",
                 key -> new BlockEntityType<>(EnergyInterfaceBlockEntity::new, Set.of(port.get())));
         block("creative_energy_source", CreativeSourceBlock::new);
-        Supplier<Block> controller = block("motion_controller", ControllerBlock::new);
+        block("cannon", CannonBlock::new);
+        Content.arrowCannon = block("arrow_cannon", CannonBlock::new);
+        Supplier<Block> store = block("ammunition_store", AmmoStoreBlock::new);
+        Content.ammoStore = registrar.add(Registries.BLOCK_ENTITY_TYPE, "ammunition_store",
+                key -> new BlockEntityType<>(AmmoStoreBlockEntity::new, Set.of(store.get())));
+        // Whoever sits in a turret has their head among its blocks, which stand at rest: they do not choke on them.
+        Supplier<Block> controller = block("motion_controller", properties -> new ControllerBlock(properties
+                .isViewBlocking((state, level, pos, box) -> false)
+                .isSuffocating((state, level, pos) -> !state.getValue(ControllerBlock.MANNED))));
         Content.controller = registrar.add(Registries.BLOCK_ENTITY_TYPE, "motion_controller",
                 key -> new BlockEntityType<>(ControllerBlockEntity::new, Set.of(controller.get())));
         // No item: it is only there while a group moves.
@@ -70,7 +82,9 @@ public final class Setup {
                         .noLootTable().noOcclusion().pushReaction(PushReaction.IMMOVEABLE)));
         Content.spinning = registrar.add(Registries.BLOCK, "spinning",
                 key -> new SpinningBlock(BlockBehaviour.Properties.of().setId(key).strength(1.5F, 6.0F)
-                        .dynamicShape().noLootTable().noOcclusion().pushReaction(PushReaction.IMMOVEABLE)));
+                        .dynamicShape().noLootTable().noOcclusion()
+                        .isViewBlocking((state, level, pos, box) -> false).isSuffocating((state, level, pos) -> false)
+                        .pushReaction(PushReaction.IMMOVEABLE)));
         Content.controllerMenu = registrar.add(Registries.MENU, "motion_controller",
                 key -> new MenuType<>(ControllerMenu::new, FeatureFlags.DEFAULT_FLAGS));
         Content.drill = registrar.add(Registries.ITEM, "assembly_drill",

@@ -1,0 +1,37 @@
+package com.universium.astrafabrica.core;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class BarrierTest {
+    private final Barrier.Ball ball = new Barrier.Ball(0, 0, 0, 4);
+
+    private double cross(List<Barrier.Ball> others, double from, double to, boolean in, boolean out) {
+        return Barrier.crossing(ball, others, new double[] {from, 0, 0}, new double[] {to, 0, 0}, in, out);
+    }
+
+    @Test
+    void stopsOnlyTheWayItIsSet() {
+        assertTrue(cross(List.of(), 6, 2, true, false) >= 0);
+        assertEquals(-1, cross(List.of(), 2, 6, true, false));
+        assertTrue(cross(List.of(), 2, 6, false, true) >= 0);
+        assertEquals(-1, cross(List.of(), 6, 2, false, true));
+        assertEquals(-1, cross(List.of(), 1, 2, true, true));
+    }
+
+    @Test
+    void aShotThatPassesRightThroughIsStoppedWhereItEnters() {
+        double along = cross(List.of(), 10, -10, true, false);
+        assertTrue(along > 0.25 && along < 0.35, "" + along);
+    }
+
+    @Test
+    void whereShieldsOverlapThereIsNoWall() {
+        var other = List.of(new Barrier.Ball(6, 0, 0, 4));
+        assertEquals(-1, cross(other, 6, 0, true, true));
+        assertTrue(cross(other, 11, 3, true, false) == -1, "the other one's surface is its own to guard");
+    }
+}

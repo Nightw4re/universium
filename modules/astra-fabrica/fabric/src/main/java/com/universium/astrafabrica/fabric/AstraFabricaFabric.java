@@ -69,6 +69,7 @@ public final class AstraFabricaFabric implements ModInitializer {
             BuiltInRegistries.ITEM.addAlias(Content.navisId(old), Content.id(now));
         });
         BuiltInRegistries.BLOCK_ENTITY_TYPE.addAlias(Content.navisId("energy_interface"), Content.id("energy_interface"));
+        BuiltInRegistries.BLOCK_ENTITY_TYPE.addAlias(Content.navisId("ammunition_store"), Content.id("ammunition_store"));
         Content.ITEMS_FROM_NAVIS.forEach((old, now) ->
                 BuiltInRegistries.ITEM.addAlias(Content.navisId(old), Content.id(now)));
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {

@@ -1,4 +1,11 @@
 {
+  "astrafabrica.screen.kind.aim": "Turret",
+  "astrafabrica.turret.taken": "Turret: look to aim, Space fires, Shift lets go",
+  "astrafabrica.turret.no_ammunition": "No ammunition in a store beside the controller",
+  "astrafabrica.motion.stopped.busy": "Somebody else is steering it",
+  "block.astrafabrica.cannon": "Cannon",
+  "block.astrafabrica.arrow_cannon": "Arrow Cannon",
+  "block.astrafabrica.ammunition_store": "Ammunition Store",
   "itemGroup.astrafabrica": "Astra Fabrica",
   "block.astrafabrica.oxygen_generator": "Oxygen Generator",
   "block.astrafabrica.containment_shield": "Containment Shield",
@@ -93,5 +100,11 @@
   "astrafabrica.screen.ready": "Ready (claims are asked when it moves)",
   "astrafabrica.motion.signal_off": "Turn the signal off first",
   "astrafabrica.motion.stopped.other": "It cannot move",
-  "astrafabrica.motion.stopped.claimed": "Claimed land: the blocks may not move there"
+  "astrafabrica.motion.stopped.claimed": "Claimed land: the blocks may not move there",
+  "block.astrafabrica.energy_shield": "Energy Shield",
+  "astrafabrica.shield.set": "Radius %s, stops shots %s",
+  "astrafabrica.shield.stops.in": "coming in",
+  "astrafabrica.shield.stops.out": "going out",
+  "astrafabrica.shield.stops.both": "both ways",
+  "astrafabrica.turret.no_power": "No power for the shot"
 }

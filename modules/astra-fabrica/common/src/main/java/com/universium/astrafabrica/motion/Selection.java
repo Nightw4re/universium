@@ -3,7 +3,6 @@ package com.universium.astrafabrica.motion;
 import com.universium.astrafabrica.air.Breathing;
 import com.universium.astrafabrica.drill.Drill;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -11,24 +10,19 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.ToIntFunction;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Vec3i;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /** Which controller each player has chosen with the drill, and what the drill does to its group. */
 public final class Selection {
-    private static final int SEEN = 32;
     /** How far from its controller a block of a group or a hiding place may be; it is drawn from the controller. */
     public static final int REACH = 64;
-    private static final int DOTS = 600;
 
     /** How many blocks a group may hold; the settings of the server, unless a test says otherwise. */
     public static ToIntFunction<MinecraftServer> largest = server -> Breathing.of(server).largestGroup();
@@ -241,7 +235,8 @@ public final class Selection {
 
     /** Called after every server tick: shows the chosen group to those who hold a drill. */
     public static void tick(MinecraftServer server) {
-        if (server.getTickCount() % 10 != 0) {
+        Turret.sweep(server);
+        if (server.getTickCount() % 5 != 0) {
             return;
         }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -259,49 +254,29 @@ public final class Selection {
                 || !(level.getBlockEntity(pos) instanceof ControllerBlockEntity controller)) {
             return;
         }
-        BlockPos here = player.blockPosition();
         Vec3i moved = controller.open() && controller.group().kind() == ControllerBlockEntity.Kind.SHIFT
                 ? controller.offset() : Vec3i.ZERO;
-        dots(level, player, controller, controller.group().blocks(), moved, here,
-                new DustParticleOptions(0xFFC428, 1.0F));
-        dots(level, player, controller, controller.group().marks().keySet(), Vec3i.ZERO, here,
-                new DustParticleOptions(0x3C8CFF, 1.0F));
-        level.sendParticles(player, new DustParticleOptions(0xFFFFFF, 1.5F), false, false,
-                pos.getX() + 0.5, pos.getY() + 1.15, pos.getZ() + 0.5, 6, 0.15, 0.1, 0.15, 0);
+        List<Outline.Bar> bars = new ArrayList<>();
         BlockPos first = Drill.corner(player);
         if (first != null) {
-            level.sendParticles(player, new DustParticleOptions(0x40E0FF, 2.0F), false, false,
-                    first.getX() + 0.5, first.getY() + 0.5, first.getZ() + 0.5, 12, 0.3, 0.3, 0.3, 0);
+            Outline.around(bars, List.of(first), Outline.CORNER);
         }
-    }
-
-    /** Dots on the faces that a set of places does not share among itself, a random lot of them when there are many. */
-    private static void dots(ServerLevel level, ServerPlayer player, ControllerBlockEntity controller,
-                             Set<BlockPos> places, Vec3i moved, BlockPos here, DustParticleOptions dust) {
-        List<Vec3> faces = new ArrayList<>();
-        for (BlockPos local : places) {
-            BlockPos pos = controller.world(local).offset(moved);
-            if (!pos.closerThan(here, SEEN) || !level.isLoaded(pos)) {
-                continue;
-            }
-            for (Direction side : Direction.values()) {
-                BlockPos next = pos.relative(side);
-                if (!places.contains(controller.local(next.subtract(moved))) && !level.getBlockState(next).isSolidRender()) {
-                    faces.add(new Vec3(pos.getX() + 0.5 + side.getStepX() * 0.55,
-                            pos.getY() + 0.5 + side.getStepY() * 0.55, pos.getZ() + 0.5 + side.getStepZ() * 0.55));
-                }
+        Outline.around(bars, controller.group().marks().keySet().stream().map(controller::world).toList(),
+                Outline.MARK);
+        Outline.around(bars, controller.group().blocks().stream()
+                .map(local -> controller.world(local).offset(moved)).toList(), Outline.EDITED);
+        for (ControllerBlockEntity.Group group : controller.groups()) {
+            if (group != controller.group()) {
+                Outline.around(bars, group.blocks().stream().map(controller::world).toList(), Outline.OTHER);
             }
         }
-        int shown = Math.min(DOTS, faces.size());
-        for (int i = 0; i < shown; i++) {
-            Collections.swap(faces, i, i + level.getRandom().nextInt(faces.size() - i));
-            Vec3 at = faces.get(i);
-            level.sendParticles(player, dust, false, false, at.x, at.y, at.z, 1, 0, 0, 0, 0);
-        }
+        Outline.around(bars, List.of(pos), Outline.CONTROLLER);
+        controller.outline(player, new Outline(bars));
     }
 
     /** Called by the loader when the server is gone. */
     public static void stopped() {
         CHOSEN.clear();
+        Turret.stopped();
     }
 }

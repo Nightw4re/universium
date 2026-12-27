@@ -1,5 +1,15 @@
 package com.universium.astrafabrica.gametest;
 
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;
+import com.universium.astrafabrica.motion.Turret;
+import com.universium.astrafabrica.block.AmmoStoreBlockEntity;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.item.Items;
 import net.minecraft.server.PlayerAdvancements;
 import net.minecraft.server.players.PlayerList;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -91,6 +101,11 @@ public final class AstraFabricaGameTests {
         BODIES.put("the_settings_of_astra_navis_are_taken_over", AstraFabricaGameTests::takeover);
         BODIES.put("the_drill_picks_the_blocks_of_a_controller", AstraFabricaGameTests::picks);
         BODIES.put("a_group_moves_and_comes_back", AstraFabricaGameTests::moves);
+        BODIES.put("cannons_in_a_row_fire_as_one", AstraFabricaGameTests::row);
+        BODIES.put("a_turret_seats_who_steers_it", AstraFabricaGameTests::seat);
+        BODIES.put("a_shield_on_a_turret_is_fed_by_it", AstraFabricaGameTests::carried);
+        BODIES.put("an_energy_shield_stops_shots", AstraFabricaGameTests::shield);
+        BODIES.put("a_turret_shoots_where_it_is_looked", AstraFabricaGameTests::turret);
         BODIES.put("a_movement_cut_by_a_crash_is_repaired", AstraFabricaGameTests::repaired);
         BODIES.put("a_saved_movement_is_not_replayed", AstraFabricaGameTests::old);
         BODIES.put("a_group_moves_a_hundred_times", AstraFabricaGameTests::hundred);
@@ -517,6 +532,205 @@ public final class AstraFabricaGameTests {
     }
 
     /** A controller at {@code at} whose group is the blocks given, going {@code way} by {@code distance}. */
+    private static void turret(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 260, 1));
+        BlockPos pivot = at.east(3);
+        BlockPos gun = pivot.above();
+        level.setBlockAndUpdate(pivot, Blocks.IRON_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(gun, module("arrow_cannon", Direction.EAST));
+        ControllerBlockEntity controller = controller(level, at, Direction.DOWN, 1, pivot, gun);
+        controller.kind(ControllerBlockEntity.Kind.AIM);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer other = helper.makeMockServerPlayerInLevel();
+        player.snapTo(at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5);
+        check(helper, "no_hinge".equals(Turret.take(level, player, controller)), "needs a hinge");
+        controller.group().marks().put(controller.local(pivot), level.getBlockState(pivot));
+        level.setBlockAndUpdate(at.below(), block("ammunition_store").defaultBlockState());
+        AmmoStoreBlockEntity store = (AmmoStoreBlockEntity) level.getBlockEntity(at.below());
+        check(helper, Turret.take(level, player, controller) == null && controller.busy()
+                && player.getUUID().equals(controller.pilot()), "taken");
+        check(helper, "busy".equals(Turret.take(level, other, controller)), "by one at a time");
+        var view = com.universium.astrafabrica.motion.View.of(null, null, Turret.aimed(level, controller));
+        check(helper, view.spins().getFirst().pilot().isPresent() && view.spins().getFirst().rest() == 270,
+                "drawn after whoever steers it, from the east");
+        var read = (ControllerBlockEntity) BlockEntity.loadStatic(at, level.getBlockState(at),
+                controller.saveWithFullMetadata(level.registryAccess()), level.registryAccess());
+        check(helper, read.pilot() == null, "nobody steers a loaded one");
+        // To the north, level; nothing in the store yet.
+        player.setYRot(180);
+        player.setXRot(0);
+        check(helper, Turret.fire(level, player, controller) == 0, "no ammunition, no shot");
+        store.setItem(0, new ItemStack(Items.ARROW, 5));
+        check(helper, Turret.fire(level, player, controller) == 0 && store.getItem(0).getCount() == 5,
+                "no power, no shot");
+        level.setBlockAndUpdate(at.south(), block("creative_energy_source").defaultBlockState());
+        level.setBlockAndUpdate(gun.north(), Blocks.STONE.defaultBlockState());
+        check(helper, Turret.fire(level, player, controller) == 0 && store.getItem(0).getCount() == 5,
+                "not into a wall at the muzzle");
+        level.setBlockAndUpdate(gun.north(), Blocks.AIR.defaultBlockState());
+        AABB around = new AABB(pivot).inflate(30);
+        check(helper, Turret.fire(level, player, controller) == 1 && store.getItem(0).getCount() == 4, "shoots");
+        var arrows = level.getEntitiesOfClass(AbstractArrow.class, around);
+        check(helper, arrows.size() == 1 && arrows.getFirst().getDeltaMovement().z < -2
+                && Math.abs(arrows.getFirst().getDeltaMovement().x) < 0.1
+                && arrows.getFirst().getOwner() == player, "where it is looked, owned by who fired");
+        arrows.forEach(arrow -> arrow.discard());
+        // Back through where the barrel stands at rest: the shot starts beyond its own blocks.
+        player.setYRot(90);
+        check(helper, Turret.fire(level, player, controller) == 1, "past itself");
+        level.getEntitiesOfClass(AbstractArrow.class, around).forEach(arrow -> arrow.discard());
+        // Space fires, not faster than once a second; Shift lets go.
+        player.setLastClientInput(new Input(false, false, false, false, true, false, false));
+        helper.runAfterDelay(10, () -> {
+            check(helper, store.getItem(0).getCount() == 2, "one shot so far " + store.getItem(0).getCount());
+        });
+        helper.runAfterDelay(30, () -> {
+            check(helper, store.getItem(0).getCount() == 1, "and another " + store.getItem(0).getCount());
+            player.setLastClientInput(new Input(false, false, false, false, false, true, false));
+        });
+        helper.runAfterDelay(33, () -> {
+            check(helper, controller.pilot() == null && !controller.busy(), "let go");
+            level.getEntitiesOfClass(AbstractArrow.class, around).forEach(arrow -> arrow.discard());
+            helper.succeed();
+        });
+    }
+
+    /** Two rows of two cannons: each fires once, from its front, twice as strong, and the shots fly on. */
+    private static void row(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 64, 1));
+        BlockPos left = at.offset(2, 2, 0);
+        List<BlockPos> guns = List.of(left, left.south(), left.east(2), left.east(2).south());
+        for (BlockPos pos : guns) {
+            level.setBlockAndUpdate(pos, module("cannon", Direction.NORTH));
+        }
+        ControllerBlockEntity controller = controller(level, at, Direction.DOWN, 1, guns.toArray(BlockPos[]::new));
+        controller.kind(ControllerBlockEntity.Kind.AIM);
+        controller.group().marks().put(controller.local(left), level.getBlockState(left));
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.snapTo(at.getX() + 0.5, at.getY() + 1, at.getZ() + 1.5);
+        level.setBlockAndUpdate(at.below(), block("ammunition_store").defaultBlockState());
+        AmmoStoreBlockEntity store = (AmmoStoreBlockEntity) level.getBlockEntity(at.below());
+        store.setItem(0, new ItemStack(Items.FIREWORK_ROCKET, 64));
+        level.setBlockAndUpdate(at.south(), block("creative_energy_source").defaultBlockState());
+        check(helper, Turret.take(level, player, controller) == null, "taken");
+        AABB around = new AABB(at).inflate(40);
+        player.setYRot(150);
+        player.setXRot(-10);
+        int shots = Turret.fire(level, player, controller);
+        var balls = level.getEntitiesOfClass(LargeFireball.class, around);
+        check(helper, shots == 2 && balls.size() == 2 && store.getItem(0).getCount() == 60,
+                "one shot a row, all its rockets " + shots + " " + store.getItem(0).getCount());
+        Vec3 from = Vec3.atCenterOf(left);
+        helper.runAfterDelay(8, () -> {
+            check(helper, balls.stream().allMatch(ball -> !ball.isRemoved() && ball.position().distanceTo(from) > 1.8),
+                    "they fly on " + balls.stream().map(ball -> ball.isRemoved() + " "
+                            + ball.position().distanceTo(from)).toList());
+            balls.forEach(ball -> ball.discard());
+            helper.succeed();
+        });
+    }
+
+    /** A controller that touches its turret seats the pilot and lets them off where they got in. */
+    private static void seat(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 120, 1));
+        BlockPos pivot = at.north();
+        level.setBlockAndUpdate(pivot, Blocks.IRON_BLOCK.defaultBlockState());
+        ControllerBlockEntity controller = controller(level, at, Direction.DOWN, 1, pivot);
+        controller.kind(ControllerBlockEntity.Kind.AIM);
+        controller.group().marks().put(controller.local(pivot), level.getBlockState(pivot));
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 2.5);
+        Vec3 before = player.position();
+        check(helper, Turret.take(level, player, controller) == null && player.getVehicle() != null, "seated");
+        Entity stand = player.getVehicle();
+        check(helper, level.getBlockState(at).getValue(com.universium.astrafabrica.motion.ControllerBlock.MANNED),
+                "the controller is taken along");
+        helper.runAfterDelay(3, () -> {
+            check(helper, controller.pilot() != null && player.getVehicle() == stand, "stays seated");
+            double south = stand.getZ();
+            player.setYRot(0);
+            helper.runAfterDelay(3, () -> {
+                check(helper, stand.getZ() < south - 1, "turned about the pivot " + south + " " + stand.getZ());
+                player.setLastClientInput(new Input(false, false, false, false, false, true, false));
+                helper.runAfterDelay(3, () -> {
+                    check(helper, controller.pilot() == null && player.getVehicle() == null && stand.isRemoved()
+                            && player.position().distanceTo(before) < 0.5, "off, where they got in from");
+                    check(helper, !level.getBlockState(at)
+                            .getValue(com.universium.astrafabrica.motion.ControllerBlock.MANNED), "as before");
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    /** A shield among the blocks of a turret, with power only beside the controller. */
+    private static void carried(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 140, 1));
+        BlockPos pivot = at.north();
+        BlockPos emitter = pivot.above();
+        level.setBlockAndUpdate(pivot, Blocks.IRON_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(emitter, block("energy_shield").defaultBlockState()
+                .setValue(com.universium.astrafabrica.shield.ShieldBlock.RADIUS, 3));
+        ControllerBlockEntity controller = controller(level, at, Direction.DOWN, 1, pivot, emitter);
+        controller.kind(ControllerBlockEntity.Kind.AIM);
+        controller.group().marks().put(controller.local(pivot), level.getBlockState(pivot));
+        level.setBlockAndUpdate(at.south(), block("creative_energy_source").defaultBlockState());
+        entities(level, at);
+        Vec3 middle = Vec3.atCenterOf(emitter);
+        helper.runAfterDelay(20, () -> {
+            check(helper, Turret.mounted(level, emitter) != null, "part of the turret");
+            Arrow coming = new Arrow(level, middle.x + 4, middle.y + 1, middle.z, new ItemStack(Items.ARROW), null);
+            coming.setNoGravity(true);
+            coming.setDeltaMovement(-1.5, 0, 0);
+            level.addFreshEntity(coming);
+            helper.runAfterDelay(6, () -> {
+                check(helper, coming.isRemoved(), "fed from the controller, it stops shots");
+                helper.succeed();
+            });
+        });
+    }
+
+    /** Keeps what flies about a place ticking: a test may stand at the edge of the chunks that do. */
+    private static void entities(ServerLevel level, BlockPos at) {
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) {
+                level.setChunkForced((at.getX() >> 4) + x, (at.getZ() >> 4) + z, true);
+            }
+        }
+    }
+
+    private static void shield(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 100, 1));
+        level.setBlockAndUpdate(at, block("energy_shield").defaultBlockState()
+                .setValue(com.universium.astrafabrica.shield.ShieldBlock.RADIUS, 3));
+        level.setBlockAndUpdate(at.below(), block("creative_energy_source").defaultBlockState());
+        entities(level, at);
+        Vec3 middle = Vec3.atCenterOf(at);
+        java.util.function.BiFunction<Double, Double, Projectile> arrow = (from, speed) -> {
+            Arrow made = new Arrow(level, middle.x + from, middle.y + 1, middle.z,
+                    new ItemStack(Items.ARROW), null);
+            made.setNoGravity(true);
+            made.setDeltaMovement(speed, 0, 0);
+            level.addFreshEntity(made);
+            return made;
+        };
+        helper.runAfterDelay(20, () -> {
+            Projectile coming = arrow.apply(4.0, -1.5);
+            Projectile going = arrow.apply(1.0, 1.5);
+            helper.runAfterDelay(6, () -> {
+                check(helper, coming.isRemoved(), "a shot from outside is stopped");
+                check(helper, !going.isRemoved() && going.getX() > middle.x + 3, "one from inside goes out");
+                going.discard();
+                helper.succeed();
+            });
+        });
+    }
+
     private static ControllerBlockEntity controller(ServerLevel level, BlockPos at, Direction way, int distance,
                                                     BlockPos... blocks) {
         level.setBlockAndUpdate(at, block("motion_controller").defaultBlockState());
@@ -1541,6 +1755,9 @@ public final class AstraFabricaGameTests {
         // The hinge is a block of the group: a kind that goes about none drops the mark.
         check(helper, menu.clickMenuButton(owner, ControllerMenu.NEXT_KIND)
                 && controller.group().kind() == ControllerBlockEntity.Kind.SPIN
+                && controller.group().marks().size() == 1
+                && menu.clickMenuButton(owner, ControllerMenu.NEXT_KIND)
+                && controller.group().kind() == ControllerBlockEntity.Kind.AIM
                 && controller.group().marks().size() == 1
                 && menu.clickMenuButton(owner, ControllerMenu.NEXT_KIND)
                 && controller.group().marks().isEmpty(), "the mark goes with the hinge");

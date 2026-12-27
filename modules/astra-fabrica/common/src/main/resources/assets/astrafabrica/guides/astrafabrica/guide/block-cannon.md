@@ -1,20 +1,19 @@
 ---
 navigation:
   title: Cannon
-  icon: astranavis:cannon
+  icon: astrafabrica:cannon
   position: 10
-  parent: blocks.md
 item_ids:
-  - astranavis:cannon
+  - astrafabrica:cannon
 ---
 
 # Cannon
 
 <Row>
-  <BlockImage id="astranavis:cannon" scale="4" />
+  <BlockImage id="astrafabrica:cannon" scale="4" />
 </Row>
 
-Shoots a fireball the way you looked when you placed it. Press <KeyBind id="key.astranavis.fire" /> at the helm.
+Shoots a fireball the way you looked when you placed it. On a ship of Astra Navis press R at the helm; on the ground put it on a turret.
 
 ## Ammunition
 

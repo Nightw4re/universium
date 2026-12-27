@@ -1,7 +1,5 @@
 package com.universium.astranavis;
 
-import com.universium.astranavis.block.AmmoStoreBlock;
-import com.universium.astranavis.block.AmmoStoreBlockEntity;
 import com.universium.astranavis.block.HelmBlock;
 import com.universium.astranavis.block.ModuleBlock;
 import com.universium.astranavis.ship.ShipEntity;
@@ -47,11 +45,6 @@ public final class Setup {
         Content.helm = block("helm", HelmBlock::new);
         block("engine", properties -> new ModuleBlock(properties, ModuleBlock.Aim.LOOK));
         block("shield_generator", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
-        block("cannon", properties -> new ModuleBlock(properties, ModuleBlock.Aim.LOOK));
-        block("arrow_cannon", properties -> new ModuleBlock(properties, ModuleBlock.Aim.LOOK));
-        Supplier<Block> store = block("ammunition_store", AmmoStoreBlock::new);
-        Content.ammoStore = registrar.add(Registries.BLOCK_ENTITY_TYPE, "ammunition_store",
-                key -> new BlockEntityType<>(AmmoStoreBlockEntity::new, Set.of(store.get())));
         block("travel_drive", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         block("gyroscope", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         block("stabiliser", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));

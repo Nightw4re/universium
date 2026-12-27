@@ -20,6 +20,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -32,14 +34,22 @@ import org.jspecify.annotations.Nullable;
 public class ControllerBlock extends Block implements EntityBlock {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
 
+    /** Somebody sits on it and it turns with the turret: it is then drawn by its renderer alone. */
+    public static final BooleanProperty MANNED = BooleanProperty.create("manned");
+
     public ControllerBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(MANNED, false));
+    }
+
+    @Override
+    protected RenderShape getRenderShape(BlockState state) {
+        return state.getValue(MANNED) ? RenderShape.INVISIBLE : RenderShape.MODEL;
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING);
+        builder.add(FACING, MANNED);
     }
 
     @Override
@@ -88,7 +98,7 @@ public class ControllerBlock extends Block implements EntityBlock {
                 : (in, pos, at, entity) -> ControllerBlockEntity.tick(in, pos, at, (ControllerBlockEntity) entity);
     }
 
-    /** A use with an empty hand opens the settings. */
+    /** A use with an empty hand opens the settings; with a turret it takes control, and sneaking opens them. */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
                                                BlockHitResult hit) {
@@ -99,6 +109,11 @@ public class ControllerBlock extends Block implements EntityBlock {
                 && level.getBlockEntity(pos) instanceof ControllerBlockEntity controller) {
             if (!Selection.mayChange(one.level(), one, controller)) {
                 one.sendOverlayMessage(Component.translatable("astrafabrica.motion.not_yours"));
+            } else if (Turret.has(controller) && !one.isShiftKeyDown()) {
+                String no = Turret.take(one.level(), one, controller);
+                if (no != null) {
+                    one.sendOverlayMessage(Component.translatable("astrafabrica.motion.stopped." + Motion.known(no)));
+                }
             } else {
                 one.openMenu(new SimpleMenuProvider((id, inventory, who) -> new ControllerMenu(id, inventory,
                         controller), Component.translatable("block.astrafabrica.motion_controller")));

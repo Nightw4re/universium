@@ -9,7 +9,7 @@ import java.util.UUID;
 import com.universium.astranavis.ShipApi;
 import net.minecraft.world.item.component.Fireworks;
 import net.minecraft.core.component.DataComponents;
-import com.universium.astranavis.block.AmmoStoreBlockEntity;
+import com.universium.astrafabrica.block.AmmoStoreBlockEntity;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.entity.decoration.Cushion;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -156,7 +156,8 @@ public final class AstraNavisGameTests {
     }
 
     private static Block block(String name) {
-        return BuiltInRegistries.BLOCK.getValue(Join.id(name));
+        return BuiltInRegistries.BLOCK.getValue(name.endsWith("cannon")
+                ? com.universium.astrafabrica.Content.id(name) : Join.id(name));
     }
 
     private static BlockState module(String name, Direction facing) {
@@ -755,7 +756,7 @@ public final class AstraNavisGameTests {
         BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 50, 0)), Direction.SOUTH);
         level.setBlockAndUpdate(helm.above(), module("arrow_cannon", Direction.SOUTH));
         BlockPos at = helm.above().west();
-        level.setBlockAndUpdate(at, BuiltInRegistries.BLOCK.getValue(Content.id("ammunition_store")).defaultBlockState());
+        level.setBlockAndUpdate(at, BuiltInRegistries.BLOCK.getValue(com.universium.astrafabrica.Content.id("ammunition_store")).defaultBlockState());
         ((AmmoStoreBlockEntity) level.getBlockEntity(at)).setItem(4, new ItemStack(Items.ARROW, 2));
         Shipyard yard = Shipyard.of(level.getServer());
         Shipyard.Result made = assemble(yard, level, helm);
@@ -1219,7 +1220,7 @@ public final class AstraNavisGameTests {
         // Something for the shot to meet, in line with the cannon.
         level.setBlockAndUpdate(other.offset(0, 1, -2), Blocks.OAK_PLANKS.defaultBlockState());
         level.setBlockAndUpdate(helm.above().west(), BuiltInRegistries.BLOCK
-                .getValue(Content.id("ammunition_store")).defaultBlockState());
+                .getValue(com.universium.astrafabrica.Content.id("ammunition_store")).defaultBlockState());
         AmmoStoreBlockEntity store = (AmmoStoreBlockEntity) level.getBlockEntity(helm.above().west());
         ItemStack rockets = new ItemStack(Items.FIREWORK_ROCKET, 64);
         rockets.set(DataComponents.FIREWORKS, new Fireworks(1, List.of()));
