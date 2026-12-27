@@ -56,7 +56,7 @@ Posouvaná skupina jede jen do vzduchu, ledaže bloky v cestě stejně označí�
 
 ## Zasouvání do sebe
 
-Třetí druh, po posunu a schování, zasune skupinu do sebe: řady zajedou jedna do druhé do řady na konci, jako pláty posuvných vrat. Když za tím koncem označíš bloky, zajedou celá vrata do nich.
+Třetí druh, po posunu a schování, zasune skupinu do sebe: všechny řady se rozjedou najednou k řadě na konci a která tam dojede, zůstane stát, jako pláty posuvných vrat. Když za tím koncem označíš bloky, zajedou celá vrata do nich.
 
 ## Otáčení
 

@@ -5,10 +5,10 @@ import com.universium.astrafabrica.Content;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.universium.astrafabrica.core.Torn;
+import com.universium.astrafabrica.core.Replace;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -98,7 +98,7 @@ public final class Journal {
             root.put("movements", Movement.CODEC.listOf()
                     .encodeStart(server.registryAccess().createSerializationContext(NbtOps.INSTANCE), all).getOrThrow());
             NbtIo.writeCompressed(root, next);
-            Files.move(next, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            Replace.replace(next, file);
             return true;
         } catch (IOException | RuntimeException e) {
             LOG.error("Cannot write {}", file, e);

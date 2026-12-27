@@ -56,7 +56,7 @@ A controller has up to eight groups, such as the two halves of a double door. Wi
 
 ## Telescopes
 
-A third kind, after shifting and hiding, slides the group into itself: its rows go one after another into the row at the end, as the plates of a sliding gate. Mark blocks beyond that end and the whole gate goes on into them.
+A third kind, after shifting and hiding, slides the group into itself: all its rows set off together towards the row at the end, and each stands once it gets there, as the plates of a sliding gate. Mark blocks beyond that end and the whole gate goes on into them.
 
 ## Turning
 

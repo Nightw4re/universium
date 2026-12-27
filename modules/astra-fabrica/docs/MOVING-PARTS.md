@@ -85,14 +85,14 @@ Skupina se rozdělí na pláty, které zajíždějí jeden do druhého jako tele
 
 - Pláty jsou řady bloků kolmé ke směru pohybu. Mod je rozdělí sám, ve výchozím nastavení po jednom bloku. Hráč může
   tloušťku plátu změnit.
-- Nejdřív se pohne plát nejdál od cíle. Když se překryje s dalším, vezme ho s sebou a jedou dál spolu.
+- Pláty se rozjedou všechny najednou jako celek. Který dojede do cíle, zůstane stát (změněno 27. 12. 2026).
 - Překrývající se pláty kresli každý o trochu menší než předchozí, aby neproblikávaly.
 - Na konci zůstane vidět jen poslední plát, nebo celý sloupec zajede do označeného bloku jako u schování. Vybere si
   hráč.
 - Bloky zasunutých plátů si pamatuje řídicí blok. Při zavírání běží všechno přesně obráceně.
 
-Příklad: vrata ze 4 řad zajíždějí doleva. Řada 4 najede na řadu 3, spolu na řadu 2 a potom na řadu 1. Otevřená vrata
-zabírají jedinou řadu.
+Příklad: vrata ze 4 řad zajíždějí doleva. Jedou všechny 4 řady najednou, řada 1 už stojí na místě a řady 2, 3 a 4 se postupně
+zastaví. Otevřená vrata zabírají jedinou řadu.
 
 ##### 4. Otočení
 
@@ -385,7 +385,7 @@ Added by the owner on the same day:
 
 - A third kind of group: a telescope. The rows across its way are slats, one block deep unless set otherwise (no control
   until the screen). The group's way says where it slides to.
-- The farthest slat goes first and takes each it reaches along; they end over the slat at the end. In each end cell the
+- All slats set off together and move as one; each stands once it is over the slat at the end. In each end cell the
   block of the slat nearest the end stays real, the controller keeps the others. A gap in a column is filled by the
   block behind it.
 - With marked blocks ahead of the columns, everything goes on into them, as in hiding.
