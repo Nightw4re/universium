@@ -67,7 +67,7 @@ public final class Setup {
                         .noLootTable().noOcclusion().pushReaction(PushReaction.IMMOVEABLE)));
         Content.spinning = registrar.add(Registries.BLOCK, "spinning",
                 key -> new SpinningBlock(BlockBehaviour.Properties.of().setId(key).strength(1.5F, 6.0F)
-                        .noLootTable().noOcclusion().pushReaction(PushReaction.IMMOVEABLE)));
+                        .dynamicShape().noLootTable().noOcclusion().pushReaction(PushReaction.IMMOVEABLE)));
         Content.drill = registrar.add(Registries.ITEM, "assembly_drill",
                 key -> new Drill(new Item.Properties().setId(key).stacksTo(1)));
         listed.add(Content.drill);

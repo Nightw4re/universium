@@ -81,6 +81,9 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
         View arrived = controller.arrived(level.getGameTime());
         if (arrived != null) {
             blocks(arrived, level, base, time, state, resolved);
+            if (now == null || now.spins().isEmpty()) {
+                spins(arrived, level, base, time, state, resolved);
+            }
         }
     }
 
@@ -132,7 +135,7 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
             for (long at : spinner.blocks()) {
                 BlockPos pos = BlockPos.of(at);
                 BlockState block = Spinning.real(level, pos);
-                if (block.isAir()) {
+                if (!Spinning.spinnable(block)) {
                     continue;
                 }
                 Vec3 middle = Vec3.atCenterOf(hinge).add(about(Vec3.atLowerCornerOf(pos.subtract(hinge)), axis, angle))
