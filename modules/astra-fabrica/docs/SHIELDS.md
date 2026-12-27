@@ -46,6 +46,9 @@ each time, not of the charge.
 **Sparks** (`shown`, on by default): off, the shield is drawn only for a moment after a shot, a blast or a push. At most
 160 sparks a drawing, every ten ticks, so a large shield is no denser than that.
 
+**Ships and other large things** of other mods ask `api.Shields.stops(level, before, after)` with places of their
+outside before and after a step; a shield keeping mobs or players answers and pays. Astra Navis does not ask yet.
+
 Not stopped: blocks.
 
 ## Asked for
