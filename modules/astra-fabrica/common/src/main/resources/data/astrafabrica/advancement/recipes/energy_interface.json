@@ -6,7 +6,7 @@
       "conditions": {
         "items": [
           {
-            "items": "minecraft:copper_ingot"
+            "items": "astrafabrica:machine_casing"
           }
         ]
       }

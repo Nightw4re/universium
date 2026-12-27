@@ -6,7 +6,7 @@
       "conditions": {
         "items": [
           {
-            "items": "minecraft:dropper"
+            "items": "astrafabrica:machine_casing"
           }
         ]
       }

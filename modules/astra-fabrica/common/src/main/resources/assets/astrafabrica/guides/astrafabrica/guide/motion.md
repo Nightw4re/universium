@@ -65,3 +65,8 @@ The fourth kind turns the group about a hinge: mark one block with the drill, it
 ## Spinning
 
 The fifth kind goes round about its hinge while there is a signal: a radar, a fan, a wheel. The blocks stay where they are and only look as if they turned, so nothing is pushed. Without the signal it slows down and ends as it started.
+
+## Drill energy
+
+The drill holds 10,000 FE and every use that picks something takes 100; in creative it is free. Use it on an energy
+interface or a creative energy source to charge it, when nothing is being picked.

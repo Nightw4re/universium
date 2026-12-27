@@ -156,5 +156,14 @@
   "astrafabrica.screen.shield.keeps.mobs": "Filtr: i moby",
   "astrafabrica.screen.shield.keeps.players": "Filtr: i hráče",
   "astrafabrica.screen.shield.shown.always": "Částice: vidět",
-  "astrafabrica.screen.shield.shown.hit": "Částice: při zásahu"
+  "astrafabrica.screen.shield.shown.hit": "Částice: při zásahu",
+  "item.astrafabrica.machine_casing": "Skříň stroje",
+  "item.astrafabrica.control_chip": "Řídicí čip",
+  "item.astrafabrica.power_cell": "Energetický článek",
+  "item.astrafabrica.field_lens": "Čočka pole",
+  "item.astrafabrica.servo_motor": "Servomotor",
+  "item.astrafabrica.gun_barrel": "Hlaveň",
+  "item.astrafabrica.assembly_drill.energy": "%s / %s FE",
+  "astrafabrica.drill.empty": "Vrtačka potřebuje %s FE: klikni s ní na energetické rozhraní",
+  "astrafabrica.drill.charged": "Vrtačka nabitá: %s / %s FE"
 }
