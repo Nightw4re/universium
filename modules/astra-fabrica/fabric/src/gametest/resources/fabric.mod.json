@@ -6,6 +6,9 @@
   "entrypoints": {
     "main": [
       "com.universium.astrafabrica.fabric.FabricGameTests"
+    ],
+    "client": [
+      "com.universium.astrafabrica.fabric.FabricClientSmoke"
     ]
   },
   "depends": {
