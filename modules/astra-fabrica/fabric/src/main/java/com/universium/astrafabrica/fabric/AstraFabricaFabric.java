@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.fabric;
 
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import com.universium.astrafabrica.shield.ShieldBlock;
 import com.universium.astrafabrica.motion.Claims;
 import com.universium.astrafabrica.motion.Motion;
 import com.universium.astrafabrica.drill.Drill;
@@ -72,6 +74,8 @@ public final class AstraFabricaFabric implements ModInitializer {
         BuiltInRegistries.BLOCK_ENTITY_TYPE.addAlias(Content.navisId("ammunition_store"), Content.id("ammunition_store"));
         Content.ITEMS_FROM_NAVIS.forEach((old, now) ->
                 BuiltInRegistries.ITEM.addAlias(Content.navisId(old), Content.id(now)));
+        // Spells have nothing flying that a shield could meet: they are met as they would hurt.
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((victim, source, amount) -> !ShieldBlock.wards(victim, source));
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
             InteractionResult result = Drill.onBlock(player, hand, hit.getBlockPos());
             return result == null ? InteractionResult.PASS : result;

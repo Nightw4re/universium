@@ -168,5 +168,7 @@
   "astrafabrica.motion.refused.loose": "Not connected: pick from the controller outwards, or place a motion receiver there",
   "astrafabrica.motion.box_loose": "%s added, %s not connected: they need a motion receiver",
   "astrafabrica.motion.left_loose": "%s picked blocks are no longer connected",
-  "astrafabrica.screen.shield.row": "Row of %s"
+  "astrafabrica.screen.shield.row": "Row of %s",
+  "item.astrafabrica.warding_card": "Shield Warding Card",
+  "item.astrafabrica.warding_card.use": "Takes spells: sonic boom, evoker fangs, guardian beam"
 }

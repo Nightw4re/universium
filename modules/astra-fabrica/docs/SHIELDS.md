@@ -49,6 +49,9 @@ each time, not of the charge.
 **Ships and other large things** of other mods ask `api.Shields.stops(level, before, after)` with places of their
 outside before and after a step; a shield keeping mobs or players answers and pays. Astra Navis does not ask yet.
 
+**Spells** (sonic boom, magic with a caster) have no projectile: with the warding card in the third place, each loader's damage event asks `ShieldBlock.wards`,
+which cancels the harm when the way from the caster's eyes to the victim meets a surface the shield stops.
+
 Not stopped: blocks.
 
 ## Asked for

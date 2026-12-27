@@ -4,6 +4,7 @@ navigation:
   icon: astrafabrica:energy_shield
   position: 31
 item_ids:
+  - astrafabrica:warding_card
   - astrafabrica:energy_shield
   - astrafabrica:capacity_card
   - astrafabrica:recharge_card
@@ -142,3 +143,10 @@ Use the drill on the emitter again to get the blocks back.
 Under the bar: how many shots the charge stops now, of iron bullets, arrows, the shortest firework rocket and fire
 charges. The button beside them says how many cannons of a row fire them: a row hits that many times harder, and a
 blast grows with the cube of its strength. A fire charge takes 1,750 from one cannon, 10,500 from two in a row.
+
+## Spells
+
+With the <ItemLink id="astrafabrica:warding_card" /> in its third place the shield also takes spells cast from outside at somebody inside: the sonic boom of a warden (500 of the charge), the
+fangs of an evoker and the beam of a guardian (100 each hit). Whoever casts from inside is not held back by it.
+
+<RecipeFor id="astrafabrica:warding_card" />

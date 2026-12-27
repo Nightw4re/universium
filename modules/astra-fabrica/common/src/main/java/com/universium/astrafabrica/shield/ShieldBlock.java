@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.shield;
 
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.damagesource.DamageSource;
 import com.universium.astrafabrica.turret.Bullet;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -504,6 +506,45 @@ public class ShieldBlock extends Block implements EntityBlock {
         Vec3 b = rest(up.mount(), pos, to);
         return Barrier.entering(up.shape(), new double[] {0.5, 0.5, 0.5}, new double[] {a.x, a.y, a.z},
                 new double[] {b.x, b.y, b.z}, in, out);
+    }
+
+    /**
+     * Whether a shield with the card for it takes a spell for its victim: the sonic boom of a warden, the fangs of an evoker, the beam of a
+     * guardian. They hurt at once, with nothing flying to be met, so they are met as the harm is done: cast from beyond
+     * the surface at somebody within, the way the shield stops.
+     */
+    public static boolean wards(LivingEntity victim, DamageSource source) {
+        Entity caster = source.getEntity();
+        boolean boom = source.is(DamageTypes.SONIC_BOOM);
+        if (caster == null || caster == victim || !(victim.level() instanceof ServerLevel level)
+                || !(boom || source.is(DamageTypes.INDIRECT_MAGIC) || source.is(DamageTypes.MAGIC))) {
+            return false;
+        }
+        Map<BlockPos, Up> all = UP.get(level);
+        if (all == null) {
+            return false;
+        }
+        long time = level.getGameTime();
+        Vec3 from = caster.getEyePosition();
+        Vec3 to = victim.position().add(0, victim.getBbHeight() / 2, 0);
+        for (Map.Entry<BlockPos, Up> entry : List.copyOf(all.entrySet())) {
+            BlockPos pos = entry.getKey();
+            Up up = entry.getValue();
+            if (time - up.seen() > 2 || !(level.getBlockEntity(pos) instanceof ShieldBlockEntity emitter)
+                    || !emitter.takesSpells() || along(up, pos, others(all, pos), from, to, up.stops() != Stops.OUT,
+                    up.stops() != Stops.IN) < 0) {
+                continue;
+            }
+            if (!emitter.absorb(boom ? Load.BURST : Load.TRIFLE)) {
+                down(level, pos, emitter, all);
+                continue;
+            }
+            emitter.hit();
+            level.playSound(null, victim.blockPosition(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.BLOCKS, 2.0F,
+                    0.6F);
+            return true;
+        }
+        return false;
     }
 
     /** See {@link com.universium.astrafabrica.api.Shields#stops}. */

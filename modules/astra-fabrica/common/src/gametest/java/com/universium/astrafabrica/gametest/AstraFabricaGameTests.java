@@ -127,6 +127,7 @@ public final class AstraFabricaGameTests {
         BODIES.put("a_shield_on_a_turret_is_fed_by_it", AstraFabricaGameTests::carried);
         BODIES.put("an_energy_shield_stops_shots", AstraFabricaGameTests::shield);
         BODIES.put("a_shield_catches_a_skull_shot_close_to_it", AstraFabricaGameTests::skull);
+        BODIES.put("a_shield_wards_off_spells", AstraFabricaGameTests::spells);
         BODIES.put("redstone_switches_a_shield_and_air", AstraFabricaGameTests::switched);
         BODIES.put("a_shield_pays_by_the_block_and_the_window_shows_it", AstraFabricaGameTests::paid);
         BODIES.put("a_shield_keeps_off_a_blast", AstraFabricaGameTests::blast);
@@ -1157,6 +1158,36 @@ public final class AstraFabricaGameTests {
         });
     }
 
+    private static void spells(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 100, 1));
+        level.setBlockAndUpdate(at, block("energy_shield").defaultBlockState()
+                .setValue(com.universium.astrafabrica.shield.ShieldBlock.RADIUS, 3));
+        level.setBlockAndUpdate(at.below(), block("creative_energy_source").defaultBlockState());
+        entities(level, at);
+        Vec3 middle = Vec3.atCenterOf(at);
+        Pig inside = pig(level, middle.x + 1, at.getY(), middle.z);
+        Pig caster = pig(level, middle.x + 5, at.getY(), middle.z);
+        Pig near = pig(level, middle.x - 1, at.getY(), middle.z);
+        helper.runAfterDelay(20, () -> {
+            charge(level, at, 2000);
+            float whole = inside.getHealth();
+            var emitter = (ShieldBlockEntity) level.getBlockEntity(at);
+            // Without the card a spell goes through.
+            inside.hurtServer(level, level.damageSources().indirectMagic(caster, caster), 1);
+            check(helper, inside.getHealth() < whole && emitter.charge() == 2000, "no card, no ward");
+            emitter.cards().setItem(2, new ItemStack(item("warding_card")));
+            inside.setHealth(whole);
+            inside.hurtServer(level, level.damageSources().sonicBoom(caster), 4);
+            inside.hurtServer(level, level.damageSources().indirectMagic(caster, caster), 4);
+            check(helper, inside.getHealth() == whole, "spells are warded off: " + inside.getHealth());
+            check(helper, emitter.charge() == 1400, "and paid for: " + emitter.charge());
+            inside.hurtServer(level, level.damageSources().indirectMagic(near, near), 4);
+            check(helper, inside.getHealth() < whole, "cast within, a spell lands");
+            helper.succeed();
+        });
+    }
+
     private static void charge(ServerLevel level, BlockPos at, long charge) {
         ((ShieldBlockEntity) level.getBlockEntity(at)).charge(charge);
     }
@@ -1183,10 +1214,10 @@ public final class AstraFabricaGameTests {
         player.getInventory().setItem(9, new ItemStack(item("advanced_capacity_card"), 1));
         player.getInventory().setItem(10, new ItemStack(item("elite_recharge_card")));
         player.getInventory().setItem(11, new ItemStack(Items.DIRT));
-        // The cards' two slots come first, then the player's things, row by row.
-        window.quickMoveStack(player, 2);
+        // The places of the cards come first, then the player's things, row by row.
         window.quickMoveStack(player, 3);
         window.quickMoveStack(player, 4);
+        window.quickMoveStack(player, 5);
         check(helper, emitter.cards().countItem(item("advanced_capacity_card")) == 1
                 && emitter.cards().countItem(item("elite_recharge_card")) == 1
                 && emitter.cards().countItem(Items.DIRT) == 0 && player.getInventory().getItem(9).isEmpty() && player.getInventory().getItem(10).isEmpty(),

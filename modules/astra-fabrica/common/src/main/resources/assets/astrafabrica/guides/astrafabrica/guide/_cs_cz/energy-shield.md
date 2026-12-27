@@ -4,6 +4,7 @@ navigation:
   icon: astrafabrica:energy_shield
   position: 31
 item_ids:
+  - astrafabrica:warding_card
   - astrafabrica:energy_shield
   - astrafabrica:capacity_card
   - astrafabrica:recharge_card
@@ -140,3 +141,10 @@ Dalším kliknutím vrtačkou na vysílač dostaneš bloky zpátky.
 Pod ukazatelem je, kolik výstřelů teď nálož zastaví: železných nábojů, šípů, nejkratších raket a fire chargí. Tlačítko
 vedle říká, z kolika kanonů v řadě: řada bije tolikrát silněji a výbuch roste s třetí mocninou síly. Fire charge
 z jednoho kanonu bere 1750, ze dvou v řadě 10 500.
+
+## Kouzla
+
+S kartou <ItemLink id="astrafabrica:warding_card" /> ve třetím místě zachytí štít i kouzla seslaná zvenku na někoho uvnitř: zvukový výstřel Wardena (500 z nálože), čelisti Evokera
+a paprsek Guardiana (100 za každý zásah). Kdo kouzlí zevnitř, tomu v tom nezabrání.
+
+<RecipeFor id="astrafabrica:warding_card" />
