@@ -29,7 +29,10 @@ public final class Movers {
         @Nullable String refusal(ServerLevel level, @Nullable UUID owner, Collection<BlockPos> places);
     }
 
-    /** Told when a movement arrives. */
+    /**
+     * Told when a movement arrives. A movement that ends because its controller is broken, or that a crash cut and
+     * recovery finished, is not told of.
+     */
     @FunctionalInterface
     public interface Arrival {
         void arrived(ServerLevel level, BlockPos controller, boolean open);
@@ -86,6 +89,7 @@ public final class Movers {
         if (controller == null) {
             return NO_CONTROLLER;
         }
+        controller.forgetRequest();
         boolean headed = controller.moving() != null ? controller.moving().open() : controller.open();
         return headed == open ? null : Motion.move(level, controller);
     }
@@ -110,8 +114,8 @@ public final class Movers {
     }
 
     /**
-     * Whether the doors are shut and whole: closed, not on the way, and every block picked for a group that opens is
-     * there. It says nothing about whether the blocks themselves hold air.
+     * Whether the doors are shut and whole: closed, not on the way, and there are blocks picked for groups that open and
+     * every one of them is there. It says nothing about whether the blocks themselves hold air.
      */
     public static boolean sealed(ServerLevel level, BlockPos pos) {
         ControllerBlockEntity controller = controller(level, pos);

@@ -55,8 +55,7 @@ public class ControllerMenu extends AbstractContainerMenu {
     public static final int TOGGLE_PREVIEW = 15;
     public static final int PREVIOUS_KIND = 16;
 
-    public static final List<String> REASONS = List.of("unloaded", "changed", "empty", "collide", "blocked", "far",
-            "no_floor", "bad_floor", "one_slat", "no_hinge", "shape", "outside", "aboard", "other");
+    public static final List<String> REASONS = Motion.REASONS;
 
     private static final int NEAR = 8;
     /** How often the preview looks again, in ticks. */
@@ -189,8 +188,7 @@ public class ControllerMenu extends AbstractContainerMenu {
     }
 
     void reason(@Nullable String why) {
-        int known = why == null ? 0 : REASONS.indexOf(why);
-        reason = why == null ? 0 : (known < 0 ? REASONS.indexOf("other") : known) + 1;
+        reason = why == null ? 0 : REASONS.indexOf(Motion.known(why)) + 1;
     }
 
     @Override
