@@ -119,6 +119,17 @@ public final class NeoForgeClientSmoke {
                     }
                     controller.moves(Direction.EAST, 1);
                     controller.kind(ControllerBlockEntity.Kind.TELESCOPE);
+                    // And a wing that swings about its hinge.
+                    controller.edit(3);
+                    for (int i = 0; i <= 2; i++) {
+                        BlockPos pos = at.offset(i, 0, 2);
+                        level.setBlockAndUpdate(pos, Blocks.OAK_STAIRS.defaultBlockState());
+                        controller.group().blocks().add(controller.local(pos));
+                    }
+                    controller.moves(Direction.DOWN, 1);
+                    controller.kind(ControllerBlockEntity.Kind.ROTATE);
+                    controller.group().marks().put(controller.local(at.offset(0, 0, 2)),
+                            Blocks.OAK_STAIRS.defaultBlockState());
                     controller.edit(0);
                 });
                 // Looking south, at the group.
@@ -144,7 +155,9 @@ public final class NeoForgeClientSmoke {
                 check(minecraft.level.getBlockState(at.offset(-4, 8, 0)).is(Blocks.STONE)
                         && minecraft.level.getBlockState(at.offset(2, 2, 0)).is(Blocks.GLASS)
                         && minecraft.level.getBlockState(at.offset(4, 0, 0)).isAir()
-                        && minecraft.level.getBlockState(at.offset(6, 0, 0)).is(Blocks.STONE), "arrived on the client");
+                        && minecraft.level.getBlockState(at.offset(6, 0, 0)).is(Blocks.STONE)
+                        && minecraft.level.getBlockState(at.offset(0, 0, 4)).is(Blocks.OAK_STAIRS)
+                        && minecraft.level.getBlockState(at.offset(2, 0, 2)).isAir(), "arrived on the client");
                 drawn = ControllerRenderer.drawn;
                 next(10);
             }
@@ -156,6 +169,7 @@ public final class NeoForgeClientSmoke {
                     controller.open(false);
                     controller.groups().get(1).blocks().clear();
                     controller.groups().get(2).blocks().clear();
+                    controller.groups().get(3).blocks().clear();
                     controller.group().blocks().clear();
                     for (int i = 0; i < GROUP.size(); i++) {
                         BlockPos pos = at.offset(i + 1, 1, 0);

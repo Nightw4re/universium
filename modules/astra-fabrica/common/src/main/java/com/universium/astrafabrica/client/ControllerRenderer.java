@@ -2,6 +2,7 @@ package com.universium.astrafabrica.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.universium.astrafabrica.motion.ControllerBlockEntity;
+import com.universium.astrafabrica.motion.Turn;
 import com.universium.astrafabrica.motion.View;
 import java.util.HashMap;
 import java.util.Map;
@@ -21,6 +22,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -88,6 +90,10 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
                         Map<BlockState, BlockModelRenderState> resolved) {
         for (int i = 0; i < view.from().length; i++) {
             BlockPos from = BlockPos.of(view.from()[i]);
+            if (view.turn()[i] >= 0) {
+                turned(view, i, level, base, time, state, resolved);
+                continue;
+            }
             Vec3 at = Vec3.atLowerCornerOf(from)
                     .lerp(Vec3.atLowerCornerOf(BlockPos.of(view.to()[i])), view.along(i, time));
             Vec3 way = Vec3.atLowerCornerOf(Direction.from3DDataValue(view.way()[i] & 7).getUnitVec3i());
@@ -109,16 +115,35 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
         }
     }
 
+    /** A block of a turning group, at the angle it has reached from where the group is closed. */
+    private void turned(View view, int i, Level level, BlockPos base, double time, ControllerRenderState state,
+                        Map<BlockState, BlockModelRenderState> resolved) {
+        Turn turn = view.turns().get(view.turn()[i]);
+        double eased = view.progress(i, time);
+        double angle = (view.open() ? eased : 1 - eased) * turn.quarters() * Math.PI / 2;
+        BlockPos closed = BlockPos.of(view.open() ? view.from()[i] : view.to()[i]);
+        Vec3 axis = Vec3.atLowerCornerOf(turn.axis().getUnitVec3i());
+        Vec3 arm = Vec3.atLowerCornerOf(closed.subtract(turn.hinge()));
+        Vec3 now = arm.scale(Math.cos(angle)).add(axis.cross(arm).scale(Math.sin(angle)))
+                .add(axis.scale(axis.dot(arm) * (1 - Math.cos(angle))));
+        Vec3 middle = Vec3.atCenterOf(turn.hinge()).add(now).subtract(Vec3.atLowerCornerOf(base));
+        state.blocks.add(new ControllerRenderState.Shown(middle, new Vec3(INSIDE, INSIDE, INSIDE),
+                LightCoordsUtil.getLightCoords(level, BlockPos.of(view.from()[i])),
+                model(view.palette().get(view.state()[i]), resolved), false,
+                new Quaternionf().rotationAxis((float) angle, (float) axis.x, (float) axis.y, (float) axis.z)));
+    }
+
     private void floors(View view, Level level, BlockPos base, ControllerRenderState state,
                         Map<BlockState, BlockModelRenderState> resolved) {
-        for (int i = 0; i < view.floors().length; i++) {
-            Direction way = Direction.from3DDataValue(view.floorWay()[i]);
-            BlockPos pos = BlockPos.of(view.floors()[i]);
+        View.Floors floors = view.floors();
+        for (int i = 0; i < floors.at().length; i++) {
+            Direction way = Direction.from3DDataValue(floors.way()[i]);
+            BlockPos pos = BlockPos.of(floors.at()[i]);
             // The face the group went in through.
             int light = LightCoordsUtil.getLightCoords(level, pos.relative(way.getOpposite()));
             Vec3 at = Vec3.atLowerCornerOf(pos.subtract(base));
             state.blocks.add(new ControllerRenderState.Shown(at, new Vec3(1, 1, 1), light,
-                    model(view.palette().get(view.floorState()[i]), resolved), true));
+                    model(view.palette().get(floors.state()[i]), resolved), true));
             double[] from = {0.05, 0.05, 0.05};
             double[] size = {0.9, 0.9, 0.9};
             int axis = way.getAxis().ordinal();
@@ -126,7 +151,7 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
             size[axis] = EDGE;
             state.blocks.add(new ControllerRenderState.Shown(at.add(from[0], from[1], from[2]),
                     new Vec3(size[0], size[1], size[2]), light,
-                    model(view.palette().get(view.edge()[i]), resolved), true));
+                    model(view.palette().get(floors.edge()[i]), resolved), true));
         }
     }
 
@@ -136,6 +161,10 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
         for (ControllerRenderState.Shown block : state.blocks) {
             pose.pushPose();
             pose.translate(block.at().x, block.at().y, block.at().z);
+            if (block.turned() != null) {
+                pose.rotate(block.turned());
+                pose.translate(-block.size().x / 2, -block.size().y / 2, -block.size().z / 2);
+            }
             pose.scale((float) block.size().x, (float) block.size().y, (float) block.size().z);
             block.model().submit(pose, collector, block.light(), OverlayTexture.NO_OVERLAY, 0);
             if (block.floor()) {

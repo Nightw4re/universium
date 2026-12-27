@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.gametest;
 
+import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.block.SlabBlock;
 import java.util.ArrayList;
@@ -107,8 +108,14 @@ public final class AstraFabricaGameTests {
         BODIES.put("the_drill_goes_from_group_to_group", AstraFabricaGameTests::nextGroup);
         BODIES.put("a_telescope_slides_into_one_row_and_back", AstraFabricaGameTests::telescope);
         BODIES.put("a_telescope_of_thick_slats_and_gaps", AstraFabricaGameTests::slats);
+        BODIES.put("a_telescope_lets_go_of_buttons_and_stays_clear", AstraFabricaGameTests::telescopeButton);
         BODIES.put("a_telescope_goes_into_a_floor", AstraFabricaGameTests::telescopeFloor);
         BODIES.put("a_telescope_survives_crashes_and_breakings", AstraFabricaGameTests::telescopeCut);
+        BODIES.put("a_wing_turns_in_its_frame_and_back", AstraFabricaGameTests::wing);
+        BODIES.put("wings_turn_halfway_round_and_mirrored", AstraFabricaGameTests::wings);
+        BODIES.put("a_turn_stops_at_what_is_in_its_way", AstraFabricaGameTests::turnBlocked);
+        BODIES.put("a_turn_survives_crashes_and_breakings", AstraFabricaGameTests::turnCut);
+        BODIES.put("a_ramp_turns_about_a_level_axis", AstraFabricaGameTests::ramp);
         BODIES.put("the_blocks_can_be_crafted", AstraFabricaGameTests::recipes);
         BODIES.put("what_was_of_astra_navis_is_found_under_its_old_id", AstraFabricaGameTests::oldIds);
     }
@@ -1349,6 +1356,27 @@ public final class AstraFabricaGameTests {
         helper.succeed();
     }
 
+    private static void telescopeButton(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Gate gate = Gate.build(helper, 252, 3);
+        BlockPos button = gate.row(0, 0).north();
+        level.setBlockAndUpdate(button, Blocks.STONE_BUTTON.defaultBlockState()
+                .setValue(ButtonBlock.FACE, AttachFace.WALL).setValue(ButtonBlock.FACING, Direction.NORTH));
+        gate.controller().group().blocks().add(gate.controller().local(button));
+        check(helper, now(level, gate.controller()) == null, "opens with its button");
+        level.setBlockAndUpdate(button, level.getBlockState(button).setValue(ButtonBlock.POWERED, true));
+        check(helper, now(level, gate.controller()) == null
+                && !level.getBlockState(button).getValue(ButtonBlock.POWERED), "a pressed button is let go");
+        // What stands between the rows and the end stops it, though nothing would end there.
+        level.setBlockAndUpdate(gate.row(1, 0).north(), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(gate.row(2, 0).north(), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(button, Blocks.AIR.defaultBlockState());
+        gate.controller().group().blocks().remove(gate.controller().local(button));
+        gate.controller().group().blocks().add(gate.controller().local(gate.row(2, 0).north()));
+        check(helper, "blocked".equals(Motion.move(level, gate.controller())), "not through other blocks");
+        helper.succeed();
+    }
+
     private static void telescopeFloor(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Gate gate = Gate.build(helper, 236, 4);
@@ -1385,6 +1413,172 @@ public final class AstraFabricaGameTests {
         now(level, gate.controller());
         level.destroyBlock(at, false);
         check(helper, gate.closed(level), "all back without the controller");
+        helper.succeed();
+    }
+
+    /**
+     * A wing three wide from a hinge block, going east, with a stair and a log in it, and a frame around: a wall beside
+     * the hinge and one past the free end. It opens to the south.
+     */
+    private record Wing(BlockPos at, BlockPos hinge, List<BlockState> states, ControllerBlockEntity controller) {
+        static Wing build(GameTestHelper helper, int y) {
+            ServerLevel level = helper.getLevel();
+            BlockPos at = helper.absolutePos(new BlockPos(1, y, 1));
+            BlockPos hinge = at.offset(4, 0, 4);
+            List<BlockState> states = List.of(Blocks.OAK_PLANKS.defaultBlockState(),
+                    Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH),
+                    Blocks.OAK_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.X));
+            for (int i = 0; i < 3; i++) {
+                level.setBlockAndUpdate(hinge.east(i), states.get(i));
+            }
+            level.setBlockAndUpdate(hinge.west(), Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(hinge.east(3), Blocks.STONE.defaultBlockState());
+            ControllerBlockEntity controller = AstraFabricaGameTests.controller(level, at, Direction.DOWN, 1,
+                    hinge, hinge.east(), hinge.east(2));
+            controller.kind(ControllerBlockEntity.Kind.ROTATE);
+            controller.group().marks().put(controller.local(hinge), states.getFirst());
+            return new Wing(at, hinge, states, controller);
+        }
+
+        boolean closed(ServerLevel level) {
+            return level.getBlockState(hinge) == states.get(0) && level.getBlockState(hinge.east()) == states.get(1)
+                    && level.getBlockState(hinge.east(2)) == states.get(2);
+        }
+
+        /** Swung to the south, a quarter turn: the stair and the log point the new way. */
+        boolean open(ServerLevel level) {
+            return level.getBlockState(hinge).is(Blocks.OAK_PLANKS)
+                    && level.getBlockState(hinge.south()).getValue(StairBlock.FACING) == Direction.EAST
+                    && level.getBlockState(hinge.south(2)).getValue(RotatedPillarBlock.AXIS) == Direction.Axis.Z
+                    && level.getBlockState(hinge.east()).isAir() && level.getBlockState(hinge.east(2)).isAir();
+        }
+    }
+
+    private static void wing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Wing wing = Wing.build(helper, 40);
+        for (int i = 0; i < 100; i++) {
+            String no = now(level, wing.controller());
+            check(helper, no == null && wing.open(level), "swings out " + i + " " + no);
+            no = now(level, wing.controller());
+            check(helper, no == null && wing.closed(level), "and in " + i + " " + no);
+        }
+        // Turned with its controller, the same wing swings the other way of the world.
+        check(helper, Motion.move(level, wing.controller()) == null
+                && wing.controller().moving().duration() == 20, "a quarter in a second");
+        helper.runAfterDelay(8, () -> {
+            check(helper, Motion.move(level, wing.controller()) == null, "turns back");
+            helper.runAfterDelay(10, () -> {
+                check(helper, !wing.controller().open() && wing.closed(level), "whole again");
+                helper.succeed();
+            });
+        });
+    }
+
+    private static void wings(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 48, 1));
+        BlockPos left = at.offset(3, 0, 6);
+        BlockPos right = left.east(3);
+        for (BlockPos pos : List.of(left, left.east(), right, right.west())) {
+            level.setBlockAndUpdate(pos, Blocks.OAK_PLANKS.defaultBlockState());
+        }
+        ControllerBlockEntity controller = controller(level, at, Direction.DOWN, 1, left, left.east());
+        controller.kind(ControllerBlockEntity.Kind.ROTATE);
+        controller.group().marks().put(controller.local(left), Blocks.OAK_PLANKS.defaultBlockState());
+        second(controller, Direction.UP, 1, right, right.west());
+        controller.edit(1);
+        controller.kind(ControllerBlockEntity.Kind.ROTATE);
+        controller.group().marks().put(controller.local(right), Blocks.OAK_PLANKS.defaultBlockState());
+        controller.edit(0);
+        check(helper, now(level, controller) == null && is(level, left.south(), Blocks.OAK_PLANKS)
+                && is(level, right.south(), Blocks.OAK_PLANKS) && level.getBlockState(left.east()).isAir()
+                && level.getBlockState(right.west()).isAir(), "both halves out to one side");
+        check(helper, now(level, controller) == null && is(level, left.east(), Blocks.OAK_PLANKS)
+                && is(level, right.west(), Blocks.OAK_PLANKS) && level.getBlockState(left.south()).isAir(), "and back");
+        // Half a turn: the blocks come to the other side of the hinge.
+        controller.group().blocks().remove(controller.local(left));
+        controller.moves(Direction.DOWN, 2);
+        controller.edit(1);
+        controller.group().blocks().clear();
+        controller.edit(0);
+        String no = now(level, controller);
+        check(helper, no == null && is(level, left.west(), Blocks.OAK_PLANKS)
+                && level.getBlockState(left.east()).isAir(), "half a turn " + no
+                + controller.blocking().stream().map(pos -> pos.subtract(left)).toList());
+        check(helper, now(level, controller) == null && is(level, left.east(), Blocks.OAK_PLANKS), "back again");
+        helper.succeed();
+    }
+
+    private static void turnBlocked(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Wing wing = Wing.build(helper, 56);
+        // Only in the arc: no block ends there.
+        BlockPos post = wing.hinge().offset(1, 0, 1);
+        level.setBlockAndUpdate(post, Blocks.STONE.defaultBlockState());
+        check(helper, "blocked".equals(Motion.move(level, wing.controller())) && wing.closed(level)
+                && wing.controller().blocking().equals(List.of(post)), "the post is in the way");
+        level.setBlockAndUpdate(post, Blocks.AIR.defaultBlockState());
+        check(helper, now(level, wing.controller()) == null && wing.open(level), "opens without it");
+        level.setBlockAndUpdate(post, Blocks.STONE.defaultBlockState());
+        check(helper, "blocked".equals(Motion.move(level, wing.controller())) && wing.open(level),
+                "nor does it close past it");
+        level.setBlockAndUpdate(post, Blocks.AIR.defaultBlockState());
+        now(level, wing.controller());
+        // A block that is gone, with something where it would end up: closing would bring that in.
+        level.setBlockAndUpdate(wing.hinge().east(2), Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(wing.hinge().south(2), Blocks.STONE.defaultBlockState());
+        check(helper, "blocked".equals(Motion.move(level, wing.controller())), "not over what stays");
+        wing.controller().group().marks().clear();
+        check(helper, "no_hinge".equals(Motion.move(level, wing.controller())), "needs a hinge");
+        helper.succeed();
+    }
+
+    private static void turnCut(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Wing wing = Wing.build(helper, 64);
+        BlockPos at = wing.at();
+        check(helper, Motion.move(level, wing.controller()) == null, "on its way");
+        var read = (ControllerBlockEntity) BlockEntity.loadStatic(at, level.getBlockState(at),
+                wing.controller().saveWithFullMetadata(level.registryAccess()), level.registryAccess());
+        check(helper, wing.controller().moving().equals(read.moving()), "saved on the way");
+        Journal.recover(level.getServer(), movement -> movement.controller().pos().equals(at));
+        check(helper, wing.open(level) && wing.controller().open(), "arrived after a crash");
+        check(helper, now(level, wing.controller()) == null && wing.closed(level), "closes");
+        Motion.move(level, wing.controller());
+        level.destroyBlock(at, false);
+        check(helper, wing.open(level), "arrives when its controller goes");
+        helper.succeed();
+    }
+
+    /** A step of a stair, a log and a slab, raised about a hinge at its foot. */
+    private static void ramp(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 72, 1));
+        BlockPos hinge = at.offset(4, 0, 4);
+        BlockState stair = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST);
+        BlockState log = Blocks.OAK_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.X);
+        level.setBlockAndUpdate(hinge, Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(hinge.east(), stair);
+        level.setBlockAndUpdate(hinge.east(2), log);
+        // The axis points south: from the east a turn goes up.
+        ControllerBlockEntity controller = controller(level, at, Direction.SOUTH, 1, hinge.east(), hinge.east(2));
+        controller.kind(ControllerBlockEntity.Kind.ROTATE);
+        controller.group().marks().put(controller.local(hinge), Blocks.STONE.defaultBlockState());
+        String no = now(level, controller);
+        check(helper, no == null, "raised " + no + controller.blocking().stream().map(pos -> pos.subtract(hinge)).toList());
+        BlockState up = level.getBlockState(hinge.above());
+        check(helper, up.is(Blocks.OAK_STAIRS) && up != stair && level.getBlockState(hinge.above(2))
+                .getValue(RotatedPillarBlock.AXIS) == Direction.Axis.Y, "turned on edge");
+        check(helper, now(level, controller) == null && level.getBlockState(hinge.east()) == stair
+                && level.getBlockState(hinge.east(2)) == log, "and laid down as it was");
+        BlockState slab = Blocks.STONE_SLAB.defaultBlockState();
+        level.setBlockAndUpdate(hinge.east(2), slab);
+        check(helper, "shape".equals(Motion.move(level, controller))
+                && controller.blocking().equals(List.of(hinge.east(2))), "a slab cannot stand on edge");
+        controller.moves(Direction.SOUTH, 2);
+        check(helper, now(level, controller) == null && level.getBlockState(hinge.west(2))
+                .getValue(SlabBlock.TYPE) == SlabType.TOP, "upside down it can lie");
         helper.succeed();
     }
 

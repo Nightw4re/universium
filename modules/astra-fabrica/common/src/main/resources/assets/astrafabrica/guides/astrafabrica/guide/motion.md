@@ -56,3 +56,7 @@ A controller has up to eight groups, such as the two halves of a double door. Wi
 ## Telescopes
 
 A third kind, after shifting and hiding, slides the group into itself: its rows go one after another into the row at the end, as the plates of a sliding gate. Mark blocks beyond that end and the whole gate goes on into them.
+
+## Turning
+
+The fourth kind turns the group about a hinge: mark one block with the drill, it may be one of the group. An upright way of the group opens a door, up to one side and down to the other; a level way raises a ramp. Sneaking with an empty hand switches between a quarter and a half turn. The way the group swings must be clear; what is in it shows red.

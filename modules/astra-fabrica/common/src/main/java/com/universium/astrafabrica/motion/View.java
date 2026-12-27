@@ -18,8 +18,17 @@ import org.jspecify.annotations.Nullable;
  * once and the places as numbers, so that the largest group still fits a packet.
  */
 public record View(long start, int duration, List<BlockState> palette, long[] from, long[] to, long[] floor,
-                   int[] state, int[] delay, int[] length, int[] way, long[] floors, int[] floorState, int[] edge,
-                   int[] floorWay, int[] lag, boolean open) {
+                   int[] state, int[] delay, int[] length, int[] way, int[] lag, boolean open, Floors floors,
+                   List<Turn> turns, int[] turn) {
+    /** The floors of hidden groups: where, what they look like, whose edge shows, and which way it went in. */
+    public record Floors(long[] at, int[] state, int[] edge, int[] way) {
+        static final Codec<Floors> CODEC = RecordCodecBuilder.create(floors -> floors.group(
+                longs().fieldOf("at").forGetter(Floors::at),
+                ints().fieldOf("state").forGetter(Floors::state),
+                ints().fieldOf("edge").forGetter(Floors::edge),
+                ints().fieldOf("way").forGetter(Floors::way)).apply(floors, Floors::new));
+    }
+
     /** No floor: the block is seen all the way. */
     public static final long NONE = Long.MIN_VALUE;
 
@@ -42,12 +51,11 @@ public record View(long start, int duration, List<BlockState> palette, long[] fr
             ints().fieldOf("delay").forGetter(View::delay),
             ints().fieldOf("length").forGetter(View::length),
             ints().fieldOf("way").forGetter(View::way),
-            longs().fieldOf("floors").forGetter(View::floors),
-            ints().fieldOf("floor_state").forGetter(View::floorState),
-            ints().fieldOf("edge").forGetter(View::edge),
-            ints().fieldOf("floor_way").forGetter(View::floorWay),
             ints().fieldOf("lag").forGetter(View::lag),
-            Codec.BOOL.fieldOf("open").forGetter(View::open)).apply(view, View::new));
+            Codec.BOOL.fieldOf("open").forGetter(View::open),
+            Floors.CODEC.fieldOf("floors").forGetter(View::floors),
+            Turn.CODEC.listOf().fieldOf("turns").forGetter(View::turns),
+            ints().fieldOf("turn").forGetter(View::turn)).apply(view, View::new));
 
     /** Null when there is nothing to draw. */
     public static @Nullable View of(@Nullable Moving moving, @Nullable Stored stored) {
@@ -77,6 +85,8 @@ public record View(long start, int duration, List<BlockState> palette, long[] fr
         int[] length = new int[drawn.size()];
         int[] way = new int[drawn.size()];
         int[] lag = new int[drawn.size()];
+        List<Turn> turns = new ArrayList<>();
+        int[] turn = new int[drawn.size()];
         for (int i = 0; i < drawn.size(); i++) {
             Moving.Drawn one = drawn.get(i);
             from[i] = one.from().asLong();
@@ -88,6 +98,13 @@ public record View(long start, int duration, List<BlockState> palette, long[] fr
             // The slat of a telescope rides along with the way.
             way[i] = one.way().get3DDataValue() + 8 * one.slat();
             lag[i] = one.lag();
+            turn[i] = -1;
+            if (one.turn().isPresent()) {
+                if (!turns.contains(one.turn().get())) {
+                    turns.add(one.turn().get());
+                }
+                turn[i] = turns.indexOf(one.turn().get());
+            }
         }
         long[] places = new long[floors.size()];
         int[] looks = new int[floors.size()];
@@ -101,8 +118,8 @@ public record View(long start, int duration, List<BlockState> palette, long[] fr
             floorWay[i] = ways.get(i).get3DDataValue();
         }
         return new View(moving == null ? 0 : moving.start(), moving == null ? 1 : moving.duration(),
-                new ArrayList<>(palette.keySet()), from, to, floor, state, delay, length, way, places, looks, edges,
-                floorWay, lag, moving == null || moving.open());
+                new ArrayList<>(palette.keySet()), from, to, floor, state, delay, length, way, lag,
+                moving == null || moving.open(), new Floors(places, looks, edges, floorWay), turns, turn);
     }
 
     /**

@@ -65,5 +65,8 @@
   "astrafabrica.motion.stopped.collide": "Dvě skupiny by skončily na stejném místě",
   "astrafabrica.motion.telescopes": "Skupina se zasouvá %s do sebe",
   "astrafabrica.motion.stopped.one_slat": "Na zasouvání jsou potřeba aspoň dvě řady",
-  "astrafabrica.motion.stopped.far": "Skupina by musela zajet moc daleko"
+  "astrafabrica.motion.stopped.far": "Skupina by musela zajet moc daleko",
+  "astrafabrica.motion.turns": "Skupina se otáčí kolem osy mířící %s o %s°",
+  "astrafabrica.motion.stopped.no_hinge": "Otáčená skupina potřebuje jeden označený blok jako pant",
+  "astrafabrica.motion.stopped.shape": "Některý blok skupiny se takhle otočit nedá"
 }
