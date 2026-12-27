@@ -70,12 +70,24 @@ public class ShieldBlock extends Block implements EntityBlock {
     public static final IntegerProperty RADIUS = IntegerProperty.create("radius", 3, 12);
     public static final EnumProperty<Stops> STOPS = EnumProperty.create("stops", Stops.class);
 
-    /** Whether players, mobs and things are kept from passing too, the way shots are. */
-    public static final BooleanProperty ENTITIES = BooleanProperty.create("entities");
+    /** Who is kept from passing besides shots, the same way. */
+    public static final EnumProperty<Keeps> KEEPS = EnumProperty.create("keeps", Keeps.class);
+    /** Whether its sparks are always seen; if not, only for a moment when something runs into it. */
+    public static final BooleanProperty SHOWN = BooleanProperty.create("shown");
     /** What pushing somebody back costs, in blocks spared from a blast. */
     private static final int PUSH = 4;
     /** Where each entity near an emitter was a tick ago. */
     private static final Map<ShieldBlockEntity, Map<Entity, Vec3>> WERE = new WeakHashMap<>();
+
+    /** Shots and blasts always; then mobs too; then players and everything else that can be pushed. */
+    public enum Keeps implements StringRepresentable {
+        SHOTS, MOBS, PLAYERS;
+
+        @Override
+        public String getSerializedName() {
+            return name().toLowerCase(java.util.Locale.ROOT);
+        }
+    }
 
     public enum Stops implements StringRepresentable {
         IN, OUT, BOTH;
@@ -91,22 +103,31 @@ public class ShieldBlock extends Block implements EntityBlock {
     }
 
     private static final Map<ServerLevel, Map<BlockPos, Up>> UP = new WeakHashMap<>();
+    /** A player thrown off: where they were stopped, and until when their flight is their own. */
+    private record Thrown(Vec3 back, long until) {
+    }
+
+    private static final Map<ServerPlayer, Thrown> THROWN = new WeakHashMap<>();
+    private static final int FLIGHT = 10;
+    private static final float STING = 2;
     /** What a shield is doing, as its window tells it. */
     public enum State {
         WORKING, SWITCHED_OFF, NO_POWER, COOLING, LEAKING
     }
     /** Ticks between two drawings of the surface. */
-    private static final int DRAWN = 8;
+    private static final int DRAWN = 10;
+    /** The most sparks of one drawing: a large shield is drawn no denser than this. */
+    private static final int SPARKS = 160;
 
     public ShieldBlock(Properties properties) {
         super(properties);
         registerDefaultState(stateDefinition.any().setValue(RADIUS, 5).setValue(STOPS, Stops.IN)
-                .setValue(Signal.PROPERTY, Signal.STOPS).setValue(ENTITIES, false));
+                .setValue(Signal.PROPERTY, Signal.STOPS).setValue(KEEPS, Keeps.SHOTS).setValue(SHOWN, true));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(RADIUS, STOPS, Signal.PROPERTY, ENTITIES);
+        builder.add(RADIUS, STOPS, Signal.PROPERTY, KEEPS, SHOWN);
     }
 
     @Override
@@ -231,13 +252,15 @@ public class ShieldBlock extends Block implements EntityBlock {
             }
             Vec3 at = from.lerp(to, along);
             shot.discard();
-            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 60, 0.4, 0.4, 0.4, 0.3);
+            emitter.hit();
+            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 10, 0.2, 0.2, 0.2, 0.2);
             level.sendParticles(ParticleTypes.EXPLOSION, at.x, at.y, at.z, 1, 0, 0, 0, 0);
             level.playSound(null, at.x, at.y, at.z, SoundEvents.SHIELD_BLOCK.value(), SoundSource.BLOCKS, 2.0F, 0.6F);
         }
-        if (state.getValue(ENTITIES)) {
+        Keeps keeps = state.getValue(KEEPS);
+        if (keeps != Keeps.SHOTS) {
             Vec3 heart = middle;
-            if (!holdBack(breathing, level, pos, mount, new AABB(heart, heart).inflate(reach), (from, to) -> {
+            if (!holdBack(breathing, level, pos, mount, keeps, emitter, new AABB(heart, heart).inflate(reach), (from, to) -> {
                 if (shaped) {
                     Vec3 a = rest(mount, pos, from);
                     Vec3 b = rest(mount, pos, to);
@@ -253,9 +276,10 @@ public class ShieldBlock extends Block implements EntityBlock {
         } else {
             WERE.remove(emitter);
         }
-        if (time % DRAWN == 0) {
+        // Hidden, it shows itself only when something runs into it, and not at every one of many blows.
+        if (emitter.drawn(time, state.getValue(SHOWN), DRAWN)) {
             // The colour tells how much it still takes.
-            var spark = new DustParticleOptions(Charge.tint(emitter.charge(), emitter.capacity(breathing)), 1.5F);
+            var spark = new DustParticleOptions(Charge.tint(emitter.charge(), emitter.capacity(breathing)), 2.0F);
             if (shaped) {
                 draw(level, pos, mount, emitter.shape(), spark);
             } else {
@@ -269,14 +293,32 @@ public class ShieldBlock extends Block implements EntityBlock {
      * paid for.
      */
     private static boolean holdBack(Breathing breathing, ServerLevel level, BlockPos pos, Turret.@Nullable Mount mount,
-                                    AABB around, BiFunction<Vec3, Vec3, Double> crosses, Map<Entity, Vec3> were) {
-        List<Entity> near = level.getEntitiesOfClass(Entity.class, around, ShieldBlock::heldBack);
+                                    Keeps keeps, ShieldBlockEntity emitter, AABB around, BiFunction<Vec3, Vec3, Double> crosses, Map<Entity, Vec3> were) {
+        List<Entity> near = level.getEntitiesOfClass(Entity.class, around,
+                entity -> heldBack(entity, keeps));
         // Who went out of reach starts afresh when they come back.
         were.keySet().retainAll(new HashSet<>(near));
         for (Entity entity : near) {
             Vec3 half = new Vec3(0, entity.getBbHeight() / 2, 0);
             Vec3 now = entity.position();
             Vec3 before = were.get(entity);
+            Thrown thrown = entity instanceof ServerPlayer player ? THROWN.get(player) : null;
+            if (thrown != null) {
+                if (level.getGameTime() < thrown.until()) {
+                    // On the way back they may cross it, whichever way it stops.
+                    were.put(entity, now);
+                    continue;
+                }
+                THROWN.remove((ServerPlayer) entity);
+                // Whoever the throw did not bring back is put there.
+                if (thrown.back().distanceToSqr(now) <= 64
+                        && crosses.apply(thrown.back().add(half), now.add(half)) >= 0) {
+                    ((ServerPlayer) entity).connection.teleport(
+                            new PositionMoveRotation(thrown.back(), Vec3.ZERO, 0, 0), Relative.ROTATION);
+                    were.put(entity, thrown.back());
+                    continue;
+                }
+            }
             // A jump that long is a teleport, not a walk.
             if (before == null || before.distanceToSqr(now) > 64 || before.equals(now)
                     || crosses.apply(before.add(half), now.add(half)) < 0) {
@@ -286,9 +328,16 @@ public class ShieldBlock extends Block implements EntityBlock {
             if (!pay(breathing, level, pos, mount, (long) Math.ceil(PUSH * breathing.perBlast()))) {
                 return false;
             }
+            emitter.hit();
             if (entity instanceof ServerPlayer player) {
-                // The way they look stays theirs.
-                player.connection.teleport(new PositionMoveRotation(before, Vec3.ZERO, 0, 0), Relative.ROTATION);
+                // Thrown rather than moved: a player set back every step only stutters at the surface.
+                Vec3 away = before.subtract(now).normalize();
+                player.hurtServer(level, level.damageSources().magic(), STING);
+                player.setDeltaMovement(away.x * 0.9, away.y < -0.5 ? away.y * 0.6 : Math.max(0.35, away.y * 0.9),
+                        away.z * 0.9);
+                player.syncVelocity = true;
+                THROWN.put(player, new Thrown(before, level.getGameTime() + FLIGHT));
+                were.put(entity, now);
             } else {
                 entity.setPos(before);
                 entity.setDeltaMovement(Vec3.ZERO);
@@ -299,10 +348,20 @@ public class ShieldBlock extends Block implements EntityBlock {
         return true;
     }
 
-    private static boolean heldBack(Entity entity) {
-        return !(entity instanceof Projectile) && !entity.isSpectator() && !entity.isPassenger()
-                && !(entity instanceof ArmorStand stand && stand.isMarker())
-                && (entity instanceof LivingEntity || entity instanceof ItemEntity || entity.isPushable());
+    private static boolean heldBack(Entity entity, Keeps keeps) {
+        if (entity instanceof Projectile || entity.isSpectator() || entity.isPassenger()
+                || entity instanceof ArmorStand stand && stand.isMarker()) {
+            return false;
+        }
+        if (keeps == Keeps.PLAYERS) {
+            return entity instanceof LivingEntity || entity instanceof ItemEntity || entity.isPushable();
+        }
+        // Mobs, on their own feet or aboard something, but never what carries a player.
+        if (entity instanceof Player || entity.getPassengers().stream().anyMatch(rider -> rider instanceof Player)) {
+            return false;
+        }
+        return entity instanceof LivingEntity && !(entity instanceof ArmorStand)
+                || entity.getPassengers().stream().anyMatch(rider -> rider instanceof LivingEntity);
     }
 
     private static boolean works(ServerLevel level, BlockPos pos, BlockState state, Turret.@Nullable Mount mount) {
@@ -438,6 +497,7 @@ public class ShieldBlock extends Block implements EntityBlock {
             }
             if (emitter.absorb((long) Math.ceil(harm * breathing.perBlast()))) {
                 spared.addAll(mine);
+                emitter.hit();
                 level.playSound(null, pos, SoundEvents.SHIELD_BLOCK.value(), SoundSource.BLOCKS, 2.0F, 0.6F);
             } else {
                 down(level, pos, emitter, all);
@@ -474,7 +534,7 @@ public class ShieldBlock extends Block implements EntityBlock {
     /** A spark in the blocks of a shape, a random lot of them when there are many. */
     private static void draw(ServerLevel level, BlockPos pos, Turret.@Nullable Mount mount,
                              List<ShieldBlockEntity.Cell> shape, ParticleOptions spark) {
-        int sparks = Math.min(400, shape.size());
+        int sparks = Math.min(SPARKS, shape.size());
         for (int i = 0; i < sparks; i++) {
             var cell = shape.get(sparks == shape.size() ? i : level.getRandom().nextInt(shape.size()));
             Vec3 at = Vec3.atCenterOf(pos.offset(cell.at()));
@@ -487,7 +547,7 @@ public class ShieldBlock extends Block implements EntityBlock {
     /** Sparks spread evenly over the part of the surface that is its own. */
     private static void draw(ServerLevel level, Barrier.Ball ball, List<Barrier.Ball> others,
                              ParticleOptions spark) {
-        int sparks = (int) Math.min(600, ball.radius() * ball.radius() * 6);
+        int sparks = (int) Math.min(SPARKS, ball.radius() * ball.radius() * 2);
         for (int i = 0; i < sparks; i++) {
             double y = 1 - 2 * (i + 0.5) / sparks;
             double ring = Math.sqrt(1 - y * y);

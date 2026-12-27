@@ -48,6 +48,9 @@ public class ShieldBlockEntity extends BlockEntity {
     private Set<Edges.Cell> cells = Set.of();
     private long downUntil;
     private long charge;
+    /** Not kept: whether something ran into it since it was last drawn, and when that was. */
+    private boolean hit;
+    private long drawnAt;
     /** Not a container of the level: pipes and hoppers do not reach the cards. */
     private final SimpleContainer cards = new SimpleContainer(CARDS) {
         @Override
@@ -128,6 +131,21 @@ public class ShieldBlockEntity extends BlockEntity {
         boolean held = blow <= charge;
         charge(held ? charge - blow : 0);
         return held;
+    }
+
+    void hit() {
+        hit = true;
+    }
+
+    /** Whether it is to be drawn now: in its turn when it is shown, after a blow when it is hidden. */
+    boolean drawn(long time, boolean shown, int period) {
+        boolean now = shown ? time % period == 0 || hit && time - drawnAt >= period / 2
+                : hit && time - drawnAt >= period / 2;
+        if (now) {
+            hit = false;
+            drawnAt = time;
+        }
+        return now;
     }
 
     /** The cards are not kept with the item of the emitter: they drop when it is gone. */

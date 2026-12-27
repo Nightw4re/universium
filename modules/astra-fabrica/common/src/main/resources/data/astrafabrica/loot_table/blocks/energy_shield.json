@@ -15,7 +15,8 @@
                 "radius",
                 "stops",
                 "signal",
-                "entities"
+                "keeps",
+                "shown"
               ]
             },
             {

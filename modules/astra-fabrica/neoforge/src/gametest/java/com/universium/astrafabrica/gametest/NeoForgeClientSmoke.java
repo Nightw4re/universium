@@ -372,7 +372,8 @@ public final class NeoForgeClientSmoke {
             case 21 -> {
                 check(minecraft.gui.screen() instanceof ShieldScreen, "the window of the shield is open");
                 check(((ShieldScreen) minecraft.gui.screen()).framed(), "the shield lies on its sheet");
-                czech(minecraft);
+                texts(minecraft, "en_us");
+                texts(minecraft, "cs_cz");
                 var window = ((ShieldScreen) minecraft.gui.screen()).getMenu();
                 // More than one data slot holds: it came across whole.
                 check(window.wide(ShieldMenu.CAPACITY) == 100_000 && window.wide(ShieldMenu.STORED) > 50_000,
@@ -409,9 +410,9 @@ public final class NeoForgeClientSmoke {
         }
     }
 
-    /** The smoke runs in English: the longer Czech texts of the windows are measured against their room too. */
-    private static void czech(Minecraft minecraft) {
-        try (var in = NeoForgeClientSmoke.class.getResourceAsStream("/assets/astrafabrica/lang/cs_cz.json")) {
+    /** A window shows one of its texts at a time: every one, in both languages, is measured against its room. */
+    private static void texts(Minecraft minecraft, String language) {
+        try (var in = NeoForgeClientSmoke.class.getResourceAsStream("/assets/astrafabrica/lang/" + language + ".json")) {
             var texts = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in,
                     java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
             String bar = "\u25a0".repeat(10);
@@ -420,7 +421,8 @@ public final class NeoForgeClientSmoke {
                 // The room of each row of the windows, with the largest numbers that come up.
                 int room = key.startsWith("astrafabrica.screen.shield.stops")
                         || key.startsWith("astrafabrica.screen.shield.signal")
-                        || key.startsWith("astrafabrica.screen.shield.entities") ? 114
+                        || key.startsWith("astrafabrica.screen.shield.keeps")
+                        || key.startsWith("astrafabrica.screen.shield.shown") ? 114
                         : key.equals("astrafabrica.screen.shield.stands") ? 54
                         : key.equals("astrafabrica.screen.shield.blocks") ? 41
                         : key.equals("astrafabrica.screen.shield.cards") ? 80

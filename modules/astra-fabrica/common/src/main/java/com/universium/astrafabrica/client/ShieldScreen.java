@@ -17,6 +17,7 @@ import net.minecraft.world.item.Items;
  */
 public class ShieldScreen extends SheetContainerScreen<ShieldMenu> {
     private static final String[] STOPS = {"in", "out", "both"};
+    private static final String[] KEEPS = {"shots", "mobs", "players"};
     private static final String[] SIGNALS = {"stops", "starts", "ignored"};
     private static final String[] STATES = {"working", "switched_off", "no_power", "cooling", "leaking"};
     private static final int EDGE = 8;
@@ -29,7 +30,8 @@ public class ShieldScreen extends SheetContainerScreen<ShieldMenu> {
     private Button radius;
     private Button stops;
     private Button signal;
-    private Button entities;
+    private Button keeps;
+    private Button shown;
     private boolean overflowed;
 
     public ShieldScreen(ShieldMenu menu, Inventory inventory, Component title) {
@@ -49,7 +51,9 @@ public class ShieldScreen extends SheetContainerScreen<ShieldMenu> {
         add(left + HALF - 18, topPos + 68, 18, Component.literal("+"), ShieldMenu.MORE_RADIUS);
         stops = add(right, topPos + 68, HALF, Component.empty(), ShieldMenu.NEXT_STOPS);
         signal = add(left, topPos + 86, HALF, Component.empty(), ShieldMenu.NEXT_SIGNAL);
-        entities = add(right, topPos + 86, HALF, Component.empty(), ShieldMenu.TOGGLE_ENTITIES);
+        keeps = add(right, topPos + 86, HALF, Component.empty(), ShieldMenu.NEXT_KEEPS);
+        // Beside the places of the cards.
+        shown = add(right, topPos + ShieldMenu.CARDS_Y, HALF, Component.empty(), ShieldMenu.TOGGLE_SHOWN);
         label();
     }
 
@@ -72,7 +76,8 @@ public class ShieldScreen extends SheetContainerScreen<ShieldMenu> {
         radius.setMessage(say("radius", menu.get(ShieldMenu.RADIUS)));
         stops.setMessage(say("shield.stops." + STOPS[Math.floorMod(menu.get(ShieldMenu.STOPS), 3)]));
         signal.setMessage(say("shield.signal." + SIGNALS[Math.floorMod(menu.get(ShieldMenu.SIGNAL), 3)]));
-        entities.setMessage(say("shield.entities." + (menu.get(ShieldMenu.ENTITIES) == 1 ? "stopped" : "pass")));
+        keeps.setMessage(say("shield.keeps." + KEEPS[Math.floorMod(menu.get(ShieldMenu.KEEPS), 3)]));
+        shown.setMessage(say("shield.shown." + (menu.get(ShieldMenu.SHOWN) == 1 ? "always" : "hit")));
     }
 
     @Override

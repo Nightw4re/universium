@@ -26,6 +26,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.UUID;
 import java.util.Queue;
 import com.universium.astrafabrica.api.Movers;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.block.SlabBlock;
@@ -993,11 +994,13 @@ public final class AstraFabricaGameTests {
         BlockPos at = helper.absolutePos(new BlockPos(1, 260, 1));
         level.setBlockAndUpdate(at.below(), block("creative_energy_source").defaultBlockState());
         level.setBlockAndUpdate(at, block("energy_shield").defaultBlockState()
-                .setValue(ShieldBlock.RADIUS, 3).setValue(ShieldBlock.ENTITIES, true));
+                .setValue(ShieldBlock.RADIUS, 3).setValue(ShieldBlock.KEEPS, ShieldBlock.Keeps.MOBS));
         entities(level, at);
         Vec3 middle = Vec3.atCenterOf(at);
         Pig coming = pig(level, middle.x + 4, at.getY(), middle.z);
         Pig going = pig(level, middle.x + 1, at.getY(), middle.z);
+        ServerPlayer walker = helper.makeMockServerPlayerInLevel();
+        walker.snapTo(middle.x, at.getY(), middle.z + 4);
         helper.runAfterDelay(10, () -> {
             coming.setPos(middle.x + 2, at.getY(), middle.z);
             going.setPos(middle.x + 4, at.getY(), middle.z);
@@ -1013,7 +1016,30 @@ public final class AstraFabricaGameTests {
                     helper.runAfterDelay(4, () -> {
                         check(helper, coming.getX() < middle.x + 2.5, "stays in: " + (coming.getX() - middle.x));
                         coming.discard();
-                        helper.succeed();
+                        // Mobs only: a player walks in. Set to players too, the same step is taken back.
+                        walker.setPos(middle.x, at.getY(), middle.z + 2);
+                        helper.runAfterDelay(3, () -> {
+                            check(helper, walker.getZ() < middle.z + 2.5, "a player passes: " + walker.getZ());
+                            walker.setPos(middle.x, at.getY(), middle.z + 4);
+                            level.setBlockAndUpdate(at, level.getBlockState(at)
+                                    .setValue(ShieldBlock.KEEPS, ShieldBlock.Keeps.PLAYERS));
+                            helper.runAfterDelay(3, () -> {
+                                helper.runAfterDelay(70, () -> {
+                                    walker.setGameMode(GameType.SURVIVAL);
+                                walker.setHealth(walker.getMaxHealth());
+                                walker.setPos(middle.x, at.getY(), middle.z + 2);
+                                helper.runAfterDelay(3, () -> check(helper,
+                                        walker.getDeltaMovement().z > 0.3, "thrown back: " + walker.getDeltaMovement()));
+                                helper.runAfterDelay(15, () -> {
+                                    check(helper, walker.getHealth() == walker.getMaxHealth() - 2,
+                                            "stung: " + walker.getHealth());
+                                    check(helper, walker.getZ() > middle.z + 3, "and is put back: "
+                                            + (walker.getZ() - middle.z));
+                                    helper.succeed();
+                                });
+                                });
+                            });
+                        });
                     });
                 });
             });
