@@ -128,7 +128,7 @@ Dalším kliknutím vrtačkou na vysílač dostaneš bloky zpátky.
   (`shield_cooldown`) a obě ceny (`fe_per_block`, `fe_per_blast_block`).
 - Redstone signál ho vypne, pokud v okně nenastavíš jinak.
 - V okně ho můžeš nastavit, ať zastaví i hráče, moby a položené předměty, stejným směrem jako střely. Vrací je
-  zpátky, pokaždé za 20 FE. Diváci projdou. Redstone signál tě pustí dovnitř.
+  zpátky, pokaždé za 40 FE. Diváci projdou. Redstone signál tě pustí dovnitř.
 - Vybraný do skupiny turretu se otáčí s ním a bere jeho energii.
 
 <RecipeFor id="astrafabrica:energy_shield" />
