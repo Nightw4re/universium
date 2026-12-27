@@ -2,16 +2,18 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "pattern": [
-    "TAT",
+    "TLT",
     "ADA",
-    "GRG"
+    "GKC"
   ],
   "key": {
     "T": "minecraft:tinted_glass",
+    "L": "astrafabrica:field_lens",
     "A": "minecraft:amethyst_shard",
     "D": "minecraft:diamond_block",
     "G": "minecraft:gold_ingot",
-    "R": "minecraft:redstone"
+    "K": "astrafabrica:machine_casing",
+    "C": "astrafabrica:control_chip"
   },
   "result": {
     "id": "astrafabrica:containment_shield",

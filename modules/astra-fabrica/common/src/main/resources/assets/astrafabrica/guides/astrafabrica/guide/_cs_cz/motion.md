@@ -65,3 +65,8 @@ Třetí druh, po posunu a schování, zasune skupinu do sebe: všechny řady se 
 ## Točení
 
 Pátý druh se točí kolem pantu, dokud je signál: radar, větrák, kolo. Bloky zůstávají na místě a jen vypadají, že se otáčejí, takže nic neodstrkují. Bez signálu zpomalí a skončí tak, jak začaly.
+
+## Energie vrtačky
+
+Vrtačka pojme 10 000 FE a každé použití, které něco vybírá, stojí 100; v kreativu je zdarma. Nabiješ ji kliknutím
+na energetické rozhraní nebo creative zdroj energie, když zrovna nic nevybíráš.

@@ -1,5 +1,14 @@
 package com.universium.astrafabrica.drill;
 
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.component.DataComponents;
+import java.util.List;
+import com.universium.astrafabrica.block.CreativeSourceBlock;
+import com.universium.astrafabrica.block.EnergyInterfaceBlockEntity;
+import com.universium.astrafabrica.block.EnergyInterfaceBlock;
 import com.universium.astrafabrica.shield.Shaping;
 import com.universium.astrafabrica.shield.ShieldBlock;
 import com.universium.astrafabrica.motion.ControllerBlock;
@@ -25,6 +34,10 @@ import org.jspecify.annotations.Nullable;
 public class Drill extends Item {
     /** The most places a box may span, so that one mistake does not stall the server. */
     public static final long MOST = 500_000;
+    /** The FE a drill holds, and what one use that picks something takes of it. */
+    public static final int CAPACITY = 10_000;
+    public static final int COST = 100;
+    private static final String ENERGY = "energy";
 
     /** What another mod does with the boxes: Astra Navis joins blocks into a ship. */
     public interface Joining {
@@ -61,7 +74,24 @@ public class Drill extends Item {
             // Which controller is chosen only the server knows; it answers.
             return joining != null && joining.leaves(player, pos, false) ? null : InteractionResult.SUCCESS;
         }
-        if (level.getBlockState(pos).getBlock() instanceof ShieldBlock) {
+        ItemStack drill = player.getItemInHand(hand);
+        Block target = level.getBlockState(pos).getBlock();
+        // Used on a source with nothing under way it takes energy; full, it picks the block like any other.
+        if (!player.isShiftKeyDown() && stored(drill) < CAPACITY && !Selection.chosen(one) && !Shaping.chosen(one)
+                && !CORNERS.containsKey(player.getUUID())
+                && (target instanceof EnergyInterfaceBlock || target instanceof CreativeSourceBlock)) {
+            charge(server, one, pos, drill);
+            return InteractionResult.SUCCESS;
+        }
+        boolean shield = target instanceof ShieldBlock;
+        if (!shield && !Shaping.chosen(one) && !(target instanceof ControllerBlock) && !Selection.chosen(one)
+                && (joining == null || joining.leaves(player, pos, CORNERS.containsKey(player.getUUID())))) {
+            return null;
+        }
+        if (!spend(one, drill)) {
+            return InteractionResult.SUCCESS;
+        }
+        if (shield) {
             // Within a turret being picked, an emitter is one more block of it; sneaking always shapes it.
             if (Selection.chosen(one) && !player.isShiftKeyDown()) {
                 Selection.block(server, one, pos);
@@ -79,12 +109,67 @@ public class Drill extends Item {
             } else {
                 Selection.block(server, one, pos);
             }
-        } else if (joining == null || joining.leaves(player, pos, CORNERS.containsKey(player.getUUID()))) {
-            return null;
         } else {
             corner(server, one, pos);
         }
         return InteractionResult.SUCCESS;
+    }
+
+    public static int stored(ItemStack drill) {
+        return drill.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getIntOr(ENERGY, 0);
+    }
+
+    public static void store(ItemStack drill, int energy) {
+        CustomData.update(DataComponents.CUSTOM_DATA, drill, tag -> tag.putInt(ENERGY, energy));
+        drill.set(DataComponents.LORE, lore(energy));
+    }
+
+    /** The line under its name. */
+    public static ItemLore lore(int energy) {
+        return new ItemLore(List.of(Component.translatable("item.astrafabrica.assembly_drill.energy", energy,
+                CAPACITY)));
+    }
+
+    /** False, and the player told, when there is not enough for one use. In creative it costs nothing. */
+    private static boolean spend(ServerPlayer player, ItemStack drill) {
+        if (player.hasInfiniteMaterials()) {
+            return true;
+        }
+        int energy = stored(drill);
+        if (energy < COST) {
+            player.sendOverlayMessage(Component.translatable("astrafabrica.drill.empty", COST));
+            return false;
+        }
+        store(drill, energy - COST);
+        return true;
+    }
+
+    private static void charge(ServerLevel level, ServerPlayer player, BlockPos pos, ItemStack drill) {
+        int missing = CAPACITY - stored(drill);
+        int taken = 0;
+        if (level.getBlockEntity(pos) instanceof EnergyInterfaceBlockEntity port) {
+            taken = (int) Math.min(missing, port.stored());
+            port.store(port.stored() - taken);
+        } else if (level.getBlockState(pos).getBlock() instanceof CreativeSourceBlock) {
+            taken = missing;
+        }
+        store(drill, stored(drill) + taken);
+        player.sendOverlayMessage(Component.translatable("astrafabrica.drill.charged", stored(drill), CAPACITY));
+    }
+
+    @Override
+    public boolean isBarVisible(ItemStack drill) {
+        return true;
+    }
+
+    @Override
+    public int getBarWidth(ItemStack drill) {
+        return Math.round(13.0F * Math.min(stored(drill), CAPACITY) / CAPACITY);
+    }
+
+    @Override
+    public int getBarColor(ItemStack drill) {
+        return 0x58C4FF;
     }
 
     /** Forgets the first corner a player has set. */
@@ -114,7 +199,7 @@ public class Drill extends Item {
             } else if (CORNERS.remove(player.getUUID()) != null) {
                 one.sendOverlayMessage(Component.translatable("astrafabrica.drill.cancelled"));
             }
-        } else if (!chosen || Selection.boxes(one)) {
+        } else if ((!chosen || Selection.boxes(one)) && spend(one, player.getItemInHand(hand))) {
             corner(server, one, BlockPos.containing(player.getEyePosition().add(player.getLookAngle().scale(4))));
         }
         return InteractionResult.SUCCESS;

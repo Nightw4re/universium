@@ -2,14 +2,16 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "pattern": [
-    "III",
-    "IMI",
-    "IRI"
+    "ISI",
+    "IBI",
+    "RKR"
   ],
   "key": {
     "I": "minecraft:iron_ingot",
-    "M": "minecraft:barrel",
-    "R": "minecraft:redstone_block"
+    "S": "astrafabrica:servo_motor",
+    "B": "minecraft:barrel",
+    "R": "minecraft:redstone_block",
+    "K": "astrafabrica:machine_casing"
   },
   "result": {
     "id": "astrafabrica:ammunition_store",

@@ -82,6 +82,10 @@ public final class Setup {
     }
 
     private void all() {
+        // What the machines are put together from.
+        for (String part : List.of("machine_casing", "control_chip", "power_cell", "field_lens", "servo_motor", "gun_barrel")) {
+            listed.add(registrar.add(Registries.ITEM, part, key -> new Item(new Item.Properties().setId(key))));
+        }
         Supplier<Block> oxygen = block("oxygen_generator", AirBlock::new);
         block("containment_shield", AirBlock::new);
         Supplier<Block> emitter = block("energy_shield", ShieldBlock::new);
@@ -138,7 +142,8 @@ public final class Setup {
         Content.bulletShot = registrar.add(Registries.SOUND_EVENT, "bullet_shot",
                 key -> SoundEvent.createVariableRangeEvent(Content.id("bullet_shot")));
         Content.drill = registrar.add(Registries.ITEM, "assembly_drill",
-                key -> new Drill(new Item.Properties().setId(key).stacksTo(1)));
+                key -> new Drill(new Item.Properties().setId(key).stacksTo(1)
+                        .component(DataComponents.LORE, Drill.lore(0))));
         listed.add(Content.drill);
         registrar.add(Registries.CREATIVE_MODE_TAB, AstraFabrica.MOD_ID,
                 key -> registrar.tab(Component.translatable("itemGroup.astrafabrica"),

@@ -156,5 +156,14 @@
   "astrafabrica.screen.shield.keeps.mobs": "Against: mobs too",
   "astrafabrica.screen.shield.keeps.players": "Against: players too",
   "astrafabrica.screen.shield.shown.always": "Sparks: seen",
-  "astrafabrica.screen.shield.shown.hit": "Sparks: when hit"
+  "astrafabrica.screen.shield.shown.hit": "Sparks: when hit",
+  "item.astrafabrica.machine_casing": "Machine Casing",
+  "item.astrafabrica.control_chip": "Control Chip",
+  "item.astrafabrica.power_cell": "Power Cell",
+  "item.astrafabrica.field_lens": "Field Lens",
+  "item.astrafabrica.servo_motor": "Servo Motor",
+  "item.astrafabrica.gun_barrel": "Gun Barrel",
+  "item.astrafabrica.assembly_drill.energy": "%s / %s FE",
+  "astrafabrica.drill.empty": "The drill needs %s FE: use it on an energy interface",
+  "astrafabrica.drill.charged": "Drill charged: %s / %s FE"
 }

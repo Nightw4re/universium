@@ -6,7 +6,7 @@
       "conditions": {
         "items": [
           {
-            "items": "minecraft:ender_pearl"
+            "items": "astrafabrica:machine_casing"
           }
         ]
       }

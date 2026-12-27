@@ -3,15 +3,17 @@
   "category": "redstone",
   "pattern": [
     "SSS",
-    "BPB",
-    "IRI"
+    "MTC",
+    "RKB"
   ],
   "key": {
     "S": "minecraft:slime_block",
-    "B": "minecraft:iron_block",
-    "P": "minecraft:piston",
-    "I": "minecraft:iron_ingot",
-    "R": "minecraft:redstone_block"
+    "M": "astrafabrica:servo_motor",
+    "T": "astrafabrica:control_chip",
+    "C": "minecraft:piston",
+    "R": "minecraft:redstone_block",
+    "K": "astrafabrica:machine_casing",
+    "B": "minecraft:iron_block"
   },
   "result": {
     "id": "astrafabrica:motion_controller",

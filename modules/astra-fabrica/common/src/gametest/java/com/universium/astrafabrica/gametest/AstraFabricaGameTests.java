@@ -1,5 +1,12 @@
 package com.universium.astrafabrica.gametest;
 
+import com.universium.astrafabrica.AstraFabrica;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.CraftingInput;
+import java.nio.charset.StandardCharsets;
+import java.io.InputStreamReader;
+import com.google.gson.JsonParser;
+import com.google.gson.JsonObject;
 import com.universium.astrafabrica.api.Shields;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.core.component.DataComponents;
@@ -123,6 +130,7 @@ public final class AstraFabricaGameTests {
         BODIES.put("a_shield_keeps_off_a_blast", AstraFabricaGameTests::blast);
         BODIES.put("cards_raise_what_a_shield_takes_in", AstraFabricaGameTests::cards);
         BODIES.put("a_shield_can_keep_entities_out", AstraFabricaGameTests::kept);
+        BODIES.put("the_drill_runs_on_energy", AstraFabricaGameTests::drillEnergy);
         BODIES.put("a_bullet_hurts_as_its_metal_says", AstraFabricaGameTests::bullets);
         BODIES.put("a_turret_shoots_where_it_is_looked", AstraFabricaGameTests::turret);
         BODIES.put("a_movement_cut_by_a_crash_is_repaired", AstraFabricaGameTests::repaired);
@@ -1057,6 +1065,64 @@ public final class AstraFabricaGameTests {
                 });
             });
         });
+    }
+
+    /** Laid out as its file says, each thing is what comes out: nothing is unreadable or taken by another recipe. */
+    private static void recipes(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int crafted = 0;
+        for (var item : BuiltInRegistries.ITEM) {
+            Identifier id = BuiltInRegistries.ITEM.getKey(item);
+            if (!id.getNamespace().equals(AstraFabrica.MOD_ID) || id.getPath().equals("creative_energy_source")) {
+                continue;
+            }
+            JsonObject recipe;
+            try (var in = AstraFabricaGameTests.class.getResourceAsStream(
+                    "/data/astrafabrica/recipe/" + id.getPath() + ".json")) {
+                check(helper, in != null, "no recipe for " + id);
+                recipe = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            var rows = recipe.getAsJsonArray("pattern");
+            int width = rows.get(0).getAsString().length();
+            List<ItemStack> grid = new ArrayList<>();
+            for (var row : rows) {
+                for (char c : row.getAsString().toCharArray()) {
+                    grid.add(c == ' ' ? ItemStack.EMPTY : new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(
+                            recipe.getAsJsonObject("key").get(String.valueOf(c)).getAsString()))));
+                }
+            }
+            CraftingInput input = CraftingInput.of(width, rows.size(), grid);
+            var found = level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level);
+            check(helper, found.isPresent() && found.get().id().identifier().equals(id),
+                    id + " crafts " + found.map(one -> one.id().identifier().toString()).orElse("nothing"));
+            crafted++;
+        }
+        check(helper, crafted > 20, "recipes: " + crafted);
+        helper.succeed();
+    }
+
+    private static void drillEnergy(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos port = helper.absolutePos(new BlockPos(1, 2, 1));
+        BlockPos controller = port.east(2);
+        level.setBlockAndUpdate(port, block("energy_interface").defaultBlockState());
+        level.setBlockAndUpdate(controller, block("motion_controller").defaultBlockState());
+        var source = (EnergyInterfaceBlockEntity) level.getBlockEntity(port);
+        source.store(10_150);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        ItemStack drill = new ItemStack(Content.drill.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, drill);
+        use(player, controller);
+        check(helper, Drill.stored(drill) == 0 && !Selection.chosen(player), "an empty drill picks nothing");
+        use(player, port);
+        check(helper, Drill.stored(drill) == 10_000 && source.stored() == 150, "charged: " + Drill.stored(drill)
+                + " left " + source.stored());
+        use(player, controller);
+        check(helper, Drill.stored(drill) == 9_900 && Selection.chosen(player), "a use costs: " + Drill.stored(drill));
+        helper.succeed();
     }
 
     private static void charge(ServerLevel level, BlockPos at, long charge) {
@@ -2623,15 +2689,6 @@ public final class AstraFabricaGameTests {
 
     private static void use(ServerPlayer player, BlockPos pos) {
         Drill.onBlock(player, InteractionHand.MAIN_HAND, pos);
-    }
-
-    private static void recipes(GameTestHelper helper) {
-        for (String name : List.of("energy_interface", "oxygen_generator", "containment_shield", "motion_controller",
-                "assembly_drill")) {
-            check(helper, helper.getLevel().getServer().getRecipeManager()
-                    .byKey(ResourceKey.create(Registries.RECIPE, Content.id(name))).isPresent(), "a recipe of " + name);
-        }
-        helper.succeed();
     }
 
     private static void oldIds(GameTestHelper helper) {

@@ -2,14 +2,17 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "pattern": [
-    " II",
-    " RI",
-    "S  "
+    " GI",
+    " MK",
+    "SP "
   ],
   "key": {
+    "G": "minecraft:grindstone",
     "I": "minecraft:iron_ingot",
-    "R": "minecraft:grindstone",
-    "S": "minecraft:redstone_block"
+    "M": "astrafabrica:servo_motor",
+    "K": "astrafabrica:machine_casing",
+    "S": "minecraft:redstone_block",
+    "P": "astrafabrica:power_cell"
   },
   "result": {
     "id": "astrafabrica:assembly_drill",
