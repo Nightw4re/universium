@@ -60,3 +60,7 @@ A third kind, after shifting and hiding, slides the group into itself: its rows 
 ## Turning
 
 The fourth kind turns the group about a hinge: mark one block with the drill, it may be one of the group. An upright way of the group opens a door, up to one side and down to the other; a level way raises a ramp. Sneaking with an empty hand switches between a quarter and a half turn. The way the group swings must be clear; what is in it shows red.
+
+## Spinning
+
+The fifth kind goes round about its hinge while there is a signal: a radar, a fan, a wheel. The blocks stay where they are and only look as if they turned, so nothing is pushed. Without the signal it slows down and ends as it started.

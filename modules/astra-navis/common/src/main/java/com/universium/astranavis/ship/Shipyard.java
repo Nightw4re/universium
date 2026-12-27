@@ -589,7 +589,8 @@ public final class Shipyard {
             if (there.is(com.universium.astrafabrica.Content.movingPart.get())
                     || there.is(com.universium.astrafabrica.Content.folded.get())
                     || level.getBlockEntity(at) instanceof ControllerBlockEntity controller
-                    && (controller.moving() != null || controller.stored() != null)) {
+                    && (controller.moving() != null || controller.stored() != null
+                    || controller.spinning())) {
                 return Result.refused("moving");
             }
         }

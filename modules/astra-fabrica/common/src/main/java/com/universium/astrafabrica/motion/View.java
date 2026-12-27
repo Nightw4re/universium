@@ -19,7 +19,21 @@ import org.jspecify.annotations.Nullable;
  */
 public record View(long start, int duration, List<BlockState> palette, long[] from, long[] to, long[] floor,
                    int[] state, int[] delay, int[] length, int[] way, int[] lag, boolean open, Floors floors,
-                   List<Turn> turns, int[] turn) {
+                   List<Turn> turns, int[] turn, List<Spinner> spins) {
+    /**
+     * Blocks that go round about an axis through the middle of the hinge, so many ticks a turn, from a game time;
+     * {@code stop} as of {@link com.universium.astrafabrica.core.Spin}.
+     */
+    public record Spinner(long hinge, Direction axis, long[] blocks, int period, long since, long stop) {
+        static final Codec<Spinner> CODEC = RecordCodecBuilder.create(spinner -> spinner.group(
+                Codec.LONG.fieldOf("hinge").forGetter(Spinner::hinge),
+                Direction.CODEC.fieldOf("axis").forGetter(Spinner::axis),
+                longs().fieldOf("blocks").forGetter(Spinner::blocks),
+                Codec.INT.fieldOf("period").forGetter(Spinner::period),
+                Codec.LONG.fieldOf("since").forGetter(Spinner::since),
+                Codec.LONG.fieldOf("stop").forGetter(Spinner::stop)).apply(spinner, Spinner::new));
+    }
+
     /** The floors of hidden groups: where, what they look like, whose edge shows, and which way it went in. */
     public record Floors(long[] at, int[] state, int[] edge, int[] way) {
         static final Codec<Floors> CODEC = RecordCodecBuilder.create(floors -> floors.group(
@@ -55,10 +69,11 @@ public record View(long start, int duration, List<BlockState> palette, long[] fr
             Codec.BOOL.fieldOf("open").forGetter(View::open),
             Floors.CODEC.fieldOf("floors").forGetter(View::floors),
             Turn.CODEC.listOf().fieldOf("turns").forGetter(View::turns),
-            ints().fieldOf("turn").forGetter(View::turn)).apply(view, View::new));
+            ints().fieldOf("turn").forGetter(View::turn),
+            Spinner.CODEC.listOf().fieldOf("spins").forGetter(View::spins)).apply(view, View::new));
 
     /** Null when there is nothing to draw. */
-    public static @Nullable View of(@Nullable Moving moving, @Nullable Stored stored) {
+    public static @Nullable View of(@Nullable Moving moving, @Nullable Stored stored, List<Spinner> spins) {
         List<Moving.Drawn> drawn = moving == null ? List.of() : moving.drawn();
         // On the way the floors are either still in the world or back in it.
         List<Stored.Held> floors = new ArrayList<>();
@@ -73,7 +88,7 @@ public record View(long start, int duration, List<BlockState> palette, long[] fr
                 }
             }
         }
-        if (drawn.isEmpty() && floors.isEmpty()) {
+        if (drawn.isEmpty() && floors.isEmpty() && spins.isEmpty()) {
             return null;
         }
         Map<BlockState, Integer> palette = new LinkedHashMap<>();
@@ -119,7 +134,7 @@ public record View(long start, int duration, List<BlockState> palette, long[] fr
         }
         return new View(moving == null ? 0 : moving.start(), moving == null ? 1 : moving.duration(),
                 new ArrayList<>(palette.keySet()), from, to, floor, state, delay, length, way, lag,
-                moving == null || moving.open(), new Floors(places, looks, edges, floorWay), turns, turn);
+                moving == null || moving.open(), new Floors(places, looks, edges, floorWay), turns, turn, spins);
     }
 
     /**

@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.Block;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.universium.astrafabrica.Content;
+import com.universium.astrafabrica.core.Spin;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -128,7 +129,14 @@ public class ControllerBlockEntity extends ShownBlockEntity {
     public enum Kind {
         SHIFT, HIDE, TELESCOPE,
         /** Turns about its marked hinge; its way is the axis, its distance the quarter turns. */
-        ROTATE
+        ROTATE,
+        /** Goes round about its hinge for as long as there is a signal; its blocks stay where they are. */
+        SPIN;
+
+        /** Whether it goes about a hinge, which may be one of its own blocks. */
+        boolean hinged() {
+            return this == ROTATE || this == SPIN;
+        }
     }
 
     /** As many groups as a controller may have. */
@@ -153,6 +161,13 @@ public class ControllerBlockEntity extends ShownBlockEntity {
     private List<BlockPos> blocking = List.of();
     private boolean asked;
     private long due;
+    /** Game time the spinning groups started at, or -1 while they stand. */
+    private long spinSince = -1;
+    /** Ticks after that at which they were told to stop, or {@link Spin#RUNNING}. */
+    private long spinStop = Spin.RUNNING;
+    /** On a client: when it was last drawn, and what it keeps out of the level. */
+    private long seen;
+    private final Set<BlockPos> hidden = new LinkedHashSet<>();
 
     public ControllerBlockEntity(BlockPos pos, BlockState state) {
         super(Content.controller.get(), pos, state);
@@ -288,9 +303,52 @@ public class ControllerBlockEntity extends ShownBlockEntity {
         }
     }
 
-    /** Whether the group is away from where it was picked. */
+    /** Whether a group is away from where it was picked, or spinning. */
     public boolean busy() {
-        return open || moving != null;
+        return open || moving != null || spinning();
+    }
+
+    public boolean spinning() {
+        return spinSince >= 0;
+    }
+
+    public long spinSince() {
+        return spinSince;
+    }
+
+    public long spinStop() {
+        return spinStop;
+    }
+
+    /** Sets the spinning going, standing or stopping, and tells those who draw it. */
+    void spin(long since, long stop) {
+        spinSince = since;
+        spinStop = stop;
+        setChanged();
+        if (level != null) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    public long seen() {
+        return seen;
+    }
+
+    public void seen(long now) {
+        seen = now;
+    }
+
+    Set<BlockPos> hidden() {
+        return hidden;
+    }
+
+    /** On a client: what is out of its level comes back when the controller goes, also with its chunk. */
+    @Override
+    public void setRemoved() {
+        if (level != null && level.isClientSide()) {
+            Spinning.showAll(level, this);
+        }
+        super.setRemoved();
     }
 
     void ask(long from) {
@@ -313,6 +371,9 @@ public class ControllerBlockEntity extends ShownBlockEntity {
         if (controller.moving != null && now >= controller.moving.end()) {
             Motion.finish(server, controller);
         }
+        if (controller.spinning()) {
+            Motion.spun(server, controller);
+        }
     }
 
     @Override
@@ -327,7 +388,7 @@ public class ControllerBlockEntity extends ShownBlockEntity {
         CompoundTag tag = new CompoundTag();
         // Never empty, or a client keeps what it had.
         tag.putBoolean("shown", true);
-        View now = View.of(moving, stored);
+        View now = View.of(moving, stored, Motion.spinners(this));
         if (now != null) {
             tag.put("view", View.CODEC.encodeStart(NbtOps.INSTANCE, now).getOrThrow());
         }
@@ -415,6 +476,8 @@ public class ControllerBlockEntity extends ShownBlockEntity {
         stored = input.read("stored", Stored.CODEC).orElse(null);
         asked = input.getBooleanOr("asked", false);
         due = input.getLongOr("due", 0);
+        spinSince = input.getLongOr("spin_since", -1);
+        spinStop = input.getLongOr("spin_stop", Spin.RUNNING);
         List<Group> read = input.read("groups", Group.CODEC.listOf()).orElse(List.of());
         groups.clear();
         groups.addAll(read);
@@ -444,6 +507,8 @@ public class ControllerBlockEntity extends ShownBlockEntity {
         output.storeNullable("stored", Stored.CODEC, stored);
         output.putBoolean("asked", asked);
         output.putLong("due", due);
+        output.putLong("spin_since", spinSince);
+        output.putLong("spin_stop", spinStop);
         output.store("groups", Group.CODEC.listOf(), groups);
     }
 }

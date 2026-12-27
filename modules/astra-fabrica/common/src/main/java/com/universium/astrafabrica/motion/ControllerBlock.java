@@ -68,6 +68,7 @@ public class ControllerBlock extends Block implements EntityBlock {
             boolean signal = server.hasNeighborSignal(pos);
             if (signal != controller.powered()) {
                 controller.powered(signal);
+                // Spinning follows the signal itself; its loss is seen by the tick.
                 if (signal) {
                     controller.ask(level.getGameTime() + 1);
                 }
@@ -78,7 +79,11 @@ public class ControllerBlock extends Block implements EntityBlock {
     @Override
     public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state,
                                                                            BlockEntityType<T> type) {
-        return level.isClientSide() || type != Content.controller.get() ? null
+        if (type != Content.controller.get()) {
+            return null;
+        }
+        return level.isClientSide()
+                ? (in, pos, at, entity) -> Spinning.tick(in, (ControllerBlockEntity) entity)
                 : (in, pos, at, entity) -> ControllerBlockEntity.tick(in, pos, at, (ControllerBlockEntity) entity);
     }
 
@@ -118,6 +123,7 @@ public class ControllerBlock extends Block implements EntityBlock {
                     case TELESCOPE -> Component.translatable("astrafabrica.motion.telescopes", towards);
                     case ROTATE -> Component.translatable("astrafabrica.motion.turns", towards,
                             Math.min(distance, 2) * 90);
+                    case SPIN -> Component.translatable("astrafabrica.motion.spins", towards);
                 });
             }
         }

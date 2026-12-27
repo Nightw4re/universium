@@ -1,6 +1,6 @@
 # Moving parts from ordinary blocks
 
-Steps 1 to 7 of the order of work are built: the controller, the drill, picking blocks, and one group shifting into
+Steps 1 to 8 of the order of work are built: the controller, the drill, picking blocks, and one group shifting into
 free space, with a journal for crashes. The movement is animated; how it looks has not been seen in a client. The specification is the owner's, given on 2026-12-26, in their words (Czech); the
 plan and the open questions below it are Claude's.
 
@@ -408,3 +408,15 @@ Added by the owner on the same day:
 - Obstacles are shown to the owner as red dots.
 - A turned group is in the world as real blocks; closing takes it from where it is, as shifting does.
 - Not checked: players and mobs in the way of the swing, other than where a block starts and ends.
+
+## Step 8 as built
+
+- A fifth kind of group spins about its hinge for as long as the controller has a signal. A turn takes four seconds at
+  the normal speed. It gets up to speed over a second and, without a signal, goes on to the next full turn it can slow
+  down into (`core/Spin`). A signal that returns before it slows down keeps it running.
+- The blocks never leave the server's world. A client keeps them out of its own level, under an unseen stand-in with the
+  same shape, and draws them turning. They come back when the spinning ends, when the controller goes, and when it is too
+  far away to be drawn.
+- Nothing is pushed, hit or checked for room: the turning is only seen. A spinning group may pass through walls.
+- Other groups of the same controller still open and close on each new signal.
+- A ship is not assembled around a spinning controller.

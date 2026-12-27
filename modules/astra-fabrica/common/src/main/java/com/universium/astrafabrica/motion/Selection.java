@@ -154,7 +154,7 @@ public final class Selection {
         }
         String no = !pos.closerThan(controller.getBlockPos(), REACH) ? "far"
                 : Movable.refusal(level.getBlockState(pos), level, pos);
-        boolean turns = controller.group().kind() == ControllerBlockEntity.Kind.ROTATE;
+        boolean turns = controller.group().kind().hinged();
         // The hinge of a turning group is often one of its own blocks.
         if (no == null && taken(controller, local)
                 && !(turns && (sneaking ? blocks.contains(local) : marks.containsKey(local)))) {
@@ -217,7 +217,7 @@ public final class Selection {
             }
             if (!pos.closerThan(controller.getBlockPos(), REACH)
                     || Movable.refusal(level.getBlockState(pos), level, pos) != null
-                    || taken(controller, local) && !(controller.group().kind() == ControllerBlockEntity.Kind.ROTATE
+                    || taken(controller, local) && !(controller.group().kind().hinged()
                     && controller.group().marks().containsKey(local))) {
                 refused++;
             } else {

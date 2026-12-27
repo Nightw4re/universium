@@ -1,7 +1,9 @@
 package com.universium.astrafabrica.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.universium.astrafabrica.core.Spin;
 import com.universium.astrafabrica.motion.ControllerBlockEntity;
+import com.universium.astrafabrica.motion.Spinning;
 import com.universium.astrafabrica.motion.Turn;
 import com.universium.astrafabrica.motion.View;
 import java.util.HashMap;
@@ -43,6 +45,8 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
     public static int drawn;
     /** How many floors of hidden groups have been drawn; the same. */
     public static int floored;
+    /** How many spinning blocks have been drawn; the same. */
+    public static int spun;
 
     private final BlockModelResolver models;
 
@@ -65,12 +69,14 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
             return;
         }
         BlockPos base = controller.getBlockPos();
+        controller.seen(level.getGameTime());
         Map<BlockState, BlockModelRenderState> resolved = new HashMap<>();
         double time = level.getGameTime() + (double) partial;
         View now = controller.view();
         if (now != null) {
             blocks(now, level, base, time, state, resolved);
             floors(now, level, base, state, resolved);
+            spins(now, level, base, time, state, resolved);
         }
         View arrived = controller.arrived(level.getGameTime());
         if (arrived != null) {
@@ -115,6 +121,36 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
         }
     }
 
+    private void spins(View view, Level level, BlockPos base, double time, ControllerRenderState state,
+                       Map<BlockState, BlockModelRenderState> resolved) {
+        for (View.Spinner spinner : view.spins()) {
+            double angle = Spin.angle(time - spinner.since(), spinner.stop(), spinner.period()) * 2 * Math.PI;
+            BlockPos hinge = BlockPos.of(spinner.hinge());
+            Vec3 axis = Vec3.atLowerCornerOf(spinner.axis().getUnitVec3i());
+            Quaternionf turned = new Quaternionf().rotationAxis((float) angle, (float) axis.x, (float) axis.y,
+                    (float) axis.z);
+            for (long at : spinner.blocks()) {
+                BlockPos pos = BlockPos.of(at);
+                BlockState block = Spinning.real(level, pos);
+                if (block.isAir()) {
+                    continue;
+                }
+                Vec3 middle = Vec3.atCenterOf(hinge).add(about(Vec3.atLowerCornerOf(pos.subtract(hinge)), axis, angle))
+                        .subtract(Vec3.atLowerCornerOf(base));
+                // Where the stand-in is there is no light to read: that above it serves.
+                state.blocks.add(new ControllerRenderState.Shown(middle, new Vec3(INSIDE, INSIDE, INSIDE),
+                        LightCoordsUtil.getLightCoords(level, pos.above()), model(block, resolved), false, turned));
+                spun++;
+            }
+        }
+    }
+
+    /** An arm turned about an axis by the right-hand rule. */
+    private static Vec3 about(Vec3 arm, Vec3 axis, double angle) {
+        return arm.scale(Math.cos(angle)).add(axis.cross(arm).scale(Math.sin(angle)))
+                .add(axis.scale(axis.dot(arm) * (1 - Math.cos(angle))));
+    }
+
     /** A block of a turning group, at the angle it has reached from where the group is closed. */
     private void turned(View view, int i, Level level, BlockPos base, double time, ControllerRenderState state,
                         Map<BlockState, BlockModelRenderState> resolved) {
@@ -124,8 +160,7 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
         BlockPos closed = BlockPos.of(view.open() ? view.from()[i] : view.to()[i]);
         Vec3 axis = Vec3.atLowerCornerOf(turn.axis().getUnitVec3i());
         Vec3 arm = Vec3.atLowerCornerOf(closed.subtract(turn.hinge()));
-        Vec3 now = arm.scale(Math.cos(angle)).add(axis.cross(arm).scale(Math.sin(angle)))
-                .add(axis.scale(axis.dot(arm) * (1 - Math.cos(angle))));
+        Vec3 now = about(arm, axis, angle);
         Vec3 middle = Vec3.atCenterOf(turn.hinge()).add(now).subtract(Vec3.atLowerCornerOf(base));
         state.blocks.add(new ControllerRenderState.Shown(middle, new Vec3(INSIDE, INSIDE, INSIDE),
                 LightCoordsUtil.getLightCoords(level, BlockPos.of(view.from()[i])),
