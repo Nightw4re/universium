@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.shield;
 
+import net.minecraft.world.entity.monster.Guardian;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.damagesource.DamageSource;
 import com.universium.astrafabrica.turret.Bullet;
@@ -517,7 +518,9 @@ public class ShieldBlock extends Block implements EntityBlock {
         Entity caster = source.getEntity();
         boolean boom = source.is(DamageTypes.SONIC_BOOM);
         if (caster == null || caster == victim || !(victim.level() instanceof ServerLevel level)
-                || !(boom || source.is(DamageTypes.INDIRECT_MAGIC) || source.is(DamageTypes.MAGIC))) {
+                // The beam of a guardian is a spell and then a blow from where it floats.
+                || !(boom || source.is(DamageTypes.INDIRECT_MAGIC) || source.is(DamageTypes.MAGIC)
+                || caster instanceof Guardian && source.is(DamageTypes.MOB_ATTACK))) {
             return false;
         }
         Map<BlockPos, Up> all = UP.get(level);
