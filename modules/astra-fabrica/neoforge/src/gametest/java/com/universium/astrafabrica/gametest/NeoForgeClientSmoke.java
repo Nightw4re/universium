@@ -110,6 +110,15 @@ public final class NeoForgeClientSmoke {
                     controller.group().blocks().add(controller.local(late));
                     controller.moves(Direction.UP, 2);
                     controller.timing(10, 5);
+                    // And a third that slides into itself.
+                    controller.edit(2);
+                    for (int i = 4; i <= 6; i++) {
+                        BlockPos pos = at.offset(i, 0, 0);
+                        level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+                        controller.group().blocks().add(controller.local(pos));
+                    }
+                    controller.moves(Direction.EAST, 1);
+                    controller.kind(ControllerBlockEntity.Kind.TELESCOPE);
                     controller.edit(0);
                 });
                 // Looking south, at the group.
@@ -133,7 +142,9 @@ public final class NeoForgeClientSmoke {
             }
             case 4 -> {
                 check(minecraft.level.getBlockState(at.offset(-4, 8, 0)).is(Blocks.STONE)
-                        && minecraft.level.getBlockState(at.offset(2, 2, 0)).is(Blocks.GLASS), "arrived on the client");
+                        && minecraft.level.getBlockState(at.offset(2, 2, 0)).is(Blocks.GLASS)
+                        && minecraft.level.getBlockState(at.offset(4, 0, 0)).isAir()
+                        && minecraft.level.getBlockState(at.offset(6, 0, 0)).is(Blocks.STONE), "arrived on the client");
                 drawn = ControllerRenderer.drawn;
                 next(10);
             }
@@ -144,6 +155,7 @@ public final class NeoForgeClientSmoke {
                     ControllerBlockEntity controller = (ControllerBlockEntity) level.getBlockEntity(at);
                     controller.open(false);
                     controller.groups().get(1).blocks().clear();
+                    controller.groups().get(2).blocks().clear();
                     controller.group().blocks().clear();
                     for (int i = 0; i < GROUP.size(); i++) {
                         BlockPos pos = at.offset(i + 1, 1, 0);

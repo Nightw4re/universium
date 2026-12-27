@@ -1,6 +1,6 @@
 # Moving parts from ordinary blocks
 
-Steps 1 to 5 of the order of work are built: the controller, the drill, picking blocks, and one group shifting into
+Steps 1 to 6 of the order of work are built: the controller, the drill, picking blocks, and one group shifting into
 free space, with a journal for crashes. The movement is animated; how it looks has not been seen in a client. The specification is the owner's, given on 2026-12-26, in their words (Czech); the
 plan and the open questions below it are Claude's.
 
@@ -380,3 +380,16 @@ Added by the owner on the same day:
 - Closing runs the opening backwards in time, so groups close in the opposite order, also when turned back half way.
 - A group may end where another one was. Two groups may not end in one place or share a floor.
 - Not checked: whether the ways of two groups cross on the way; only the ends are.
+
+## Step 6 as built
+
+- A third kind of group: a telescope. The rows across its way are slats, one block deep unless set otherwise (no control
+  until the screen). The group's way says where it slides to.
+- The farthest slat goes first and takes each it reaches along; they end over the slat at the end. In each end cell the
+  block of the slat nearest the end stays real, the controller keeps the others. A gap in a column is filled by the
+  block behind it.
+- With marked blocks ahead of the columns, everything goes on into them, as in hiding.
+- Closing is the same backwards. A block that stayed real is taken as the world holds it then: broken while open, only
+  it is missing.
+- One eased movement for the whole group, so slats never come apart on the way; each is drawn a touch smaller than the
+  one it slides into.

@@ -62,5 +62,8 @@
   "astrafabrica.motion.stopped.bad_floor": "Do označeného bloku se skupina schovat nedá",
   "astrafabrica.motion.stopped.aboard": "Na lodi pohyblivé části zatím nefungují",
   "astrafabrica.motion.group": "Skupina %s z %s",
-  "astrafabrica.motion.stopped.collide": "Dvě skupiny by skončily na stejném místě"
+  "astrafabrica.motion.stopped.collide": "Dvě skupiny by skončily na stejném místě",
+  "astrafabrica.motion.telescopes": "Skupina se zasouvá %s do sebe",
+  "astrafabrica.motion.stopped.one_slat": "Na zasouvání jsou potřeba aspoň dvě řady",
+  "astrafabrica.motion.stopped.far": "Skupina by musela zajet moc daleko"
 }

@@ -209,6 +209,8 @@ public final class Motion {
         final List<Moving.Drawn> drawn = new ArrayList<>();
         final Map<BlockPos, Change> floors = new LinkedHashMap<>();
         final List<Stored.Part> parts = new ArrayList<>();
+        /** Where the real blocks of telescopes end, which closing reads. */
+        final Set<BlockPos> ends = new HashSet<>();
 
         void draw(BlockPos from, BlockPos to, BlockState state, @Nullable BlockPos floor,
                   ControllerBlockEntity.Group group, int distance, Direction way) {
@@ -223,7 +225,8 @@ public final class Motion {
             int total = drawn.stream().mapToInt(one -> one.delay() + one.length()).max().orElseThrow();
             // Closing is opening with time running backwards.
             List<Moving.Drawn> timed = open ? drawn : drawn.stream().map(one -> new Moving.Drawn(one.from(), one.to(),
-                    one.state(), one.floor(), total - one.delay() - one.length(), one.length(), one.way())).toList();
+                    one.state(), one.floor(), total - one.delay() - one.length(), one.length(), one.way(), one.lag(),
+                    one.slat())).toList();
             Set<BlockPos> places = new LinkedHashSet<>(left);
             places.addAll(put.keySet());
             List<Change> changes = places.stream().map(pos -> new Change(pos, level.getBlockState(pos),
@@ -252,8 +255,11 @@ public final class Motion {
             if (sources.get(i).isEmpty()) {
                 continue;
             }
-            String no = groups.get(i).hides() ? hide(level, controller, i, sources.get(i), plan)
-                    : shift(level, controller, i, sources.get(i), plan);
+            String no = switch (groups.get(i).kind()) {
+                case SHIFT -> shift(level, controller, i, sources.get(i), plan);
+                case HIDE -> hide(level, controller, i, sources.get(i), plan);
+                case TELESCOPE -> telescope(level, controller, i, sources.get(i), plan);
+            };
             if (no != null) {
                 return Planned.no(no);
             }
@@ -267,9 +273,9 @@ public final class Motion {
      * share that place, and where a block is missing, nothing that stays may be taken for it later.
      */
     private static @Nullable String apart(ServerLevel level, ControllerBlockEntity controller, Plan plan) {
-        Set<BlockPos> ends = new HashSet<>();
+        Set<BlockPos> ends = new HashSet<>(plan.ends);
         for (ControllerBlockEntity.Group group : controller.groups()) {
-            if (group.hides()) {
+            if (group.kind() != ControllerBlockEntity.Kind.SHIFT) {
                 continue;
             }
             for (BlockPos local : group.blocks()) {
@@ -396,6 +402,154 @@ public final class Motion {
         return null;
     }
 
+    /**
+     * The rows of the group, across its way, are slats. The one farthest from the end goes first and takes each it
+     * reaches with it, until all are over the slat at the end. There the block of the slat nearest the end stays real
+     * and the rest are kept; with floors marked ahead the whole column goes on into them.
+     */
+    private static @Nullable String telescope(ServerLevel level, ControllerBlockEntity controller, int index,
+                                              Map<BlockPos, BlockState> sources, Plan plan) {
+        ControllerBlockEntity.Group group = controller.groups().get(index);
+        Direction way = controller.way(group);
+        int thickness = group.thickness();
+        int front = sources.keySet().stream().mapToInt(pos -> along(pos, way)).max().orElseThrow();
+        Map<BlockPos, Integer> slats = new LinkedHashMap<>();
+        sources.keySet().forEach(pos -> slats.put(pos, (front - along(pos, way)) / thickness));
+        int last = slats.values().stream().mapToInt(Integer::intValue).max().orElseThrow();
+        if (last == 0) {
+            return "one_slat";
+        }
+        // Of the blocks that meet in an end cell, the one of the slat nearest the end.
+        Map<BlockPos, BlockPos> stays = new LinkedHashMap<>();
+        slats.forEach((pos, slat) -> stays.merge(pos.relative(way, slat * thickness), pos,
+                (one, other) -> slats.get(one) <= slats.get(other) ? one : other));
+        for (BlockPos end : stays.keySet()) {
+            String no = reachable(level, end);
+            if (no != null) {
+                return no;
+            }
+            if (plan.put.containsKey(end) || plan.floors.containsKey(end)) {
+                return "collide";
+            }
+            if (!plan.left.contains(end) && !level.getBlockState(end).isAir()) {
+                return "blocked";
+            }
+        }
+        int most = farthest(level.getServer());
+        Map<BlockPos, BlockPos> into = new LinkedHashMap<>();
+        int beyond = 0;
+        if (!group.marks().isEmpty()) {
+            for (BlockPos end : stays.keySet()) {
+                BlockPos floor = null;
+                int far = 1;
+                for (; far <= most; far++) {
+                    BlockPos next = end.relative(way, far);
+                    if (!level.isLoaded(next)) {
+                        return "unloaded";
+                    }
+                    if (group.marks().containsKey(controller.local(next))) {
+                        floor = next;
+                        break;
+                    }
+                    if (!sources.containsKey(next) && !level.getBlockState(next).isAir()) {
+                        return "blocked";
+                    }
+                }
+                if (floor == null) {
+                    return "no_floor";
+                }
+                if (plan.floors.containsKey(floor) || plan.put.containsKey(floor)) {
+                    return "collide";
+                }
+                BlockState state = level.getBlockState(floor);
+                if (Movable.refusal(state, level, floor) != null || !state.isCollisionShapeFullBlock(level, floor)) {
+                    return "bad_floor";
+                }
+                into.put(end, floor);
+                beyond = Math.max(beyond, far);
+            }
+        }
+        int travel = last * thickness + beyond;
+        if (travel > most) {
+            return "far";
+        }
+        List<Stored.Held> held = new ArrayList<>();
+        Map<BlockPos, BlockState> edges = new LinkedHashMap<>();
+        for (var source : sources.entrySet()) {
+            BlockPos pos = source.getKey();
+            BlockState state = source.getValue();
+            int slat = slats.get(pos);
+            BlockPos end = pos.relative(way, slat * thickness);
+            BlockPos floor = into.get(end);
+            boolean real = floor == null && stays.get(end).equals(pos);
+            BlockPos to = end.relative(way, beyond);
+            int lag = (last - slat) * thickness;
+            plan.drawn.add(new Moving.Drawn(pos, to, state, Optional.ofNullable(floor), group.delay(),
+                    travel * group.speed(), way, lag, slat));
+            held.add(new Stored.Held(real ? Stored.Kind.MOVED : Stored.Kind.HIDDEN, pos, state,
+                    Optional.ofNullable(real ? to : floor), Optional.empty(), lag));
+            if (real) {
+                plan.put.put(to, state);
+                plan.ends.add(to);
+            }
+            if (floor != null && stays.get(end).equals(pos)) {
+                edges.put(floor, state);
+            }
+        }
+        BlockState folded = Content.folded.get().defaultBlockState();
+        edges.forEach((pos, edge) -> {
+            BlockState state = level.getBlockState(pos);
+            held.add(new Stored.Held(Stored.Kind.FLOOR, pos, state, Optional.empty(), Optional.of(edge)));
+            plan.floors.put(pos, new Change(pos, state, folded));
+        });
+        plan.parts.add(new Stored.Part(index, way, travel, held));
+        return null;
+    }
+
+    private static int along(BlockPos pos, Direction way) {
+        return pos.getX() * way.getStepX() + pos.getY() * way.getStepY() + pos.getZ() * way.getStepZ();
+    }
+
+    /** The slats of a telescope come out again. A block that stayed real is taken as the world holds it now. */
+    private static @Nullable String extend(ServerLevel level, ControllerBlockEntity controller, Stored.Part part,
+                                           Map<BlockPos, BlockState> real, Plan plan) {
+        ControllerBlockEntity.Group group = controller.groups().get(part.group());
+        BlockState folded = Content.folded.get().defaultBlockState();
+        int longest = part.held().stream().mapToInt(Stored.Held::lag).max().orElse(0);
+        for (Stored.Held one : part.held()) {
+            if (!level.isLoaded(one.pos())) {
+                return "unloaded";
+            }
+            BlockState there = level.getBlockState(one.pos());
+            if (one.kind() == Stored.Kind.FLOOR) {
+                if (!there.is(Content.folded.get()) && !there.isAir()) {
+                    return "blocked";
+                }
+                plan.floors.put(one.pos(), new Change(one.pos(), one.state(), folded));
+                continue;
+            }
+            boolean moved = one.kind() == Stored.Kind.MOVED;
+            BlockState state = moved ? real.get(one.other().orElseThrow()) : one.state();
+            if (state == null) {
+                continue;
+            }
+            if (plan.put.containsKey(one.pos())) {
+                return "collide";
+            }
+            if (!there.isAir() && !plan.left.contains(one.pos())) {
+                return "blocked";
+            }
+            plan.put.put(one.pos(), state);
+            // Where it is while open: so far on from its closed place as the group went, less what it waited.
+            BlockPos from = one.pos().relative(part.way(), part.distance() - one.lag());
+            plan.drawn.add(new Moving.Drawn(from, one.pos(), state, moved ? Optional.empty() : one.other(),
+                    group.delay(), part.distance() * group.speed(), part.way(), one.lag(),
+                    (longest - one.lag()) / group.thickness()));
+        }
+        plan.parts.add(part);
+        return null;
+    }
+
     private static Planned closing(ServerLevel level, ControllerBlockEntity controller) {
         List<ControllerBlockEntity.Group> groups = controller.groups();
         Stored stored = controller.stored();
@@ -403,20 +557,42 @@ public final class Motion {
         Plan plan = new Plan();
         for (int i = 0; i < groups.size(); i++) {
             Map<BlockPos, BlockState> found = new LinkedHashMap<>();
-            // A hidden group is in no place of the world.
-            if (!groups.get(i).hides()) {
-                String no = gather(level, controller, groups.get(i), controller.offset(groups.get(i)), found);
-                if (no != null) {
-                    return Planned.no(no);
+            ControllerBlockEntity.Group group = groups.get(i);
+            String no = null;
+            if (group.kind() == ControllerBlockEntity.Kind.SHIFT) {
+                no = gather(level, controller, group, controller.offset(group), found);
+            } else if (group.kind() == ControllerBlockEntity.Kind.TELESCOPE && stored != null
+                    && stored.part(i) != null) {
+                // The blocks that stayed real; the others are kept by the controller.
+                for (Stored.Held one : stored.part(i).held()) {
+                    if (one.kind() == Stored.Kind.MOVED) {
+                        BlockPos at = one.other().orElseThrow();
+                        if (!level.isLoaded(at)) {
+                            return Planned.no("unloaded");
+                        }
+                        BlockState state = level.getBlockState(at);
+                        if (!state.isAir()) {
+                            if (Movable.refusal(state, level, at) != null) {
+                                return Planned.no("changed");
+                            }
+                            found.put(at, state);
+                        }
+                    }
                 }
+            }
+            if (no != null) {
+                return Planned.no(no);
             }
             sources.add(found);
             plan.left.addAll(found.keySet());
         }
         for (int i = 0; i < groups.size(); i++) {
             Stored.Part part = stored == null ? null : stored.part(i);
-            String no = part != null && part.hides() ? unhide(level, controller, part, plan)
-                    : shiftBack(level, controller, i, sources.get(i), part, plan);
+            String no = switch (groups.get(i).kind()) {
+                case SHIFT -> shiftBack(level, controller, i, sources.get(i), part, plan);
+                case HIDE -> part == null ? null : unhide(level, controller, part, plan);
+                case TELESCOPE -> part == null ? null : extend(level, controller, part, sources.get(i), plan);
+            };
             if (no != null) {
                 return Planned.no(no);
             }

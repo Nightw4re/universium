@@ -105,6 +105,10 @@ public final class AstraFabricaGameTests {
         BODIES.put("groups_keep_together_through_a_crash_and_a_breaking", AstraFabricaGameTests::groupsCut);
         BODIES.put("a_save_of_one_group_loads", AstraFabricaGameTests::oneGroupSave);
         BODIES.put("the_drill_goes_from_group_to_group", AstraFabricaGameTests::nextGroup);
+        BODIES.put("a_telescope_slides_into_one_row_and_back", AstraFabricaGameTests::telescope);
+        BODIES.put("a_telescope_of_thick_slats_and_gaps", AstraFabricaGameTests::slats);
+        BODIES.put("a_telescope_goes_into_a_floor", AstraFabricaGameTests::telescopeFloor);
+        BODIES.put("a_telescope_survives_crashes_and_breakings", AstraFabricaGameTests::telescopeCut);
         BODIES.put("the_blocks_can_be_crafted", AstraFabricaGameTests::recipes);
         BODIES.put("what_was_of_astra_navis_is_found_under_its_old_id", AstraFabricaGameTests::oldIds);
     }
@@ -1262,6 +1266,125 @@ public final class AstraFabricaGameTests {
         player.setShiftKeyDown(false);
         Selection.choose(level, player, at);
         check(helper, !Selection.chosen(player), "let go");
+        helper.succeed();
+    }
+
+    /** Rows of different blocks, the first one at the end the telescope slides to. */
+    private static final Block[] ROWS = {Blocks.STONE, Blocks.OAK_PLANKS, Blocks.GLASS, Blocks.DIRT, Blocks.COBBLESTONE};
+
+    private record Gate(BlockPos at, List<BlockPos> blocks, ControllerBlockEntity controller) {
+        /** Two columns of so many rows, sliding east. */
+        static Gate build(GameTestHelper helper, int y, int rows) {
+            ServerLevel level = helper.getLevel();
+            BlockPos at = helper.absolutePos(new BlockPos(1, y, 1));
+            BlockPos first = at.offset(8, 0, 0);
+            List<BlockPos> blocks = new ArrayList<>();
+            for (int row = 0; row < rows; row++) {
+                for (int column = 0; column < 2; column++) {
+                    BlockPos pos = first.offset(-row, column, 0);
+                    level.setBlockAndUpdate(pos, ROWS[row].defaultBlockState());
+                    blocks.add(pos);
+                }
+            }
+            ControllerBlockEntity controller = AstraFabricaGameTests.controller(level, at, Direction.EAST, 1,
+                    blocks.toArray(BlockPos[]::new));
+            controller.kind(ControllerBlockEntity.Kind.TELESCOPE);
+            return new Gate(at, blocks, controller);
+        }
+
+        BlockPos row(int row, int column) {
+            return at.offset(8 - row, column, 0);
+        }
+
+        boolean closed(ServerLevel level) {
+            return blocks.stream().allMatch(pos -> level.getBlockState(pos).is(ROWS[at.getX() + 8 - pos.getX()]));
+        }
+
+        /** The first rows stay, so many of them; all behind them are empty. */
+        boolean open(ServerLevel level, int thickness, int rows) {
+            return blocks.stream().allMatch(pos -> {
+                int row = at.getX() + 8 - pos.getX();
+                return row < thickness ? level.getBlockState(pos).is(ROWS[row]) : level.getBlockState(pos).isAir();
+            });
+        }
+    }
+
+    private static void telescope(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Gate gate = Gate.build(helper, 212, 4);
+        for (int i = 0; i < 100; i++) {
+            String no = now(level, gate.controller());
+            check(helper, no == null && gate.open(level, 1, 4), "four rows into one " + i + " " + no);
+            no = now(level, gate.controller());
+            check(helper, no == null && gate.closed(level) && gate.controller().stored() == null,
+                    "and back in order " + i + " " + no);
+        }
+        check(helper, Motion.move(level, gate.controller()) == null && gate.controller().moving().duration() == 15,
+                "as long as the farthest row goes");
+        helper.runAfterDelay(7, () -> {
+            check(helper, Motion.move(level, gate.controller()) == null, "turns back");
+            helper.runAfterDelay(9, () -> {
+                check(helper, !gate.controller().open() && gate.closed(level), "whole again");
+                helper.succeed();
+            });
+        });
+    }
+
+    private static void slats(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Gate gate = Gate.build(helper, 220, 5);
+        gate.controller().thickness(2);
+        check(helper, now(level, gate.controller()) == null && gate.open(level, 2, 5), "slats of two rows");
+        check(helper, now(level, gate.controller()) == null && gate.closed(level), "and back");
+
+        // A column with a hole where the front row would be: the next row comes to stand there.
+        Gate holed = Gate.build(helper, 228, 3);
+        level.setBlockAndUpdate(holed.row(0, 0), Blocks.AIR.defaultBlockState());
+        check(helper, now(level, holed.controller()) == null && is(level, holed.row(0, 0), Blocks.OAK_PLANKS)
+                && is(level, holed.row(0, 1), Blocks.STONE) && level.getBlockState(holed.row(1, 0)).isAir(),
+                "the gap is filled");
+        check(helper, now(level, holed.controller()) == null && level.getBlockState(holed.row(0, 0)).isAir()
+                && is(level, holed.row(1, 0), Blocks.OAK_PLANKS) && is(level, holed.row(2, 0), Blocks.GLASS),
+                "and left as it was");
+        helper.succeed();
+    }
+
+    private static void telescopeFloor(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Gate gate = Gate.build(helper, 236, 4);
+        for (int column = 0; column < 2; column++) {
+            BlockPos floor = gate.row(-1, column);
+            level.setBlockAndUpdate(floor, Blocks.STONE.defaultBlockState());
+            gate.controller().group().marks().put(gate.controller().local(floor), Blocks.STONE.defaultBlockState());
+        }
+        check(helper, now(level, gate.controller()) == null && gate.open(level, 0, 4)
+                && is(level, gate.row(-1, 0), block("folded")), "all of it goes in");
+        check(helper, now(level, gate.controller()) == null && gate.closed(level)
+                && is(level, gate.row(-1, 0), Blocks.STONE), "and comes out");
+        helper.succeed();
+    }
+
+    private static void telescopeCut(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Gate gate = Gate.build(helper, 244, 3);
+        BlockPos at = gate.at();
+        check(helper, Motion.move(level, gate.controller()) == null, "on its way");
+        var read = (ControllerBlockEntity) BlockEntity.loadStatic(at, level.getBlockState(at),
+                gate.controller().saveWithFullMetadata(level.registryAccess()), level.registryAccess());
+        check(helper, gate.controller().moving().equals(read.moving()), "saved on the way");
+        Journal.recover(level.getServer(), movement -> movement.controller().pos().equals(at));
+        check(helper, gate.open(level, 1, 3) && gate.controller().open(), "arrived after a crash");
+        read = (ControllerBlockEntity) BlockEntity.loadStatic(at, level.getBlockState(at),
+                gate.controller().saveWithFullMetadata(level.registryAccess()), level.registryAccess());
+        check(helper, gate.controller().stored().equals(read.stored()), "saved open");
+        // The front row broken while open: only that block is gone afterwards.
+        level.setBlockAndUpdate(gate.row(0, 0), Blocks.AIR.defaultBlockState());
+        check(helper, now(level, gate.controller()) == null && level.getBlockState(gate.row(0, 0)).isAir()
+                && is(level, gate.row(0, 1), Blocks.STONE) && is(level, gate.row(2, 0), Blocks.GLASS), "one less");
+        level.setBlockAndUpdate(gate.row(0, 0), Blocks.STONE.defaultBlockState());
+        now(level, gate.controller());
+        level.destroyBlock(at, false);
+        check(helper, gate.closed(level), "all back without the controller");
         helper.succeed();
     }
 

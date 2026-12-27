@@ -251,7 +251,8 @@ public final class Selection {
             return;
         }
         BlockPos here = player.blockPosition();
-        Vec3i moved = controller.open() && !controller.hides() ? controller.offset() : Vec3i.ZERO;
+        Vec3i moved = controller.open() && controller.group().kind() == ControllerBlockEntity.Kind.SHIFT
+                ? controller.offset() : Vec3i.ZERO;
         dots(level, player, controller, controller.group().blocks(), moved, here,
                 new DustParticleOptions(0xFFC428, 1.0F));
         dots(level, player, controller, controller.group().marks().keySet(), Vec3i.ZERO, here,

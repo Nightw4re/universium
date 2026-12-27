@@ -52,3 +52,7 @@ A shifting group goes only into air, unless you mark the blocks in its way the s
 ## More groups
 
 A controller has up to eight groups, such as the two halves of a double door. With the controller chosen, sneak and use it again with the drill to go to the next group. All of them move on one signal; if one cannot, none does.
+
+## Telescopes
+
+A third kind, after shifting and hiding, slides the group into itself: its rows go one after another into the row at the end, as the plates of a sliding gate. Mark blocks beyond that end and the whole gate goes on into them.

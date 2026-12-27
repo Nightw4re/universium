@@ -55,7 +55,9 @@ public class ControllerBlockEntity extends ShownBlockEntity {
                         .map(mark -> new Mark(mark.getKey(), mark.getValue())).toList()),
                 Direction.CODEC.optionalFieldOf("way").forGetter(one -> Optional.of(one.way)),
                 Codec.INT.optionalFieldOf("distance").forGetter(one -> Optional.of(one.distance)),
-                Codec.BOOL.optionalFieldOf("hides").forGetter(one -> Optional.of(one.hides)),
+                Codec.STRING.optionalFieldOf("kind").forGetter(one -> Optional.of(one.kind.name())),
+                Codec.BOOL.optionalFieldOf("hides").forGetter(one -> Optional.empty()),
+                Codec.INT.optionalFieldOf("thickness", 1).forGetter(one -> one.thickness),
                 Codec.INT.optionalFieldOf("delay", 0).forGetter(one -> one.delay),
                 Codec.INT.optionalFieldOf("speed", SPEED).forGetter(one -> one.speed)).apply(group, Group::new));
 
@@ -64,8 +66,9 @@ public class ControllerBlockEntity extends ShownBlockEntity {
         /** Which way the group goes, as the controller faces north, and how far. */
         private Direction way = Direction.DOWN;
         private int distance = 1;
-        /** Whether it hides into its marked floors; else it shifts. */
-        private boolean hides;
+        private Kind kind = Kind.SHIFT;
+        /** How many blocks deep a slat of a telescope is. */
+        private int thickness = 1;
         /** Ticks it waits after the signal on opening, and ticks it takes for a block. */
         private int delay;
         private int speed = SPEED;
@@ -76,13 +79,14 @@ public class ControllerBlockEntity extends ShownBlockEntity {
         }
 
         private Group(List<BlockPos> blocks, List<Mark> marks, Optional<Direction> way, Optional<Integer> distance,
-                      Optional<Boolean> hides, int delay, int speed) {
+                      Optional<String> kind, Optional<Boolean> hides, int thickness, int delay, int speed) {
             this.blocks.addAll(blocks);
             marks.forEach(mark -> this.marks.put(mark.pos(), mark.state()));
             this.old = way.isEmpty();
             this.way = way.orElse(Direction.DOWN);
             this.distance = distance.orElse(1);
-            this.hides = hides.orElse(false);
+            this.kind = kind.map(Kind::valueOf).orElse(hides.orElse(false) ? Kind.HIDE : Kind.SHIFT);
+            this.thickness = Math.max(1, thickness);
             this.delay = delay;
             this.speed = Math.max(1, speed);
         }
@@ -95,8 +99,16 @@ public class ControllerBlockEntity extends ShownBlockEntity {
             return marks;
         }
 
+        public Kind kind() {
+            return kind;
+        }
+
         public boolean hides() {
-            return hides;
+            return kind == Kind.HIDE;
+        }
+
+        public int thickness() {
+            return thickness;
         }
 
         public int distance() {
@@ -110,6 +122,11 @@ public class ControllerBlockEntity extends ShownBlockEntity {
         public int speed() {
             return speed;
         }
+    }
+
+    /** What a group does: goes aside, goes into its marked floors, or slides into itself. */
+    public enum Kind {
+        SHIFT, HIDE, TELESCOPE
     }
 
     /** As many groups as a controller may have. */
@@ -196,11 +213,20 @@ public class ControllerBlockEntity extends ShownBlockEntity {
     }
 
     public boolean hides() {
-        return group().hides;
+        return group().hides();
     }
 
     public void hides(boolean now) {
-        group().hides = now;
+        kind(now ? Kind.HIDE : Kind.SHIFT);
+    }
+
+    public void kind(Kind now) {
+        group().kind = now;
+        setChanged();
+    }
+
+    public void thickness(int blocks) {
+        group().thickness = Math.max(1, blocks);
         setChanged();
     }
 
@@ -388,7 +414,7 @@ public class ControllerBlockEntity extends ShownBlockEntity {
             if (group.old) {
                 group.way = input.read("way", Direction.CODEC).orElse(Direction.DOWN);
                 group.distance = input.getIntOr("distance", 1);
-                group.hides = input.getBooleanOr("hides", false);
+                group.kind = input.getBooleanOr("hides", false) ? Kind.HIDE : Kind.SHIFT;
                 group.old = false;
             }
         }
