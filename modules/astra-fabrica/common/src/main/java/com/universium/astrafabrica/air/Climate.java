@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.air;
 
+import com.universium.astrafabrica.core.Charge;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.IOException;
@@ -34,7 +35,11 @@ final class Climate {
               "largest_move": 32,
               "shield_cooldown": 10,
               "fe_per_block": 1,
-              "fe_per_blast_block": 5
+              "fe_per_blast_block": 5,
+              "shield_charge": 2000,
+              "shield_charge_per_card": 4000,
+              "shield_recharge": 10,
+              "shield_recharge_per_card": 30
             }
             """;
 
@@ -51,6 +56,12 @@ final class Climate {
     private double perBlock = 1;
     /** FE a shield pays for each block it spares from a blast. */
     private double perBlast = 5;
+    /** What a shield takes in before it goes down, without cards, and what a capacity card adds. */
+    private long charge = 2000;
+    private long chargePerCard = 4000;
+    /** FE a shield takes into its charge each tick, without cards, and what a recharge card adds. */
+    private long recharge = 10;
+    private long rechargePerCard = 30;
 
     /** Reads the file again. A file that cannot be read leaves what was read before, and is told in the log. */
     void read(Path file) {
@@ -68,9 +79,17 @@ final class Climate {
             shieldCooldown = root.has("shield_cooldown") ? Math.max(0, root.get("shield_cooldown").getAsInt()) : 10;
             perBlock = root.has("fe_per_block") ? Math.max(0, root.get("fe_per_block").getAsDouble()) : 1;
             perBlast = root.has("fe_per_blast_block") ? Math.max(0, root.get("fe_per_blast_block").getAsDouble()) : 5;
+            charge = number(root, "shield_charge", 2000);
+            chargePerCard = number(root, "shield_charge_per_card", 4000);
+            recharge = number(root, "shield_recharge", 10);
+            rechargePerCard = number(root, "shield_recharge_per_card", 30);
         } catch (IOException | RuntimeException e) {
             LOG.error("Cannot read {}", file, e);
         }
+    }
+
+    private static long number(JsonObject root, String name, long usual) {
+        return root.has(name) ? Math.max(0, root.get(name).getAsLong()) : usual;
     }
 
     private static Map<String, Says> section(JsonObject root, String name) {
@@ -106,6 +125,14 @@ final class Climate {
 
     double perBlast() {
         return perBlast;
+    }
+
+    long charge(int cards) {
+        return Charge.raised(charge, chargePerCard, cards);
+    }
+
+    long recharge(int cards) {
+        return Charge.raised(recharge, rechargePerCard, cards);
     }
 
     int largestGroup() {

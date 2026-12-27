@@ -5,6 +5,8 @@ navigation:
   position: 31
 item_ids:
   - astrafabrica:energy_shield
+  - astrafabrica:capacity_card
+  - astrafabrica:recharge_card
 ---
 
 # Energy Shield
@@ -16,7 +18,23 @@ While power reaches it, shots and explosions do not get through. It is either a 
 Put an energy source, or a filled energy interface, right beside the emitter.
 
 Use it with an empty hand to open its window: the radius of the ball (3 to 12 blocks), whether it stops what comes in,
-what goes out or both, what redstone does to it, and how much energy there is and it uses.
+what goes out or both, what redstone does to it, its charge and cards, and how much energy there is and it uses.
+
+## Charge and cards
+
+The shield has a **charge**, the bar in its window. Every shot and blast it stops takes from the charge what it would
+have done. One that needs more than is there gets through and empties it. The charge fills from your energy while the
+shield is on, also while it recovers. A new shield starts empty.
+
+Put up to four cards in its window, in any mix:
+
+- <ItemLink id="astrafabrica:capacity_card" />: 4000 more charge. Without cards 2000.
+- <ItemLink id="astrafabrica:recharge_card" />: fills 30 FE a tick faster. Without cards 10.
+
+An iron bullet takes 134, an arrow 100, a blast 5 for every block the shield saves.
+
+<RecipeFor id="astrafabrica:capacity_card" />
+<RecipeFor id="astrafabrica:recharge_card" />
 
 ## 2. Build your shape
 
@@ -90,7 +108,7 @@ Use the drill on the emitter again to get the blocks back.
   shape.
 - Stopping costs more the stronger the thing: a caught rocket or fire charge grows with the space its blast would have
   filled, and a blast costs 5 FE for every block the shield saves. The strongest shots break through.
-- A shield that runs out stays down for a while. `config/astrafabrica.json` sets the seconds (`shield_cooldown`) and
+- A shield that runs out of power, or takes a blow beyond its charge, stays down for a while. `config/astrafabrica.json` sets the seconds (`shield_cooldown`) and
   both costs (`fe_per_block`, `fe_per_blast_block`).
 - A redstone signal switches it off, unless its window says otherwise.
 - Its window can set it to stop players, mobs and dropped items too, the same way as shots. It pushes them back, at

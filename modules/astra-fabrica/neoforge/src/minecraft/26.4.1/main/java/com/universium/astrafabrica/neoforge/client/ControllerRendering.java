@@ -8,6 +8,8 @@ import com.universium.astrafabrica.motion.ControllerMenu;
 import com.universium.astrafabrica.client.ControllerScreen;
 import com.universium.astrafabrica.screen.DeviceMenu;
 import com.universium.astrafabrica.client.DeviceScreen;
+import com.universium.astrafabrica.client.ShieldScreen;
+import com.universium.astrafabrica.screen.ShieldMenu;
 import com.universium.astrafabrica.AstraFabrica;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.client.ControllerRenderer;
@@ -37,6 +39,8 @@ final class ControllerRendering {
                 Content.id("motion_controller")), ControllerScreen::new);
         screens.registerScreen(DeferredHolder.<MenuType<?>, MenuType<DeviceMenu>>create(Registries.MENU,
                 Content.id("device")), DeviceScreen::new);
+        screens.registerScreen(DeferredHolder.<MenuType<?>, MenuType<ShieldMenu>>create(Registries.MENU,
+                Content.id("shield")), ShieldScreen::new);
         screens.register(modBus);
     }
 }

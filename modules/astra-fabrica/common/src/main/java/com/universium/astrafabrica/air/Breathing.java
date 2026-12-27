@@ -154,6 +154,18 @@ public final class Breathing {
         return climate.shieldCooldown();
     }
 
+    /** What a shield with this many capacity cards takes in before it goes down, as the settings say. */
+    public long shieldCharge(int cards) {
+        refresh();
+        return climate.charge(cards);
+    }
+
+    /** FE a shield with this many recharge cards takes into its charge each tick, as the settings say. */
+    public long shieldRecharge(int cards) {
+        refresh();
+        return climate.recharge(cards);
+    }
+
     /** Reads the config file now, and not only at the next look. */
     public void reread() {
         Path config = server.getServerDirectory().resolve("config");

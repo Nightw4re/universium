@@ -21,7 +21,10 @@ import java.util.HashSet;
 import java.util.Collection;
 import com.universium.astrafabrica.core.Edges;
 import com.universium.astrafabrica.core.Load;
-import com.universium.astrafabrica.screen.DeviceMenu;
+import com.universium.astrafabrica.screen.ShieldMenu;
+import com.universium.astrafabrica.core.Charge;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
 import com.universium.astrafabrica.air.Signal;
 import org.jspecify.annotations.Nullable;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -110,13 +113,25 @@ public class ShieldBlock extends Block implements EntityBlock {
     }
 
     @Override
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
+                                          InteractionHand hand, BlockHitResult hit) {
+        if (!ShieldBlockEntity.isCard(stack)) {
+            return super.useItemOn(stack, state, level, pos, player, hand, hit);
+        }
+        if (player instanceof ServerPlayer one) {
+            ShieldMenu.open(one, pos, this);
+        }
+        return InteractionResult.SUCCESS;
+    }
+
+    @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
                                                BlockHitResult hit) {
         if (!player.getMainHandItem().isEmpty()) {
             return InteractionResult.PASS;
         }
         if (player instanceof ServerPlayer one) {
-            DeviceMenu.open(one, pos, this);
+            ShieldMenu.open(one, pos, this);
         }
         return InteractionResult.SUCCESS;
     }
@@ -153,12 +168,14 @@ public class ShieldBlock extends Block implements EntityBlock {
             all.remove(pos);
             return;
         }
+        Breathing breathing = Breathing.of(level.getServer());
         if (time < emitter.downUntil()) {
             WERE.remove(emitter);
             all.remove(pos);
+            // It fills while it is down, keeping what standing will need.
+            fill(breathing, level, pos, mount, emitter, Load.passive(blocks(state, emitter), 1, breathing.perBlock()));
             return;
         }
-        Breathing breathing = Breathing.of(level.getServer());
         Vec3 middle = mount == null ? Vec3.atCenterOf(pos) : mount.at();
         boolean shaped = !emitter.cells().isEmpty();
         int radius = state.getValue(RADIUS);
@@ -172,6 +189,7 @@ public class ShieldBlock extends Block implements EntityBlock {
             }
             return;
         }
+        fill(breathing, level, pos, mount, emitter, cost);
         Barrier.Ball own = new Barrier.Ball(middle.x, middle.y, middle.z, radius);
         all.put(pos, new Up(shaped ? new Barrier.Ball(middle.x, middle.y, middle.z, -1) : own, time,
                 shaped ? emitter.cells() : Set.of(), mount, state.getValue(STOPS)));
@@ -199,8 +217,8 @@ public class ShieldBlock extends Block implements EntityBlock {
             if (along < 0) {
                 continue;
             }
-            // Each shot stopped is paid for by what it would have done; what cannot pay lets it through and goes down.
-            if (!pay(breathing, level, pos, mount, weight(shot, breathing))) {
+            // Each shot stopped takes out of the charge what it would have done; one too strong gets through.
+            if (!emitter.absorb(weight(shot, breathing))) {
                 down(level, pos, emitter, all);
                 return;
             }
@@ -298,6 +316,23 @@ public class ShieldBlock extends Block implements EntityBlock {
         return breathing.draw(level, pos, cost) || mount != null && breathing.draw(level, mount.power(), cost);
     }
 
+    /** Takes energy into the charge, as fast as its cards let it. */
+    private static void fill(Breathing breathing, ServerLevel level, BlockPos pos, Turret.@Nullable Mount mount,
+                             ShieldBlockEntity emitter, long reserve) {
+        long capacity = emitter.capacity(breathing);
+        // A card taken out takes its room with it.
+        emitter.charge(Math.min(emitter.charge(), capacity));
+        Breathing.Supply supply = breathing.supply(level, pos);
+        if (!supply.any() && mount != null) {
+            supply = breathing.supply(level, mount.power());
+        }
+        long in = Charge.filled(emitter.charge(), capacity, emitter.recharge(breathing),
+                supply.endless() ? Long.MAX_VALUE : supply.stored(), reserve);
+        if (in > 0 && pay(breathing, level, pos, mount, in)) {
+            emitter.charge(emitter.charge() + in);
+        }
+    }
+
     private static long weight(Projectile shot, Breathing breathing) {
         if (shot instanceof LargeFireball || shot instanceof AbstractArrow) {
             var saved = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, shot.registryAccess());
@@ -389,7 +424,7 @@ public class ShieldBlock extends Block implements EntityBlock {
             if (mine.isEmpty()) {
                 continue;
             }
-            if (pay(breathing, level, pos, up.mount(), (long) Math.ceil(harm * breathing.perBlast()))) {
+            if (emitter.absorb((long) Math.ceil(harm * breathing.perBlast()))) {
                 spared.addAll(mine);
                 level.playSound(null, pos, SoundEvents.SHIELD_BLOCK.value(), SoundSource.BLOCKS, 2.0F, 0.6F);
             } else {

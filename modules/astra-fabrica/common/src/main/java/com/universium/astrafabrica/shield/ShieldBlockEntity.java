@@ -3,11 +3,19 @@ package com.universium.astrafabrica.shield;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.universium.astrafabrica.Content;
+import com.universium.astrafabrica.air.Breathing;
 import com.universium.astrafabrica.core.Edges;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.NonNullList;
+import net.minecraft.world.Container;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.Containers;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
@@ -31,11 +39,28 @@ public class ShieldBlockEntity extends BlockEntity {
                 BlockState.CODEC.fieldOf("state").forGetter(Cell::state)).apply(cell, Cell::new));
     }
 
+    /** Places for cards. */
+    public static final int CARDS = 4;
+
     private static final Codec<List<Cell>> SHAPE = Cell.CODEC.listOf();
 
     private List<Cell> shape = List.of();
     private Set<Edges.Cell> cells = Set.of();
     private long downUntil;
+    private long charge;
+    /** Not a container of the level: pipes and hoppers do not reach the cards. */
+    private final SimpleContainer cards = new SimpleContainer(CARDS) {
+        @Override
+        public int getMaxStackSize() {
+            return 1;
+        }
+
+        @Override
+        public void setChanged() {
+            super.setChanged();
+            ShieldBlockEntity.this.setChanged();
+        }
+    };
 
     public ShieldBlockEntity(BlockPos pos, BlockState state) {
         super(Content.shield.get(), pos, state);
@@ -58,6 +83,54 @@ public class ShieldBlockEntity extends BlockEntity {
         setChanged();
     }
 
+    public Container cards() {
+        return cards;
+    }
+
+    public static boolean isCard(ItemStack stack) {
+        return stack.is(Content.capacityCard.get()) || stack.is(Content.rechargeCard.get());
+    }
+
+    private int count(Item card) {
+        return cards.countItem(card);
+    }
+
+    /** What it takes in before it goes down. */
+    public long capacity(Breathing breathing) {
+        return breathing.shieldCharge(count(Content.capacityCard.get()));
+    }
+
+    /** FE it takes into its charge each tick. */
+    public long recharge(Breathing breathing) {
+        return breathing.shieldRecharge(count(Content.rechargeCard.get()));
+    }
+
+    public long charge() {
+        return charge;
+    }
+
+    public void charge(long now) {
+        if (now != charge) {
+            charge = now;
+            setChanged();
+        }
+    }
+
+    /** Takes a blow out of the charge; false when it is more than is there, which empties it. */
+    boolean absorb(long blow) {
+        boolean held = blow <= charge;
+        charge(held ? charge - blow : 0);
+        return held;
+    }
+
+    /** The cards are not kept with the item of the emitter: they drop when it is gone. */
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (level != null) {
+            Containers.dropContents(level, pos, cards);
+        }
+    }
+
     long downUntil() {
         return downUntil;
     }
@@ -72,6 +145,12 @@ public class ShieldBlockEntity extends BlockEntity {
         super.loadAdditional(input);
         shape(input.read("shape", SHAPE).orElse(List.of()));
         downUntil = input.getLongOr("down_until", 0);
+        charge = input.getLongOr("charge", 0);
+        NonNullList<ItemStack> kept = NonNullList.withSize(CARDS, ItemStack.EMPTY);
+        ContainerHelper.loadAllItems(input, kept);
+        for (int i = 0; i < CARDS; i++) {
+            cards.getItems().set(i, kept.get(i));
+        }
     }
 
     @Override
@@ -81,6 +160,8 @@ public class ShieldBlockEntity extends BlockEntity {
             output.store("shape", SHAPE, shape);
         }
         output.putLong("down_until", downUntil);
+        output.putLong("charge", charge);
+        ContainerHelper.saveAllItems(output, cards.getItems());
     }
 
     @Override

@@ -4,6 +4,9 @@ import net.minecraft.world.item.ItemStack;
 import com.universium.astrafabrica.turret.Shots;
 import com.universium.astrafabrica.screen.DeviceMenu;
 import com.universium.astrafabrica.client.DeviceScreen;
+import com.universium.astrafabrica.client.ShieldScreen;
+import com.universium.astrafabrica.screen.ShieldMenu;
+import net.minecraft.world.inventory.ContainerInput;
 import com.universium.astrafabrica.block.EnergyInterfaceBlockEntity;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.client.ControllerRenderer;
@@ -153,21 +156,30 @@ public final class FabricClientSmoke implements ClientModInitializer {
                     shot.setDeltaMovement(player.getLookAngle().scale(0.02));
                     shot.setNoGravity(true);
                     level.addFreshEntity(shot);
-                    DeviceMenu.open(player, port.above(), emitter);
+                    ShieldMenu.open(player, port.above(), emitter);
+                    player.getInventory().setItem(9, new ItemStack(BuiltInRegistries.ITEM.getValue(
+                            Content.id("capacity_card"))));
                 });
                 next(20);
             }
             case 7 -> {
-                check(minecraft.gui.screen() instanceof DeviceScreen, "the window of the shield is open");
-                check(((DeviceScreen) minecraft.gui.screen()).framed(), "the shield lies on its sheet");
-                var window = ((DeviceScreen) minecraft.gui.screen()).getMenu();
+                check(minecraft.gui.screen() instanceof ShieldScreen, "the window of the shield is open");
+                check(((ShieldScreen) minecraft.gui.screen()).framed(), "the shield lies on its sheet");
+                var window = ((ShieldScreen) minecraft.gui.screen()).getMenu();
                 // More than one data slot holds: it came across whole.
-                check(window.wide(DeviceMenu.CAPACITY) == 100_000 && window.wide(DeviceMenu.STORED) > 50_000,
-                        "the energy " + window.wide(DeviceMenu.STORED) + " of " + window.wide(DeviceMenu.CAPACITY));
-                ((DeviceScreen) minecraft.gui.screen()).press(DeviceMenu.MORE_RADIUS);
+                check(window.wide(ShieldMenu.CAPACITY) == 100_000 && window.wide(ShieldMenu.STORED) > 50_000,
+                        "the energy " + window.wide(ShieldMenu.STORED) + " of " + window.wide(ShieldMenu.CAPACITY));
+                ((ShieldScreen) minecraft.gui.screen()).press(ShieldMenu.MORE_RADIUS);
+                // A shift click on the card, the first of the player's things.
+                minecraft.gameMode.handleContainerInput(window.containerId, 4, 0, ContainerInput.QUICK_MOVE,
+                        minecraft.player);
                 next(10);
             }
             case 8 -> {
+                var shown = ((ShieldScreen) minecraft.gui.screen()).getMenu();
+                check(shown.get(ShieldMenu.RADIUS) == 6, "wider");
+                check(shown.wide(ShieldMenu.ROOM) == 6000, "the card is in: " + shown.wide(ShieldMenu.ROOM));
+                check(((ShieldScreen) minecraft.gui.screen()).framed(), "and everything still fits");
                 minecraft.gui.screen().onClose();
                 onServer(minecraft, level -> {
                     var player = level.getServer().getPlayerList().getPlayers().getFirst();

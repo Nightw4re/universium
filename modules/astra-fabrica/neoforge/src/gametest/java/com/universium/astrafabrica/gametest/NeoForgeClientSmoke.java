@@ -3,6 +3,9 @@ package com.universium.astrafabrica.gametest;
 import com.universium.astrafabrica.turret.Shots;
 import com.universium.astrafabrica.screen.DeviceMenu;
 import com.universium.astrafabrica.client.DeviceScreen;
+import com.universium.astrafabrica.client.ShieldScreen;
+import com.universium.astrafabrica.screen.ShieldMenu;
+import net.minecraft.world.inventory.ContainerInput;
 import com.universium.astrafabrica.block.EnergyInterfaceBlockEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.InteractionHand;
@@ -360,22 +363,31 @@ public final class NeoForgeClientSmoke {
                     shot.setDeltaMovement(player.getLookAngle().scale(0.02));
                     shot.setNoGravity(true);
                     level.addFreshEntity(shot);
-                    DeviceMenu.open(player, port.above(), emitter);
+                    ShieldMenu.open(player, port.above(), emitter);
+                    player.getInventory().setItem(9, new ItemStack(BuiltInRegistries.ITEM.getValue(
+                            Content.id("capacity_card"))));
                 });
                 next(20);
             }
             case 21 -> {
-                check(minecraft.gui.screen() instanceof DeviceScreen, "the window of the shield is open");
-                check(((DeviceScreen) minecraft.gui.screen()).framed(), "the shield lies on its sheet");
-                var window = ((DeviceScreen) minecraft.gui.screen()).getMenu();
+                check(minecraft.gui.screen() instanceof ShieldScreen, "the window of the shield is open");
+                check(((ShieldScreen) minecraft.gui.screen()).framed(), "the shield lies on its sheet");
+                czech(minecraft);
+                var window = ((ShieldScreen) minecraft.gui.screen()).getMenu();
                 // More than one data slot holds: it came across whole.
-                check(window.wide(DeviceMenu.CAPACITY) == 100_000 && window.wide(DeviceMenu.STORED) > 50_000,
-                        "the energy " + window.wide(DeviceMenu.STORED) + " of " + window.wide(DeviceMenu.CAPACITY));
-                ((DeviceScreen) minecraft.gui.screen()).press(DeviceMenu.MORE_RADIUS);
+                check(window.wide(ShieldMenu.CAPACITY) == 100_000 && window.wide(ShieldMenu.STORED) > 50_000,
+                        "the energy " + window.wide(ShieldMenu.STORED) + " of " + window.wide(ShieldMenu.CAPACITY));
+                ((ShieldScreen) minecraft.gui.screen()).press(ShieldMenu.MORE_RADIUS);
+                // A shift click on the card, the first of the player's things.
+                minecraft.gameMode.handleContainerInput(window.containerId, 4, 0, ContainerInput.QUICK_MOVE,
+                        minecraft.player);
                 next(10);
             }
             case 22 -> {
-                check(((DeviceScreen) minecraft.gui.screen()).getMenu().get(DeviceMenu.RADIUS) == 6, "wider");
+                var shown = ((ShieldScreen) minecraft.gui.screen()).getMenu();
+                check(shown.get(ShieldMenu.RADIUS) == 6, "wider");
+                check(shown.wide(ShieldMenu.ROOM) == 6000, "the card is in: " + shown.wide(ShieldMenu.ROOM));
+                check(((ShieldScreen) minecraft.gui.screen()).framed(), "and everything still fits");
                 minecraft.gui.screen().onClose();
                 onServer(minecraft, level -> {
                     var player = level.getServer().getPlayerList().getPlayers().getFirst();
@@ -394,6 +406,40 @@ public final class NeoForgeClientSmoke {
             }
             default -> {
             }
+        }
+    }
+
+    /** The smoke runs in English: the longer Czech texts of the windows are measured against their room too. */
+    private static void czech(Minecraft minecraft) {
+        try (var in = NeoForgeClientSmoke.class.getResourceAsStream("/assets/astrafabrica/lang/cs_cz.json")) {
+            var texts = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in,
+                    java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            String bar = "\u25a0".repeat(10);
+            texts.entrySet().forEach(entry -> {
+                String key = entry.getKey();
+                // The room of each row of the windows, with the largest numbers that come up.
+                int room = key.startsWith("astrafabrica.screen.shield.stops")
+                        || key.startsWith("astrafabrica.screen.shield.signal")
+                        || key.startsWith("astrafabrica.screen.shield.entities") ? 114
+                        : key.equals("astrafabrica.screen.shield.stands") ? 54
+                        : key.equals("astrafabrica.screen.shield.blocks") ? 41
+                        : key.equals("astrafabrica.screen.shield.cards") ? 80
+                        : key.equals("astrafabrica.screen.shield.charge")
+                        || key.equals("astrafabrica.screen.shield.flow")
+                        || key.startsWith("astrafabrica.screen.energy")
+                        || key.startsWith("astrafabrica.screen.state.") ? 240
+                        : key.equals("astrafabrica.screen.held") || key.equals("astrafabrica.screen.toggled") ? 170 : 0;
+                if (room == 0) {
+                    return;
+                }
+                Object[] with = key.equals("astrafabrica.screen.energy") ? new Object[] {bar, 100000, 100000}
+                        : new Object[] {18000, 18000};
+                String text = String.format(entry.getValue().getAsString(), with);
+                check(minecraft.font.width(text) <= room, "too long: " + text + " " + minecraft.font.width(text)
+                        + " > " + room);
+            });
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
         }
     }
 

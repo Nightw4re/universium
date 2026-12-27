@@ -15,22 +15,27 @@ drill on the emitter gives them back. Such a shield joins no ball; "coming in" m
 
 A broken emitter keeps radius, way, redstone setting and shape on the item, in creative too.
 
-**Window** (empty hand), shared with the containment shield and the oxygen generator: radius and way (energy shield
-only), redstone (a signal stops it, is needed for it, or is ignored; the first by default), blocks made, FE a tick,
+**Window** (empty hand or a card): radius and way, the charge and four card slots; redstone (a signal stops it, is needed for it, or is ignored; the first by default), blocks made, FE a tick,
 energy in the interfaces beside it and what it does now.
 
-**Cost**, FE, both rates in `config/astrafabrica.json`: standing, `fe_per_block` (1) a tick for each block, the surface
-of the ball, the cells of a shape or of the room. A caught fireball costs `fe_per_blast_block` (5) times its blast
-power cubed, a caught arrow 50 times its damage (a bullet a third of that), a blast `fe_per_blast_block` for every block and 4 times that for
-every entity the shield spares. A shield that cannot pay goes down for `shield_cooldown` seconds (10). The energy
-interfaces beside an emitter pay together.
+**Cost**, FE, all rates in `config/astrafabrica.json`: standing, `fe_per_block` (1) a tick for each block, the surface
+of the ball, the cells of a shape or of the room. A shield that cannot pay goes down for `shield_cooldown` seconds (10).
+The energy interfaces beside an emitter pay together.
+
+**Charge** (energy shield): what it takes in before it goes down, `shield_charge` (2000) plus `shield_charge_per_card`
+(4000) for each capacity card. A caught fireball takes `fe_per_blast_block` (5) times its blast power cubed, a caught
+arrow 50 times its damage (a bullet a third of that), a blast `fe_per_blast_block` for every block and 4 times that for
+every entity the shield spares. A blow beyond the charge gets through, empties it and takes the shield down. The charge
+fills from the energy, `shield_recharge` (10) FE a tick plus `shield_recharge_per_card` (30) for each recharge card,
+never using what standing needs the next tick; also while down, not while switched off by redstone. A new or replaced
+emitter starts empty. Four card slots, any mix; the cards drop when the emitter is broken.
 
 Explosions are reached by a mixin into `ServerExplosion` on each loader (`shield.Blast`).
 
 **Entities** (off by default, in the window): whoever went through the surface since the last tick is put back where
 they were, the way the shield is set to stop. That is on the server only, so a player is pulled back rather than
 bumping into it; a wall the client knows of would need the shield told to the client and a collision mixin. Spectators,
-riders and marker stands pass. 4 × `fe_per_blast_block` each time.
+riders and marker stands pass. 4 × `fe_per_blast_block` of energy each time, not of the charge.
 
 Not stopped: blocks.
 
