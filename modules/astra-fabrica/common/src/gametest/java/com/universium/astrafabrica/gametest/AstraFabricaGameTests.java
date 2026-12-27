@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.gametest;
 
+import com.universium.astrafabrica.api.Shields;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.core.component.DataComponents;
 import com.universium.astrafabrica.turret.Shots;
@@ -1002,6 +1003,18 @@ public final class AstraFabricaGameTests {
         ServerPlayer walker = helper.makeMockServerPlayerInLevel();
         walker.snapTo(middle.x, at.getY(), middle.z + 4);
         helper.runAfterDelay(10, () -> {
+            // Another mod's ship: two places of its hull, stepping in from outside.
+            Vec3 bow = new Vec3(middle.x - 4, at.getY() + 1, middle.z);
+            Vec3 stern = bow.add(-1, 0, 0);
+            Vec3 step = new Vec3(2, 0, 0);
+            check(helper, Shields.stops(level, List.of(bow, stern), List.of(bow.add(step), stern.add(step))),
+                    "a ship is held");
+            check(helper, !Shields.stops(level, List.of(bow, stern), List.of(bow, stern)), "standing it is let be");
+            // Cut through by the surface already, it may go.
+            Vec3 half = bow.add(step);
+            Vec3 further = new Vec3(3, 0, 0);
+            check(helper, !Shields.stops(level, List.of(half, stern), List.of(half.add(further), stern.add(further))),
+                    "one cut through is let go");
             coming.setPos(middle.x + 2, at.getY(), middle.z);
             going.setPos(middle.x + 4, at.getY(), middle.z);
             helper.runAfterDelay(3, () -> {

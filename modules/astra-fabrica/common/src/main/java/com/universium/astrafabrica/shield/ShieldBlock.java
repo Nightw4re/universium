@@ -231,17 +231,7 @@ public class ShieldBlock extends Block implements EntityBlock {
             // Block ticks come before entities move: this is the way it is about to go.
             Vec3 from = shot.position();
             Vec3 to = from.add(shot.getDeltaMovement().scale(1.1));
-            double along;
-            if (shaped) {
-                // The shape is kept as it stands at rest: the way is turned back to it.
-                Vec3 a = rest(mount, pos, from);
-                Vec3 b = rest(mount, pos, to);
-                along = Barrier.entering(emitter.cells(), new double[] {0.5, 0.5, 0.5},
-                        new double[] {a.x, a.y, a.z}, new double[] {b.x, b.y, b.z}, in, out);
-            } else {
-                along = Barrier.crossing(own, others, new double[] {from.x, from.y, from.z},
-                        new double[] {to.x, to.y, to.z}, in, out);
-            }
+            double along = along(all.get(pos), pos, others, from, to, in, out);
             if (along < 0) {
                 continue;
             }
@@ -260,16 +250,9 @@ public class ShieldBlock extends Block implements EntityBlock {
         Keeps keeps = state.getValue(KEEPS);
         if (keeps != Keeps.SHOTS) {
             Vec3 heart = middle;
-            if (!holdBack(breathing, level, pos, mount, keeps, emitter, new AABB(heart, heart).inflate(reach), (from, to) -> {
-                if (shaped) {
-                    Vec3 a = rest(mount, pos, from);
-                    Vec3 b = rest(mount, pos, to);
-                    return Barrier.entering(emitter.cells(), new double[] {0.5, 0.5, 0.5},
-                            new double[] {a.x, a.y, a.z}, new double[] {b.x, b.y, b.z}, in, out);
-                }
-                return Barrier.crossing(own, others, new double[] {from.x, from.y, from.z},
-                        new double[] {to.x, to.y, to.z}, in, out);
-            }, WERE.computeIfAbsent(emitter, key -> new WeakHashMap<>()))) {
+            if (!holdBack(breathing, level, pos, mount, keeps, emitter, new AABB(heart, heart).inflate(reach),
+                    (from, to) -> along(all.get(pos), pos, others, from, to, in, out),
+                    WERE.computeIfAbsent(emitter, key -> new WeakHashMap<>()))) {
                 down(level, pos, emitter, all);
                 return;
             }
@@ -477,16 +460,7 @@ public class ShieldBlock extends Block implements EntityBlock {
                     continue;
                 }
                 Vec3 to = place.apply(target);
-                double along;
-                if (up.shape().isEmpty()) {
-                    along = Barrier.crossing(up.ball(), others, new double[] {centre.x, centre.y, centre.z},
-                            new double[] {to.x, to.y, to.z}, in, out);
-                } else {
-                    Vec3 a = rest(up.mount(), pos, centre);
-                    Vec3 b = rest(up.mount(), pos, to);
-                    along = Barrier.entering(up.shape(), new double[] {0.5, 0.5, 0.5},
-                            new double[] {a.x, a.y, a.z}, new double[] {b.x, b.y, b.z}, in, out);
-                }
+                double along = along(up, pos, others, centre, to, in, out);
                 if (along >= 0) {
                     mine.add(target);
                     harm += weight.applyAsInt(target);
@@ -504,6 +478,59 @@ public class ShieldBlock extends Block implements EntityBlock {
             }
         }
         return spared;
+    }
+
+    /** How far along a step the surface of a shield is met, going a way it stops; below 0 when it is not. */
+    private static double along(Up up, BlockPos pos, List<Barrier.Ball> others, Vec3 from, Vec3 to, boolean in,
+                                boolean out) {
+        if (up.shape().isEmpty()) {
+            return Barrier.crossing(up.ball(), others, new double[] {from.x, from.y, from.z},
+                    new double[] {to.x, to.y, to.z}, in, out);
+        }
+        // The shape is kept as it stands at rest: the step is turned back to it.
+        Vec3 a = rest(up.mount(), pos, from);
+        Vec3 b = rest(up.mount(), pos, to);
+        return Barrier.entering(up.shape(), new double[] {0.5, 0.5, 0.5}, new double[] {a.x, a.y, a.z},
+                new double[] {b.x, b.y, b.z}, in, out);
+    }
+
+    /** See {@link com.universium.astrafabrica.api.Shields#stops}. */
+    public static boolean stops(ServerLevel level, List<Vec3> before, List<Vec3> after) {
+        Map<BlockPos, Up> all = UP.get(level);
+        if (all == null || before.isEmpty() || before.size() != after.size()) {
+            return false;
+        }
+        Breathing breathing = Breathing.of(level.getServer());
+        long time = level.getGameTime();
+        for (Map.Entry<BlockPos, Up> entry : List.copyOf(all.entrySet())) {
+            BlockPos pos = entry.getKey();
+            Up up = entry.getValue();
+            if (time - up.seen() > 2 || !(level.getBlockEntity(pos) instanceof ShieldBlockEntity emitter)
+                    || level.getBlockState(pos).getValue(KEEPS) == Keeps.SHOTS) {
+                continue;
+            }
+            List<Barrier.Ball> others = others(all, pos);
+            boolean in = up.stops() != Stops.OUT;
+            boolean out = up.stops() != Stops.IN;
+            boolean meets = false;
+            for (int i = 0; i < before.size() && !meets; i++) {
+                meets = along(up, pos, others, before.get(i), after.get(i), in, out) >= 0;
+            }
+            // What the surface already runs through, say since it was switched on, would be held for good.
+            for (int i = 1; meets && i < before.size(); i++) {
+                meets = along(up, pos, others, before.get(0), before.get(i), true, true) < 0;
+            }
+            if (!meets) {
+                continue;
+            }
+            if (!pay(breathing, level, pos, up.mount(), (long) Math.ceil(PUSH * breathing.perBlast()))) {
+                down(level, pos, emitter, all);
+                continue;
+            }
+            emitter.hit();
+            return true;
+        }
+        return false;
     }
 
     private static void down(ServerLevel level, BlockPos pos, ShieldBlockEntity emitter, Map<BlockPos, Up> all) {
