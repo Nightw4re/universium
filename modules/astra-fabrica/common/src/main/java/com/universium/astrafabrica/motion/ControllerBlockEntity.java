@@ -47,7 +47,7 @@ public class ControllerBlockEntity extends ShownBlockEntity {
 
         static final Codec<Group> CODEC = RecordCodecBuilder.create(group -> group.group(
                 BlockPos.CODEC.listOf().fieldOf("blocks").forGetter(one -> new ArrayList<>(one.blocks)),
-                Mark.CODEC.listOf().fieldOf("marks").forGetter(one -> one.marks.entrySet().stream()
+                Mark.CODEC.listOf().optionalFieldOf("marks", List.of()).forGetter(one -> one.marks.entrySet().stream()
                         .map(mark -> new Mark(mark.getKey(), mark.getValue())).toList()))
                 .apply(group, Group::new));
 

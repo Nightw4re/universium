@@ -92,6 +92,8 @@ public final class AstraFabricaGameTests {
         BODIES.put("the_latest_movement_of_a_place_counts", AstraFabricaGameTests::latest);
         BODIES.put("a_door_hides_in_the_floor_and_returns", AstraFabricaGameTests::hides);
         BODIES.put("an_open_door_survives_crashes", AstraFabricaGameTests::hiddenCrash);
+        BODIES.put("a_crash_after_breaking_an_open_controller_loses_nothing", AstraFabricaGameTests::brokenCrash);
+        BODIES.put("a_crash_on_the_way_into_a_floor_can_be_closed", AstraFabricaGameTests::hidingCrash);
         BODIES.put("a_broken_controller_gives_back_what_it_holds", AstraFabricaGameTests::broken);
         BODIES.put("a_door_waits_for_its_floor_and_its_way", AstraFabricaGameTests::waitsForFloor);
         BODIES.put("a_copy_of_an_open_controller_makes_nothing", AstraFabricaGameTests::openCopy);
@@ -924,6 +926,45 @@ public final class AstraFabricaGameTests {
         helper.succeed();
     }
 
+    private static void hidingCrash(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Door door = Door.build(helper, 132, Direction.DOWN);
+        check(helper, Motion.move(level, door.controller()) == null, "opening");
+        Journal.recover(level.getServer(), movement -> movement.controller().pos().equals(door.at()));
+        check(helper, door.open(level) && door.controller().open() && door.controller().moving() == null,
+                "arrived, floors and all");
+        check(helper, now(level, door.controller()) == null && door.closed(level), "and closes");
+        helper.succeed();
+    }
+
+    private static void brokenCrash(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        for (boolean controllerToo : new boolean[] {true, false}) {
+            Door door = Door.build(helper, controllerToo ? 140 : 148, Direction.DOWN);
+            BlockPos at = door.at();
+            now(level, door.controller());
+            var saved = door.controller().saveWithFullMetadata(level.registryAccess());
+            BlockState controller = level.getBlockState(at);
+            level.destroyBlock(at, false);
+            // Nothing of the breaking was written: blocks as while open, and the controller too or not.
+            door.blocks().forEach(pos -> level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
+            door.floors().forEach(pos -> level.setBlockAndUpdate(pos, block("folded").defaultBlockState()));
+            if (controllerToo) {
+                level.setBlockAndUpdate(at, controller);
+                level.setBlockEntity(BlockEntity.loadStatic(at, controller, saved, level.registryAccess()));
+            }
+            Journal.recover(level.getServer(), movement -> movement.controller().pos().equals(at));
+            if (controllerToo) {
+                var kept = (ControllerBlockEntity) level.getBlockEntity(at);
+                check(helper, kept.open() && kept.stored() != null && door.open(level), "still open and known");
+                check(helper, now(level, kept) == null && door.closed(level), "and closes");
+            } else {
+                check(helper, door.closed(level), "with no controller left the door is put back");
+            }
+        }
+        helper.succeed();
+    }
+
     private static void broken(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Door door = Door.build(helper, 76, Direction.DOWN);
@@ -958,6 +999,10 @@ public final class AstraFabricaGameTests {
         level.setBlockAndUpdate(floor, Blocks.AIR.defaultBlockState());
         Motion.finish(level, controller);
         check(helper, controller.moving() != null && !controller.moving().open(), "turns back without its floor");
+        // Another signal on the way back sends it forth; it must still know its blocks.
+        check(helper, Motion.move(level, controller) == null && controller.moving().open(), "forth again");
+        Motion.finish(level, controller);
+        check(helper, controller.moving() != null && !controller.moving().open(), "and back again");
         Motion.finish(level, controller);
         check(helper, !controller.open() && controller.stored() == null && level.getBlockState(floor).isAir()
                 && door.blocks().stream().allMatch(pos -> !level.getBlockState(pos).isAir()), "whole, floor as left");
