@@ -412,10 +412,8 @@ public final class Motion {
             BlockState there = level.getBlockState(floor.pos());
             return !there.is(floor.before().getBlock()) || Movable.refusal(there, level, floor.pos()) != null;
         })) {
-            // The floors were never taken, so the way back leaves them alone.
-            Moving back = moving.back(level.getGameTime());
-            turnBack(level, controller, new Moving(back.controller(), back.start(), back.duration(), false,
-                    back.drawn(), back.changes(), List.of(), Optional.empty()));
+            // Closing leaves floors alone; a signal on the way back can send it forth again, floors and all.
+            turnBack(level, controller, moving.back(level.getGameTime()));
             return;
         }
         for (Change change : moving.changes()) {
@@ -485,7 +483,7 @@ public final class Motion {
         done.forEach(change -> net.merge(change.pos(), change,
                 (first, then) -> new Change(first.pos(), first.before(), then.after())));
         Journal.write(level.getServer(), new Journal.Movement(stored.controller(), level.getGameTime(), false,
-                List.copyOf(net.values()), Optional.empty()));
+                List.copyOf(net.values()), Optional.of(stored)));
         net.keySet().forEach(pos -> tell(level, pos));
     }
 

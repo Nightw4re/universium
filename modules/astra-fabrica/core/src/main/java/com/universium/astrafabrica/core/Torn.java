@@ -39,15 +39,17 @@ public final class Torn {
      */
     public static Plan plan(List<Place> places) {
         Set<Long> written = new HashSet<>();
-        places.stream().filter(place -> place.found() == Found.AFTER || place.found() == Found.UNFINISHED).forEach(place -> written.add(place.chunk()));
+        // A held place says the movement began, not that its chunk holds any of the result.
+        places.stream().filter(place -> place.found() == Found.AFTER).forEach(place -> written.add(place.chunk()));
+        boolean moved = !written.isEmpty() || places.stream().anyMatch(place -> place.found() == Found.UNFINISHED);
         List<Integer> change = new ArrayList<>();
         for (int i = 0; i < places.size(); i++) {
             Place place = places.get(i);
             if (place.found() == Found.UNFINISHED
-                    || place.found() == Found.BEFORE && !written.isEmpty() && !written.contains(place.chunk())) {
+                    || place.found() == Found.BEFORE && moved && !written.contains(place.chunk())) {
                 change.add(i);
             }
         }
-        return new Plan(!written.isEmpty(), change);
+        return new Plan(moved, change);
     }
 }
