@@ -7,6 +7,7 @@ import com.universium.astranavis.ship.ShipAuto;
 import com.universium.astranavis.ship.ShipGuns;
 import com.universium.astranavis.ship.ShipKeys;
 import com.universium.astranavis.ship.ShipStatus;
+import com.universium.astranavis.ship.ShipUse;
 import com.universium.astranavis.ship.Shipyard;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -29,6 +30,8 @@ public final class AstraNavisNeoForge {
                 .playToClient(ShipStatus.TYPE, ShipStatus.CODEC)
                 .playToServer(ShipGuns.TYPE, ShipGuns.CODEC,
                         (payload, context) -> Shipyard.guns((ServerPlayer) context.player(), payload))
+                .playToServer(ShipUse.TYPE, ShipUse.CODEC,
+                        (payload, context) -> Shipyard.use((ServerPlayer) context.player(), payload))
                 .playToServer(ShipAuto.TYPE, ShipAuto.CODEC,
                         (payload, context) -> Shipyard.auto((ServerPlayer) context.player(), payload))
                 .playToServer(ShipKeys.TYPE, ShipKeys.CODEC,

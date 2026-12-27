@@ -9,6 +9,7 @@ navigation:
 
 Postav loď z libovolných bloků, přidej kormidlo, napájení a motory a leť, klidně až do vesmíru.
 
+- [Klávesy a okna](controls.md)
 - [Tvoje první loď](first-ship.md)
 - [Motory a vyvážení](engines.md)
 - [Řízení](flying.md)

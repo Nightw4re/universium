@@ -6,12 +6,15 @@
     "EntityCollideMixin",
     "ExplosionMixin",
     "CushionMixin",
-    "PlaceMixin"
+    "PlaceMixin",
+    "MenuPlayerMixin",
+    "MenuClickMixin"
   ],
   "client": [
     "CameraMixin",
     "DeckMixin",
-    "HudMixin"
+    "HudMixin",
+    "UseMixin"
   ],
   "injectors": {
     "defaultRequire": 1

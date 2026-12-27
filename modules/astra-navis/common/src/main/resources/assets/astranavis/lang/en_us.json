@@ -81,6 +81,7 @@
   "astranavis.guns": "Weapon groups",
   "astranavis.guns.none": "This ship has no cannons",
   "astranavis.guns.one": "%s at %s, %s, %s",
+  "astranavis.hud.weapon_keys": "Fire [%s]  Next group [%s]  Cannon list [%s]",
   "astranavis.hud.weapons": "Group %s: %s of %s cannons",
   "astranavis.hud.ammunition": "Rockets %s/%s/%s  Bullets %s",
   "key.astranavis.autopilot": "Autopilot",

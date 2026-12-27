@@ -31,6 +31,11 @@ import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.level.block.state.properties.ChestType;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import java.util.function.BooleanSupplier;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -143,6 +148,8 @@ public final class Shipyard {
     private final Cushions cushions = new Cushions();
     private final Guns guns = new Guns();
     private final ShieldWalls walls = new ShieldWalls();
+    /** The window of a block of a ship that each player has open. */
+    private final Map<UUID, Aboard.Open> opened = new HashMap<>();
     private final Map<Integer, Autopilot> autos = new HashMap<>();
     /** The orders each ship flies by this tick. */
     private final Map<Integer, ShipWorld.Input> given = new HashMap<>();
@@ -1420,6 +1427,89 @@ public final class Shipyard {
         }
     }
 
+    /** Called by the entry point of the loader when a player uses a block of a flying ship. */
+    public static void use(ServerPlayer player, ShipUse told) {
+        of(player.level().getServer()).open(player, told.entity(), told.at());
+    }
+
+    /** Opens the window of a block of a flying ship, which stands in the shipyard. */
+    public boolean open(ServerPlayer player, int entity, BlockPos local) {
+        ServerLevel shipyard = server.getLevel(Content.SHIPYARD);
+        for (Map.Entry<Integer, ShipEntity> entry : awake.entrySet()) {
+            int id = entry.getKey();
+            ShipRecords.Ship ship = record(id);
+            if (entry.getValue().getId() != entity || shipyard == null || player.isSpectator()
+                    || !ship.cells.contains(local) || !within(player, id, local)) {
+                continue;
+            }
+            BlockPos at = plot(id).offset(local);
+            BlockState state = shipyard.getBlockState(at);
+            if (!Aboard.opens(state)) {
+                return false;
+            }
+            List<BlockPos> cells = new ArrayList<>(List.of(local));
+            // The other half of a double chest shows in the same window.
+            if (state.getBlock() instanceof ChestBlock
+                    && state.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
+                cells.add(local.relative(ChestBlock.getConnectedDirection(state)));
+            }
+            var before = player.containerMenu;
+            state.useWithoutItem(shipyard, player,
+                    new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false));
+            if (player.containerMenu == before) {
+                return false;
+            }
+            opened.put(player.getUUID(), new Aboard.Open(player.containerMenu, id, cells,
+                    cells.stream().map(cell -> shipyard.getBlockEntity(plot(id).offset(cell))).toList()));
+            return true;
+        }
+        return false;
+    }
+
+    /** Whether a player reaches a block of a ship, where it is or was a moment ago, as their client shows it. */
+    private boolean within(ServerPlayer player, int id, BlockPos local) {
+        ShipEntity ship = awake.get(id);
+        if (ship.level() != player.level()) {
+            return false;
+        }
+        double reach = player.blockInteractionRange() + 2;
+        Vec3 middle = Vec3.atCenterOf(local);
+        if (player.getEyePosition().distanceTo(ship.toWorld(middle, ship.position(), ship.turning())) <= reach) {
+            return true;
+        }
+        return history.getOrDefault(id, new ArrayDeque<>()).stream().anyMatch(past ->
+                player.getEyePosition().distanceTo(ship.toWorld(middle, past.origin(), past.turn())) <= reach);
+    }
+
+    /**
+     * Whether a window is still good. The game asks by where the block is, which for a ship is far away in the
+     * shipyard; for the window of such a block it is asked here instead.
+     */
+    public static boolean stillValid(AbstractContainerMenu menu, Player player, BooleanSupplier otherwise) {
+        if (!(player instanceof ServerPlayer one)) {
+            return otherwise.getAsBoolean();
+        }
+        Shipyard yard = OPEN.get(one.level().getServer());
+        Aboard.Open open = yard == null ? null : yard.opened.get(one.getUUID());
+        if (open == null || open.menu() != menu) {
+            return otherwise.getAsBoolean();
+        }
+        ShipRecords.Ship ship = yard.record(open.ship());
+        ServerLevel shipyard = yard.server.getLevel(Content.SHIPYARD);
+        if (ship == null || shipyard == null || !yard.awake.containsKey(open.ship())
+                || !yard.within(one, open.ship(), open.cells().getFirst())) {
+            return false;
+        }
+        for (int i = 0; i < open.cells().size(); i++) {
+            BlockPos cell = open.cells().get(i);
+            if (!ship.cells.contains(cell)
+                    || shipyard.getBlockEntity(plot(open.ship()).offset(cell)) != open.kept().get(i)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** Puts a cannon into weapon groups, or passes to the next group. */
     public void arm(int id, ShipGuns told) {
         ShipRecords.Ship ship = record(id);
@@ -2025,6 +2115,15 @@ public final class Shipyard {
                     network.accept(pilot, status(id));
                 }
             });
+            // Who only stands on a ship reads about it too.
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                if (player.getVehicle() instanceof ShipEntity) {
+                    continue;
+                }
+                awake.keySet().stream()
+                        .filter(id -> awake.get(id).level() == player.level() && standing(id, player) != null)
+                        .findFirst().ifPresent(id -> network.accept(player, status(id)));
+            }
         }
         awake.forEach((id, entity) -> {
             place(entity, space(record(id).dimension).world.state(id).pose());
