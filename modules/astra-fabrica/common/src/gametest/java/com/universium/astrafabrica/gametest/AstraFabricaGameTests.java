@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.gametest;
 
+import net.minecraft.server.PlayerAdvancements;
+import net.minecraft.server.players.PlayerList;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.UUID;
@@ -123,6 +125,7 @@ public final class AstraFabricaGameTests {
         BODIES.put("a_held_group_is_open_while_signalled", AstraFabricaGameTests::held);
         BODIES.put("other_mods_open_and_close_and_ask", AstraFabricaGameTests::api);
         BODIES.put("claimed_land_stays_as_it_is", AstraFabricaGameTests::claims);
+        BODIES.put("asking_claims_leaves_the_owner_theirs", AstraFabricaGameTests::claimsKeepAdvancements);
         BODIES.put("a_command_drops_a_waiting_retry", AstraFabricaGameTests::retry);
         BODIES.put("a_preview_changes_nothing", AstraFabricaGameTests::preview);
         BODIES.put("a_group_spins_while_signalled", AstraFabricaGameTests::spinning);
@@ -1651,6 +1654,29 @@ public final class AstraFabricaGameTests {
         check(helper, "claimed".equals(Motion.move(level, controller)) && wing.open(level), "nor back out of it");
         PROTECTED.remove(target);
         check(helper, now(level, controller) == null && wing.closed(level), "closes when free");
+        helper.succeed();
+    }
+
+    /** A stand-in with the owner's id must not take over what is the owner's. */
+    private static void claimsKeepAdvancements(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Wing wing = Wing.build(helper, 160);
+        ServerPlayer owner = helper.makeMockServerPlayerInLevel();
+        wing.controller().own(owner);
+        PlayerList players = level.getServer().getPlayerList();
+        ServerPlayer online = players.getPlayer(owner.getUUID());
+        players.getPlayerAdvancements(online);
+        check(helper, now(level, wing.controller()) == null, "moves");
+        try {
+            var all = PlayerList.class.getDeclaredField("advancements");
+            all.setAccessible(true);
+            var whose = PlayerAdvancements.class.getDeclaredField("player");
+            whose.setAccessible(true);
+            check(helper, whose.get(((Map<?, ?>) all.get(players)).get(owner.getUUID())) == online,
+                    "still the owner's");
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
         helper.succeed();
     }
 

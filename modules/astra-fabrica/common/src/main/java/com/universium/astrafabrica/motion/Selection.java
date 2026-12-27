@@ -73,7 +73,8 @@ public final class Selection {
             return;
         }
         // One that no player placed goes to the first who takes it.
-        if (controller.owner() == null) {
+        // The owner choosing it again brings their name up to date.
+        if (controller.owner() == null || controller.owner().equals(player.getUUID())) {
             controller.own(player);
         }
         CHOSEN.put(player.getUUID(), new Chosen(at, false));

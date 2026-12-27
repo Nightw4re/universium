@@ -330,7 +330,7 @@ Added by the owner on the same day:
 - Known limit: a group built and moved across a chunk border, then a crash before the first save, cannot be told from
   one that had moved already; its blocks may appear although they were never saved as built.
 - Crashes are only simulated by the game tests; no server was killed and started again.
-- Not built: claims of other mods are not asked; blocks of the target are never replaced (step 4).
+- Not built in this step: claims of other mods (see Claims as built) and replacing blocks of the target (step 4).
 
 ## Step 3 as built
 
@@ -442,7 +442,7 @@ Added by the owner on the same day:
   why not, and turn back a movement going the other way), `state`, `progress`, `sealed` and `onArrival`.
 - `sealed` means closed, at rest and whole. Whether the blocks hold air is for the asking mod to say.
 - `Movers.rule` adds a check every movement and spinning has to pass, with the controller's owner and the places that
-  change. Any number of mods may add one. Astra Navis uses it to keep everything aboard still; claims can use it too.
+  change. Any number of mods may add one. Astra Navis uses it to keep everything aboard still; claims are not done this way (see Claims as built).
 - On a controller that holds its groups open with its signal, a command lasts until the signal next changes.
 - **Not done: the test on a small ship.** Nothing moves aboard yet. It needs work in Astra Navis: refusing to land while
   anything is away, keeping movements inside the ship, its block list and mass after one, people aboard standing in the
