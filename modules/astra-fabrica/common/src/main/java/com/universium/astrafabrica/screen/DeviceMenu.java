@@ -4,6 +4,7 @@ import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.air.Breathing;
 import com.universium.astrafabrica.air.Signal;
 import com.universium.astrafabrica.core.Load;
+import com.universium.astrafabrica.motion.Turret;
 import com.universium.astrafabrica.shield.ShieldBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -100,6 +101,11 @@ public class DeviceMenu extends AbstractContainerMenu {
         BlockState state = level.getBlockState(pos);
         Breathing breathing = Breathing.of(level.getServer());
         Breathing.Supply supply = breathing.supply(level, pos);
+        // An emitter on a turret is fed from beside the controller, when nothing stands beside itself.
+        Turret.Mount mount = block instanceof ShieldBlock && !supply.any() ? Turret.mounted(level, pos) : null;
+        if (mount != null) {
+            supply = breathing.supply(level, mount.power());
+        }
         data.set(SIGNAL, state.getValue(Signal.PROPERTY).ordinal());
         data.set(ENDLESS, supply.endless() ? 1 : 0);
         set(STORED, supply.stored());
@@ -118,9 +124,11 @@ public class DeviceMenu extends AbstractContainerMenu {
         }
         boolean works = state.getValue(Signal.PROPERTY).works(level.hasNeighborSignal(pos));
         long blocks = breathing.held(level, pos);
-        data.set(KIND, breathing.fills(level, state) ? OXYGEN : CONTAINMENT);
-        data.set(STATE, (!works ? ShieldBlock.State.SWITCHED_OFF : breathing.holds(level, pos)
-                ? ShieldBlock.State.WORKING : ShieldBlock.State.NO_POWER).ordinal());
+        boolean fills = breathing.fills(level, state);
+        data.set(KIND, fills ? OXYGEN : CONTAINMENT);
+        data.set(STATE, (!works ? ShieldBlock.State.SWITCHED_OFF : !breathing.holds(level, pos)
+                ? ShieldBlock.State.NO_POWER : fills && blocks == 0 ? ShieldBlock.State.LEAKING
+                : ShieldBlock.State.WORKING).ordinal());
         data.set(BLOCKS, (int) Math.min(32767, blocks));
         set(USE, Load.passive(blocks, 1, breathing.perBlock()));
     }
@@ -152,8 +160,10 @@ public class DeviceMenu extends AbstractContainerMenu {
             return false;
         }
         level.setBlock(pos, now, Block.UPDATE_CLIENTS);
-        if (!shield) {
-            Breathing.of(level.getServer()).look(level, pos, now);
+        // Only a change of whether it works is worth a look, which pays two seconds ahead.
+        Breathing breathing = Breathing.of(level.getServer());
+        if (!shield && now.getValue(Signal.PROPERTY).works(level.hasNeighborSignal(pos)) != breathing.holds(level, pos)) {
+            breathing.look(level, pos, now);
         }
         return true;
     }

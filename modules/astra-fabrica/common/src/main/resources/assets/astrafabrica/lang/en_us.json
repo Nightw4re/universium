@@ -134,5 +134,6 @@
   "item.astrafabrica.diamond_bullet": "Diamond Bullet",
   "item.astrafabrica.netherite_bullet": "Netherite Bullet",
   "entity.astrafabrica.bullet": "Bullet",
-  "subtitles.astrafabrica.bullet_shot": "Gunshot"
+  "subtitles.astrafabrica.bullet_shot": "Gunshot",
+  "astrafabrica.screen.state.leaking": "The room is not sealed"
 }

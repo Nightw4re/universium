@@ -134,5 +134,6 @@
   "item.astrafabrica.diamond_bullet": "Diamantový náboj",
   "item.astrafabrica.netherite_bullet": "Netheritový náboj",
   "entity.astrafabrica.bullet": "Kulka",
-  "subtitles.astrafabrica.bullet_shot": "Výstřel"
+  "subtitles.astrafabrica.bullet_shot": "Výstřel",
+  "astrafabrica.screen.state.leaking": "Místnost není uzavřená"
 }

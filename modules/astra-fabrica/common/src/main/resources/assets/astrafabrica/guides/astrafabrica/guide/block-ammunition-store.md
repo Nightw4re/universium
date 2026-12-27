@@ -13,7 +13,7 @@ item_ids:
   <BlockImage id="astrafabrica:ammunition_store" scale="4" />
 </Row>
 
-Nine slots for firework rockets and arrows. Cannons take from here only, never from chests with cargo.
+Nine slots for firework rockets, fire charges and bullets; arrows too, for the ships of Astra Navis. Cannons take from here only, never from chests with cargo.
 
 ## Filling it
 
