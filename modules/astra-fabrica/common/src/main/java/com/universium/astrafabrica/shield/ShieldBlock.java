@@ -1,11 +1,33 @@
 package com.universium.astrafabrica.shield;
 
+import com.universium.astrafabrica.turret.Bullet;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.Relative;
+import net.minecraft.world.entity.PositionMoveRotation;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Entity;
+import java.util.function.BiFunction;
+import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.nbt.CompoundTag;
+import java.util.function.ToIntFunction;
+import java.util.function.Function;
+import java.util.Set;
+import java.util.HashSet;
+import java.util.Collection;
+import com.universium.astrafabrica.core.Edges;
+import com.universium.astrafabrica.core.Load;
+import com.universium.astrafabrica.screen.DeviceMenu;
+import com.universium.astrafabrica.air.Signal;
 import org.jspecify.annotations.Nullable;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.EntityBlock;
 import com.universium.astrafabrica.motion.Selection;
 import com.universium.astrafabrica.air.Breathing;
-import com.universium.astrafabrica.block.AirBlock;
 import com.universium.astrafabrica.core.Barrier;
 import com.universium.astrafabrica.motion.Turret;
 import java.util.ArrayList;
@@ -14,7 +36,6 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -35,12 +56,19 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The emitter of an energy shield: while power reaches it, shots do not get through a ball about it. A use with an
- * empty hand widens the ball, sneaking changes which way it stops them. Balls that overlap have no wall between them.
+ * The emitter of an energy shield: while power reaches it, shots and blasts do not get through a ball about it, or a
+ * shape picked for it. A use with an empty hand opens its window. Balls that overlap have no wall between them.
  */
 public class ShieldBlock extends Block implements EntityBlock {
     public static final IntegerProperty RADIUS = IntegerProperty.create("radius", 3, 12);
     public static final EnumProperty<Stops> STOPS = EnumProperty.create("stops", Stops.class);
+
+    /** Whether players, mobs and things are kept from passing too, the way shots are. */
+    public static final BooleanProperty ENTITIES = BooleanProperty.create("entities");
+    /** What pushing somebody back costs, in blocks spared from a blast. */
+    private static final int PUSH = 4;
+    /** Where each entity near an emitter was a tick ago. */
+    private static final Map<ShieldBlockEntity, Map<Entity, Vec3>> WERE = new WeakHashMap<>();
 
     public enum Stops implements StringRepresentable {
         IN, OUT, BOTH;
@@ -51,24 +79,27 @@ public class ShieldBlock extends Block implements EntityBlock {
         }
     }
 
-    /** A shield that is up, and when it was last seen so. */
-    private record Up(Barrier.Ball ball, long seen) {
+    /** A shield that is up, and when it was last seen so. A shape joins no ball: its ball holds nothing. */
+    private record Up(Barrier.Ball ball, long seen, Set<Edges.Cell> shape, Turret.@Nullable Mount mount, Stops stops) {
     }
 
     private static final Map<ServerLevel, Map<BlockPos, Up>> UP = new WeakHashMap<>();
-    /** What stopping one shot costs, in the units ships count energy by. */
-    private static final int HIT = 10;
+    /** What a shield is doing, as its window tells it. */
+    public enum State {
+        WORKING, SWITCHED_OFF, NO_POWER, COOLING
+    }
     /** Ticks between two drawings of the surface. */
     private static final int DRAWN = 10;
 
     public ShieldBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(RADIUS, 5).setValue(STOPS, Stops.IN));
+        registerDefaultState(stateDefinition.any().setValue(RADIUS, 5).setValue(STOPS, Stops.IN)
+                .setValue(Signal.PROPERTY, Signal.STOPS).setValue(ENTITIES, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(RADIUS, STOPS);
+        builder.add(RADIUS, STOPS, Signal.PROPERTY, ENTITIES);
     }
 
     @Override
@@ -85,10 +116,7 @@ public class ShieldBlock extends Block implements EntityBlock {
             return InteractionResult.PASS;
         }
         if (player instanceof ServerPlayer one) {
-            BlockState now = one.isShiftKeyDown() ? state.cycle(STOPS) : state.cycle(RADIUS);
-            level.setBlock(pos, now, Block.UPDATE_CLIENTS);
-            one.sendOverlayMessage(Component.translatable("astrafabrica.shield.set", now.getValue(RADIUS),
-                    Component.translatable("astrafabrica.shield.stops." + now.getValue(STOPS).getSerializedName())));
+            DeviceMenu.open(one, pos, this);
         }
         return InteractionResult.SUCCESS;
     }
@@ -116,37 +144,35 @@ public class ShieldBlock extends Block implements EntityBlock {
         }
         Map<BlockPos, Up> all = UP.computeIfAbsent(level, key -> new java.util.HashMap<>());
         long time = level.getGameTime();
+        all.values().removeIf(up -> time - up.seen() > 2);
+        // As part of a turret it goes round with it and draws on what feeds the controller.
+        Turret.Mount mount = Turret.mounted(level, pos);
+        // Switched off is not run out: it comes back as soon as it is switched on.
+        if (!works(level, pos, state, mount)) {
+            all.remove(pos);
+            return;
+        }
         if (time < emitter.downUntil()) {
             all.remove(pos);
             return;
         }
         Breathing breathing = Breathing.of(level.getServer());
-        // As part of a turret it goes round with it and draws on what feeds the controller.
-        Turret.Mount mount = Turret.mounted(level, pos);
-        // Power is paid for every two seconds, as the holders of air pay.
-        Up before = all.get(pos);
-        boolean paid = before != null && time % AirBlock.PERIOD != 0;
-        if (!paid && !breathing.powered(level, pos, state)
-                && (mount == null || !breathing.powered(level, mount.power(), state))) {
+        Vec3 middle = mount == null ? Vec3.atCenterOf(pos) : mount.at();
+        boolean shaped = !emitter.cells().isEmpty();
+        int radius = state.getValue(RADIUS);
+        // What it makes is paid for every tick.
+        long cost = Load.passive(blocks(state, emitter), 1, breathing.perBlock());
+        if (!has(breathing, level, pos, mount) || !pay(breathing, level, pos, mount, cost)) {
             // One that was up and ran out stays down a while.
-            if (before != null) {
+            if (all.containsKey(pos)) {
                 down(level, pos, emitter, all);
             }
             return;
         }
-        Vec3 middle = mount == null ? Vec3.atCenterOf(pos) : mount.at();
-        boolean shaped = !emitter.cells().isEmpty();
-        int radius = state.getValue(RADIUS);
         Barrier.Ball own = new Barrier.Ball(middle.x, middle.y, middle.z, radius);
-        // A shape joins no ball: for the others it is not there.
-        all.put(pos, new Up(shaped ? new Barrier.Ball(middle.x, middle.y, middle.z, -1) : own, time));
-        all.values().removeIf(up -> time - up.seen() > 2);
-        List<Barrier.Ball> others = new ArrayList<>();
-        all.forEach((at, up) -> {
-            if (!at.equals(pos) && up.ball().radius() > 0) {
-                others.add(up.ball());
-            }
-        });
+        all.put(pos, new Up(shaped ? new Barrier.Ball(middle.x, middle.y, middle.z, -1) : own, time,
+                shaped ? emitter.cells() : Set.of(), mount, state.getValue(STOPS)));
+        List<Barrier.Ball> others = others(all, pos);
         Stops stops = state.getValue(STOPS);
         boolean in = stops != Stops.OUT;
         boolean out = stops != Stops.IN;
@@ -170,8 +196,8 @@ public class ShieldBlock extends Block implements EntityBlock {
             if (along < 0) {
                 continue;
             }
-            // Each shot stopped is paid for; what cannot pay lets it through and goes down.
-            if (!breathing.shoot(level, pos, HIT) && (mount == null || !breathing.shoot(level, mount.power(), HIT))) {
+            // Each shot stopped is paid for by what it would have done; what cannot pay lets it through and goes down.
+            if (!pay(breathing, level, pos, mount, weight(shot, breathing))) {
                 down(level, pos, emitter, all);
                 return;
             }
@@ -180,6 +206,24 @@ public class ShieldBlock extends Block implements EntityBlock {
             level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 60, 0.4, 0.4, 0.4, 0.3);
             level.sendParticles(ParticleTypes.EXPLOSION, at.x, at.y, at.z, 1, 0, 0, 0, 0);
             level.playSound(null, at.x, at.y, at.z, SoundEvents.SHIELD_BLOCK.value(), SoundSource.BLOCKS, 2.0F, 0.6F);
+        }
+        if (state.getValue(ENTITIES)) {
+            Vec3 heart = middle;
+            if (!holdBack(breathing, level, pos, mount, new AABB(heart, heart).inflate(reach), (from, to) -> {
+                if (shaped) {
+                    Vec3 a = rest(mount, pos, from);
+                    Vec3 b = rest(mount, pos, to);
+                    return Barrier.entering(emitter.cells(), new double[] {0.5, 0.5, 0.5},
+                            new double[] {a.x, a.y, a.z}, new double[] {b.x, b.y, b.z}, in, out);
+                }
+                return Barrier.crossing(own, others, new double[] {from.x, from.y, from.z},
+                        new double[] {to.x, to.y, to.z}, in, out);
+            }, WERE.computeIfAbsent(emitter, key -> new WeakHashMap<>()))) {
+                down(level, pos, emitter, all);
+                return;
+            }
+        } else {
+            WERE.remove(emitter);
         }
         if (time % DRAWN == 0) {
             if (shaped) {
@@ -190,7 +234,166 @@ public class ShieldBlock extends Block implements EntityBlock {
         }
     }
 
-    private void down(ServerLevel level, BlockPos pos, ShieldBlockEntity emitter, Map<BlockPos, Up> all) {
+    /**
+     * Puts back whoever went through the surface since the last tick, where they were before. False when that cannot be
+     * paid for.
+     */
+    private static boolean holdBack(Breathing breathing, ServerLevel level, BlockPos pos, Turret.@Nullable Mount mount,
+                                    AABB around, BiFunction<Vec3, Vec3, Double> crosses, Map<Entity, Vec3> were) {
+        for (Entity entity : level.getEntitiesOfClass(Entity.class, around, ShieldBlock::heldBack)) {
+            Vec3 half = new Vec3(0, entity.getBbHeight() / 2, 0);
+            Vec3 now = entity.position();
+            Vec3 before = were.get(entity);
+            // A jump that long is a teleport, not a walk.
+            if (before == null || before.distanceToSqr(now) > 64 || before.equals(now)
+                    || crosses.apply(before.add(half), now.add(half)) < 0) {
+                were.put(entity, now);
+                continue;
+            }
+            if (!pay(breathing, level, pos, mount, (long) Math.ceil(PUSH * breathing.perBlast()))) {
+                return false;
+            }
+            if (entity instanceof ServerPlayer player) {
+                // The way they look stays theirs.
+                player.connection.teleport(new PositionMoveRotation(before, Vec3.ZERO, 0, 0), Relative.ROTATION);
+            } else {
+                entity.setPos(before);
+                entity.setDeltaMovement(Vec3.ZERO);
+                entity.syncPosition = true;
+                entity.syncVelocity = true;
+            }
+        }
+        return true;
+    }
+
+    private static boolean heldBack(Entity entity) {
+        return !(entity instanceof Projectile) && !entity.isSpectator() && !entity.isPassenger()
+                && !(entity instanceof ArmorStand stand && stand.isMarker())
+                && (entity instanceof LivingEntity || entity instanceof ItemEntity || entity.isPushable());
+    }
+
+    private static boolean works(ServerLevel level, BlockPos pos, BlockState state, Turret.@Nullable Mount mount) {
+        return state.getValue(Signal.PROPERTY).works(level.hasNeighborSignal(pos)
+                || mount != null && level.hasNeighborSignal(mount.power()));
+    }
+
+    /** The blocks it makes, and pays for. */
+    private static long blocks(BlockState state, ShieldBlockEntity emitter) {
+        return emitter.cells().isEmpty() ? Load.surface(state.getValue(RADIUS)) : emitter.cells().size();
+    }
+
+    private static boolean has(Breathing breathing, ServerLevel level, BlockPos pos, Turret.@Nullable Mount mount) {
+        return breathing.supply(level, pos).any()
+                || mount != null && breathing.supply(level, mount.power()).any();
+    }
+
+    private static boolean pay(Breathing breathing, ServerLevel level, BlockPos pos, Turret.@Nullable Mount mount,
+                               long cost) {
+        return breathing.draw(level, pos, cost) || mount != null && breathing.draw(level, mount.power(), cost);
+    }
+
+    private static long weight(Projectile shot, Breathing breathing) {
+        if (shot instanceof LargeFireball || shot instanceof AbstractArrow) {
+            var saved = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, shot.registryAccess());
+            shot.saveWithoutId(saved);
+            CompoundTag tag = saved.buildResult();
+            return shot instanceof LargeFireball
+                    ? Load.fireball(tag.getByteOr("ExplosionPower", (byte) 1), breathing.perBlast())
+                    : Load.arrow(tag.getDoubleOr("damage", 2));
+        }
+        // A bullet weighs what it hurts, as an arrow of that damage a third of it: arrows are counted before their speed.
+        return Load.arrow(shot instanceof Bullet bullet ? bullet.damage() / 3 : 2);
+    }
+
+    private static List<Barrier.Ball> others(Map<BlockPos, Up> all, BlockPos pos) {
+        List<Barrier.Ball> others = new ArrayList<>();
+        all.forEach((at, up) -> {
+            if (!at.equals(pos) && up.ball().radius() > 0) {
+                others.add(up.ball());
+            }
+        });
+        return others;
+    }
+
+    /** The blocks the emitter at a place makes. */
+    public static long blocks(ServerLevel level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof ShieldBlockEntity emitter
+                ? blocks(level.getBlockState(pos), emitter) : 0;
+    }
+
+    /** What an emitter is doing, for its window: its state, ticks left of cooling and the FE it costs a tick. */
+    public static long[] report(ServerLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        if (!(level.getBlockEntity(pos) instanceof ShieldBlockEntity emitter)) {
+            return new long[] {State.NO_POWER.ordinal(), 0, 0};
+        }
+        Breathing breathing = Breathing.of(level.getServer());
+        Turret.Mount mount = Turret.mounted(level, pos);
+        long left = Math.max(0, emitter.downUntil() - level.getGameTime());
+        Up up = UP.getOrDefault(level, Map.of()).get(pos);
+        State now = !works(level, pos, state, mount) ? State.SWITCHED_OFF : left > 0 ? State.COOLING
+                : up != null && level.getGameTime() - up.seen() <= 2 ? State.WORKING : State.NO_POWER;
+        return new long[] {now.ordinal(), left, Load.passive(blocks(state, emitter), 1, breathing.perBlock())};
+    }
+
+    /**
+     * Keeps a blast off what shields cover: blocks and entities that lie behind a shield, seen from its middle, are not
+     * to be harmed. Each shield pays for what it spares; one that cannot goes down and spares nothing.
+     */
+    public static <T> Set<T> spared(ServerLevel level, Vec3 centre, Collection<T> targets, Function<T, Vec3> place,
+                                    ToIntFunction<T> weight) {
+        Set<T> spared = new HashSet<>();
+        Map<BlockPos, Up> all = UP.get(level);
+        if (all == null) {
+            return spared;
+        }
+        Breathing breathing = Breathing.of(level.getServer());
+        long time = level.getGameTime();
+        for (Map.Entry<BlockPos, Up> entry : List.copyOf(all.entrySet())) {
+            BlockPos pos = entry.getKey();
+            Up up = entry.getValue();
+            if (time - up.seen() > 2 || !(level.getBlockEntity(pos) instanceof ShieldBlockEntity emitter)) {
+                continue;
+            }
+            List<Barrier.Ball> others = others(all, pos);
+            boolean in = up.stops() != Stops.OUT;
+            boolean out = up.stops() != Stops.IN;
+            List<T> mine = new ArrayList<>();
+            long harm = 0;
+            for (T target : targets) {
+                if (spared.contains(target)) {
+                    continue;
+                }
+                Vec3 to = place.apply(target);
+                double along;
+                if (up.shape().isEmpty()) {
+                    along = Barrier.crossing(up.ball(), others, new double[] {centre.x, centre.y, centre.z},
+                            new double[] {to.x, to.y, to.z}, in, out);
+                } else {
+                    Vec3 a = rest(up.mount(), pos, centre);
+                    Vec3 b = rest(up.mount(), pos, to);
+                    along = Barrier.entering(up.shape(), new double[] {0.5, 0.5, 0.5},
+                            new double[] {a.x, a.y, a.z}, new double[] {b.x, b.y, b.z}, in, out);
+                }
+                if (along >= 0) {
+                    mine.add(target);
+                    harm += weight.applyAsInt(target);
+                }
+            }
+            if (mine.isEmpty()) {
+                continue;
+            }
+            if (pay(breathing, level, pos, up.mount(), (long) Math.ceil(harm * breathing.perBlast()))) {
+                spared.addAll(mine);
+                level.playSound(null, pos, SoundEvents.SHIELD_BLOCK.value(), SoundSource.BLOCKS, 2.0F, 0.6F);
+            } else {
+                down(level, pos, emitter, all);
+            }
+        }
+        return spared;
+    }
+
+    private static void down(ServerLevel level, BlockPos pos, ShieldBlockEntity emitter, Map<BlockPos, Up> all) {
         all.remove(pos);
         emitter.downUntil(level.getGameTime() + 20L * Breathing.of(level.getServer()).shieldCooldown());
         level.playSound(null, pos, SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, 1.0F, 1.4F);

@@ -9,12 +9,14 @@ item_ids:
 
 # Energy Shield
 
-While power reaches it, shots do not get through. It is either a ball about the emitter or a shape you build.
+While power reaches it, shots and explosions do not get through. It is either a ball about the emitter or a shape you build.
 
 ## 1. Give it power
 
-Put an energy source, or a filled energy interface, right beside the emitter. A use with an empty hand widens the
-ball from 3 to 12 blocks; sneaking changes whether it stops what comes in, what goes out, or both.
+Put an energy source, or a filled energy interface, right beside the emitter.
+
+Use it with an empty hand to open its window: the radius of the ball (3 to 12 blocks), whether it stops what comes in,
+what goes out or both, what redstone does to it, and how much energy there is and it uses.
 
 ## 2. Build your shape
 
@@ -84,9 +86,15 @@ Use the drill on the emitter again to get the blocks back.
 - Nothing happened? Without power a shield shows no sparks. And with a motion controller chosen, a plain use of the
   drill adds a block to its group: sneak on the emitter.
 - A broken emitter keeps its radius, way and shape.
-- Each stopped shot costs energy. A shield that runs out stays down for a while; `shield_cooldown` in
-  `config/astrafabrica.json` says how many seconds (10).
-- It does not stop players, mobs or blasts from outside.
+- It costs 1 FE a tick for every block it makes: the surface of the ball (314 at radius 5), or the blocks of your
+  shape.
+- Stopping costs more the stronger the thing: a caught rocket or fire charge grows with the space its blast would have
+  filled, and a blast costs 5 FE for every block the shield saves. The strongest shots break through.
+- A shield that runs out stays down for a while. `config/astrafabrica.json` sets the seconds (`shield_cooldown`) and
+  both costs (`fe_per_block`, `fe_per_blast_block`).
+- A redstone signal switches it off, unless its window says otherwise.
+- Its window can set it to stop players, mobs and dropped items too, the same way as shots. It pushes them back, at
+  20 FE each time. Spectators pass. A redstone signal lets you through.
 - Picked into a turret's group, it goes round with the turret and draws on its power.
 
 <RecipeFor id="astrafabrica:energy_shield" />

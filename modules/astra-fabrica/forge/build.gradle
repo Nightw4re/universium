@@ -48,6 +48,7 @@ minecraft {
     runs {
         configureEach {
             workingDir = layout.projectDirectory.dir("run")
+            args "--mixin.config=astrafabrica.mixins.json"
         }
         register("client")
         register("gameTestServer")
@@ -80,6 +81,7 @@ tasks.matching { it.name == "runGameTestServer" }.configureEach {
 
 tasks.named("jar", Jar).configure {
     manifest {
+        attributes "MixinConfigs": "astrafabrica.mixins.json"
     }
     archiveClassifier = "forge-${minecraftVersion}"
     from(new File(module, "LICENSE")) {

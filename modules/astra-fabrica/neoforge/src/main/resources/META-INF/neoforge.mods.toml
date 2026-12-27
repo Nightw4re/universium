@@ -11,6 +11,9 @@ logoBlur = false
 authors = "Nightware"
 description = "Astra Fabrica."
 
+[[mixins]]
+config="astrafabrica.mixins.json"
+
 [[dependencies.astrafabrica]]
 modId = "neoforge"
 type = "required"

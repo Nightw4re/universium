@@ -1,5 +1,10 @@
 package com.universium.astrafabrica.fabric;
 
+import net.minecraft.world.item.ItemStack;
+import com.universium.astrafabrica.turret.Shots;
+import com.universium.astrafabrica.screen.DeviceMenu;
+import com.universium.astrafabrica.client.DeviceScreen;
+import com.universium.astrafabrica.block.EnergyInterfaceBlockEntity;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.client.ControllerRenderer;
 import com.universium.astrafabrica.client.ControllerScreen;
@@ -130,6 +135,34 @@ public final class FabricClientSmoke implements ClientModInitializer {
                 check(minecraft.gui.screen() instanceof ControllerScreen, "the settings are open");
                 check(ControllerRenderer.previewed > drawn, "the preview is drawn");
                 minecraft.gui.screen().onClose();
+                next(10);
+            }
+            case 6 -> {
+                onServer(minecraft, level -> {
+                    var player = level.getServer().getPlayerList().getPlayers().getFirst();
+                    var port = player.blockPosition().east(2);
+                    level.setBlockAndUpdate(port, BuiltInRegistries.BLOCK.getValue(Content.id("energy_interface"))
+                            .defaultBlockState());
+                    ((EnergyInterfaceBlockEntity) level.getBlockEntity(port)).insert(1_000_000);
+                    var emitter = BuiltInRegistries.BLOCK.getValue(Content.id("energy_shield"));
+                    level.setBlockAndUpdate(port.above(), emitter.defaultBlockState());
+                    var shot = Shots.make(level, null,
+                            new ItemStack(BuiltInRegistries.ITEM.getValue(Content.id("diamond_bullet"))),
+                            player.getEyePosition().add(player.getLookAngle().scale(3)), player.getLookAngle());
+                    shot.setDeltaMovement(player.getLookAngle().scale(0.02));
+                    shot.setNoGravity(true);
+                    level.addFreshEntity(shot);
+                    DeviceMenu.open(player, port.above(), emitter);
+                });
+                next(20);
+            }
+            case 7 -> {
+                check(minecraft.gui.screen() instanceof DeviceScreen, "the window of the shield is open");
+                var window = ((DeviceScreen) minecraft.gui.screen()).getMenu();
+                // More than one data slot holds: it came across whole.
+                check(window.wide(DeviceMenu.CAPACITY) == 100_000 && window.wide(DeviceMenu.STORED) > 50_000,
+                        "the energy " + window.wide(DeviceMenu.STORED) + " of " + window.wide(DeviceMenu.CAPACITY));
+                ((DeviceScreen) minecraft.gui.screen()).press(DeviceMenu.MORE_RADIUS);
                 next(10);
             }
             default -> finish(minecraft, "PASSED");

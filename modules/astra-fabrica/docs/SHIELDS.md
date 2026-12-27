@@ -4,8 +4,8 @@ Asked for by the owner on 2026-12-27. The first version is built (see below); th
 
 ## Built (2026-12-27)
 
-The **energy shield** emitter: a ball of radius 3 to 12 (empty hand widens, sneaking changes the way) that stops
-projectiles coming in, going out or both. A stopped shot vanishes without blasting. Where balls overlap there is no
+The **energy shield** emitter: a ball of radius 3 to 12 that stops projectiles and explosions coming in, going out or
+both. A stopped shot vanishes without blasting. Where balls overlap there is no
 wall between them. It draws power like the containment shield, from a source or an energy interface beside it, or,
 when it is a block of a turret, from beside that turret's controller, and then goes round with the turret.
 
@@ -13,10 +13,26 @@ when it is a block of a turret, from beside that turret's controller, and then g
 or corner (no more than `largest_group`, within 64 blocks); they vanish and are the shield exactly, gaps included. The
 drill on the emitter gives them back. Such a shield joins no ball; "coming in" means moving towards the emitter.
 
-A broken emitter keeps radius, way and shape on the item, in creative too. A stopped shot costs 100 energy. A shield
-that runs out of power stays down for `shield_cooldown` seconds of `config/astrafabrica.json` (10).
+A broken emitter keeps radius, way, redstone setting and shape on the item, in creative too.
 
-Not stopped: players, mobs, blocks and blasts from outside.
+**Window** (empty hand), shared with the containment shield and the oxygen generator: radius and way (energy shield
+only), redstone (a signal stops it, is needed for it, or is ignored; the first by default), blocks made, FE a tick,
+energy in the interfaces beside it and what it does now.
+
+**Cost**, FE, both rates in `config/astrafabrica.json`: standing, `fe_per_block` (1) a tick for each block, the surface
+of the ball, the cells of a shape or of the room. A caught fireball costs `fe_per_blast_block` (5) times its blast
+power cubed, a caught arrow 50 times its damage (a bullet a third of that), a blast `fe_per_blast_block` for every block and 4 times that for
+every entity the shield spares. A shield that cannot pay goes down for `shield_cooldown` seconds (10). The energy
+interfaces beside an emitter pay together.
+
+Explosions are reached by a mixin into `ServerExplosion` on each loader (`shield.Blast`).
+
+**Entities** (off by default, in the window): whoever went through the surface since the last tick is put back where
+they were, the way the shield is set to stop. That is on the server only, so a player is pulled back rather than
+bumping into it; a wall the client knows of would need the shield told to the client and a collision mixin. Spectators,
+riders and marker stands pass. 4 × `fe_per_blast_block` each time.
+
+Not stopped: blocks.
 
 ## Asked for
 

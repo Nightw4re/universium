@@ -16,6 +16,10 @@ item_ids:
 <RecipeFor id="astrafabrica:containment_shield" />
 
 Holds a ball of warm air of 8 blocks around it, with no walls, under water too, while a powered energy interface or an
-energy source touches it. Aboard a ship it takes 40 power a second.
+energy source touches it. It takes 1 FE a tick for every block of the surface of the ball, 804 in all. Aboard a ship
+it takes 40 power a second.
+
+Use it with an empty hand to open its window: redstone and the energy. A redstone signal switches it off, unless the
+window says otherwise.
 
 - It holds air only. It does not stop shots.

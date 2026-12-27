@@ -22,3 +22,5 @@ By hand, with a hopper, or with the pipes of other mods, before the ship takes o
 ## When it is shot off
 
 What it holds drops.
+
+<RecipeFor id="astrafabrica:ammunition_store" />

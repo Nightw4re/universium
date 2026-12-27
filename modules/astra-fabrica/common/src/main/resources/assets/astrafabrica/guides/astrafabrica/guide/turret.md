@@ -47,7 +47,7 @@ A turret is built from your own blocks and steered by you.
 
 ## Good to know
 
-- Ammunition: firework rockets or fire charges for cannons, arrows for arrow cannons.
+- Ammunition: firework rockets or fire charges for cannons, bullets for bullet cannons.
 - Energy comes from a source or an energy interface beside the controller: 200 a rocket, 50 an arrow.
 - Cannons one behind another, facing alike, fire once from the front, as many times as strong, as the two pairs above.
 - A store picked into the turret goes round with it; otherwise it has to stand beside the controller.

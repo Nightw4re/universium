@@ -472,8 +472,8 @@ controller takes it over, Space fires, Shift leaves, a sneaking use opens the se
   controller stay put.
 - Cannons standing one behind another, facing alike, are one barrel: the front one fires, as many times as strong, and
   each piece of ammunition and its energy is used. Ammunition: firework rockets or fire charges for cannons (a charge
-  is stronger than any rocket), arrows for arrow cannons.
-- A shot costs energy from a source or an energy interface beside the controller: 200 a rocket, 50 an arrow.
+  is stronger than any rocket), bullets (iron, diamond, netherite) for bullet cannons, the block that keeps the id `arrow_cannon`.
+- A shot costs energy from a source or an energy interface beside the controller: 200 a rocket, 50 a bullet.
 
 The drill now draws outlines around what is picked instead of particles: white the group being edited, grey the other
 groups, orange marks, yellow the controller.
@@ -487,3 +487,7 @@ The owner wants it to be possible; the work is Astra Navis's. A flying ship's bl
 and only their picture flies, so Navis needs: a gunner's seat on the ship, drawing of the turned blocks in the ship's
 model, aim and shots turned by the ship, and ammunition and power from what the ship holds. Fabrica would offer the
 turret's groups, what each costs and how its blocks turn (`core.Aim`), and the shot (`turret.Shots`).
+
+**Bullets** are Fabrica's own items (`turret.BulletItem`): no bow or dispenser knows them. `turret.Shots.make` sends a
+`Bullet` for one, and still an arrow for an arrow, which the guns of Astra Navis use until they learn the bullets
+(`ship.Guns` picks ammunition by `ItemTags.ARROWS`; it would ask `instanceof BulletItem`).

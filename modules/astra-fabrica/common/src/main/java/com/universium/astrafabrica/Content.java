@@ -36,11 +36,15 @@ public final class Content {
             "heavy_reactor", "energy_interface");
 
     public static Supplier<Item> drill;
+    public static Supplier<Item> ironBullet;
+    public static Supplier<net.minecraft.world.entity.EntityType<com.universium.astrafabrica.turret.Bullet>> bullet;
+    public static Supplier<net.minecraft.sounds.SoundEvent> bulletShot;
     public static Supplier<Block> movingPart;
     public static Supplier<Block> folded;
     /** Only ever in a client's level, under a spinning model. */
     public static Supplier<Block> spinning;
     public static Supplier<MenuType<ControllerMenu>> controllerMenu;
+    public static Supplier<MenuType<com.universium.astrafabrica.screen.DeviceMenu>> deviceMenu;
     public static Supplier<BlockEntityType<ControllerBlockEntity>> controller;
 
     /** Items that used to be of Astra Navis and are no blocks, by the path of their old id. */

@@ -8,6 +8,7 @@
   "authors": ["Nightware"],
   "license": "MIT",
   "environment": "*",
+  "mixins": ["astrafabrica.mixins.json"],
   "entrypoints": {
     "main": ["com.universium.astrafabrica.fabric.AstraFabricaFabric"],
     "client": ["com.universium.astrafabrica.fabric.client.AstraFabricaFabricClient"]

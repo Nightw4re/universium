@@ -1,6 +1,8 @@
 package com.universium.astrafabrica.motion;
 
 import com.universium.astrafabrica.Content;
+import com.universium.astrafabrica.air.Breathing;
+import com.universium.astrafabrica.screen.Wide;
 import java.util.List;
 import java.util.Objects;
 import net.minecraft.core.Direction;
@@ -34,7 +36,11 @@ public class ControllerMenu extends AbstractContainerMenu {
     public static final int REASON = 10;
     public static final int BLOCKS = 11;
     public static final int BUSY = 12;
-    private static final int SLOTS = 13;
+    public static final int ENDLESS = 13;
+    /** Numbers of two slots each: {@link Wide}. */
+    public static final int STORED = 14;
+    public static final int CAPACITY = 16;
+    private static final int SLOTS = 18;
 
     /** The buttons. */
     public static final int PREVIOUS_GROUP = 0;
@@ -121,8 +127,23 @@ public class ControllerMenu extends AbstractContainerMenu {
             case REASON -> reason;
             case BLOCKS -> group.blocks().size();
             case BUSY -> controller.spinning() ? 2 : controller.busy() ? 1 : 0;
+            case ENDLESS -> supply().endless() ? 1 : 0;
+            case STORED -> Wide.low(supply().stored());
+            case STORED + 1 -> Wide.high(supply().stored());
+            case CAPACITY -> Wide.low(supply().capacity());
+            case CAPACITY + 1 -> Wide.high(supply().capacity());
             default -> 0;
         };
+    }
+
+    public long wide(int slot) {
+        return Wide.join(data.get(slot), data.get(slot + 1));
+    }
+
+    /** The energy beside the controller, which a turret fires with. */
+    private Breathing.Supply supply() {
+        ServerLevel level = (ServerLevel) controller.getLevel();
+        return Breathing.of(level.getServer()).supply(level, controller.getBlockPos());
     }
 
     @Override

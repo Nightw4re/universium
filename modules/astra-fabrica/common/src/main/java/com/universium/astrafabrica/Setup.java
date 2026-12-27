@@ -29,6 +29,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import com.universium.astrafabrica.turret.Bullet;
+import com.universium.astrafabrica.turret.BulletItem;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -53,6 +58,13 @@ public final class Setup {
         listed.add(registrar.add(Registries.ITEM, name,
                 key -> new BlockItem(block.get(), new Item.Properties().setId(key).useBlockDescriptionPrefix())));
         return block;
+    }
+
+    private Supplier<Item> bullet(String name, float damage) {
+        Supplier<Item> item = registrar.add(Registries.ITEM, name,
+                key -> new BulletItem(new Item.Properties().setId(key), damage));
+        listed.add(item);
+        return item;
     }
 
     private void all() {
@@ -91,6 +103,16 @@ public final class Setup {
                         .pushReaction(PushReaction.IMMOVEABLE)));
         Content.controllerMenu = registrar.add(Registries.MENU, "motion_controller",
                 key -> new MenuType<>(ControllerMenu::new, FeatureFlags.DEFAULT_FLAGS));
+        Content.deviceMenu = registrar.add(Registries.MENU, "device",
+                key -> new MenuType<>(com.universium.astrafabrica.screen.DeviceMenu::new, FeatureFlags.DEFAULT_FLAGS));
+        Content.ironBullet = bullet("iron_bullet", 8);
+        bullet("diamond_bullet", 11);
+        bullet("netherite_bullet", 14);
+        Content.bullet = registrar.add(Registries.ENTITY_TYPE, "bullet",
+                key -> EntityType.Builder.<Bullet>of(Bullet::new, MobCategory.MISC).sized(0.25F, 0.25F)
+                        .clientTrackingRange(6).updateInterval(10).build(key));
+        Content.bulletShot = registrar.add(Registries.SOUND_EVENT, "bullet_shot",
+                key -> SoundEvent.createVariableRangeEvent(Content.id("bullet_shot")));
         Content.drill = registrar.add(Registries.ITEM, "assembly_drill",
                 key -> new Drill(new Item.Properties().setId(key).stacksTo(1)));
         listed.add(Content.drill);

@@ -25,3 +25,5 @@ Raketky ohňostroje v [zásobníku munice](block-ammunition-store.md) na lodi; j
 ## Energie
 
 Jeden výstřel za sekundu, každý za 20 energie. Zpětný ráz loď trochu odstrčí.
+
+<RecipeFor id="astrafabrica:cannon" />

@@ -7,11 +7,11 @@
     "GRG"
   ],
   "key": {
-    "I": "minecraft:iron_ingot",
+    "I": "minecraft:iron_block",
     "A": "minecraft:ender_pearl",
-    "D": "minecraft:diamond",
-    "G": "minecraft:gold_ingot",
-    "R": "minecraft:redstone"
+    "D": "minecraft:diamond_block",
+    "G": "minecraft:gold_block",
+    "R": "minecraft:redstone_block"
   },
   "result": {
     "id": "astrafabrica:energy_shield",

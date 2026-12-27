@@ -16,7 +16,10 @@ item_ids:
 <RecipeFor id="astrafabrica:oxygen_generator" />
 
 Naplní uzavřenou místnost kolem sebe teplým vzduchem, nejvýš 500 bloků, pokud se ho dotýká nabitý energetický vstup
-nebo zdroj energie. Na lodi bere 10 energie za sekundu.
+nebo zdroj energie. Bere 1 FE za tik za každý blok místnosti. Na lodi bere 10 energie za sekundu.
+
+Kliknutím prázdnou rukou otevřeš jeho okno: redstone, velikost místnosti a energii. Redstone signál ho vypne, pokud
+v okně nenastavíš jinak.
 
 - Místnost musí být uzavřená ze všech stran. Dveře ji neuzavřou.
 
