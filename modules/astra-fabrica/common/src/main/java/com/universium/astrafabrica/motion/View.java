@@ -138,8 +138,8 @@ public record View(long start, int duration, List<BlockState> palette, long[] fr
     }
 
     /**
-     * Where between its two places a block is, as a part of the way between them. A block of a telescope waits until it
-     * is reached on opening, and on closing is left behind early.
+     * Where between its two places a block is, as a part of the way between them. The blocks of a telescope set off
+     * together and move as one; each stands once it has arrived.
      */
     public double along(int block, double time) {
         double eased = progress(block, time);
@@ -150,8 +150,8 @@ public record View(long start, int duration, List<BlockState> palette, long[] fr
         if (blocks == 0) {
             return 0;
         }
-        double gone = eased * (blocks + lag[block]);
-        return (open ? Math.max(0, gone - lag[block]) : Math.min(blocks, gone)) / blocks;
+        // How far the whole has gone: the lag is what this block has less to go than the farthest one.
+        return Math.min(blocks, eased * (blocks + lag[block])) / blocks;
     }
 
     /** How much of its way a block has behind it at a time, slow to start and to stop. */

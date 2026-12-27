@@ -574,9 +574,9 @@ public final class Motion {
     }
 
     /**
-     * The rows of the group, across its way, are slats. The one farthest from the end goes first and takes each it
-     * reaches with it, until all are over the slat at the end. There the block of the slat nearest the end stays real
-     * and the rest are kept; with floors marked ahead the whole column goes on into them.
+     * The rows of the group, across its way, are slats. They set off together and each stops at the slat at the end.
+     * There the block of the slat nearest the end stays real and the rest are kept; with floors marked ahead the whole
+     * column goes on into them.
      */
     private static @Nullable String telescope(ServerLevel level, ControllerBlockEntity controller, int index,
                                               Map<BlockPos, BlockState> sources, Plan plan) {

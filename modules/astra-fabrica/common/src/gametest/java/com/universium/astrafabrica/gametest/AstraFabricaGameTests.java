@@ -1347,6 +1347,22 @@ public final class AstraFabricaGameTests {
         }
         check(helper, Motion.move(level, gate.controller()) == null && gate.controller().moving().duration() == 15,
                 "as long as the farthest row goes");
+        // All rows set off together, and each stands once it has arrived.
+        var view = com.universium.astrafabrica.motion.View.of(gate.controller().moving(), null, List.of());
+        for (double time : new double[] {view.start() + 5, view.start() + 10}) {
+            double farthest = 0;
+            double[] gone = new double[view.from().length];
+            int[] whole = new int[view.from().length];
+            for (int i = 0; i < gone.length; i++) {
+                whole[i] = BlockPos.of(view.from()[i]).distManhattan(BlockPos.of(view.to()[i]));
+                gone[i] = view.along(i, time) * whole[i];
+                farthest = Math.max(farthest, gone[i]);
+            }
+            for (int i = 0; i < gone.length; i++) {
+                check(helper, Math.abs(gone[i] - Math.min(whole[i], farthest)) < 1.0E-6,
+                        "moves as one " + whole[i] + " " + gone[i] + " of " + farthest);
+            }
+        }
         helper.runAfterDelay(7, () -> {
             check(helper, Motion.move(level, gate.controller()) == null, "turns back");
             helper.runAfterDelay(9, () -> {
