@@ -56,7 +56,7 @@ public class ControllerBlock extends Block implements EntityBlock {
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
         if (placer instanceof Player player && level.getBlockEntity(pos) instanceof ControllerBlockEntity controller) {
-            controller.own(player.getUUID());
+            controller.own(player);
         }
     }
 

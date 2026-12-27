@@ -90,7 +90,8 @@
   "astrafabrica.screen.preview_off": "Náhled: skrytý",
   "astrafabrica.screen.spinning": "Točí se: vypni signál",
   "astrafabrica.screen.open": "Otevřeno: pro změnu zavři",
-  "astrafabrica.screen.ready": "Připraveno",
+  "astrafabrica.screen.ready": "Připraveno (ochrana pozemků se ověří při pohybu)",
   "astrafabrica.motion.signal_off": "Nejdřív vypni signál",
-  "astrafabrica.motion.stopped.other": "Pohyb teď nejde provést"
+  "astrafabrica.motion.stopped.other": "Pohyb teď nejde provést",
+  "astrafabrica.motion.stopped.claimed": "Cizí chráněné území: tam se bloky hýbat nesmí"
 }

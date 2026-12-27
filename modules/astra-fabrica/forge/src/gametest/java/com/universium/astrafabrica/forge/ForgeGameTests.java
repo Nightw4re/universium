@@ -12,6 +12,7 @@ import net.minecraft.server.packs.PackType;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.energy.IEnergyStorage;
 import net.minecraftforge.event.AddPackFindersEvent;
+import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.registries.DeferredRegister;
@@ -37,6 +38,15 @@ public final class ForgeGameTests {
                 return at(level, pos, side).extractEnergy(amount, false);
             }
         };
+        // What a claim mod would do. Cancelled is what the listener says.
+        BlockEvent.BreakEvent.BUS.addListener(event -> {
+            AstraFabricaGameTests.ASKED.add(event.getPos().immutable());
+            return AstraFabricaGameTests.PROTECTED.contains(event.getPos());
+        });
+        BlockEvent.EntityPlaceEvent.BUS.addListener(event -> {
+            AstraFabricaGameTests.ASKED.add(event.getPos().immutable());
+            return AstraFabricaGameTests.PROTECTED.contains(event.getPos());
+        });
         DeferredRegister<Consumer<GameTestHelper>> functions =
                 DeferredRegister.create(Registries.TEST_FUNCTION, AstraFabrica.MOD_ID);
         AstraFabricaGameTests.bodies().forEach((name, body) -> functions.register(name, () -> body));

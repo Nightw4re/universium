@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.forge;
 
+import com.universium.astrafabrica.motion.Claims;
 import com.universium.astrafabrica.forge.client.AstraFabricaForgeClient;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.loading.FMLEnvironment;
@@ -25,6 +26,7 @@ public final class AstraFabricaForge {
         Registration registration = new Registration();
         Setup.register(registration);
         registration.register(context.getModBusGroup());
+        Claims.loader = new ForgeClaims();
         EnergyPort.register();
         if (FMLEnvironment.dist == Dist.CLIENT) {
             AstraFabricaForgeClient.register(context.getModBusGroup());

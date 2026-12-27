@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.motion;
 
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.nbt.CompoundTag;
@@ -151,6 +152,7 @@ public class ControllerBlockEntity extends ShownBlockEntity {
     /** The group that the drill and the empty hand change. */
     private int editing;
     private @Nullable UUID owner;
+    private String ownerName = "AstraFabrica";
     private boolean open;
     private boolean powered;
     private boolean held;
@@ -187,6 +189,16 @@ public class ControllerBlockEntity extends ShownBlockEntity {
     public void own(UUID player) {
         owner = player;
         setChanged();
+    }
+
+    /** As {@link #own(UUID)}, keeping the name too, which claims may show. */
+    public void own(Player player) {
+        ownerName = player.getGameProfile().name();
+        own(player.getUUID());
+    }
+
+    String ownerName() {
+        return ownerName;
     }
 
     public List<Group> groups() {
@@ -548,6 +560,7 @@ public class ControllerBlockEntity extends ShownBlockEntity {
             return;
         }
         owner = input.read("owner", UUIDUtil.CODEC).orElse(null);
+        ownerName = input.getStringOr("owner_name", "AstraFabrica");
         open = input.getBooleanOr("open", false);
         powered = input.getBooleanOr("powered", false);
         held = input.getBooleanOr("held", false);
@@ -579,6 +592,7 @@ public class ControllerBlockEntity extends ShownBlockEntity {
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         output.storeNullable("owner", UUIDUtil.CODEC, owner);
+        output.putString("owner_name", ownerName);
         output.putInt("editing", editing);
         output.putBoolean("open", open);
         output.putBoolean("powered", powered);

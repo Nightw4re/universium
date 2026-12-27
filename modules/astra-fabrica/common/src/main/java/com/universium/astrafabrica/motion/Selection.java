@@ -74,7 +74,7 @@ public final class Selection {
         }
         // One that no player placed goes to the first who takes it.
         if (controller.owner() == null) {
-            controller.own(player.getUUID());
+            controller.own(player);
         }
         CHOSEN.put(player.getUUID(), new Chosen(at, false));
         say(player, "chosen");

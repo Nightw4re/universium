@@ -13,6 +13,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
@@ -44,6 +47,19 @@ public final class NeoForgeGameTests {
                 }
             }
         };
+        // What a claim mod would do.
+        NeoForge.EVENT_BUS.addListener(BreakBlockEvent.class, event -> {
+            AstraFabricaGameTests.ASKED.add(event.getPos().immutable());
+            if (AstraFabricaGameTests.PROTECTED.contains(event.getPos())) {
+                event.setCanceled(true);
+            }
+        });
+        NeoForge.EVENT_BUS.addListener(BlockEvent.EntityPlaceEvent.class, event -> {
+            AstraFabricaGameTests.ASKED.add(event.getPos().immutable());
+            if (AstraFabricaGameTests.PROTECTED.contains(event.getPos())) {
+                event.setCanceled(true);
+            }
+        });
         AstraFabricaGameTests.bodies().forEach((name, body) -> functions.register(name, () -> body));
         functions.register(modBus);
         modBus.addListener(RegisterGameTestsEvent.class, event -> AstraFabricaGameTests.instances(

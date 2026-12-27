@@ -1,5 +1,9 @@
 package com.universium.astrafabrica.gametest;
 
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.UUID;
+import java.util.Queue;
 import com.universium.astrafabrica.api.Movers;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.properties.SlabType;
@@ -118,6 +122,7 @@ public final class AstraFabricaGameTests {
         BODIES.put("the_settings_change_a_controller", AstraFabricaGameTests::settings);
         BODIES.put("a_held_group_is_open_while_signalled", AstraFabricaGameTests::held);
         BODIES.put("other_mods_open_and_close_and_ask", AstraFabricaGameTests::api);
+        BODIES.put("claimed_land_stays_as_it_is", AstraFabricaGameTests::claims);
         BODIES.put("a_command_drops_a_waiting_retry", AstraFabricaGameTests::retry);
         BODIES.put("a_preview_changes_nothing", AstraFabricaGameTests::preview);
         BODIES.put("a_group_spins_while_signalled", AstraFabricaGameTests::spinning);
@@ -1606,6 +1611,47 @@ public final class AstraFabricaGameTests {
             check(helper, !Movers.sealed(level, at), "not with a block gone");
             helper.succeed();
         });
+    }
+
+    /** Places a claim mod would protect; the tests of each loader refuse the events about them. */
+    public static final Set<BlockPos> PROTECTED = ConcurrentHashMap.newKeySet();
+    /** Every place the events of the loader asked about. */
+    public static final Queue<BlockPos> ASKED = new ConcurrentLinkedQueue<>();
+
+    private static int asked(BlockPos pos) {
+        return (int) ASKED.stream().filter(pos::equals).count();
+    }
+
+    private static void claims(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Wing wing = Wing.build(helper, 152);
+        ControllerBlockEntity controller = wing.controller();
+        // Somebody who is not there.
+        controller.own(UUID.randomUUID());
+        BlockPos source = wing.hinge().east(2);
+        BlockPos target = wing.hinge().south(2);
+        ControllerMenu menu = new ControllerMenu(1, helper.makeMockServerPlayerInLevel().getInventory(), controller);
+        ASKED.clear();
+        menu.broadcastChanges();
+        check(helper, asked(source) == 0 && asked(target) == 0, "a preview asks nobody");
+        for (BlockPos claimed : List.of(source, target)) {
+            PROTECTED.add(claimed);
+            check(helper, "claimed".equals(Motion.move(level, controller)) && wing.closed(level)
+                    && level.getBlockState(target).isAir() && controller.moving() == null, "not into or out of a claim");
+            PROTECTED.remove(claimed);
+        }
+        ASKED.clear();
+        check(helper, Motion.move(level, controller) == null, "free to go");
+        // Where one block leaves and nothing comes, and where one arrives: once each.
+        check(helper, asked(source) == 1 && asked(target) == 1, "asked once: " + asked(source) + " " + asked(target));
+        // Claimed on the way: the blocks arrive all the same.
+        PROTECTED.add(target);
+        Motion.finish(level, controller);
+        check(helper, wing.open(level), "arrives");
+        check(helper, "claimed".equals(Motion.move(level, controller)) && wing.open(level), "nor back out of it");
+        PROTECTED.remove(target);
+        check(helper, now(level, controller) == null && wing.closed(level), "closes when free");
+        helper.succeed();
     }
 
     private static void retry(GameTestHelper helper) {
