@@ -2,6 +2,7 @@ package com.universium.astrafabrica.motion;
 
 import com.universium.astrafabrica.Content;
 import java.util.List;
+import java.util.Objects;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -52,9 +53,10 @@ public class ControllerMenu extends AbstractContainerMenu {
     public static final int MORE_THICKNESS = 13;
     public static final int SIGNAL = 14;
     public static final int TOGGLE_PREVIEW = 15;
+    public static final int PREVIOUS_KIND = 16;
 
     public static final List<String> REASONS = List.of("unloaded", "changed", "empty", "collide", "blocked", "far",
-            "no_floor", "bad_floor", "one_slat", "no_hinge", "shape", "outside", "aboard");
+            "no_floor", "bad_floor", "one_slat", "no_hinge", "shape", "outside", "aboard", "other");
 
     private static final int NEAR = 8;
     /** How often the preview looks again, in ticks. */
@@ -65,6 +67,8 @@ public class ControllerMenu extends AbstractContainerMenu {
     private final ContainerData data;
     private boolean preview = true;
     private int reason;
+    /** The preview the player has. */
+    private @Nullable Preview sent;
     private int wait;
 
     /** On a client. */
@@ -146,9 +150,10 @@ public class ControllerMenu extends AbstractContainerMenu {
         switch (button) {
             case ADD_GROUP -> controller.edit(controller.groups().size());
             case DELETE_GROUP -> controller.delete();
-            case NEXT_KIND -> {
+            case NEXT_KIND, PREVIOUS_KIND -> {
                 var kinds = ControllerBlockEntity.Kind.values();
-                controller.kind(kinds[(group.kind().ordinal() + 1) % kinds.length]);
+                controller.kind(kinds[Math.floorMod(group.kind().ordinal() + (button == NEXT_KIND ? 1 : -1),
+                        kinds.length)]);
             }
             case NEXT_WAY -> controller.moves(
                     Direction.values()[(controller.way().ordinal() + 1) % Direction.values().length], distance);
@@ -174,13 +179,18 @@ public class ControllerMenu extends AbstractContainerMenu {
         if (controller != null && viewer != null && --wait < 0) {
             wait = AGAIN;
             Preview seen = Motion.preview((ServerLevel) viewer.level(), controller, this);
-            controller.show(viewer, preview ? seen : null);
+            Preview now = preview ? seen : null;
+            if (!Objects.equals(now, sent)) {
+                sent = now;
+                controller.show(viewer, now);
+            }
         }
         super.broadcastChanges();
     }
 
     void reason(@Nullable String why) {
-        reason = why == null ? 0 : REASONS.indexOf(why) + 1;
+        int known = why == null ? 0 : REASONS.indexOf(why);
+        reason = why == null ? 0 : (known < 0 ? REASONS.indexOf("other") : known) + 1;
     }
 
     @Override

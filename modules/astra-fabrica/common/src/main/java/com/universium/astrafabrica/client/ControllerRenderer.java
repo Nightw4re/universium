@@ -139,7 +139,14 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
     private void preview(Preview preview, Level level, BlockPos base, ControllerRenderState state,
                          Map<BlockState, BlockModelRenderState> resolved) {
         for (Preview.Ghost ghost : preview.ghosts()) {
-            cube(ghost.at(), new Vec3(GHOST, GHOST, GHOST), ghost.state(), level, base, state, resolved);
+            // Where something stands already, as a floor or a block of the group itself, a small block would be
+            // buried in it: the place is tinted instead.
+            if (level.getBlockState(ghost.at()).isAir()) {
+                cube(ghost.at(), new Vec3(GHOST, GHOST, GHOST), ghost.state(), level, base, state, resolved);
+            } else {
+                cube(ghost.at(), new Vec3(OVER, OVER, OVER), Blocks.STAINED_GLASS.lime().defaultBlockState(), level,
+                        base, state, resolved);
+            }
         }
         for (BlockPos pos : preview.blocked()) {
             cube(pos, new Vec3(OVER, OVER, OVER), Blocks.STAINED_GLASS.red().defaultBlockState(), level, base, state,

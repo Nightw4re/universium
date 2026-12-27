@@ -34,7 +34,8 @@ public record Preview(List<Ghost> ghosts, List<BlockPos> blocked, List<Hinge> hi
             Hinge.CODEC.listOf().fieldOf("hinges").forGetter(Preview::hinges)).apply(preview, Preview::new));
 
     static Preview of(List<Moving.Drawn> drawn, List<BlockPos> blocked, ControllerBlockEntity controller) {
-        List<Ghost> ghosts = drawn.stream().limit(SHOWN).map(one -> new Ghost(one.to(),
+        // What goes into a floor is shown on the floor: inside it nothing would be seen.
+        List<Ghost> ghosts = drawn.stream().limit(SHOWN).map(one -> new Ghost(one.floor().orElse(one.to()),
                 one.turn().map(turn -> turn.of(one.state())).orElse(one.state()))).toList();
         List<Hinge> hinges = new ArrayList<>();
         for (ControllerBlockEntity.Group group : controller.groups()) {

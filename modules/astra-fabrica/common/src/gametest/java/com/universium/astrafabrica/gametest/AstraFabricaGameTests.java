@@ -1524,11 +1524,18 @@ public final class AstraFabricaGameTests {
         owner.snapTo(wing.at().getX() + 20.5, wing.at().getY() + 1, wing.at().getZ() + 0.5);
         check(helper, !menu.clickMenuButton(owner, ControllerMenu.MORE_DELAY), "not from afar");
         owner.snapTo(wing.at().getX() + 0.5, wing.at().getY() + 1, wing.at().getZ() + 0.5);
-        controller.group().kind();
         controller.open(true);
         check(helper, !menu.clickMenuButton(owner, ControllerMenu.MORE_DELAY), "not while open");
         controller.open(false);
-        helper.succeed();
+        // Back from holding without a signal, and to it again, moves nothing.
+        controller.kind(ControllerBlockEntity.Kind.SHIFT);
+        controller.moves(Direction.UP, 1);
+        check(helper, controller.held() && menu.clickMenuButton(owner, ControllerMenu.SIGNAL) && !controller.held(),
+                "switching again");
+        helper.runAfterDelay(5, () -> {
+            check(helper, !controller.open() && controller.moving() == null, "still closed");
+            helper.succeed();
+        });
     }
 
     private static void held(GameTestHelper helper) {

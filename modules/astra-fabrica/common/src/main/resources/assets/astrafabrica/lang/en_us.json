@@ -91,5 +91,6 @@
   "astrafabrica.screen.spinning": "Spinning: turn the signal off",
   "astrafabrica.screen.open": "Open: close it to change",
   "astrafabrica.screen.ready": "Ready",
-  "astrafabrica.motion.signal_off": "Turn the signal off first"
+  "astrafabrica.motion.signal_off": "Turn the signal off first",
+  "astrafabrica.motion.stopped.other": "It cannot move"
 }
