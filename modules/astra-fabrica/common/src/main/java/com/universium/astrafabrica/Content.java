@@ -14,6 +14,8 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 
 /** What the mod adds, once the loader has registered it. */
 public final class Content {
+    /** Holds what is picked around it, where that does not reach the controller. */
+    public static Supplier<Block> receiver;
     public static Supplier<BlockEntityType<EnergyInterfaceBlockEntity>> energyInterface;
     public static Supplier<BlockEntityType<com.universium.astrafabrica.shield.ShieldBlockEntity>> shield;
     public static Supplier<BlockEntityType<AmmoStoreBlockEntity>> ammoStore;

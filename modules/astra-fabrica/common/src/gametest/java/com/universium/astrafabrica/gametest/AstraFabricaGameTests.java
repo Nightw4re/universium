@@ -520,6 +520,11 @@ public final class AstraFabricaGameTests {
         check(helper, Selection.boxes(owner), "sneaking in the air picks boxes");
         use(owner, from);
         use(owner, from.offset(2, 1, 0));
+        check(helper, controller.group().blocks().isEmpty(), "a box that stands apart is not picked");
+        // A receiver beside it holds what it touches, and what leads from there.
+        level.setBlockAndUpdate(from.offset(1, -1, 0), block("motion_receiver").defaultBlockState());
+        use(owner, from);
+        use(owner, from.offset(2, 1, 0));
         check(helper, controller.group().blocks().size() == 5, "a box: " + controller.group().blocks().size());
 
         // Kept when saved and read back, and turned with the controller.

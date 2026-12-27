@@ -6,6 +6,7 @@ navigation:
 item_ids:
   - astrafabrica:motion_controller
   - astrafabrica:assembly_drill
+  - astrafabrica:motion_receiver
 ---
 
 # Pohyblivé části
@@ -70,3 +71,10 @@ Pátý druh se točí kolem pantu, dokud je signál: radar, větrák, kolo. Blok
 
 Vrtačka pojme 10 000 FE a každé použití, které něco vybírá, stojí 100; v kreativu je zdarma. Nabiješ ji kliknutím
 na energetické rozhraní nebo creative zdroj energie, když zrovna nic nevybíráš.
+
+## Přijímač pohybu
+
+Vybrané bloky musí navazovat na ovladač: každý se ho dotýká stěnou, nebo se dotýká jiného vybraného bloku, který k němu
+vede. Část, která stojí zvlášť, potřebuje přijímač pohybu v sobě nebo vedle sebe.
+
+<RecipeFor id="astrafabrica:motion_receiver" />

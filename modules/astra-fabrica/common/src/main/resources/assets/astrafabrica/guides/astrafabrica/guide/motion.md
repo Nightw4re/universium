@@ -6,6 +6,7 @@ navigation:
 item_ids:
   - astrafabrica:motion_controller
   - astrafabrica:assembly_drill
+  - astrafabrica:motion_receiver
 ---
 
 # Moving parts
@@ -70,3 +71,10 @@ The fifth kind goes round about its hinge while there is a signal: a radar, a fa
 
 The drill holds 10,000 FE and every use that picks something takes 100; in creative it is free. Use it on an energy
 interface or a creative energy source to charge it, when nothing is being picked.
+
+## Motion Receiver
+
+Picked blocks have to hang together with the controller: each touches it, or another picked block that leads to it, face
+to face. A part that stands apart needs a motion receiver in it or beside it.
+
+<RecipeFor id="astrafabrica:motion_receiver" />

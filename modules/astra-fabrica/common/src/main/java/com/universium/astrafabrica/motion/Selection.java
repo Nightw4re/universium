@@ -1,5 +1,12 @@
 package com.universium.astrafabrica.motion;
 
+import net.minecraft.core.Direction;
+import java.util.HashSet;
+import java.util.HashMap;
+import java.util.Collection;
+import com.universium.astrafabrica.core.Hanging;
+import com.universium.astrafabrica.core.Edges;
+import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.shield.ShieldBlock;
 import com.universium.astrafabrica.shield.Shaping;
 import com.universium.astrafabrica.air.Breathing;
@@ -146,6 +153,9 @@ public final class Selection {
         boolean sneaking = player.isShiftKeyDown();
         if (sneaking ? marks.remove(local) != null : blocks.remove(local)) {
             controller.setChanged();
+            if (!sneaking && warned(level, player, controller)) {
+                return;
+            }
             say(player, sneaking ? "storage_removed" : "removed_one", sneaking ? marks.size() : blocks.size());
             return;
         }
@@ -157,6 +167,9 @@ public final class Selection {
         if (no == null && taken(controller, local)
                 && !(turns && (sneaking ? blocks.contains(local) : marks.containsKey(local)))) {
             no = "other_use";
+        }
+        if (no == null && !sneaking && !loose(level, controller, List.of(local)).isEmpty()) {
+            no = "loose";
         }
         if (no != null) {
             player.sendOverlayMessage(Component.translatable("astrafabrica.motion.refused." + no));
@@ -208,7 +221,9 @@ public final class Selection {
                 blocks.remove(controller.local(pos));
             }
             controller.setChanged();
-            say(player, "box_removed", before - blocks.size());
+            if (!warned(level, player, controller)) {
+                say(player, "box_removed", before - blocks.size());
+            }
             return;
         }
         List<BlockPos> add = new ArrayList<>();
@@ -228,6 +243,8 @@ public final class Selection {
                 add.add(local);
             }
         }
+        Set<BlockPos> alone = loose(level, controller, add);
+        add.removeAll(alone);
         int most = largest.applyAsInt(level.getServer());
         if (count(controller, false) + add.size() > most) {
             say(player, "full", most);
@@ -235,7 +252,57 @@ public final class Selection {
         }
         blocks.addAll(add);
         controller.setChanged();
-        say(player, "box_added", add.size(), refused);
+        if (alone.isEmpty()) {
+            say(player, "box_added", add.size(), refused);
+        } else {
+            say(player, "box_loose", add.size(), alone.size());
+        }
+    }
+
+    /**
+     * Which of some places of a controller, picked beside what it has, do not hang together with it: no chain of picked
+     * blocks leads to them from the controller or from a motion receiver.
+     */
+    private static Set<BlockPos> loose(ServerLevel level, ControllerBlockEntity controller, Collection<BlockPos> more) {
+        Map<Edges.Cell, BlockPos> picked = new HashMap<>();
+        controller.groups().forEach(group -> group.blocks().forEach(local -> cell(controller, local, picked)));
+        more.forEach(local -> cell(controller, local, picked));
+        BlockPos base = controller.getBlockPos();
+        var alone = Hanging.loose(picked.keySet(), at -> {
+            BlockPos pos = new BlockPos(at.x(), at.y(), at.z());
+            if (pos.distManhattan(base) == 1 || level.getBlockState(pos).is(Content.receiver.get())) {
+                return true;
+            }
+            for (Direction side : Direction.values()) {
+                if (level.getBlockState(pos.relative(side)).is(Content.receiver.get())) {
+                    return true;
+                }
+            }
+            return false;
+        });
+        Set<BlockPos> found = new HashSet<>();
+        more.forEach(local -> {
+            BlockPos pos = controller.world(local);
+            if (alone.contains(new Edges.Cell(pos.getX(), pos.getY(), pos.getZ()))) {
+                found.add(local);
+            }
+        });
+        return found;
+    }
+
+    private static void cell(ControllerBlockEntity controller, BlockPos local, Map<Edges.Cell, BlockPos> into) {
+        BlockPos pos = controller.world(local);
+        into.put(new Edges.Cell(pos.getX(), pos.getY(), pos.getZ()), local);
+    }
+
+    /** Tells the player when taking blocks out left others hanging loose. They stay picked. */
+    private static boolean warned(ServerLevel level, ServerPlayer player, ControllerBlockEntity controller) {
+        List<BlockPos> all = controller.groups().stream().flatMap(group -> group.blocks().stream()).toList();
+        int alone = loose(level, controller, all).size();
+        if (alone > 0) {
+            say(player, "left_loose", alone);
+        }
+        return alone > 0;
     }
 
     private static void say(ServerPlayer player, String what, Object... with) {
