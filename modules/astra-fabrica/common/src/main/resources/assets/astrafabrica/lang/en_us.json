@@ -137,8 +137,6 @@
   "item.astrafabrica.recharge_card.use": "Energy shield: fills faster (×%s)",
   "astrafabrica.screen.shield.charge": "Charge %s / %s",
   "astrafabrica.screen.shield.flow": "Fills %s FE/t, standing %s FE/t",
-  "astrafabrica.screen.shield.stands": "Stops:",
-  "astrafabrica.screen.shield.blocks": "blocks",
   "astrafabrica.screen.shield.cards": "Cards:",
   "astrafabrica.screen.shield.stops.in": "Stops: coming in",
   "astrafabrica.screen.shield.stops.out": "Stops: going out",
@@ -169,5 +167,6 @@
   "block.astrafabrica.motion_receiver": "Motion Receiver",
   "astrafabrica.motion.refused.loose": "Not connected: pick from the controller outwards, or place a motion receiver there",
   "astrafabrica.motion.box_loose": "%s added, %s not connected: they need a motion receiver",
-  "astrafabrica.motion.left_loose": "%s picked blocks are no longer connected"
+  "astrafabrica.motion.left_loose": "%s picked blocks are no longer connected",
+  "astrafabrica.screen.shield.row": "Row of %s"
 }

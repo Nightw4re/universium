@@ -40,7 +40,7 @@ Okno má dvě místa na karty: první na kapacitu, druhé na nabíjení. Každá
 | <ItemLink id="astrafabrica:capacity_card" />: nálož navíc k 2000 bez karet | 2000 | 4000 | 8000 | 16000 |
 | <ItemLink id="astrafabrica:recharge_card" />: FE za tik navíc k 5 bez karet | 15 | 30 | 60 | 120 |
 
-Šíp vezme 300, železný náboj 400, netheritový 700, lebka Withera nebo ohnivá koule aspoň 500, výbuch 10 za každý
+Šíp vezme 300, železný náboj 280, netheritový 490, lebka Withera nebo ohnivá koule aspoň 500, výbuch 10 za každý
 blok, který štít uchrání. Barva štítu ukazuje nálož: plný je
 světle modrý, postupně bělá a pod pětinou je úplně bílý.
 
@@ -128,9 +128,15 @@ Dalším kliknutím vrtačkou na vysílač dostaneš bloky zpátky.
   (`shield_cooldown`) a obě ceny (`fe_per_block`, `fe_per_blast_block`).
 - Redstone signál ho vypne, pokud v okně nenastavíš jinak.
 - **Filtr** v okně: jen střely a výbuchy (první), i moby, nebo i hráče. Třetí stupeň zastaví také položené předměty,
-  lodě a vozíky. Koho zastaví, toho vrátí zpátky, pokaždé za 40 FE; hráče odhodí a
-  ubere mu jedno srdíčko. Diváci projdou. Redstone signál tě pustí dovnitř.
+  lodě a vozíky. Koho zastaví, toho vrátí zpátky, pokaždé za 40 FE; bytost odhodí a
+  ubere jí jedno srdíčko; věci jen vrátí. Diváci projdou. Redstone signál tě pustí dovnitř.
 - **Částice** v okně: vidět pořád, nebo jen na okamžik, když do štítu něco narazí. Jinak je pak neviditelný.
 - Vybraný do skupiny turretu se otáčí s ním a bere jeho energii.
 
 <RecipeFor id="astrafabrica:energy_shield" />
+
+## Co okno počítá
+
+Pod ukazatelem je, kolik výstřelů teď nálož zastaví: železných nábojů, šípů, nejkratších raket a fire chargí. Tlačítko
+vedle říká, z kolika kanonů v řadě: řada bije tolikrát silněji a výbuch roste s třetí mocninou síly. Fire charge
+z jednoho kanonu bere 1750, ze dvou v řadě 10 500.

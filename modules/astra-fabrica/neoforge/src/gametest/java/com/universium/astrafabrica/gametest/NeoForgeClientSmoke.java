@@ -423,8 +423,7 @@ public final class NeoForgeClientSmoke {
                         || key.startsWith("astrafabrica.screen.shield.signal")
                         || key.startsWith("astrafabrica.screen.shield.keeps")
                         || key.startsWith("astrafabrica.screen.shield.shown") ? 114
-                        : key.equals("astrafabrica.screen.shield.stands") ? 54
-                        : key.equals("astrafabrica.screen.shield.blocks") ? 41
+                        : key.equals("astrafabrica.screen.shield.row") ? 52
                         : key.equals("astrafabrica.screen.shield.cards") ? 80
                         : key.equals("astrafabrica.screen.shield.charge")
                         || key.equals("astrafabrica.screen.shield.flow")
@@ -435,7 +434,7 @@ public final class NeoForgeClientSmoke {
                     return;
                 }
                 Object[] with = key.equals("astrafabrica.screen.energy") ? new Object[] {bar, 100000, 100000}
-                        : new Object[] {18000, 18000};
+                        : key.equals("astrafabrica.screen.shield.row") ? new Object[] {4} : new Object[] {18000, 18000};
                 String text = String.format(entry.getValue().getAsString(), with);
                 check(minecraft.font.width(text) <= room, "too long: " + text + " " + minecraft.font.width(text)
                         + " > " + room);

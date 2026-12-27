@@ -24,7 +24,7 @@ The energy interfaces beside an emitter pay together.
 
 **Charge** (energy shield): what it takes in before it goes down, `shield_charge` (2000) plus `shield_charge_per_card`
 (2000) times the strength of each capacity card: 1, 2, 4 or 8 by its level. A caught fireball takes 500 plus `fe_per_blast_block` (10)
-times its blast power cubed, a wither skull 500, an arrow 150 times its damage (a bullet a third of that), a shot of no
+times its blast power cubed, a wither skull 500, an arrow 150 times its damage (a bullet 35 times its damage), a shot of no
 harm 100, a blast `fe_per_blast_block` for every block and 4 times that for every entity the shield spares. A blow beyond the charge gets through, empties it and takes the shield down. The charge
 fills from the energy, `shield_recharge` (5) FE a tick plus `shield_recharge_per_card` (15) times the strength of each recharge card,
 never using what standing needs the next tick; not while switched off by redstone. A shield that went down holds nothing for the whole cooldown and
@@ -36,8 +36,8 @@ and goes down with the sounds of a beacon.
 
 Explosions are reached by a mixin into `ServerExplosion` on each loader (`shield.Blast`).
 
-**Filter** (`keeps`): shots and blasts only (default), mobs too, or players and everything pushable too. A player who went through is thrown back the way they came and takes 2 magic damage; if ten ticks later they are
-still on the wrong side, they are put back. Anything else that went
+**Filter** (`keeps`): shots and blasts only (default), mobs too, or players and everything pushable too. A living being that went through is thrown back the way it came and takes 2 magic damage; if ten ticks later it is
+still on the wrong side, it is put back. Anything else that went
 through the surface since the last tick is put back where it was, the way the shield is set to stop. That is on the
 server only, so a player is pulled back rather than bumping into it; a wall the client knows of would need the shield
 told to the client and a collision mixin. Spectators, riders and marker stands pass. 4 × `fe_per_blast_block` of energy
