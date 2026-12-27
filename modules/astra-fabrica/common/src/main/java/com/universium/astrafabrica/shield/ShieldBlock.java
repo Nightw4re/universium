@@ -10,6 +10,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Entity;
 import java.util.function.BiFunction;
 import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;
+import net.minecraft.world.entity.projectile.hurtingprojectile.WitherSkull;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.util.ProblemReporter;
@@ -39,6 +40,9 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -92,7 +96,7 @@ public class ShieldBlock extends Block implements EntityBlock {
         WORKING, SWITCHED_OFF, NO_POWER, COOLING, LEAKING
     }
     /** Ticks between two drawings of the surface. */
-    private static final int DRAWN = 10;
+    private static final int DRAWN = 8;
 
     public ShieldBlock(Properties properties) {
         super(properties);
@@ -165,15 +169,16 @@ public class ShieldBlock extends Block implements EntityBlock {
         // Switched off is not run out: it comes back as soon as it is switched on.
         if (!works(level, pos, state, mount)) {
             WERE.remove(emitter);
-            all.remove(pos);
+            if (all.remove(pos) != null) {
+                sound(level, pos, SoundEvents.BEACON_DEACTIVATE);
+            }
             return;
         }
         Breathing breathing = Breathing.of(level.getServer());
         if (time < emitter.downUntil()) {
             WERE.remove(emitter);
             all.remove(pos);
-            // It fills while it is down, keeping what standing will need.
-            fill(breathing, level, pos, mount, emitter, Load.passive(blocks(state, emitter), 1, breathing.perBlock()));
+            // While it recovers it holds nothing and takes nothing in.
             return;
         }
         Vec3 middle = mount == null ? Vec3.atCenterOf(pos) : mount.at();
@@ -191,8 +196,10 @@ public class ShieldBlock extends Block implements EntityBlock {
         }
         fill(breathing, level, pos, mount, emitter, cost);
         Barrier.Ball own = new Barrier.Ball(middle.x, middle.y, middle.z, radius);
-        all.put(pos, new Up(shaped ? new Barrier.Ball(middle.x, middle.y, middle.z, -1) : own, time,
-                shaped ? emitter.cells() : Set.of(), mount, state.getValue(STOPS)));
+        if (all.put(pos, new Up(shaped ? new Barrier.Ball(middle.x, middle.y, middle.z, -1) : own, time,
+                shaped ? emitter.cells() : Set.of(), mount, state.getValue(STOPS))) == null) {
+            sound(level, pos, SoundEvents.BEACON_ACTIVATE);
+        }
         List<Barrier.Ball> others = others(all, pos);
         Stops stops = state.getValue(STOPS);
         boolean in = stops != Stops.OUT;
@@ -247,10 +254,12 @@ public class ShieldBlock extends Block implements EntityBlock {
             WERE.remove(emitter);
         }
         if (time % DRAWN == 0) {
+            // The colour tells how much it still takes.
+            var spark = new DustParticleOptions(Charge.tint(emitter.charge(), emitter.capacity(breathing)), 1.5F);
             if (shaped) {
-                draw(level, pos, mount, emitter.shape());
+                draw(level, pos, mount, emitter.shape(), spark);
             } else {
-                draw(level, own, others);
+                draw(level, own, others, spark);
             }
         }
     }
@@ -343,7 +352,10 @@ public class ShieldBlock extends Block implements EntityBlock {
                     : Load.arrow(tag.getDoubleOr("damage", 2));
         }
         // A bullet weighs what it hurts, as an arrow of that damage a third of it: arrows are counted before their speed.
-        return Load.arrow(shot instanceof Bullet bullet ? bullet.damage() / 3 : 2);
+        if (shot instanceof WitherSkull) {
+            return Load.BURST;
+        }
+        return shot instanceof Bullet bullet ? Load.arrow(bullet.damage() / 3) : Load.TRIFLE;
     }
 
     private static List<Barrier.Ball> others(Map<BlockPos, Up> all, BlockPos pos) {
@@ -436,8 +448,21 @@ public class ShieldBlock extends Block implements EntityBlock {
 
     private static void down(ServerLevel level, BlockPos pos, ShieldBlockEntity emitter, Map<BlockPos, Up> all) {
         all.remove(pos);
+        emitter.charge(0);
         emitter.downUntil(level.getGameTime() + 20L * Breathing.of(level.getServer()).shieldCooldown());
-        level.playSound(null, pos, SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, 1.0F, 1.4F);
+        sound(level, pos, SoundEvents.BEACON_DEACTIVATE);
+    }
+
+    private static void sound(ServerLevel level, BlockPos pos, SoundEvent sound) {
+        level.playSound(null, pos, sound, SoundSource.BLOCKS, 1.0F, 1.0F);
+    }
+
+    @Override
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {
+        Map<BlockPos, Up> all = UP.get(level);
+        if (all != null && all.remove(pos) != null) {
+            sound(level, pos, SoundEvents.BEACON_DEACTIVATE);
+        }
     }
 
     /** A place of the level as it is from the emitter at rest. */
@@ -448,7 +473,7 @@ public class ShieldBlock extends Block implements EntityBlock {
 
     /** A spark in the blocks of a shape, a random lot of them when there are many. */
     private static void draw(ServerLevel level, BlockPos pos, Turret.@Nullable Mount mount,
-                             List<ShieldBlockEntity.Cell> shape) {
+                             List<ShieldBlockEntity.Cell> shape, ParticleOptions spark) {
         int sparks = Math.min(400, shape.size());
         for (int i = 0; i < sparks; i++) {
             var cell = shape.get(sparks == shape.size() ? i : level.getRandom().nextInt(shape.size()));
@@ -456,11 +481,12 @@ public class ShieldBlock extends Block implements EntityBlock {
             if (mount != null) {
                 at = mount.drawn(at);
             }
-            level.sendParticles(ParticleTypes.END_ROD, at.x, at.y, at.z, 1, 0.2, 0.2, 0.2, 0);
+            level.sendParticles(spark, at.x, at.y, at.z, 1, 0.2, 0.2, 0.2, 0);
         }
     }
     /** Sparks spread evenly over the part of the surface that is its own. */
-    private static void draw(ServerLevel level, Barrier.Ball ball, List<Barrier.Ball> others) {
+    private static void draw(ServerLevel level, Barrier.Ball ball, List<Barrier.Ball> others,
+                             ParticleOptions spark) {
         int sparks = (int) Math.min(600, ball.radius() * ball.radius() * 6);
         for (int i = 0; i < sparks; i++) {
             double y = 1 - 2 * (i + 0.5) / sparks;
@@ -471,7 +497,7 @@ public class ShieldBlock extends Block implements EntityBlock {
             double up = ball.y() + y * ball.radius();
             if (others.stream().noneMatch(other -> Math.pow(x - other.x(), 2) + Math.pow(up - other.y(), 2)
                     + Math.pow(z - other.z(), 2) < other.radius() * other.radius())) {
-                level.sendParticles(ParticleTypes.END_ROD, x, up, z, 1, 0, 0, 0, 0);
+                level.sendParticles(spark, x, up, z, 1, 0, 0, 0, 0);
             }
         }
     }

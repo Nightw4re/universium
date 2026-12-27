@@ -7,6 +7,12 @@ item_ids:
   - astrafabrica:energy_shield
   - astrafabrica:capacity_card
   - astrafabrica:recharge_card
+  - astrafabrica:advanced_capacity_card
+  - astrafabrica:advanced_recharge_card
+  - astrafabrica:elite_capacity_card
+  - astrafabrica:netherite_capacity_card
+  - astrafabrica:elite_recharge_card
+  - astrafabrica:netherite_recharge_card
 ---
 
 # Energetický štít
@@ -23,18 +29,29 @@ směry, co s ním dělá redstone, jeho nálož a karty, kolik energie má k dis
 ## Nálož a kartičky
 
 Štít má **nálož**, to je ten pruh v okně. Každá zastavená střela a výbuch z ní ubere tolik, co by napáchaly. Rána, na
-kterou nálož nestačí, projde a vybije ji. Nálož se doplňuje z tvé energie, dokud je štít zapnutý, i když se zotavuje.
+kterou nálož nestačí, projde a vybije ji. Nálož se doplňuje z tvé energie, dokud je štít zapnutý. Po spadnutí zůstane na nule, dokud se štít nezotaví,
+a teprve pak se začne znovu nabíjet.
 Nový štít začíná prázdný.
 
-Do okna vlož až čtyři karty, v libovolné kombinaci:
+Okno má dvě místa na karty: první na kapacitu, druhé na nabíjení. Každá má čtyři úrovně, každá je dvojnásobek té nižší. Vyšší karta se vyrábí ze čtyř nižších a vzácných surovin.
 
-- <ItemLink id="astrafabrica:capacity_card" />: o 4000 víc nálože. Bez karet 2000.
-- <ItemLink id="astrafabrica:recharge_card" />: nabíjí o 30 FE za tik rychleji. Bez karet 10.
+| Karta | Základní | Vylepšená | Špičková | Netheritová |
+| --- | --- | --- | --- | --- |
+| <ItemLink id="astrafabrica:capacity_card" />: nálož navíc k 2000 bez karet | 2000 | 4000 | 8000 | 16000 |
+| <ItemLink id="astrafabrica:recharge_card" />: FE za tik navíc k 5 bez karet | 15 | 30 | 60 | 120 |
 
-Železný náboj vezme 134, šíp 100, výbuch 5 za každý blok, který štít uchrání.
+Šíp vezme 300, železný náboj 400, netheritový 700, lebka Withera nebo ohnivá koule aspoň 500, výbuch 10 za každý
+blok, který štít uchrání. Barva štítu ukazuje nálož: plný je
+světle modrý, postupně bělá a pod pětinou je úplně bílý.
 
 <RecipeFor id="astrafabrica:capacity_card" />
+<RecipeFor id="astrafabrica:advanced_capacity_card" />
+<RecipeFor id="astrafabrica:elite_capacity_card" />
+<RecipeFor id="astrafabrica:netherite_capacity_card" />
 <RecipeFor id="astrafabrica:recharge_card" />
+<RecipeFor id="astrafabrica:advanced_recharge_card" />
+<RecipeFor id="astrafabrica:elite_recharge_card" />
+<RecipeFor id="astrafabrica:netherite_recharge_card" />
 
 ## 2. Postav svůj tvar
 
@@ -106,7 +123,7 @@ Dalším kliknutím vrtačkou na vysílač dostaneš bloky zpátky.
 - Zničený vysílač si nechá poloměr, směr i tvar.
 - Stojí 1 FE za tik za každý blok, který vytváří: povrch koule (314 při poloměru 5), nebo bloky tvého tvaru.
 - Zastavení stojí tím víc, čím silnější věc to je: zachycená raketa nebo ohnivá koule roste s prostorem, který by
-  její výbuch zaplnil, a u výbuchu se platí 5 FE za každý blok, který štít uchránil. Nejsilnější rány ho prorazí.
+  její výbuch zaplnil, a u výbuchu ubere 10 za každý blok, který štít uchránil. Nejsilnější rány ho prorazí.
 - Štít, kterému došla energie nebo dostal ránu nad svou nálož, zůstane chvíli vypnutý. V `config/astrafabrica.json` se nastavují sekundy
   (`shield_cooldown`) a obě ceny (`fe_per_block`, `fe_per_blast_block`).
 - Redstone signál ho vypne, pokud v okně nenastavíš jinak.

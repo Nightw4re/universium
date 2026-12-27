@@ -4,12 +4,11 @@
   "key": {
     "C": "minecraft:copper_ingot",
     "R": "minecraft:redstone",
-    "B": "minecraft:redstone_block",
     "G": "minecraft:gold_nugget"
   },
   "pattern": [
     "CRC",
-    "CBC",
+    "CRC",
     "GGG"
   ],
   "result": {

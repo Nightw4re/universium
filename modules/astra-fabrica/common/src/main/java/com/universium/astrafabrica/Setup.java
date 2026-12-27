@@ -2,6 +2,7 @@ package com.universium.astrafabrica;
 
 import com.universium.astrafabrica.shield.ShieldBlockEntity;
 import com.universium.astrafabrica.shield.ShieldBlock;
+import com.universium.astrafabrica.shield.ShieldCard;
 import com.universium.astrafabrica.motion.ControllerMenu;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
@@ -70,10 +71,12 @@ public final class Setup {
     }
 
     /** A card for an energy shield, which says under its name what it does. */
-    private Supplier<Item> card(String name) {
-        Supplier<Item> item = registrar.add(Registries.ITEM, name,
-                key -> new Item(new Item.Properties().setId(key).component(DataComponents.LORE, new ItemLore(List.of(
-                        Component.translatable("item.astrafabrica." + name + ".use"))))));
+    private Supplier<Item> card(String name, ShieldCard.Raises raises, int strength) {
+        String use = "item.astrafabrica." + (raises == ShieldCard.Raises.CAPACITY ? "capacity" : "recharge")
+                + "_card.use";
+        Supplier<Item> item = registrar.add(Registries.ITEM, name, key -> new ShieldCard(new Item.Properties().setId(key)
+                .component(DataComponents.LORE, new ItemLore(List.of(Component.translatable(use, strength)))), raises,
+                strength));
         listed.add(item);
         return item;
     }
@@ -118,8 +121,14 @@ public final class Setup {
                 key -> new MenuType<>(com.universium.astrafabrica.screen.DeviceMenu::new, FeatureFlags.DEFAULT_FLAGS));
         Content.shieldMenu = registrar.add(Registries.MENU, "shield",
                 key -> new MenuType<>(com.universium.astrafabrica.screen.ShieldMenu::new, FeatureFlags.DEFAULT_FLAGS));
-        Content.capacityCard = card("capacity_card");
-        Content.rechargeCard = card("recharge_card");
+        Content.capacityCard = card("capacity_card", ShieldCard.Raises.CAPACITY, 1);
+        card("advanced_capacity_card", ShieldCard.Raises.CAPACITY, 2);
+        card("elite_capacity_card", ShieldCard.Raises.CAPACITY, 4);
+        card("netherite_capacity_card", ShieldCard.Raises.CAPACITY, 8);
+        Content.rechargeCard = card("recharge_card", ShieldCard.Raises.RECHARGE, 1);
+        card("advanced_recharge_card", ShieldCard.Raises.RECHARGE, 2);
+        card("elite_recharge_card", ShieldCard.Raises.RECHARGE, 4);
+        card("netherite_recharge_card", ShieldCard.Raises.RECHARGE, 8);
         Content.ironBullet = bullet("iron_bullet", 8);
         bullet("diamond_bullet", 11);
         bullet("netherite_bullet", 14);

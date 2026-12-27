@@ -18,13 +18,18 @@ public final class Load {
         return (long) Math.ceil(blocks * ticks * perBlock);
     }
 
+    /** What a shot takes that hurts less by its blow than by what it brings: a wither skull, the least a fireball. */
+    public static final long BURST = 500;
+    /** What a shot of no known harm takes: a snowball, a gust. */
+    public static final long TRIFLE = 100;
+
     /** A fireball caught before it went off: it grows with the space its blast would have filled. */
     public static long fireball(int power, double perBlock) {
-        return (long) Math.ceil(perBlock * power * power * power);
+        return BURST + (long) Math.ceil(perBlock * power * power * power);
     }
 
-    /** An arrow, by the damage it was shot with; a plain one has 2. */
+    /** An arrow, by the damage it was shot with; a plain one has 2 and takes 300. */
     public static long arrow(double damage) {
-        return (long) Math.ceil(50 * damage);
+        return (long) Math.ceil(150 * damage);
     }
 }

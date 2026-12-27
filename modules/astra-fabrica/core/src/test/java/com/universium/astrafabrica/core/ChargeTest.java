@@ -6,6 +6,14 @@ import org.junit.jupiter.api.Test;
 
 class ChargeTest {
     @Test
+    void fadesFromBlueToWhite() {
+        assertEquals(0x58C4FF, Charge.tint(2000, 2000));
+        assertEquals(0xFFFFFF, Charge.tint(400, 2000));
+        assertEquals(0xFFFFFF, Charge.tint(0, 2000));
+        assertEquals(0xACE2FF, Charge.tint(1200, 2000));
+    }
+
+    @Test
     void cardsAdd() {
         assertEquals(2000, Charge.raised(2000, 4000, 0));
         assertEquals(18000, Charge.raised(2000, 4000, 4));

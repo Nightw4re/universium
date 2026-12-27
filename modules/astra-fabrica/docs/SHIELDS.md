@@ -15,7 +15,7 @@ drill on the emitter gives them back. Such a shield joins no ball; "coming in" m
 
 A broken emitter keeps radius, way, redstone setting and shape on the item, in creative too.
 
-**Window** (empty hand or a card): radius and way, the charge and four card slots; redstone (a signal stops it, is needed for it, or is ignored; the first by default), blocks made, FE a tick,
+**Window** (empty hand or a card): radius and way, the charge and two card slots; redstone (a signal stops it, is needed for it, or is ignored; the first by default), blocks made, FE a tick,
 energy in the interfaces beside it and what it does now.
 
 **Cost**, FE, all rates in `config/astrafabrica.json`: standing, `fe_per_block` (1) a tick for each block, the surface
@@ -23,12 +23,16 @@ of the ball, the cells of a shape or of the room. A shield that cannot pay goes 
 The energy interfaces beside an emitter pay together.
 
 **Charge** (energy shield): what it takes in before it goes down, `shield_charge` (2000) plus `shield_charge_per_card`
-(4000) for each capacity card. A caught fireball takes `fe_per_blast_block` (5) times its blast power cubed, a caught
-arrow 50 times its damage (a bullet a third of that), a blast `fe_per_blast_block` for every block and 4 times that for
-every entity the shield spares. A blow beyond the charge gets through, empties it and takes the shield down. The charge
-fills from the energy, `shield_recharge` (10) FE a tick plus `shield_recharge_per_card` (30) for each recharge card,
-never using what standing needs the next tick; also while down, not while switched off by redstone. A new or replaced
-emitter starts empty. Four card slots, any mix; the cards drop when the emitter is broken.
+(2000) times the strength of each capacity card: 1, 2, 4 or 8 by its level. A caught fireball takes 500 plus `fe_per_blast_block` (10)
+times its blast power cubed, a wither skull 500, an arrow 150 times its damage (a bullet a third of that), a shot of no
+harm 100, a blast `fe_per_blast_block` for every block and 4 times that for every entity the shield spares. A blow beyond the charge gets through, empties it and takes the shield down. The charge
+fills from the energy, `shield_recharge` (5) FE a tick plus `shield_recharge_per_card` (15) times the strength of each recharge card,
+never using what standing needs the next tick; not while switched off by redstone. A shield that went down holds nothing for the whole cooldown and
+fills only afterwards. A new or replaced
+emitter starts empty. Two card slots, one for capacity and one for recharge; the cards drop when the emitter is broken.
+
+The sparks of a shield are light blue when its charge is full and fade to white, all white under a fifth. It comes up
+and goes down with the sounds of a beacon.
 
 Explosions are reached by a mixin into `ServerExplosion` on each loader (`shield.Blast`).
 

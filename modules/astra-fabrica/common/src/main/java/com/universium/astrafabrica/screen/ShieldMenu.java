@@ -6,6 +6,7 @@ import com.universium.astrafabrica.air.Signal;
 import com.universium.astrafabrica.motion.Turret;
 import com.universium.astrafabrica.shield.ShieldBlock;
 import com.universium.astrafabrica.shield.ShieldBlockEntity;
+import com.universium.astrafabrica.shield.ShieldCard;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -85,7 +86,9 @@ public class ShieldMenu extends AbstractContainerMenu {
         this.pos = pos;
         this.block = block;
         for (int i = 0; i < CARDS; i++) {
-            addSlot(new CardSlot(cards, i, CARDS_X + i * 18, CARDS_Y, inventory.player));
+            // The first takes the card of capacity, the second the card of recharge.
+            addSlot(new CardSlot(cards, i, CARDS_X + i * 18, CARDS_Y, inventory.player,
+                    ShieldCard.Raises.values()[i]));
         }
         addStandardInventorySlots(inventory, INVENTORY_X, INVENTORY_Y);
         addDataSlots(data);

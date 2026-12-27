@@ -7,6 +7,12 @@ item_ids:
   - astrafabrica:energy_shield
   - astrafabrica:capacity_card
   - astrafabrica:recharge_card
+  - astrafabrica:advanced_capacity_card
+  - astrafabrica:advanced_recharge_card
+  - astrafabrica:elite_capacity_card
+  - astrafabrica:netherite_capacity_card
+  - astrafabrica:elite_recharge_card
+  - astrafabrica:netherite_recharge_card
 ---
 
 # Energy Shield
@@ -24,17 +30,27 @@ what goes out or both, what redstone does to it, its charge and cards, and how m
 
 The shield has a **charge**, the bar in its window. Every shot and blast it stops takes from the charge what it would
 have done. One that needs more than is there gets through and empties it. The charge fills from your energy while the
-shield is on, also while it recovers. A new shield starts empty.
+shield is on. While it recovers from going down it stays at nothing and fills only afterwards. A new shield starts empty.
 
-Put up to four cards in its window, in any mix:
+Its window has two places for cards: the first for capacity, the second for recharge. Each comes in four levels, each twice the one below. A higher card is made of four of the one below and rare things.
 
-- <ItemLink id="astrafabrica:capacity_card" />: 4000 more charge. Without cards 2000.
-- <ItemLink id="astrafabrica:recharge_card" />: fills 30 FE a tick faster. Without cards 10.
+| Card | Basic | Advanced | Elite | Netherite |
+| --- | --- | --- | --- | --- |
+| <ItemLink id="astrafabrica:capacity_card" />: more charge than the 2000 without cards | 2000 | 4000 | 8000 | 16000 |
+| <ItemLink id="astrafabrica:recharge_card" />: FE a tick faster than the 5 without cards | 15 | 30 | 60 | 120 |
 
-An iron bullet takes 134, an arrow 100, a blast 5 for every block the shield saves.
+An arrow takes 300, an iron bullet 400, a netherite one 700, a wither skull or a fireball at least 500, a blast 10
+for every block the shield saves. The colour of the shield tells its
+charge: light blue when full, turning white, all white under a fifth.
 
 <RecipeFor id="astrafabrica:capacity_card" />
+<RecipeFor id="astrafabrica:advanced_capacity_card" />
+<RecipeFor id="astrafabrica:elite_capacity_card" />
+<RecipeFor id="astrafabrica:netherite_capacity_card" />
 <RecipeFor id="astrafabrica:recharge_card" />
+<RecipeFor id="astrafabrica:advanced_recharge_card" />
+<RecipeFor id="astrafabrica:elite_recharge_card" />
+<RecipeFor id="astrafabrica:netherite_recharge_card" />
 
 ## 2. Build your shape
 
@@ -107,7 +123,7 @@ Use the drill on the emitter again to get the blocks back.
 - It costs 1 FE a tick for every block it makes: the surface of the ball (314 at radius 5), or the blocks of your
   shape.
 - Stopping costs more the stronger the thing: a caught rocket or fire charge grows with the space its blast would have
-  filled, and a blast costs 5 FE for every block the shield saves. The strongest shots break through.
+  filled, and a blast takes 10 for every block the shield saves. The strongest shots break through.
 - A shield that runs out of power, or takes a blow beyond its charge, stays down for a while. `config/astrafabrica.json` sets the seconds (`shield_cooldown`) and
   both costs (`fe_per_block`, `fe_per_blast_block`).
 - A redstone signal switches it off, unless its window says otherwise.

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "C": "minecraft:diamond",
+    "X": "astrafabrica:elite_recharge_card",
+    "M": "minecraft:netherite_ingot"
+  },
+  "pattern": [
+    "CXC",
+    "XMX",
+    "CXC"
+  ],
+  "result": {
+    "id": "astrafabrica:netherite_recharge_card",
+    "count": 1
+  }
+}

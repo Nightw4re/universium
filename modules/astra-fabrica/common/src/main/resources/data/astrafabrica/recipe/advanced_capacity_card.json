@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "C": "minecraft:gold_ingot",
+    "X": "astrafabrica:capacity_card",
+    "M": "minecraft:diamond"
+  },
+  "pattern": [
+    "CXC",
+    "XMX",
+    "CXC"
+  ],
+  "result": {
+    "id": "astrafabrica:advanced_capacity_card",
+    "count": 1
+  }
+}

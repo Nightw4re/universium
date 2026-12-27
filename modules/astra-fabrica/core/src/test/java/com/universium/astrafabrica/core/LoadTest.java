@@ -15,10 +15,10 @@ class LoadTest {
 
     @Test
     void stoppingCostsByWhatWouldBeDestroyed() {
-        assertEquals(625, Load.fireball(5, 5));
+        assertEquals(1750, Load.fireball(5, 10));
         assertTrue(Load.fireball(16, 5) < 100_000, "one full interface holds a row of four rockets");
         assertTrue(Load.fireball(32, 5) > 100_000, "the strongest shot breaks through one interface");
-        assertEquals(100, Load.arrow(2));
-        assertEquals(400, Load.arrow(8));
+        assertEquals(300, Load.arrow(2));
+        assertEquals(1200, Load.arrow(8));
     }
 }

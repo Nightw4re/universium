@@ -365,7 +365,7 @@ public final class NeoForgeClientSmoke {
                     level.addFreshEntity(shot);
                     ShieldMenu.open(player, port.above(), emitter);
                     player.getInventory().setItem(9, new ItemStack(BuiltInRegistries.ITEM.getValue(
-                            Content.id("capacity_card"))));
+                            Content.id("advanced_capacity_card"))));
                 });
                 next(20);
             }
@@ -379,7 +379,7 @@ public final class NeoForgeClientSmoke {
                         "the energy " + window.wide(ShieldMenu.STORED) + " of " + window.wide(ShieldMenu.CAPACITY));
                 ((ShieldScreen) minecraft.gui.screen()).press(ShieldMenu.MORE_RADIUS);
                 // A shift click on the card, the first of the player's things.
-                minecraft.gameMode.handleContainerInput(window.containerId, 4, 0, ContainerInput.QUICK_MOVE,
+                minecraft.gameMode.handleContainerInput(window.containerId, 2, 0, ContainerInput.QUICK_MOVE,
                         minecraft.player);
                 next(10);
             }

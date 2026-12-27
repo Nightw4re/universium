@@ -4,12 +4,12 @@
   "key": {
     "I": "minecraft:iron_ingot",
     "R": "minecraft:redstone",
-    "D": "minecraft:diamond",
+    "C": "minecraft:copper_ingot",
     "G": "minecraft:gold_nugget"
   },
   "pattern": [
     "IRI",
-    "IDI",
+    "ICI",
     "GGG"
   ],
   "result": {
