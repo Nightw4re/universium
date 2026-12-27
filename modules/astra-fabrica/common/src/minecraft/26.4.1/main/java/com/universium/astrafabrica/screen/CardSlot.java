@@ -31,7 +31,11 @@ final class CardSlot extends Slot {
 
     @Override
     public Identifier getNoItemIcon() {
-        return Content.id(raises == ShieldCard.Raises.CAPACITY ? "slot/capacity_card" : "slot/recharge_card");
+        return Content.id(switch (raises) {
+            case CAPACITY -> "slot/capacity_card";
+            case RECHARGE -> "slot/recharge_card";
+            case SPELLS -> "slot/warding_card";
+        });
     }
 
     @Override

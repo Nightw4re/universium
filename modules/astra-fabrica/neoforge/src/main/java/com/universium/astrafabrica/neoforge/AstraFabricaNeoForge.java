@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.neoforge;
 
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import com.universium.astrafabrica.shield.ShieldBlock;
 import com.universium.astrafabrica.motion.Claims;
 import com.universium.astrafabrica.motion.Motion;
 import com.universium.astrafabrica.drill.Drill;
@@ -41,6 +43,12 @@ public final class AstraFabricaNeoForge {
             var result = Drill.onBlock(event.getEntity(), event.getHand(), event.getPos());
             if (result != null) {
                 event.setCancellationResult(result);
+                event.setCanceled(true);
+            }
+        });
+        // Spells have nothing flying that a shield could meet: they are met as they would hurt.
+        NeoForge.EVENT_BUS.addListener(LivingIncomingDamageEvent.class, event -> {
+            if (ShieldBlock.wards(event.getEntity(), event.getSource())) {
                 event.setCanceled(true);
             }
         });

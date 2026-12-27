@@ -380,7 +380,7 @@ public final class NeoForgeClientSmoke {
                         "the energy " + window.wide(ShieldMenu.STORED) + " of " + window.wide(ShieldMenu.CAPACITY));
                 ((ShieldScreen) minecraft.gui.screen()).press(ShieldMenu.MORE_RADIUS);
                 // A shift click on the card, the first of the player's things.
-                minecraft.gameMode.handleContainerInput(window.containerId, 2, 0, ContainerInput.QUICK_MOVE,
+                minecraft.gameMode.handleContainerInput(window.containerId, 3, 0, ContainerInput.QUICK_MOVE,
                         minecraft.player);
                 next(10);
             }

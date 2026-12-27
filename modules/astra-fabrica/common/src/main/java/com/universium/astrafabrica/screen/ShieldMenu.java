@@ -59,7 +59,7 @@ public class ShieldMenu extends AbstractContainerMenu {
     /** The size of the window, and where the slots lie on it. */
     public static final int WIDTH = 256;
     public static final int HEIGHT = 232;
-    public static final int CARDS_X = 92;
+    public static final int CARDS_X = 74;
     public static final int CARDS_Y = 130;
     public static final int INVENTORY_X = 48;
     public static final int INVENTORY_Y = 152;

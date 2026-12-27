@@ -72,8 +72,11 @@ public final class Setup {
 
     /** A card for an energy shield, which says under its name what it does. */
     private Supplier<Item> card(String name, ShieldCard.Raises raises, int strength) {
-        String use = "item.astrafabrica." + (raises == ShieldCard.Raises.CAPACITY ? "capacity" : "recharge")
-                + "_card.use";
+        String use = "item.astrafabrica." + switch (raises) {
+            case CAPACITY -> "capacity";
+            case RECHARGE -> "recharge";
+            case SPELLS -> "warding";
+        } + "_card.use";
         Supplier<Item> item = registrar.add(Registries.ITEM, name, key -> new ShieldCard(new Item.Properties().setId(key)
                 .component(DataComponents.LORE, new ItemLore(List.of(Component.translatable(use, strength)))), raises,
                 strength));
@@ -134,6 +137,7 @@ public final class Setup {
         card("advanced_recharge_card", ShieldCard.Raises.RECHARGE, 2);
         card("elite_recharge_card", ShieldCard.Raises.RECHARGE, 4);
         card("netherite_recharge_card", ShieldCard.Raises.RECHARGE, 8);
+        card("warding_card", ShieldCard.Raises.SPELLS, 1);
         Content.ironBullet = bullet("iron_bullet", 8);
         bullet("diamond_bullet", 11);
         bullet("netherite_bullet", 14);

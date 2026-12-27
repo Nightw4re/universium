@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.forge;
 
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
+import com.universium.astrafabrica.shield.ShieldBlock;
 import com.universium.astrafabrica.motion.Claims;
 import com.universium.astrafabrica.forge.client.AstraFabricaForgeClient;
 import net.minecraftforge.api.distmarker.Dist;
@@ -46,6 +48,9 @@ public final class AstraFabricaForge {
             event.setCancellationResult(result);
             return true;
         });
+        // Spells have nothing flying that a shield could meet: they are met as they would hurt. True cancels.
+        LivingAttackEvent.BUS.addListener((LivingAttackEvent event) ->
+                ShieldBlock.wards(event.getEntity(), event.getSource()));
         TickEvent.ServerTickEvent.Post.BUS.addListener(event -> Breathing.tick(event.server()));
         ServerStoppedEvent.BUS.addListener(event -> Breathing.stopped(event.getServer()));
         TickEvent.ServerTickEvent.Post.BUS.addListener(event -> Motion.tick(event.server()));

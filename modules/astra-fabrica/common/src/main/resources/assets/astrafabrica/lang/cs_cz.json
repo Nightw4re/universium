@@ -168,5 +168,7 @@
   "astrafabrica.motion.refused.loose": "Nenavazuje: vybírej od ovladače, nebo tam dej přijímač pohybu",
   "astrafabrica.motion.box_loose": "Přidáno %s, %s nenavazuje: chce to přijímač pohybu",
   "astrafabrica.motion.left_loose": "%s vybraných bloků už nenavazuje",
-  "astrafabrica.screen.shield.row": "V řadě: %s"
+  "astrafabrica.screen.shield.row": "V řadě: %s",
+  "item.astrafabrica.warding_card": "Karta štítu proti kouzlům",
+  "item.astrafabrica.warding_card.use": "Zachytí kouzla: Warden, Evoker, Guardian"
 }

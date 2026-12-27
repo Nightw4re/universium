@@ -40,7 +40,7 @@ public class ShieldBlockEntity extends BlockEntity {
     }
 
     /** Places for cards. */
-    public static final int CARDS = 2;
+    public static final int CARDS = 3;
 
     private static final Codec<List<Cell>> SHAPE = Cell.CODEC.listOf();
 
@@ -92,6 +92,11 @@ public class ShieldBlockEntity extends BlockEntity {
 
     public static boolean isCard(ItemStack stack) {
         return stack.getItem() instanceof ShieldCard;
+    }
+
+    /** Whether it has the card that lets it take spells. */
+    public boolean takesSpells() {
+        return strength(ShieldCard.Raises.SPELLS) > 0;
     }
 
     /** The strength of all the cards of a kind together. */
