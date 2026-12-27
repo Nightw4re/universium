@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "C": "minecraft:diamond",
+    "X": "astrafabrica:elite_capacity_card",
+    "M": "minecraft:netherite_ingot"
+  },
+  "pattern": [
+    "CXC",
+    "XMX",
+    "CXC"
+  ],
+  "result": {
+    "id": "astrafabrica:netherite_capacity_card",
+    "count": 1
+  }
+}

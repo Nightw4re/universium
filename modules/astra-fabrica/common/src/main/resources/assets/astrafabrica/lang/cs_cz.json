@@ -133,8 +133,8 @@
   "astrafabrica.screen.state.leaking": "Místnost není uzavřená",
   "item.astrafabrica.capacity_card": "Karta kapacity štítu",
   "item.astrafabrica.recharge_card": "Karta nabíjení štítu",
-  "item.astrafabrica.capacity_card.use": "Energetický štít: víc pohltí",
-  "item.astrafabrica.recharge_card.use": "Energetický štít: rychleji se nabíjí",
+  "item.astrafabrica.capacity_card.use": "Energetický štít: víc pohltí (×%s)",
+  "item.astrafabrica.recharge_card.use": "Energetický štít: rychleji se nabíjí (×%s)",
   "astrafabrica.screen.shield.charge": "Nálož %s / %s",
   "astrafabrica.screen.shield.flow": "Nabíjí %s FE/t, držení %s FE/t",
   "astrafabrica.screen.shield.stands": "Ustojí:",
@@ -147,5 +147,11 @@
   "astrafabrica.screen.shield.signal.starts": "Redstone: zapíná",
   "astrafabrica.screen.shield.signal.ignored": "Redstone: nevnímá",
   "astrafabrica.screen.shield.entities.stopped": "Bytosti: zastaví",
-  "astrafabrica.screen.shield.entities.pass": "Bytosti: projdou"
+  "astrafabrica.screen.shield.entities.pass": "Bytosti: projdou",
+  "item.astrafabrica.advanced_capacity_card": "Vylepšená karta kapacity štítu",
+  "item.astrafabrica.elite_capacity_card": "Špičková karta kapacity štítu",
+  "item.astrafabrica.advanced_recharge_card": "Vylepšená karta nabíjení štítu",
+  "item.astrafabrica.elite_recharge_card": "Špičková karta nabíjení štítu",
+  "item.astrafabrica.netherite_capacity_card": "Netheritová karta kapacity štítu",
+  "item.astrafabrica.netherite_recharge_card": "Netheritová karta nabíjení štítu"
 }

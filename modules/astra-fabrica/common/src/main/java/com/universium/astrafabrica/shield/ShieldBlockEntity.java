@@ -14,7 +14,6 @@ import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.Containers;
 import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.core.component.DataComponentMap;
@@ -41,7 +40,7 @@ public class ShieldBlockEntity extends BlockEntity {
     }
 
     /** Places for cards. */
-    public static final int CARDS = 4;
+    public static final int CARDS = 2;
 
     private static final Codec<List<Cell>> SHAPE = Cell.CODEC.listOf();
 
@@ -89,21 +88,28 @@ public class ShieldBlockEntity extends BlockEntity {
     }
 
     public static boolean isCard(ItemStack stack) {
-        return stack.is(Content.capacityCard.get()) || stack.is(Content.rechargeCard.get());
+        return stack.getItem() instanceof ShieldCard;
     }
 
-    private int count(Item card) {
-        return cards.countItem(card);
+    /** The strength of all the cards of a kind together. */
+    private int strength(ShieldCard.Raises raises) {
+        int strength = 0;
+        for (ItemStack stack : cards.getItems()) {
+            if (stack.getItem() instanceof ShieldCard card && card.raises() == raises) {
+                strength += card.strength();
+            }
+        }
+        return strength;
     }
 
     /** What it takes in before it goes down. */
     public long capacity(Breathing breathing) {
-        return breathing.shieldCharge(count(Content.capacityCard.get()));
+        return breathing.shieldCharge(strength(ShieldCard.Raises.CAPACITY));
     }
 
     /** FE it takes into its charge each tick. */
     public long recharge(Breathing breathing) {
-        return breathing.shieldRecharge(count(Content.rechargeCard.get()));
+        return breathing.shieldRecharge(strength(ShieldCard.Raises.RECHARGE));
     }
 
     public long charge() {

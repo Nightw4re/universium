@@ -709,6 +709,7 @@ public final class AstraFabricaGameTests {
             check(helper, level.getBlockEntity(emitter) == carriedOne && !carriedOne.cards().getItem(0).isEmpty()
                     && level.getEntitiesOfClass(ItemEntity.class, new AABB(emitter).inflate(4)).isEmpty(),
                     "its card is in it and nowhere else");
+            charge(level, emitter, 2000);
             Arrow coming = new Arrow(level, middle.x + 4, middle.y + 1, middle.z, new ItemStack(Items.ARROW), null);
             coming.setNoGravity(true);
             coming.setDeltaMovement(-1.5, 0, 0);
@@ -777,6 +778,7 @@ public final class AstraFabricaGameTests {
             return made;
         };
         helper.runAfterDelay(20, () -> {
+            charge(level, at, 2000);
             Arrow onto = arrow.apply(wall.getY() + 0.5, wall.getZ() + 0.5);
             Arrow through = arrow.apply(wall.getY() + 1.5, wall.getZ() + 0.5);
             helper.runAfterDelay(4, () -> {
@@ -936,7 +938,7 @@ public final class AstraFabricaGameTests {
                             && window.wide(ShieldMenu.CAPACITY) == EnergyInterfaceBlockEntity.CAPACITY
                             && window.wide(ShieldMenu.USE) == 113
                             && window.wide(ShieldMenu.CHARGE) == 2000 && window.wide(ShieldMenu.ROOM) == 2000
-                            && window.wide(ShieldMenu.RATE) == 10, "the window: " + window.wide(ShieldMenu.STORED));
+                            && window.wide(ShieldMenu.RATE) == 5, "the window: " + window.wide(ShieldMenu.STORED));
                     check(helper, window.get(ShieldMenu.STATE) == ShieldBlock.State.WORKING.ordinal()
                             && window.get(ShieldMenu.BLOCKS) == 113, "working");
                     check(helper, window.clickMenuButton(player, ShieldMenu.MORE_RADIUS)
@@ -1022,6 +1024,10 @@ public final class AstraFabricaGameTests {
         ((ShieldBlockEntity) level.getBlockEntity(at)).charge(charge);
     }
 
+    private static net.minecraft.world.item.Item item(String path) {
+        return BuiltInRegistries.ITEM.getValue(Content.id(path));
+    }
+
     private static void cards(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos port = helper.absolutePos(new BlockPos(1, 60, 1));
@@ -1035,21 +1041,23 @@ public final class AstraFabricaGameTests {
         player.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 2.5);
         Breathing breathing = Breathing.of(level.getServer());
         check(helper, emitter.charge() == 0 && emitter.capacity(breathing) == 2000
-                && emitter.recharge(breathing) == 10, "a new one is empty, with no cards");
+                && emitter.recharge(breathing) == 5, "a new one is empty, with no cards");
         ShieldMenu window = new ShieldMenu(1, player.getInventory(), level, at, level.getBlockState(at).getBlock());
-        player.getInventory().setItem(9, new ItemStack(Content.capacityCard.get(), 2));
-        player.getInventory().setItem(10, new ItemStack(Content.rechargeCard.get()));
+        player.getInventory().setItem(9, new ItemStack(item("advanced_capacity_card"), 1));
+        player.getInventory().setItem(10, new ItemStack(item("elite_recharge_card")));
         player.getInventory().setItem(11, new ItemStack(Items.DIRT));
-        // The cards' four slots come first, then the player's things, row by row.
+        // The cards' two slots come first, then the player's things, row by row.
+        window.quickMoveStack(player, 2);
+        window.quickMoveStack(player, 3);
         window.quickMoveStack(player, 4);
-        window.quickMoveStack(player, 4);
-        window.quickMoveStack(player, 5);
-        window.quickMoveStack(player, 6);
-        check(helper, emitter.cards().countItem(Content.capacityCard.get()) == 2
-                && emitter.cards().countItem(Content.rechargeCard.get()) == 1
-                && emitter.cards().countItem(Items.DIRT) == 0 && player.getInventory().getItem(9).isEmpty(),
+        check(helper, emitter.cards().countItem(item("advanced_capacity_card")) == 1
+                && emitter.cards().countItem(item("elite_recharge_card")) == 1
+                && emitter.cards().countItem(Items.DIRT) == 0 && player.getInventory().getItem(9).isEmpty() && player.getInventory().getItem(10).isEmpty(),
                 "only cards go in, one to a slot");
-        check(helper, emitter.capacity(breathing) == 10_000 && emitter.recharge(breathing) == 40, "cards add");
+        check(helper, !window.slots.get(0).mayPlace(new ItemStack(item("recharge_card")))
+                && window.slots.get(0).mayPlace(new ItemStack(item("netherite_capacity_card")))
+                && !window.slots.get(1).mayPlace(new ItemStack(item("capacity_card"))), "each slot takes its kind");
+        check(helper, emitter.capacity(breathing) == 6000 && emitter.recharge(breathing) == 65, "cards add");
         long[] then = new long[1];
         helper.startSequence()
                 .thenExecute(() -> store.insert(EnergyInterfaceBlockEntity.CAPACITY))
@@ -1057,7 +1065,7 @@ public final class AstraFabricaGameTests {
                 .thenExecute(() -> then[0] = emitter.charge())
                 .thenIdle(10)
                 .thenExecute(() -> {
-                    check(helper, emitter.charge() - then[0] == 400, "fills at its rate: " + (emitter.charge() - then[0]));
+                    check(helper, emitter.charge() - then[0] == 650, "fills at its rate: " + (emitter.charge() - then[0]));
                     // Only what standing does not need goes into the charge.
                     then[0] = emitter.charge();
                     store.store(231);
@@ -1073,21 +1081,38 @@ public final class AstraFabricaGameTests {
                     var copy = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(at,
                             level.getBlockState(at), saved, level.registryAccess());
                     check(helper, copy instanceof ShieldBlockEntity loaded && loaded.charge() == then[0]
-                            && loaded.cards().countItem(Content.capacityCard.get()) == 2
-                            && loaded.cards().countItem(Content.rechargeCard.get()) == 1, "kept over a save");
+                            && loaded.cards().countItem(item("advanced_capacity_card")) == 1
+                            && loaded.cards().countItem(item("elite_recharge_card")) == 1, "kept over a save");
                     emitter.cards().setItem(0, ItemStack.EMPTY);
-                    emitter.charge(9000);
+                    emitter.charge(5000);
                 })
                 .thenIdle(2)
                 .thenExecute(() -> {
-                    check(helper, emitter.charge() == 6000, "a card out takes its room: " + emitter.charge());
+                    check(helper, emitter.charge() == 2000, "a card out takes its room: " + emitter.charge());
+                })
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    emitter.charge(1);
+                    Vec3 middle = Vec3.atCenterOf(at);
+                    Arrow coming = new Arrow(level, middle.x + 4, middle.y + 1, middle.z, new ItemStack(Items.ARROW),
+                            null);
+                    coming.setNoGravity(true);
+                    coming.setDeltaMovement(-1.5, 0, 0);
+                    level.addFreshEntity(coming);
+                })
+                .thenIdle(20)
+                .thenExecute(() -> check(helper, emitter.charge() == 0, "nothing goes in while it recovers: "
+                        + emitter.charge()))
+                // The ten seconds of the settings, and a little.
+                .thenIdle(200)
+                .thenExecute(() -> check(helper, emitter.charge() > 0, "it fills again afterwards"))
+                .thenExecute(() -> {
                     // Taken away without breaking, the item made of it carries them.
                     ItemStack taken = new ItemStack(block("energy_shield"));
                     taken.applyComponents(((ShieldBlockEntity) level.getBlockEntity(at)).collectComponents());
                     ShieldBlockEntity again = new ShieldBlockEntity(at, level.getBlockState(at));
                     again.applyComponentsFromItemStack(taken);
-                    check(helper, again.cards().countItem(Content.capacityCard.get()) == 1
-                            && again.cards().countItem(Content.rechargeCard.get()) == 1, "and with the item");
+                    check(helper, again.cards().countItem(item("elite_recharge_card")) == 1, "and with the item");
                     level.destroyBlock(at, true);
                 })
                 .thenIdle(2)
@@ -1095,7 +1120,7 @@ public final class AstraFabricaGameTests {
                     var dropped = level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(4));
                     int count = dropped.stream().mapToInt(item -> ShieldBlockEntity.isCard(item.getItem())
                             ? item.getItem().getCount() : 0).sum();
-                    check(helper, count == 2, "the cards drop, once: " + count);
+                    check(helper, count == 1, "the cards drop, once: " + count);
                     check(helper, dropped.stream().anyMatch(item -> item.getItem().is(block("energy_shield").asItem()))
                             && dropped.stream().allMatch(item -> !item.getItem().has(DataComponents.CONTAINER)
                             || item.getItem().get(DataComponents.CONTAINER).equals(ItemContainerContents.EMPTY)),

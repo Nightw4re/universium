@@ -35,11 +35,11 @@ final class Climate {
               "largest_move": 32,
               "shield_cooldown": 10,
               "fe_per_block": 1,
-              "fe_per_blast_block": 5,
+              "fe_per_blast_block": 10,
               "shield_charge": 2000,
-              "shield_charge_per_card": 4000,
-              "shield_recharge": 10,
-              "shield_recharge_per_card": 30
+              "shield_charge_per_card": 2000,
+              "shield_recharge": 5,
+              "shield_recharge_per_card": 15
             }
             """;
 
@@ -55,13 +55,13 @@ final class Climate {
     /** FE one block of a shield or of held air costs each tick. */
     private double perBlock = 1;
     /** FE a shield pays for each block it spares from a blast. */
-    private double perBlast = 5;
-    /** What a shield takes in before it goes down, without cards, and what a capacity card adds. */
+    private double perBlast = 10;
+    /** What a shield takes in before it goes down, without cards, and what a capacity card of the first level adds. */
     private long charge = 2000;
-    private long chargePerCard = 4000;
-    /** FE a shield takes into its charge each tick, without cards, and what a recharge card adds. */
-    private long recharge = 10;
-    private long rechargePerCard = 30;
+    private long chargePerCard = 2000;
+    /** FE a shield takes into its charge each tick, without cards, and what a recharge card of the first level adds. */
+    private long recharge = 5;
+    private long rechargePerCard = 15;
 
     /** Reads the file again. A file that cannot be read leaves what was read before, and is told in the log. */
     void read(Path file) {
@@ -78,11 +78,11 @@ final class Climate {
             largestMove = root.has("largest_move") ? Math.max(1, root.get("largest_move").getAsInt()) : 32;
             shieldCooldown = root.has("shield_cooldown") ? Math.max(0, root.get("shield_cooldown").getAsInt()) : 10;
             perBlock = root.has("fe_per_block") ? Math.max(0, root.get("fe_per_block").getAsDouble()) : 1;
-            perBlast = root.has("fe_per_blast_block") ? Math.max(0, root.get("fe_per_blast_block").getAsDouble()) : 5;
+            perBlast = root.has("fe_per_blast_block") ? Math.max(0, root.get("fe_per_blast_block").getAsDouble()) : 10;
             charge = number(root, "shield_charge", 2000);
-            chargePerCard = number(root, "shield_charge_per_card", 4000);
-            recharge = number(root, "shield_recharge", 10);
-            rechargePerCard = number(root, "shield_recharge_per_card", 30);
+            chargePerCard = number(root, "shield_charge_per_card", 2000);
+            recharge = number(root, "shield_recharge", 5);
+            rechargePerCard = number(root, "shield_recharge_per_card", 15);
         } catch (IOException | RuntimeException e) {
             LOG.error("Cannot read {}", file, e);
         }
