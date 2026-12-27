@@ -13,6 +13,7 @@ import net.minecraft.world.level.block.Block;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.universium.astrafabrica.Content;
+import com.universium.astrafabrica.api.Movers;
 import com.universium.astrafabrica.core.Spin;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -357,7 +358,8 @@ public class ControllerBlockEntity extends ShownBlockEntity {
 
     /** Whether every block picked for a group that leaves its place is in the world. */
     public boolean whole() {
-        return level != null && groups.stream().filter(group -> group.kind() != Kind.SPIN)
+        return level != null && groups.stream().anyMatch(group -> group.kind() != Kind.SPIN && !group.blocks().isEmpty())
+                && groups.stream().filter(group -> group.kind() != Kind.SPIN)
                 .flatMap(group -> group.blocks().stream()).map(this::world)
                 .allMatch(pos -> level.isLoaded(pos) && !level.getBlockState(pos).isAir());
     }
@@ -410,6 +412,12 @@ public class ControllerBlockEntity extends ShownBlockEntity {
         super.setRemoved();
     }
 
+    /** Drops a signal or a retry still waiting, so that it does not undo what is commanded now. */
+    public void forgetRequest() {
+        asked = false;
+        setChanged();
+    }
+
     void ask(long from) {
         asked = true;
         due = from;
@@ -428,7 +436,12 @@ public class ControllerBlockEntity extends ShownBlockEntity {
             Motion.follow(server, controller);
         }
         if (controller.moving != null && now >= controller.moving.end()) {
+            boolean opening = controller.moving.open();
             Motion.finish(server, controller);
+            // Told here only: not where a breaking controller settles, and not when it turned back instead.
+            if (controller.moving == null) {
+                Movers.arrived(server, pos, opening);
+            }
         }
         if (controller.spinning()) {
             Motion.spun(server, controller);

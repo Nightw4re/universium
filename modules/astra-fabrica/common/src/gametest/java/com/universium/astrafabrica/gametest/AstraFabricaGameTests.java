@@ -118,6 +118,7 @@ public final class AstraFabricaGameTests {
         BODIES.put("the_settings_change_a_controller", AstraFabricaGameTests::settings);
         BODIES.put("a_held_group_is_open_while_signalled", AstraFabricaGameTests::held);
         BODIES.put("other_mods_open_and_close_and_ask", AstraFabricaGameTests::api);
+        BODIES.put("a_command_drops_a_waiting_retry", AstraFabricaGameTests::retry);
         BODIES.put("a_preview_changes_nothing", AstraFabricaGameTests::preview);
         BODIES.put("a_group_spins_while_signalled", AstraFabricaGameTests::spinning);
         BODIES.put("a_door_and_a_spinner_share_a_controller", AstraFabricaGameTests::spinningBeside);
@@ -1603,6 +1604,28 @@ public final class AstraFabricaGameTests {
                     && Movers.sealed(level, at), "arrived once: " + arrivals);
             level.setBlockAndUpdate(wing.hinge().east(), Blocks.AIR.defaultBlockState());
             check(helper, !Movers.sealed(level, at), "not with a block gone");
+            helper.succeed();
+        });
+    }
+
+    private static void retry(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Wing wing = Wing.build(helper, 144);
+        ControllerBlockEntity controller = wing.controller();
+        controller.timing(0, 1);
+        boolean[] no = new boolean[1];
+        BlockPos at = wing.at();
+        Movers.rule((in, owner, places) -> no[0] && places.contains(at) ? "occupied" : null);
+        check(helper, now(level, controller) == null && controller.open(), "open");
+        // A signal that is refused as by someone in the way waits to be tried again.
+        no[0] = true;
+        level.setBlockAndUpdate(at.above(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+        helper.runAfterDelay(3, () -> {
+            no[0] = false;
+            check(helper, Movers.open(level, at) == null, "told to stay open");
+        });
+        helper.runAfterDelay(35, () -> {
+            check(helper, controller.open() && controller.moving() == null, "and it stays");
             helper.succeed();
         });
     }

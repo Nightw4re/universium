@@ -86,6 +86,15 @@ public final class Motion {
         Selection.stopped();
     }
 
+    /** The reasons with words of their own; a rule of another mod may give any. */
+    static final List<String> REASONS = List.of("unloaded", "changed", "empty", "collide", "blocked", "far",
+            "no_floor", "bad_floor", "one_slat", "no_hinge", "shape", "outside", "aboard", "occupied", "hangs",
+            "journal", "other");
+
+    static String known(String why) {
+        return REASONS.contains(why) ? why : "other";
+    }
+
     /** A signal came: starts the movement, and tells the owner why when it cannot. */
     static void follow(ServerLevel level, ControllerBlockEntity controller) {
         boolean spins = controller.groups().stream()
@@ -108,7 +117,7 @@ public final class Motion {
         ServerPlayer owner = controller.owner() == null ? null
                 : level.getServer().getPlayerList().getPlayer(controller.owner());
         if (owner != null) {
-            owner.sendOverlayMessage(Component.translatable("astrafabrica.motion.stopped." + no));
+            owner.sendOverlayMessage(Component.translatable("astrafabrica.motion.stopped." + known(no)));
             for (BlockPos pos : controller.blocking()) {
                 level.sendParticles(owner, new DustParticleOptions(0xFF3030, 2.0F), false, false, pos.getX() + 0.5,
                         pos.getY() + 0.5, pos.getZ() + 0.5, 12, 0.3, 0.3, 0.3, 0);
@@ -982,7 +991,6 @@ public final class Motion {
         }
         controller.settle(moving.open(), moving.open() ? moving.opened().orElse(null) : null);
         moving.all().forEach(change -> tell(level, change.pos()));
-        Movers.arrived(level, controller.getBlockPos(), moving.open());
     }
 
     /** The controller is going: what moves arrives, and what it holds goes back into the world. */
