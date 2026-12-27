@@ -81,6 +81,7 @@
   "astranavis.guns": "Zbraňové skupiny",
   "astranavis.guns.none": "Tahle loď nemá děla",
   "astranavis.guns.one": "%s na %s, %s, %s",
+  "astranavis.hud.weapon_keys": "Střílet [%s]  Další skupina [%s]  Seznam děl [%s]",
   "astranavis.hud.weapons": "Skupina %s: %s z %s děl",
   "astranavis.hud.ammunition": "Raketky %s/%s/%s  Náboje %s",
   "key.astranavis.autopilot": "Autopilot",

@@ -9,7 +9,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 
-/** What a pilot reads about the ship, in the top left corner while seated at the helm. */
+/** What those aboard read about the ship, in the top left corner: at the helm and standing on it. */
 public final class HelmHud {
     private static final int PLAIN = 0xFFFFFFFF;
     private static final int LOW = 0xFFFFD040;
@@ -23,11 +23,18 @@ public final class HelmHud {
         status = told;
     }
 
-    /** The status last told about the ship the player steers, or null. */
+    /** The status last told about the ship the player is on, or null. */
     public static ShipStatus shown() {
         LocalPlayer player = Minecraft.getInstance().player;
-        return Settings.hud() && player != null && player.getVehicle() instanceof ShipEntity ship && status != null
-                && status.entity() == ship.getId() ? status : null;
+        ShipEntity ship = on(player);
+        return Settings.hud() && ship != null && status != null && status.entity() == ship.getId() ? status : null;
+    }
+
+    private static ShipEntity on(LocalPlayer player) {
+        if (player == null) {
+            return null;
+        }
+        return player.getVehicle() instanceof ShipEntity ridden ? ridden : Deck.aboardShip();
     }
 
     private record Line(Component text, int colour) {
@@ -38,7 +45,7 @@ public final class HelmHud {
         if (now == null) {
             return;
         }
-        ShipEntity ship = (ShipEntity) Minecraft.getInstance().player.getVehicle();
+        ShipEntity ship = on(Minecraft.getInstance().player);
         List<Line> lines = new ArrayList<>();
         lines.add(line(now.energy() < now.used() ? BAD : now.made() < now.used() ? LOW : PLAIN, "energy",
                 round(now.energy()), round(now.storage()), round(now.made()), round(now.used())));
@@ -66,6 +73,8 @@ public final class HelmHud {
         if (!guns.isEmpty()) {
             long ready = guns.stream().filter(gun -> (gun.mask() & 1 << now.group()) != 0).count();
             lines.add(line(ready == 0 ? LOW : PLAIN, "weapons", now.group() + 1, ready, guns.size()));
+            lines.add(line(PLAIN, "weapon_keys", Keys.fire.getTranslatedKeyMessage(),
+                    Keys.group.getTranslatedKeyMessage(), Keys.guns.getTranslatedKeyMessage()));
             boolean none = now.flight1() + now.flight2() + now.flight3() + now.bullets() == 0;
             lines.add(line(none ? BAD : PLAIN, "ammunition", now.flight1(), now.flight2(), now.flight3(),
                     now.bullets()));

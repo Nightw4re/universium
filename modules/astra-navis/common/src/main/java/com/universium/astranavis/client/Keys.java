@@ -52,6 +52,7 @@ public final class Keys {
     }
 
     public static void tick(LocalPlayer player, Consumer<CustomPacketPayload> send) {
+        ShipAim.sender(send::accept);
         ShipKeys now = player.getVehicle() instanceof ShipEntity
                 ? new ShipKeys(fire.isDown(), travel.isDown()) : ShipKeys.NONE;
         if (!now.equals(sent)) {

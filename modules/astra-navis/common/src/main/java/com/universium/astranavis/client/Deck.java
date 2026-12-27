@@ -64,6 +64,11 @@ public final class Deck {
         return null;
     }
 
+    /** The ship the player of this client stands on or right beside, or null. */
+    static ShipEntity aboardShip() {
+        return ship;
+    }
+
     /** Where a player is in the grid of the ship they stand on, as it was when they were last carried. */
     public static Vec3 on(Player player) {
         return ship == null ? null : ship.toShip(player.position(), origin, turn);

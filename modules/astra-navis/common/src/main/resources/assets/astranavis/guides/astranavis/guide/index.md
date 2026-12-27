@@ -9,6 +9,7 @@ navigation:
 
 Build a ship from any blocks, give it a helm, power and engines, and fly it, up into space if you like.
 
+- [Keys and windows](controls.md)
 - [Your first ship](first-ship.md)
 - [Engines and balance](engines.md)
 - [Flying](flying.md)

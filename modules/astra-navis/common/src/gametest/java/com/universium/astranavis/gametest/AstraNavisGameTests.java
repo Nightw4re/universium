@@ -118,6 +118,7 @@ public final class AstraNavisGameTests {
         BODIES.put("a_bullet_cannon_shoots_what_its_store_holds", AstraNavisGameTests::bullets);
         BODIES.put("a_cannon_of_a_turret_is_not_the_pilots", AstraNavisGameTests::turret);
         BODIES.put("a_shield_against_mobs_stops_a_ship", AstraNavisGameTests::walled);
+        BODIES.put("a_chest_aboard_opens_until_it_is_knocked_off", AstraNavisGameTests::opened);
         BODIES.put("the_autopilot_holds_and_lands", AstraNavisGameTests::autopilot);
         BODIES.put("an_energy_interface_feeds_a_flying_ship", AstraNavisGameTests::fed);
         BODIES.put("a_ship_waits_for_its_moving_parts", AstraNavisGameTests::waits);
@@ -837,6 +838,37 @@ public final class AstraNavisGameTests {
                             != com.universium.astrafabrica.Content.arrowCannon.get(), "the free one: " + ship.guns());
                     Shipyard.Result down = yard.disassemble(made.ship());
                     check(helper, down.done(), "set down: " + down.message().getString());
+                })
+                .thenSucceed();
+    }
+
+    private static void opened(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 60, 0)), Direction.SOUTH);
+        fill(level, helm.above(), Blocks.CHEST, new ItemStack(Items.DIAMOND, 3));
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = assemble(yard, level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        BlockPos chest = new BlockPos(0, 1, 0);
+        helper.startSequence()
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    ShipEntity ship = yard.entity(made.ship());
+                    player.snapTo(ship.getX(), ship.getY() + 2, ship.getZ());
+                    check(helper, !yard.open(player, ship.getId(), new BlockPos(0, -1, 0)), "planks open nothing");
+                    check(helper, yard.open(player, ship.getId(), chest), "the chest opens");
+                    check(helper, player.containerMenu.getSlot(0).getItem().getCount() == 3, "with what is in it");
+                })
+                // The game looks every tick whether the window is still good.
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    check(helper, player.containerMenu != player.inventoryMenu, "and stays open");
+                    yard.hit(made.ship(), chest);
+                    check(helper, !Shipyard.stillValid(player.containerMenu, player, () -> true),
+                            "no good once the chest is gone");
+                    player.discard();
+                    yard.hit(made.ship(), BlockPos.ZERO);
                 })
                 .thenSucceed();
     }
