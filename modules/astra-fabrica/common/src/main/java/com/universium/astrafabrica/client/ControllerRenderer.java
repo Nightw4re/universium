@@ -51,6 +51,8 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
     public static int spun;
     /** How many cubes of previews have been drawn; the same. */
     public static int previewed;
+    /** How many blocks have been drawn without any light, as if they stood inside the ground; the same. */
+    public static int unlit;
     private static final double GHOST = 0.6;
     private static final double OVER = 1.02;
     private static final double BAR = 0.2;
@@ -130,9 +132,31 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
             float off = (1 - size) / 2;
             state.blocks.add(new ControllerRenderState.Shown(
                     at.subtract(Vec3.atLowerCornerOf(base)).add(off, off, off), new Vec3(size, size, size),
-                    LightCoordsUtil.getLightCoords(level, from), model(view.palette().get(view.state()[i]), resolved),
+                    light(level, from, BlockPos.of(view.to()[i]), view.open()),
+                    model(view.palette().get(view.state()[i]), resolved),
                     false));
         }
+    }
+
+    /**
+     * The light of a block on its way between two places. Either may be inside the ground or inside the block it slides
+     * into, where there is none; with both so, what reaches the closed place from around it serves.
+     */
+    private static int light(Level level, BlockPos from, BlockPos to, boolean opening) {
+        int light = brighter(LightCoordsUtil.getLightCoords(level, from), LightCoordsUtil.getLightCoords(level, to));
+        if (light != 0) {
+            return light;
+        }
+        BlockPos closed = opening ? from : to;
+        for (Direction side : Direction.values()) {
+            light = brighter(light, LightCoordsUtil.getLightCoords(level, closed.relative(side)));
+        }
+        return light;
+    }
+
+    /** Block light and sky light each at the higher of two. */
+    private static int brighter(int one, int other) {
+        return Math.max(one & 0xFFFF, other & 0xFFFF) | Math.max(one & 0xFFFF0000, other & 0xFFFF0000);
     }
 
     /** Small blocks where the groups would end, red panes around what is in the way, and a bar along each hinge. */
@@ -249,6 +273,9 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
             }
             pose.scale((float) block.size().x, (float) block.size().y, (float) block.size().z);
             block.model().submit(pose, collector, block.light(), OverlayTexture.NO_OVERLAY, 0);
+            if (block.light() == 0) {
+                unlit++;
+            }
             if (block.floor()) {
                 floored++;
             } else {
