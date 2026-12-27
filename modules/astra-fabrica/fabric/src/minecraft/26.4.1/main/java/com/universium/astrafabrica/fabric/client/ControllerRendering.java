@@ -1,8 +1,13 @@
 package com.universium.astrafabrica.fabric.client;
 
+import com.universium.astrafabrica.turret.Bullet;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.minecraft.client.gui.screens.MenuScreens;
 import com.universium.astrafabrica.motion.ControllerMenu;
 import com.universium.astrafabrica.client.ControllerScreen;
+import com.universium.astrafabrica.screen.DeviceMenu;
+import com.universium.astrafabrica.client.DeviceScreen;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.client.ControllerRenderState;
 import com.universium.astrafabrica.client.ControllerRenderer;
@@ -18,11 +23,15 @@ final class ControllerRendering {
 
     @SuppressWarnings("unchecked")
     static void register() {
+        Registry.register((Registry<EntityRendererProvider<?>>) BuiltInClientRegistries.ENTITY_RENDERER,
+                Content.id("bullet"), (EntityRendererProvider<Bullet>) ThrownItemRenderer::new);
         Registry.register((Registry<BlockEntityRendererProvider<?, ?>>) BuiltInClientRegistries.BLOCK_ENTITY_RENDERER,
                 Content.id("motion_controller"),
                 (BlockEntityRendererProvider<ControllerBlockEntity, ControllerRenderState>) ControllerRenderer::new);
         Registry.register((Registry<MenuScreens.ScreenConstructor<?, ?>>) BuiltInClientRegistries.MENU_SCREEN,
                 Content.id("motion_controller"),
                 (MenuScreens.ScreenConstructor<ControllerMenu, ControllerScreen>) ControllerScreen::new);
+        Registry.register((Registry<MenuScreens.ScreenConstructor<?, ?>>) BuiltInClientRegistries.MENU_SCREEN,
+                Content.id("device"), (MenuScreens.ScreenConstructor<DeviceMenu, DeviceScreen>) DeviceScreen::new);
     }
 }

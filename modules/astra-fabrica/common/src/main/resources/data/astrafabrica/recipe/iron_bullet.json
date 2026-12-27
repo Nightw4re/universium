@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "M",
+    "G",
+    "C"
+  ],
+  "key": {
+    "M": "minecraft:iron_ingot",
+    "G": "minecraft:gunpowder",
+    "C": "minecraft:copper_ingot"
+  },
+  "result": {
+    "id": "astrafabrica:iron_bullet",
+    "count": 8
+  }
+}

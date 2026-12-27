@@ -4,6 +4,7 @@ import org.jspecify.annotations.Nullable;
 import com.google.gson.JsonParser;
 import com.universium.astrafabrica.block.AirBlock;
 import com.universium.astrafabrica.block.EnergyInterfaceBlockEntity;
+import com.universium.astrafabrica.core.Load;
 import com.universium.astrafabrica.core.Rooms;
 import com.universium.astrafabrica.AstraFabrica;
 import java.io.IOException;
@@ -104,6 +105,12 @@ public final class Breathing {
         });
     }
 
+    /** How many blocks the holder at this place held air in when it last looked. */
+    public long held(ServerLevel level, BlockPos pos) {
+        Source source = sources.get(GlobalPos.of(level.dimension(), pos));
+        return source == null ? 0 : source.radius() > 0 ? Load.surface(source.radius()) : source.room().size();
+    }
+
     /** Whether a holder at this place has air out. */
     public boolean holds(ServerLevel level, BlockPos pos) {
         return sources.containsKey(GlobalPos.of(level.dimension(), pos));
@@ -188,70 +195,121 @@ public final class Breathing {
         return cold != null && cold;
     }
 
-    /** Whether power reaches an emitter; an energy interface beside it pays for the next two seconds. */
-    public boolean powered(ServerLevel level, BlockPos pos, BlockState state) {
+    /** FE one block of a shield or of held air costs each tick, as the settings say. */
+    public double perBlock() {
         refresh();
-        return pay(level, pos, holders.air().get(BuiltInRegistries.BLOCK.getKey(state.getBlock())));
+        return climate.perBlock();
     }
 
-    /** Takes the energy of one shot of a cannon, from what stands beside a place; false when there is not enough. */
-    public boolean shoot(ServerLevel level, BlockPos beside, int units) {
+    /** FE a shield pays for each block it spares from a blast, as the settings say. */
+    public double perBlast() {
         refresh();
-        return take(level, beside, (long) units * EnergyInterfaceBlockEntity.PER_SHIP_UNIT);
+        return climate.perBlast();
     }
 
-    private boolean pay(ServerLevel level, BlockPos pos, Holders.@Nullable Holder holder) {
-        // What one look costs an energy interface: two seconds of what the holder draws aboard a ship.
-        long cost = holder == null ? 0
-                : (long) Math.ceil(holder.power() * AirBlock.PERIOD / 20 * EnergyInterfaceBlockEntity.PER_SHIP_UNIT);
-        return take(level, pos, cost);
+    /** What stands beside a place to feed it: what the energy interfaces hold, and whether something feeds for free. */
+    public record Supply(long stored, long capacity, boolean endless) {
+        /** Whether any power is there at all. */
+        public boolean any() {
+            return endless || stored > 0;
+        }
     }
 
-    private boolean take(ServerLevel level, BlockPos pos, long cost) {
-        boolean powered = false;
-        EnergyInterfaceBlockEntity port = null;
+    public Supply supply(ServerLevel level, BlockPos pos) {
+        refresh();
+        long stored = 0;
+        long capacity = 0;
+        boolean endless = false;
         for (Direction side : Direction.values()) {
             BlockPos beside = pos.relative(side);
             if (!level.isLoaded(beside)) {
                 continue;
             }
-            if (level.getBlockEntity(beside) instanceof EnergyInterfaceBlockEntity found) {
-                if (found.stored() >= cost) {
-                    port = found;
-                }
+            if (level.getBlockEntity(beside) instanceof EnergyInterfaceBlockEntity port) {
+                stored += port.stored();
+                capacity += EnergyInterfaceBlockEntity.CAPACITY;
             } else {
-                powered |= holders.sources().contains(
+                endless |= holders.sources().contains(
                         BuiltInRegistries.BLOCK.getKey(level.getBlockState(beside).getBlock()));
             }
         }
-        if (!powered && port != null) {
-            port.store(port.stored() - cost);
-            powered = true;
-        }
-        return powered;
+        return new Supply(stored, capacity, endless);
     }
 
-    /** A block that holds air looks around again, or gives up when no power reaches it. */
-    public void look(ServerLevel level, BlockPos pos, BlockState state) {
+    /** Takes the energy of one shot of a cannon, from what stands beside a place; false when there is not enough. */
+    public boolean shoot(ServerLevel level, BlockPos beside, int units) {
+        return draw(level, beside, (long) units * EnergyInterfaceBlockEntity.PER_SHIP_UNIT);
+    }
+
+    /**
+     * Takes FE from the energy interfaces beside a place, all of them together; false, and nothing taken, when there is
+     * not that much. A free source beside it pays anything.
+     */
+    public boolean draw(ServerLevel level, BlockPos pos, long cost) {
+        Supply there = supply(level, pos);
+        if (there.endless()) {
+            return true;
+        }
+        if (there.capacity() == 0 || there.stored() < cost) {
+            return false;
+        }
+        long left = cost;
+        for (Direction side : Direction.values()) {
+            BlockPos beside = pos.relative(side);
+            if (left > 0 && level.isLoaded(beside)
+                    && level.getBlockEntity(beside) instanceof EnergyInterfaceBlockEntity port) {
+                long taken = Math.min(left, port.stored());
+                port.store(port.stored() - taken);
+                left -= taken;
+            }
+        }
+        return true;
+    }
+
+    /** Whether the block fills rooms, as an oxygen generator does, and holds no ball. */
+    public boolean fills(ServerLevel level, BlockState state) {
+        refresh();
+        Holders.Holder holder = holders.air().get(BuiltInRegistries.BLOCK.getKey(state.getBlock()));
+        return holder != null && holder.volume() > 0;
+    }
+
+    /** What a block that holds air did when it last looked. */
+    public record Looked(boolean powered, long blocks, long cost) {
+    }
+
+    private static final Looked OFF = new Looked(false, 0, 0);
+
+    /** A block that holds air looks around again, or gives up when it is switched off or no power reaches it. */
+    public Looked look(ServerLevel level, BlockPos pos, BlockState state) {
         refresh();
         GlobalPos key = GlobalPos.of(level.dimension(), pos);
         Holders.Holder holder = holders.air().get(BuiltInRegistries.BLOCK.getKey(state.getBlock()));
-        boolean powered = pay(level, pos, holder);
+        if (holder == null || !state.getValue(Signal.PROPERTY).works(level.hasNeighborSignal(pos))) {
+            sources.remove(key);
+            return OFF;
+        }
         // It looks again before this runs out.
         long until = level.getGameTime() + 60;
-        if (powered && holder != null && holder.volume() > 0) {
-            Set<Long> room = new HashSet<>();
+        Set<Long> room = new HashSet<>();
+        long blocks;
+        if (holder.volume() > 0) {
             Rooms.sealed(pos.getX(), pos.getY(), pos.getZ(), (int) holder.volume(), (x, y, z) -> {
                 BlockPos at = new BlockPos(x, y, z);
                 return level.isLoaded(at) && !level.isOutsideBuildHeight(at)
                         && !level.getBlockState(at).isCollisionShapeFullBlock(level, at);
             }).forEach(cell -> room.add(BlockPos.asLong(cell.x(), cell.y(), cell.z())));
-            sources.put(key, new Source(room, 0, until));
-        } else if (powered && holder != null) {
-            sources.put(key, new Source(Set.of(), holder.radius(), until));
+            blocks = room.size();
+        } else {
+            blocks = Load.surface(holder.radius());
+        }
+        long cost = Load.passive(blocks, AirBlock.PERIOD, climate.perBlock());
+        boolean powered = supply(level, pos).any() && draw(level, pos, cost);
+        if (powered) {
+            sources.put(key, new Source(room, holder.volume() > 0 ? 0 : holder.radius(), until));
         } else {
             sources.remove(key);
         }
+        return new Looked(powered, blocks, cost);
     }
 
     /** Whether a generator, a shield or another mod holds air at the point. Astra Mundis asks this by name. */

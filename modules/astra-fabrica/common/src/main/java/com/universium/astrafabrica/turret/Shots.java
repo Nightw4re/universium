@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.turret;
 
+import com.universium.astrafabrica.Content;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
@@ -19,14 +20,17 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 /**
- * What a cannon shoots, of a turret or of a ship: a fireball for a firework rocket or a fire charge, an arrow for an
- * arrow.
+ * What a cannon shoots, of a turret or of a ship: a fireball for a firework rocket or a fire charge, a bullet for a
+ * bullet, an arrow for an arrow.
  */
 public final class Shots {
     /** A fire charge hits harder than the longest rocket. */
     private static final int CHARGE = 5;
     /** However long a row, a blast is no wider than this. */
     private static final int STRONGEST = 32;
+
+    /** Blocks a tick a bullet flies. */
+    private static final float SPEED = 4;
 
     private Shots() {
     }
@@ -59,9 +63,23 @@ public final class Shots {
             level.playSound(null, from.x, from.y, from.z, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 2.0F, 0.8F);
             return ball;
         }
+        if (one.getItem() instanceof BulletItem round) {
+            Bullet bullet = new Bullet(Content.bullet.get(), level);
+            bullet.setItem(one.copyWithCount(1));
+            bullet.damage(round.damage() * times);
+            bullet.setPos(from);
+            bullet.shoot(way.x, way.y, way.z, SPEED, 0);
+            if (by != null) {
+                bullet.setOwner(by);
+            }
+            level.playSound(null, from.x, from.y, from.z, Content.bulletShot.get(), SoundSource.BLOCKS, 3.0F,
+                    0.95F + level.getRandom().nextFloat() * 0.1F);
+            return bullet;
+        }
         Projectile arrow = ((ProjectileItem) one.getItem()).asProjectile(level, from, one,
                 Direction.getApproximateNearest(way));
-        arrow.setDeltaMovement(way.scale(3));
+        // Shooting it also turns it the way it flies; setting its movement alone would leave it lying sideways.
+        arrow.shoot(way.x, way.y, way.z, 3, 0);
         if (arrow instanceof AbstractArrow flying) {
             flying.pickup = AbstractArrow.Pickup.ALLOWED;
             flying.setBaseDamage(2.0 * times);

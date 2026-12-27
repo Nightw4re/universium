@@ -22,3 +22,5 @@ Rukou, násypkou nebo trubkami jiných modů, před vzletem i na palubě.
 ## Když ho někdo ustřelí
 
 Obsah vypadne.
+
+<RecipeFor id="astrafabrica:ammunition_store" />

@@ -47,7 +47,7 @@ Turret si postavíš z vlastních bloků a sám ho ovládáš.
 
 ## Dobré vědět
 
-- Střelivo: rakety nebo ohnivé koule pro děla, šípy pro šípomety.
+- Střelivo: rakety nebo ohnivé koule pro děla, náboje pro kulkomety.
 - Energii dává zdroj nebo energetické rozhraní vedle řídicího bloku: 200 za raketu, 50 za šíp.
 - Děla stojící za sebou a mířící stejně vystřelí jednou z předního, tolikrát silněji, jako dvě dvojice nahoře.
 - Zásobník vybraný do turretu se otáčí s ním; jinak musí stát vedle řídicího bloku.

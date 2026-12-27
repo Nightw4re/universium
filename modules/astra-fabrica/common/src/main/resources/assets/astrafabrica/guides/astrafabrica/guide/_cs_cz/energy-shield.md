@@ -9,12 +9,14 @@ item_ids:
 
 # Energetický štít
 
-Dokud má energii, střely jím neprojdou. Je to buď koule kolem vysílače, nebo tvar, který si postavíš.
+Dokud má energii, střely ani výbuchy jím neprojdou. Je to buď koule kolem vysílače, nebo tvar, který si postavíš.
 
 ## 1. Dej mu energii
 
-Přímo vedle vysílače postav energetický zdroj nebo naplněné energetické rozhraní. Kliknutí prázdnou rukou kouli
-zvětší (3 až 12 bloků), se Shiftem se mění, zda zastavuje dovnitř, ven, nebo oběma směry.
+Přímo vedle vysílače postav energetický zdroj nebo naplněný energetický vstup.
+
+Kliknutím prázdnou rukou otevřeš jeho okno: poloměr koule (3 až 12 bloků), zda zastavuje dovnitř, ven, nebo oběma
+směry, co s ním dělá redstone, kolik energie má k dispozici a kolik spotřebuje.
 
 ## 2. Postav svůj tvar
 
@@ -84,9 +86,14 @@ Dalším kliknutím vrtačkou na vysílač dostaneš bloky zpátky.
 - Nic se nestalo? Bez energie štít nejiskří. A když máš vybraný řídicí blok pohybu, obyčejné kliknutí vrtačkou
   přidá blok do jeho skupiny: na vysílač klikni se Shiftem.
 - Zničený vysílač si nechá poloměr, směr i tvar.
-- Každá zastavená střela stojí energii. Štít, kterému došla, zůstane chvíli vypnutý; kolik sekund, říká
-  `shield_cooldown` v `config/astrafabrica.json` (10).
-- Hráče, moby ani výbuchy zvenčí nezastaví.
+- Stojí 1 FE za tik za každý blok, který vytváří: povrch koule (314 při poloměru 5), nebo bloky tvého tvaru.
+- Zastavení stojí tím víc, čím silnější věc to je: zachycená raketa nebo ohnivá koule roste s prostorem, který by
+  její výbuch zaplnil, a u výbuchu se platí 5 FE za každý blok, který štít uchránil. Nejsilnější rány ho prorazí.
+- Štít, kterému došla energie, zůstane chvíli vypnutý. V `config/astrafabrica.json` se nastavují sekundy
+  (`shield_cooldown`) a obě ceny (`fe_per_block`, `fe_per_blast_block`).
+- Redstone signál ho vypne, pokud v okně nenastavíš jinak.
+- V okně ho můžeš nastavit, ať zastaví i hráče, moby a položené předměty, stejným směrem jako střely. Vrací je
+  zpátky, pokaždé za 20 FE. Diváci projdou. Redstone signál tě pustí dovnitř.
 - Vybraný do skupiny turretu se otáčí s ním a bere jeho energii.
 
 <RecipeFor id="astrafabrica:energy_shield" />

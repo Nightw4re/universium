@@ -13,7 +13,9 @@
               "block": "astrafabrica:energy_shield",
               "properties": [
                 "radius",
-                "stops"
+                "stops",
+                "signal",
+                "entities"
               ]
             },
             {

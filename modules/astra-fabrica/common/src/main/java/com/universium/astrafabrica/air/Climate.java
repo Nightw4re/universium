@@ -32,7 +32,9 @@ final class Climate {
               "biomes": {},
               "largest_group": 4096,
               "largest_move": 32,
-              "shield_cooldown": 10
+              "shield_cooldown": 10,
+              "fe_per_block": 1,
+              "fe_per_blast_block": 5
             }
             """;
 
@@ -44,6 +46,11 @@ final class Climate {
     private int largestMove = 32;
     /** Seconds an energy shield stays down after it ran out of power. */
     private int shieldCooldown = 10;
+
+    /** FE one block of a shield or of held air costs each tick. */
+    private double perBlock = 1;
+    /** FE a shield pays for each block it spares from a blast. */
+    private double perBlast = 5;
 
     /** Reads the file again. A file that cannot be read leaves what was read before, and is told in the log. */
     void read(Path file) {
@@ -59,6 +66,8 @@ final class Climate {
             largestGroup = root.has("largest_group") ? root.get("largest_group").getAsInt() : 4096;
             largestMove = root.has("largest_move") ? Math.max(1, root.get("largest_move").getAsInt()) : 32;
             shieldCooldown = root.has("shield_cooldown") ? Math.max(0, root.get("shield_cooldown").getAsInt()) : 10;
+            perBlock = root.has("fe_per_block") ? Math.max(0, root.get("fe_per_block").getAsDouble()) : 1;
+            perBlast = root.has("fe_per_blast_block") ? Math.max(0, root.get("fe_per_blast_block").getAsDouble()) : 5;
         } catch (IOException | RuntimeException e) {
             LOG.error("Cannot read {}", file, e);
         }
@@ -89,6 +98,14 @@ final class Climate {
 
     int shieldCooldown() {
         return shieldCooldown;
+    }
+
+    double perBlock() {
+        return perBlock;
+    }
+
+    double perBlast() {
+        return perBlast;
     }
 
     int largestGroup() {

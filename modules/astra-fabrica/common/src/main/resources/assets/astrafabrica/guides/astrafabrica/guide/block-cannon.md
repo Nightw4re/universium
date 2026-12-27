@@ -25,3 +25,5 @@ Firework rockets in an [ammunition store](block-ammunition-store.md) aboard; one
 ## Power
 
 One shot a second, 20 power each. The recoil pushes the ship back a little.
+
+<RecipeFor id="astrafabrica:cannon" />

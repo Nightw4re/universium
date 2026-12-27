@@ -1,8 +1,13 @@
 package com.universium.astrafabrica.forge.client;
 
+import com.universium.astrafabrica.turret.Bullet;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.minecraft.client.gui.screens.MenuScreens;
 import com.universium.astrafabrica.motion.ControllerMenu;
 import com.universium.astrafabrica.client.ControllerScreen;
+import com.universium.astrafabrica.screen.DeviceMenu;
+import com.universium.astrafabrica.client.DeviceScreen;
 import com.universium.astrafabrica.AstraFabrica;
 import com.universium.astrafabrica.client.ControllerRenderState;
 import com.universium.astrafabrica.client.ControllerRenderer;
@@ -18,6 +23,10 @@ final class ControllerRendering {
     }
 
     static void register(Object modBus) {
+        DeferredRegister<EntityRendererProvider<?>> entities = DeferredRegister.create(
+                BuiltInClientRegistries.ENTITY_RENDERER.key(), AstraFabrica.MOD_ID);
+        entities.register("bullet", ControllerRendering::bullet);
+        entities.register((BusGroup) modBus);
         DeferredRegister<BlockEntityRendererProvider<?, ?>> renderers = DeferredRegister.create(
                 BuiltInClientRegistries.BLOCK_ENTITY_RENDERER.key(), AstraFabrica.MOD_ID);
         renderers.register("motion_controller", ControllerRendering::controller);
@@ -25,11 +34,20 @@ final class ControllerRendering {
         DeferredRegister<MenuScreens.ScreenConstructor<?, ?>> screens = DeferredRegister.create(
                 BuiltInClientRegistries.MENU_SCREEN.key(), AstraFabrica.MOD_ID);
         screens.register("motion_controller", ControllerRendering::screen);
+        screens.register("device", ControllerRendering::device);
         screens.register((BusGroup) modBus);
     }
 
     private static MenuScreens.ScreenConstructor<ControllerMenu, ControllerScreen> screen() {
         return ControllerScreen::new;
+    }
+
+    private static MenuScreens.ScreenConstructor<DeviceMenu, DeviceScreen> device() {
+        return DeviceScreen::new;
+    }
+
+    private static EntityRendererProvider<Bullet> bullet() {
+        return ThrownItemRenderer::new;
     }
 
     private static BlockEntityRendererProvider<ControllerBlockEntity, ControllerRenderState> controller() {

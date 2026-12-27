@@ -2,14 +2,16 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "pattern": [
-    "IRI",
-    "RPR",
+    "SSS",
+    "BPB",
     "IRI"
   ],
   "key": {
+    "S": "minecraft:slime_block",
+    "B": "minecraft:iron_block",
+    "P": "minecraft:piston",
     "I": "minecraft:iron_ingot",
-    "R": "minecraft:redstone",
-    "P": "minecraft:piston"
+    "R": "minecraft:redstone_block"
   },
   "result": {
     "id": "astrafabrica:motion_controller",

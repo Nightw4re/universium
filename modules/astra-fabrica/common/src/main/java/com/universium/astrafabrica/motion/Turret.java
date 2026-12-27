@@ -30,7 +30,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.ItemTags;
+import com.universium.astrafabrica.turret.BulletItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
@@ -59,7 +59,7 @@ public final class Turret {
     private static final Map<UUID, Seat> SEATS = new ConcurrentHashMap<>();
     /** What a shot of each cannon costs, in the units ships count energy by. */
     private static final int ROCKET = 20;
-    private static final int ARROW = 5;
+    private static final int BULLET = 5;
     /** The controllers with a turret that are loaded, so that what is part of one can find it. */
     private static final Set<ControllerBlockEntity> TURRETS = Collections.newSetFromMap(new WeakHashMap<>());
 
@@ -337,7 +337,7 @@ public final class Turret {
                 while (alike(level, own, pos.relative(facing.getOpposite(), row), state)) {
                     row++;
                 }
-                boolean arrows = state.getBlock() == Content.arrowCannon.get();
+                boolean bullets = state.getBlock() == Content.arrowCannon.get();
                 Vec3 way = turned(Vec3.atLowerCornerOf(facing.getUnitVec3i()), rest, player);
                 Vec3 muzzle = pivot.add(turned(Vec3.atCenterOf(pos).subtract(pivot), rest, player))
                         .add(way.scale(0.6));
@@ -357,9 +357,9 @@ public final class Turret {
                 ItemStack first = null;
                 int loaded = 0;
                 while (loaded < row) {
-                    ItemStack ammunition = ammunition(level, controller, arrows, first);
+                    ItemStack ammunition = ammunition(level, controller, bullets, first);
                     if (ammunition != null && !Breathing.of(level.getServer())
-                            .shoot(level, controller.getBlockPos(), arrows ? ARROW : ROCKET)) {
+                            .shoot(level, controller.getBlockPos(), bullets ? BULLET : ROCKET)) {
                         dead = true;
                         break;
                     }
@@ -450,7 +450,7 @@ public final class Turret {
     }
 
     /** A stack to take a piece from; after the first piece, only more of the same. */
-    private static @Nullable ItemStack ammunition(ServerLevel level, ControllerBlockEntity controller, boolean arrows,
+    private static @Nullable ItemStack ammunition(ServerLevel level, ControllerBlockEntity controller, boolean bullets,
                                                   @Nullable ItemStack like) {
         List<BlockPos> beside = new ArrayList<>();
         for (Direction side : Direction.values()) {
@@ -462,8 +462,8 @@ public final class Turret {
             if (level.getBlockEntity(pos) instanceof AmmoStoreBlockEntity store) {
                 for (int slot = 0; slot < store.getContainerSize(); slot++) {
                     ItemStack stack = store.getItem(slot);
-                    if (like != null ? ItemStack.isSameItemSameComponents(stack, like) : arrows
-                            ? stack.is(ItemTags.ARROWS)
+                    if (like != null ? ItemStack.isSameItemSameComponents(stack, like) : bullets
+                            ? stack.getItem() instanceof BulletItem
                             : stack.is(Items.FIREWORK_ROCKET) || stack.is(Items.FIRE_CHARGE)) {
                         store.setChanged();
                         return stack;

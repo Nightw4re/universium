@@ -8,8 +8,8 @@
   ],
   "key": {
     "I": "minecraft:iron_ingot",
-    "R": "minecraft:redstone",
-    "S": "minecraft:stick"
+    "R": "minecraft:grindstone",
+    "S": "minecraft:redstone_block"
   },
   "result": {
     "id": "astrafabrica:assembly_drill",

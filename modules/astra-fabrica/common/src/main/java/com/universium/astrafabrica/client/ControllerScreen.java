@@ -19,7 +19,7 @@ public class ControllerScreen extends BareScreen implements MenuAccess<Controlle
     private static final int TEXT = 150;
 
     private final ControllerMenu menu;
-    private final StringWidget[] lines = new StringWidget[10];
+    private final StringWidget[] lines = new StringWidget[11];
 
     public ControllerScreen(ControllerMenu menu, Inventory inventory, Component title) {
         super(title);
@@ -96,6 +96,8 @@ public class ControllerScreen extends BareScreen implements MenuAccess<Controlle
                         "astrafabrica.motion.stopped." + ControllerMenu.REASONS.get(reason - 1))
                 : Component.translatable("astrafabrica.screen.ready");
         lines[9].setMessage(state);
+        lines[10].setMessage(Energy.line(menu.get(ControllerMenu.ENDLESS) == 1, menu.wide(ControllerMenu.STORED),
+                menu.wide(ControllerMenu.CAPACITY)));
     }
 
     private static String seconds(int ticks) {

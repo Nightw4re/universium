@@ -1,5 +1,10 @@
 package com.universium.astrafabrica.gametest;
 
+import com.universium.astrafabrica.turret.Shots;
+import com.universium.astrafabrica.turret.Bullet;
+import com.universium.astrafabrica.air.Signal;
+import com.universium.astrafabrica.screen.DeviceMenu;
+import com.universium.astrafabrica.shield.ShieldBlock;
 import com.universium.astrafabrica.shield.ShieldBlockEntity;
 import com.universium.astrafabrica.shield.Shaping;
 import net.minecraft.world.entity.Entity;
@@ -109,6 +114,11 @@ public final class AstraFabricaGameTests {
         BODIES.put("a_shield_takes_its_shape_from_blocks", AstraFabricaGameTests::shaped);
         BODIES.put("a_shield_on_a_turret_is_fed_by_it", AstraFabricaGameTests::carried);
         BODIES.put("an_energy_shield_stops_shots", AstraFabricaGameTests::shield);
+        BODIES.put("redstone_switches_a_shield_and_air", AstraFabricaGameTests::switched);
+        BODIES.put("a_shield_pays_by_the_block_and_the_window_shows_it", AstraFabricaGameTests::paid);
+        BODIES.put("a_shield_keeps_off_a_blast", AstraFabricaGameTests::blast);
+        BODIES.put("a_shield_can_keep_entities_out", AstraFabricaGameTests::kept);
+        BODIES.put("a_bullet_hurts_as_its_metal_says", AstraFabricaGameTests::bullets);
         BODIES.put("a_turret_shoots_where_it_is_looked", AstraFabricaGameTests::turret);
         BODIES.put("a_movement_cut_by_a_crash_is_repaired", AstraFabricaGameTests::repaired);
         BODIES.put("a_saved_movement_is_not_replayed", AstraFabricaGameTests::old);
@@ -565,7 +575,7 @@ public final class AstraFabricaGameTests {
         player.setYRot(180);
         player.setXRot(0);
         check(helper, Turret.fire(level, player, controller) == 0, "no ammunition, no shot");
-        store.setItem(0, new ItemStack(Items.ARROW, 5));
+        store.setItem(0, new ItemStack(Content.ironBullet.get(), 5));
         check(helper, Turret.fire(level, player, controller) == 0 && store.getItem(0).getCount() == 5,
                 "no power, no shot");
         level.setBlockAndUpdate(at.south(), block("creative_energy_source").defaultBlockState());
@@ -575,7 +585,7 @@ public final class AstraFabricaGameTests {
         level.setBlockAndUpdate(gun.north(), Blocks.AIR.defaultBlockState());
         AABB around = new AABB(pivot).inflate(30);
         check(helper, Turret.fire(level, player, controller) == 1 && store.getItem(0).getCount() == 4, "shoots");
-        var arrows = level.getEntitiesOfClass(AbstractArrow.class, around);
+        var arrows = level.getEntitiesOfClass(Bullet.class, around);
         check(helper, arrows.size() == 1 && arrows.getFirst().getDeltaMovement().z < -2
                 && Math.abs(arrows.getFirst().getDeltaMovement().x) < 0.1
                 && arrows.getFirst().getOwner() == player, "where it is looked, owned by who fired");
@@ -583,7 +593,7 @@ public final class AstraFabricaGameTests {
         // Back through where the barrel stands at rest: the shot starts beyond its own blocks.
         player.setYRot(90);
         check(helper, Turret.fire(level, player, controller) == 1, "past itself");
-        level.getEntitiesOfClass(AbstractArrow.class, around).forEach(arrow -> arrow.discard());
+        level.getEntitiesOfClass(Bullet.class, around).forEach(arrow -> arrow.discard());
         // Space fires, not faster than once a second; Shift lets go.
         player.setLastClientInput(new Input(false, false, false, false, true, false, false));
         helper.runAfterDelay(10, () -> {
@@ -595,7 +605,7 @@ public final class AstraFabricaGameTests {
         });
         helper.runAfterDelay(33, () -> {
             check(helper, controller.pilot() == null && !controller.busy(), "let go");
-            level.getEntitiesOfClass(AbstractArrow.class, around).forEach(arrow -> arrow.discard());
+            level.getEntitiesOfClass(Bullet.class, around).forEach(arrow -> arrow.discard());
             helper.succeed();
         });
     }
@@ -801,11 +811,16 @@ public final class AstraFabricaGameTests {
         Selection.block(level, player, box);
         check(helper, controller.group().blocks().contains(controller.local(box)), "the drill takes the store");
         AmmoStoreBlockEntity store = (AmmoStoreBlockEntity) level.getBlockEntity(box);
-        store.setItem(0, new ItemStack(Items.ARROW, 3));
+        store.setItem(0, new ItemStack(Content.ironBullet.get(), 3));
         check(helper, Turret.take(level, player, controller) == null, "taken");
         check(helper, Turret.fire(level, player, controller) == 1 && store.getItem(0).getCount() == 2,
                 "fed from within");
-        level.getEntitiesOfClass(AbstractArrow.class, new AABB(at).inflate(30)).forEach(arrow -> arrow.discard());
+        // Ships of Astra Navis still shoot arrows through the same: they must point the way they fly.
+        var flying = (AbstractArrow) Shots.make(level, player, new ItemStack(Items.ARROW), Vec3.atCenterOf(at.above(8)),
+                new Vec3(1, 0, 0));
+        check(helper, Math.abs(net.minecraft.util.Mth.wrapDegrees(flying.getYRot() - 90)) < 1,
+                "the arrow lies along its way: " + flying.getYRot());
+        level.getEntitiesOfClass(Bullet.class, new AABB(at).inflate(30)).forEach(arrow -> arrow.discard());
         helper.succeed();
     }
 
@@ -832,6 +847,166 @@ public final class AstraFabricaGameTests {
                 check(helper, coming.isRemoved(), "a shot from outside is stopped");
                 check(helper, !going.isRemoved() && going.getX() > middle.x + 3, "one from inside goes out");
                 going.discard();
+                helper.succeed();
+            });
+        });
+    }
+
+    private static void switched(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 200, 1));
+        BlockPos air = at.south(6);
+        level.setBlockAndUpdate(at.below(), block("creative_energy_source").defaultBlockState());
+        level.setBlockAndUpdate(air.below(), block("creative_energy_source").defaultBlockState());
+        level.setBlockAndUpdate(at.west(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(at, block("energy_shield").defaultBlockState()
+                .setValue(com.universium.astrafabrica.shield.ShieldBlock.RADIUS, 3));
+        level.setBlockAndUpdate(air, module("containment_shield", Direction.UP));
+        entities(level, at);
+        Vec3 middle = Vec3.atCenterOf(at);
+        java.util.function.Supplier<Arrow> arrow = () -> {
+            Arrow made = new Arrow(level, middle.x + 4, middle.y + 1, middle.z, new ItemStack(Items.ARROW), null);
+            made.setNoGravity(true);
+            made.setDeltaMovement(-1.5, 0, 0);
+            level.addFreshEntity(made);
+            return made;
+        };
+        Breathing breathing = Breathing.of(level.getServer());
+        helper.runAfterDelay(20, () -> {
+            check(helper, breathing.holds(level, air), "air without a signal");
+            level.setBlockAndUpdate(air.west(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+            check(helper, !breathing.holds(level, air), "a signal switches it off at once");
+            level.setBlockAndUpdate(air.west(), Blocks.AIR.defaultBlockState());
+            check(helper, breathing.holds(level, air), "and back on");
+            Arrow through = arrow.get();
+            helper.runAfterDelay(3, () -> {
+                check(helper, !through.isRemoved(), "a shield with a signal is off");
+                through.discard();
+                level.setBlockAndUpdate(at.west(), Blocks.AIR.defaultBlockState());
+                helper.runAfterDelay(2, () -> {
+                    Arrow stopped = arrow.get();
+                    helper.runAfterDelay(4, () -> {
+                        check(helper, stopped.isRemoved(), "switched on it works at once, with no resting");
+                        helper.succeed();
+                    });
+                });
+            });
+        });
+    }
+
+    /** A ball of radius 3 has a surface of 113 blocks, one of FE each a tick. */
+    private static void paid(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos port = helper.absolutePos(new BlockPos(1, 220, 1));
+        BlockPos at = port.above();
+        level.setBlockAndUpdate(port, module("energy_interface", Direction.UP));
+        level.setBlockAndUpdate(at, block("energy_shield").defaultBlockState()
+                .setValue(com.universium.astrafabrica.shield.ShieldBlock.RADIUS, 3));
+        EnergyInterfaceBlockEntity store = (EnergyInterfaceBlockEntity) level.getBlockEntity(port);
+        store.insert(EnergyInterfaceBlockEntity.CAPACITY);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 2.5);
+        long[] then = new long[1];
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> then[0] = store.stored())
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    check(helper, then[0] - store.stored() == 1130, "by the block: " + (then[0] - store.stored()));
+                    DeviceMenu window = new DeviceMenu(1, player.getInventory(), level, at,
+                            level.getBlockState(at).getBlock());
+                    window.broadcastChanges();
+                    check(helper, window.wide(DeviceMenu.STORED) == store.stored()
+                            && window.wide(DeviceMenu.CAPACITY) == EnergyInterfaceBlockEntity.CAPACITY
+                            && window.wide(DeviceMenu.USE) == 113, "the window: " + window.wide(DeviceMenu.STORED));
+                    check(helper, window.get(DeviceMenu.STATE) == ShieldBlock.State.WORKING.ordinal()
+                            && window.get(DeviceMenu.BLOCKS) == 113, "working");
+                    check(helper, window.clickMenuButton(player, DeviceMenu.MORE_RADIUS)
+                            && level.getBlockState(at).getValue(ShieldBlock.RADIUS) == 4, "wider");
+                    check(helper, window.clickMenuButton(player, DeviceMenu.NEXT_SIGNAL)
+                            && level.getBlockState(at).getValue(Signal.PROPERTY) == Signal.STARTS, "the signal");
+                    window.broadcastChanges();
+                    check(helper, window.get(DeviceMenu.STATE) == ShieldBlock.State.SWITCHED_OFF.ordinal(),
+                            "waits for a signal");
+                })
+                .thenSucceed();
+    }
+
+    private static void blast(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 240, 1));
+        BlockPos port = at.below();
+        level.setBlockAndUpdate(port, module("energy_interface", Direction.UP));
+        level.setBlockAndUpdate(at, block("energy_shield").defaultBlockState()
+                .setValue(com.universium.astrafabrica.shield.ShieldBlock.RADIUS, 3));
+        EnergyInterfaceBlockEntity store = (EnergyInterfaceBlockEntity) level.getBlockEntity(port);
+        store.insert(EnergyInterfaceBlockEntity.CAPACITY);
+        BlockPos inside = at.east(2);
+        BlockPos outside = at.east(4);
+        Vec3 bang = Vec3.atCenterOf(at.east(5));
+        level.setBlockAndUpdate(inside, Blocks.DIRT.defaultBlockState());
+        level.setBlockAndUpdate(outside, Blocks.DIRT.defaultBlockState());
+        entities(level, at);
+        Pig pig = pig(level, at.getX() - 0.5, at.getY(), at.getZ() + 0.5);
+        Runnable explode = () -> level.explode(null, bang.x, bang.y, bang.z, 5.0F, Level.ExplosionInteraction.TNT);
+        helper.runAfterDelay(20, () -> {
+            long before = store.stored();
+            float healthy = pig.getHealth();
+            explode.run();
+            check(helper, is(level, inside, Blocks.DIRT), "kept off what is behind it");
+            check(helper, level.getBlockState(outside).isAir(), "not what is before it");
+            check(helper, pig.getHealth() == healthy, "nor the pig: " + pig.getHealth());
+            check(helper, store.stored() < before && (before - store.stored()) % 5 == 0,
+                    "and paid: " + (before - store.stored()));
+            store.store(1);
+            explode.run();
+            check(helper, level.getBlockState(inside).isAir(), "without the energy it breaks through");
+            pig.discard();
+            helper.succeed();
+        });
+    }
+
+    private static void kept(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 260, 1));
+        level.setBlockAndUpdate(at.below(), block("creative_energy_source").defaultBlockState());
+        level.setBlockAndUpdate(at, block("energy_shield").defaultBlockState()
+                .setValue(ShieldBlock.RADIUS, 3).setValue(ShieldBlock.ENTITIES, true));
+        entities(level, at);
+        Vec3 middle = Vec3.atCenterOf(at);
+        Pig coming = pig(level, middle.x + 4, at.getY(), middle.z);
+        Pig going = pig(level, middle.x + 1, at.getY(), middle.z);
+        helper.runAfterDelay(10, () -> {
+            coming.setPos(middle.x + 2, at.getY(), middle.z);
+            going.setPos(middle.x + 4, at.getY(), middle.z);
+            helper.runAfterDelay(3, () -> {
+                check(helper, coming.getX() > middle.x + 3, "put back out: " + (coming.getX() - middle.x));
+                check(helper, going.getX() > middle.x + 3, "but let out: " + (going.getX() - middle.x));
+                coming.discard();
+                going.discard();
+                helper.succeed();
+            });
+        });
+    }
+
+    private static void bullets(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 280, 1));
+        entities(level, at);
+        Vec3 from = Vec3.atCenterOf(at);
+        Pig iron = pig(level, from.x + 4, at.getY(), from.z);
+        Pig netherite = pig(level, from.x + 4, at.getY(), from.z + 3);
+        float healthy = iron.getHealth();
+        helper.runAfterDelay(10, () -> {
+            for (var pair : List.of(Map.entry("iron_bullet", 0), Map.entry("netherite_bullet", 3))) {
+                ItemStack round = new ItemStack(BuiltInRegistries.ITEM.getValue(Content.id(pair.getKey())));
+                level.addFreshEntity(Shots.make(level, null, round, new Vec3(from.x, at.getY() + 0.4,
+                        from.z + pair.getValue()), new Vec3(1, 0, 0)));
+            }
+            helper.runAfterDelay(6, () -> {
+                check(helper, iron.getHealth() == healthy - 8, "iron: " + iron.getHealth());
+                check(helper, !netherite.isAlive(), "netherite kills a pig: " + netherite.getHealth());
+                iron.discard();
                 helper.succeed();
             });
         });

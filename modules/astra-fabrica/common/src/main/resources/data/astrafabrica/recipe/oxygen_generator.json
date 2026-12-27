@@ -3,13 +3,14 @@
   "category": "redstone",
   "pattern": [
     "IGI",
-    "CGC",
+    "COC",
     "IRI"
   ],
   "key": {
     "I": "minecraft:iron_ingot",
     "G": "minecraft:glass",
     "C": "minecraft:copper_ingot",
+    "O": "minecraft:conduit",
     "R": "minecraft:redstone"
   },
   "result": {
