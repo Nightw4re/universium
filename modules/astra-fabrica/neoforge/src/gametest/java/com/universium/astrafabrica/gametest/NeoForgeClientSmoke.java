@@ -289,6 +289,7 @@ public final class NeoForgeClientSmoke {
             }
             case 14 -> {
                 check(minecraft.gui.screen() instanceof ControllerScreen, "the settings are open");
+                check(((ControllerScreen) minecraft.gui.screen()).framed(), "the settings lie on their sheet");
                 check(ControllerRenderer.previewed > drawn, "the preview is drawn");
                 drawn = ((ControllerScreen) minecraft.gui.screen()).getMenu().get(ControllerMenu.DELAY);
                 ((ControllerScreen) minecraft.gui.screen()).press(ControllerMenu.MORE_DELAY);
@@ -365,6 +366,7 @@ public final class NeoForgeClientSmoke {
             }
             case 21 -> {
                 check(minecraft.gui.screen() instanceof DeviceScreen, "the window of the shield is open");
+                check(((DeviceScreen) minecraft.gui.screen()).framed(), "the shield lies on its sheet");
                 var window = ((DeviceScreen) minecraft.gui.screen()).getMenu();
                 // More than one data slot holds: it came across whole.
                 check(window.wide(DeviceMenu.CAPACITY) == 100_000 && window.wide(DeviceMenu.STORED) > 50_000,
@@ -374,6 +376,19 @@ public final class NeoForgeClientSmoke {
             }
             case 22 -> {
                 check(((DeviceScreen) minecraft.gui.screen()).getMenu().get(DeviceMenu.RADIUS) == 6, "wider");
+                minecraft.gui.screen().onClose();
+                onServer(minecraft, level -> {
+                    var player = level.getServer().getPlayerList().getPlayers().getFirst();
+                    var generator = BuiltInRegistries.BLOCK.getValue(Content.id("oxygen_generator"));
+                    var pos = player.blockPosition().east(2).above(2);
+                    level.setBlockAndUpdate(pos, generator.defaultBlockState());
+                    DeviceMenu.open(player, pos, generator);
+                });
+                next(20);
+            }
+            case 23 -> {
+                check(minecraft.gui.screen() instanceof DeviceScreen screen && screen.framed(),
+                        "the generator lies on its sheet");
                 minecraft.gui.screen().onClose();
                 finish(minecraft, "PASSED");
             }

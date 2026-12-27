@@ -133,6 +133,7 @@ public final class FabricClientSmoke implements ClientModInitializer {
             }
             case 5 -> {
                 check(minecraft.gui.screen() instanceof ControllerScreen, "the settings are open");
+                check(((ControllerScreen) minecraft.gui.screen()).framed(), "the settings lie on their sheet");
                 check(ControllerRenderer.previewed > drawn, "the preview is drawn");
                 minecraft.gui.screen().onClose();
                 next(10);
@@ -158,6 +159,7 @@ public final class FabricClientSmoke implements ClientModInitializer {
             }
             case 7 -> {
                 check(minecraft.gui.screen() instanceof DeviceScreen, "the window of the shield is open");
+                check(((DeviceScreen) minecraft.gui.screen()).framed(), "the shield lies on its sheet");
                 var window = ((DeviceScreen) minecraft.gui.screen()).getMenu();
                 // More than one data slot holds: it came across whole.
                 check(window.wide(DeviceMenu.CAPACITY) == 100_000 && window.wide(DeviceMenu.STORED) > 50_000,
@@ -165,7 +167,24 @@ public final class FabricClientSmoke implements ClientModInitializer {
                 ((DeviceScreen) minecraft.gui.screen()).press(DeviceMenu.MORE_RADIUS);
                 next(10);
             }
-            default -> finish(minecraft, "PASSED");
+            case 8 -> {
+                minecraft.gui.screen().onClose();
+                onServer(minecraft, level -> {
+                    var player = level.getServer().getPlayerList().getPlayers().getFirst();
+                    var generator = BuiltInRegistries.BLOCK.getValue(Content.id("oxygen_generator"));
+                    var pos = player.blockPosition().east(2).above(2);
+                    level.setBlockAndUpdate(pos, generator.defaultBlockState());
+                    DeviceMenu.open(player, pos, generator);
+                });
+                next(20);
+            }
+            case 9 -> {
+                check(minecraft.gui.screen() instanceof DeviceScreen screen && screen.framed(),
+                        "the generator lies on its sheet");
+                finish(minecraft, "PASSED");
+            }
+            default -> {
+            }
         }
     }
 
