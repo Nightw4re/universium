@@ -68,7 +68,44 @@ public final class Turret {
     }
 
     /** Where a block that is part of a turret is: at its own place, turned with the turret while it is steered. */
-    public record Mount(BlockPos power, Vec3 at) {
+    public static final class Mount {
+        private final BlockPos power;
+        private final Vec3 at;
+        /** Null while nobody steers: the turret is as it stands. */
+        private final @Nullable Vec3 pivot;
+        private final float rest;
+        private final @Nullable ServerPlayer pilot;
+
+        private Mount(BlockPos power, Vec3 at, @Nullable Vec3 pivot, float rest, @Nullable ServerPlayer pilot) {
+            this.power = power;
+            this.at = at;
+            this.pivot = pivot;
+            this.rest = rest;
+            this.pilot = pilot;
+        }
+
+        public BlockPos power() {
+            return power;
+        }
+
+        public Vec3 at() {
+            return at;
+        }
+
+        /** Where a place of the turret at rest is drawn now. */
+        public Vec3 drawn(Vec3 place) {
+            return pilot == null ? place : pivot.add(turned(place.subtract(pivot), rest, pilot));
+        }
+
+        /** The place at rest of what is now at a place: {@link #drawn} the other way. */
+        public Vec3 rest(Vec3 place) {
+            if (pilot == null) {
+                return place;
+            }
+            Vec3 arm = place.subtract(pivot);
+            return pivot.add(arm.dot(turned(new Vec3(1, 0, 0), rest, pilot)),
+                    arm.dot(turned(new Vec3(0, 1, 0), rest, pilot)), arm.dot(turned(new Vec3(0, 0, 1), rest, pilot)));
+        }
     }
 
     /** The turret a block belongs to, or null. Its power is what stands beside the controller. */
@@ -84,11 +121,14 @@ public final class Turret {
                 Vec3 at = Vec3.atCenterOf(pos);
                 ServerPlayer pilot = controller.pilot() == null ? null
                         : level.getServer().getPlayerList().getPlayer(controller.pilot());
+                Vec3 pivot = null;
+                float rest = 0;
                 if (pilot != null) {
-                    Vec3 pivot = Vec3.atCenterOf(controller.world(group.marks().keySet().iterator().next()));
-                    at = pivot.add(turned(at.subtract(pivot), rest(level, controller, group), pilot));
+                    pivot = Vec3.atCenterOf(controller.world(group.marks().keySet().iterator().next()));
+                    rest = rest(level, controller, group);
+                    at = pivot.add(turned(at.subtract(pivot), rest, pilot));
                 }
-                return new Mount(controller.getBlockPos(), at);
+                return new Mount(controller.getBlockPos(), at, pivot, rest, pilot);
             }
         }
         return null;

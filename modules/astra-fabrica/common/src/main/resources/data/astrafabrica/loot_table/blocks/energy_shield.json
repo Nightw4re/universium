@@ -6,12 +6,24 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "astrafabrica:energy_shield"
-        }
-      ],
-      "conditions": [
-        {
-          "condition": "minecraft:survives_explosion"
+          "name": "astrafabrica:energy_shield",
+          "modifier": [
+            {
+              "type": "minecraft:copy_state",
+              "block": "astrafabrica:energy_shield",
+              "properties": [
+                "radius",
+                "stops"
+              ]
+            },
+            {
+              "type": "minecraft:copy_components",
+              "source": "block_entity",
+              "include": [
+                "minecraft:custom_data"
+              ]
+            }
+          ]
         }
       ]
     }

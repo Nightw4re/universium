@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.motion;
 
+import com.universium.astrafabrica.shield.Shaping;
+import com.universium.astrafabrica.shield.ShieldBlock;
 import com.universium.astrafabrica.air.Breathing;
 import com.universium.astrafabrica.drill.Drill;
 import java.util.ArrayList;
@@ -148,6 +150,7 @@ public final class Selection {
             return;
         }
         String no = !pos.closerThan(controller.getBlockPos(), REACH) ? "far"
+                : level.getBlockState(pos).getBlock() instanceof ShieldBlock ? null
                 : Movable.refusal(level.getBlockState(pos), level, pos);
         boolean turns = controller.group().kind().hinged();
         // The hinge of a turning group is often one of its own blocks.
@@ -278,5 +281,6 @@ public final class Selection {
     public static void stopped() {
         CHOSEN.clear();
         Turret.stopped();
+        Shaping.stopped();
     }
 }

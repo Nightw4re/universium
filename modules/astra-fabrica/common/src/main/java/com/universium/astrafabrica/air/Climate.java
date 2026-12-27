@@ -31,7 +31,8 @@ final class Climate {
               },
               "biomes": {},
               "largest_group": 4096,
-              "largest_move": 32
+              "largest_move": 32,
+              "shield_cooldown": 10
             }
             """;
 
@@ -41,6 +42,8 @@ final class Climate {
     private int largestGroup = 4096;
     /** How many blocks a group may be moved. */
     private int largestMove = 32;
+    /** Seconds an energy shield stays down after it ran out of power. */
+    private int shieldCooldown = 10;
 
     /** Reads the file again. A file that cannot be read leaves what was read before, and is told in the log. */
     void read(Path file) {
@@ -55,6 +58,7 @@ final class Climate {
             dimensions = byDimension;
             largestGroup = root.has("largest_group") ? root.get("largest_group").getAsInt() : 4096;
             largestMove = root.has("largest_move") ? Math.max(1, root.get("largest_move").getAsInt()) : 32;
+            shieldCooldown = root.has("shield_cooldown") ? Math.max(0, root.get("shield_cooldown").getAsInt()) : 10;
         } catch (IOException | RuntimeException e) {
             LOG.error("Cannot read {}", file, e);
         }
@@ -81,6 +85,10 @@ final class Climate {
 
     int largestMove() {
         return largestMove;
+    }
+
+    int shieldCooldown() {
+        return shieldCooldown;
     }
 
     int largestGroup() {

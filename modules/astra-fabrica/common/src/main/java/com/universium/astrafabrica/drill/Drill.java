@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.drill;
 
+import com.universium.astrafabrica.shield.Shaping;
+import com.universium.astrafabrica.shield.ShieldBlock;
 import com.universium.astrafabrica.motion.ControllerBlock;
 import com.universium.astrafabrica.motion.Selection;
 import java.util.Map;
@@ -59,7 +61,17 @@ public class Drill extends Item {
             // Which controller is chosen only the server knows; it answers.
             return joining != null && joining.leaves(player, pos, false) ? null : InteractionResult.SUCCESS;
         }
-        if (level.getBlockState(pos).getBlock() instanceof ControllerBlock) {
+        if (level.getBlockState(pos).getBlock() instanceof ShieldBlock) {
+            // Within a turret being picked, an emitter is one more block of it.
+            if (Selection.chosen(one)) {
+                Selection.block(server, one, pos);
+            } else {
+                Shaping.choose(server, one, pos);
+            }
+        } else if (Shaping.chosen(one)) {
+            Shaping.take(server, one, pos);
+        } else if (level.getBlockState(pos).getBlock() instanceof ControllerBlock) {
+            Shaping.forget(one);
             Selection.choose(server, one, pos);
         } else if (Selection.chosen(one)) {
             if (Selection.boxes(one)) {

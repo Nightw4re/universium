@@ -9,6 +9,13 @@ projectiles coming in, going out or both. A stopped shot vanishes without blasti
 wall between them. It draws power like the containment shield, from a source or an energy interface beside it, or,
 when it is a block of a turret, from beside that turret's controller, and then goes round with the turret.
 
+**A shape from blocks:** the drill on the emitter, then on a block, takes all of its kind that touch it by a face, edge
+or corner (no more than `largest_group`, within 64 blocks); they vanish and are the shield exactly, gaps included. The
+drill on the emitter gives them back. Such a shield joins no ball; "coming in" means moving towards the emitter.
+
+A broken emitter keeps radius, way and shape on the item, in creative too. A stopped shot costs 100 energy. A shield
+that runs out of power stays down for `shield_cooldown` seconds of `config/astrafabrica.json` (10).
+
 Not stopped: players, mobs, blocks and blasts from outside.
 
 ## Asked for
@@ -20,15 +27,6 @@ Not stopped: players, mobs, blocks and blasts from outside.
   that touches it, at least by a corner.
 - Chosen in the settings of the shield: it lets through one way and not the other, or nothing either way, neither
   entities nor anything else, blocks included.
-
-## Asked for, to build next (2026-12-27)
-
-- **Cooldown.** A shield that runs out of power stays down for a while before it can work again; how long is in the
-  settings of the mod. To have something that empties it, each stopped shot is to cost energy (proposed).
-- **A broken emitter keeps its settings**, shape included: they travel on the dropped item.
-- **A shape need not be filled.** The blocks picked are the shield exactly: gaps stay gaps, a flat wall is a shield.
-  Picked by clicking one block: every block of its kind touching it by face, edge or corner, up to a limit. For such a
-  shape "coming in" means moving towards the emitter's side (proposed).
 
 ## Proposed for later, not confirmed
 

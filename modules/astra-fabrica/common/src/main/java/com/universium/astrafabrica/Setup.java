@@ -1,5 +1,7 @@
 package com.universium.astrafabrica;
 
+import com.universium.astrafabrica.shield.ShieldBlockEntity;
+import com.universium.astrafabrica.shield.ShieldBlock;
 import com.universium.astrafabrica.motion.ControllerMenu;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
@@ -56,7 +58,9 @@ public final class Setup {
     private void all() {
         Supplier<Block> oxygen = block("oxygen_generator", AirBlock::new);
         block("containment_shield", AirBlock::new);
-        block("energy_shield", com.universium.astrafabrica.shield.ShieldBlock::new);
+        Supplier<Block> emitter = block("energy_shield", ShieldBlock::new);
+        Content.shield = registrar.add(Registries.BLOCK_ENTITY_TYPE, "energy_shield",
+                key -> new BlockEntityType<>(ShieldBlockEntity::new, Set.of(emitter.get())));
         Supplier<Block> port = block("energy_interface", EnergyInterfaceBlock::new);
         Content.energyInterface = registrar.add(Registries.BLOCK_ENTITY_TYPE, "energy_interface",
                 key -> new BlockEntityType<>(EnergyInterfaceBlockEntity::new, Set.of(port.get())));

@@ -106,5 +106,12 @@
   "astrafabrica.shield.stops.in": "dovnitř",
   "astrafabrica.shield.stops.out": "ven",
   "astrafabrica.shield.stops.both": "oběma směry",
-  "astrafabrica.turret.no_power": "Na výstřel není energie"
+  "astrafabrica.turret.no_power": "Na výstřel není energie",
+  "astrafabrica.shield.chosen": "Teď klikni vrtačkou na blok tvaru",
+  "astrafabrica.shield.unchosen": "Tvar se nevybírá",
+  "astrafabrica.shield.shaped": "Štít má tvar z %s bloků",
+  "astrafabrica.shield.released": "Bloky tvaru jsou zpátky",
+  "astrafabrica.shield.refused": "Z takového bloku tvar udělat nejde",
+  "astrafabrica.shield.full": "Tvar může mít nejvýš %s bloků",
+  "astrafabrica.shield.gone": "Vysílač je pryč"
 }

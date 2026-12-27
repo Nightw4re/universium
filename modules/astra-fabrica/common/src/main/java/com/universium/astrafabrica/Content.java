@@ -15,6 +15,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 /** What the mod adds, once the loader has registered it. */
 public final class Content {
     public static Supplier<BlockEntityType<EnergyInterfaceBlockEntity>> energyInterface;
+    public static Supplier<BlockEntityType<com.universium.astrafabrica.shield.ShieldBlockEntity>> shield;
     public static Supplier<BlockEntityType<AmmoStoreBlockEntity>> ammoStore;
     public static Supplier<Block> arrowCannon;
 

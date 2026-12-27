@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.gametest;
 
+import com.universium.astrafabrica.shield.ShieldBlockEntity;
+import com.universium.astrafabrica.shield.Shaping;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -103,6 +105,7 @@ public final class AstraFabricaGameTests {
         BODIES.put("a_group_moves_and_comes_back", AstraFabricaGameTests::moves);
         BODIES.put("cannons_in_a_row_fire_as_one", AstraFabricaGameTests::row);
         BODIES.put("a_turret_seats_who_steers_it", AstraFabricaGameTests::seat);
+        BODIES.put("a_shield_takes_its_shape_from_blocks", AstraFabricaGameTests::shaped);
         BODIES.put("a_shield_on_a_turret_is_fed_by_it", AstraFabricaGameTests::carried);
         BODIES.put("an_energy_shield_stops_shots", AstraFabricaGameTests::shield);
         BODIES.put("a_turret_shoots_where_it_is_looked", AstraFabricaGameTests::turret);
@@ -615,20 +618,24 @@ public final class AstraFabricaGameTests {
         store.setItem(0, new ItemStack(Items.FIREWORK_ROCKET, 64));
         level.setBlockAndUpdate(at.south(), block("creative_energy_source").defaultBlockState());
         check(helper, Turret.take(level, player, controller) == null, "taken");
-        AABB around = new AABB(at).inflate(40);
-        player.setYRot(150);
-        player.setXRot(-10);
-        int shots = Turret.fire(level, player, controller);
-        var balls = level.getEntitiesOfClass(LargeFireball.class, around);
-        check(helper, shots == 2 && balls.size() == 2 && store.getItem(0).getCount() == 60,
-                "one shot a row, all its rockets " + shots + " " + store.getItem(0).getCount());
-        Vec3 from = Vec3.atCenterOf(left);
-        helper.runAfterDelay(8, () -> {
-            check(helper, balls.stream().allMatch(ball -> !ball.isRemoved() && ball.position().distanceTo(from) > 1.8),
-                    "they fly on " + balls.stream().map(ball -> ball.isRemoved() + " "
-                            + ball.position().distanceTo(from)).toList());
-            balls.forEach(ball -> ball.discard());
-            helper.succeed();
+        // Chunks only just forced do not tick at once.
+        entities(level, at);
+        helper.runAfterDelay(20, () -> {
+            AABB around = new AABB(at).inflate(40);
+            player.setYRot(150);
+            player.setXRot(-10);
+            int shots = Turret.fire(level, player, controller);
+            var balls = level.getEntitiesOfClass(LargeFireball.class, around);
+            check(helper, shots == 2 && balls.size() == 2 && store.getItem(0).getCount() == 60,
+                    "one shot a row, all its rockets " + shots + " " + store.getItem(0).getCount());
+            Vec3 from = Vec3.atCenterOf(left);
+            helper.runAfterDelay(8, () -> {
+                check(helper, balls.stream().allMatch(ball -> !ball.isRemoved() && ball.position().distanceTo(from) > 1.8),
+                        "they fly on " + balls.stream().map(ball -> ball.isRemoved() + " "
+                                + ball.position().distanceTo(from)).toList());
+                balls.forEach(ball -> ball.discard());
+                helper.succeed();
+            });
         });
     }
 
@@ -701,6 +708,67 @@ public final class AstraFabricaGameTests {
                 level.setChunkForced((at.getX() >> 4) + x, (at.getZ() >> 4) + z, true);
             }
         }
+    }
+
+    /** A wall of glass with a hole, taken as the shape; it keeps the shape when broken and rests after running out. */
+    private static void shaped(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 160, 1));
+        level.setBlockAndUpdate(at, block("energy_shield").defaultBlockState());
+        BlockPos source = at.below();
+        level.setBlockAndUpdate(source, block("creative_energy_source").defaultBlockState());
+        entities(level, at);
+        BlockPos wall = at.east(3);
+        List<BlockPos> glass = List.of(wall, wall.above().south(), wall.above(2));
+        glass.forEach(pos -> level.setBlockAndUpdate(pos, Blocks.GLASS.defaultBlockState()));
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        Shaping.choose(level, player, at);
+        Shaping.take(level, player, wall);
+        ShieldBlockEntity emitter = (ShieldBlockEntity) level.getBlockEntity(at);
+        check(helper, emitter.shape().size() == 3 && glass.stream().allMatch(pos -> level.getBlockState(pos).isAir()),
+                "what touches by a corner too " + emitter.shape().size());
+        // Broken and put back, it is what it was.
+        level.destroyBlock(at, true);
+        var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(2));
+        check(helper, drops.size() == 1, "drops itself " + drops.size());
+        ItemStack kept = drops.getFirst().getItem();
+        drops.getFirst().discard();
+        level.setBlockAndUpdate(at, block("energy_shield").defaultBlockState());
+        emitter = (ShieldBlockEntity) level.getBlockEntity(at);
+        check(helper, emitter.shape().isEmpty(), "a new one has no shape");
+        emitter.applyComponentsFromItemStack(kept);
+        check(helper, emitter.shape().size() == 3, "the shape came with the item " + emitter.shape().size());
+        java.util.function.BiFunction<Double, Double, Arrow> arrow = (y, z) -> {
+            Arrow made = new Arrow(level, wall.getX() + 2.0, y, z, new ItemStack(Items.ARROW), null);
+            made.setNoGravity(true);
+            made.setDeltaMovement(-1.5, 0, 0);
+            level.addFreshEntity(made);
+            return made;
+        };
+        helper.runAfterDelay(20, () -> {
+            Arrow onto = arrow.apply(wall.getY() + 0.5, wall.getZ() + 0.5);
+            Arrow through = arrow.apply(wall.getY() + 1.5, wall.getZ() + 0.5);
+            helper.runAfterDelay(4, () -> {
+                check(helper, onto.isRemoved(), "stopped by a block of the shape");
+                check(helper, !through.isRemoved(), "a gap stays a gap");
+                through.discard();
+                level.setBlockAndUpdate(source, Blocks.AIR.defaultBlockState());
+                helper.runAfterDelay(45, () -> {
+                    level.setBlockAndUpdate(source, block("creative_energy_source").defaultBlockState());
+                    helper.runAfterDelay(5, () -> {
+                        Arrow late = arrow.apply(wall.getY() + 0.5, wall.getZ() + 0.5);
+                        helper.runAfterDelay(4, () -> {
+                            check(helper, !late.isRemoved(), "down for a while after it ran out");
+                            late.discard();
+                            Shaping.choose(level, player, at);
+                            check(helper, glass.stream().allMatch(pos -> level.getBlockState(pos).is(Blocks.GLASS)),
+                                    "and gives the blocks back");
+                            helper.succeed();
+                        });
+                    });
+                });
+            });
+        });
     }
 
     private static void shield(GameTestHelper helper) {
