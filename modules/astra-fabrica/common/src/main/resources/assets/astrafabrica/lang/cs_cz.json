@@ -165,5 +165,9 @@
   "item.astrafabrica.gun_barrel": "Hlaveň",
   "item.astrafabrica.assembly_drill.energy": "%s / %s FE",
   "astrafabrica.drill.empty": "Vrtačka potřebuje %s FE: klikni s ní na energetické rozhraní",
-  "astrafabrica.drill.charged": "Vrtačka nabitá: %s / %s FE"
+  "astrafabrica.drill.charged": "Vrtačka nabitá: %s / %s FE",
+  "block.astrafabrica.motion_receiver": "Přijímač pohybu",
+  "astrafabrica.motion.refused.loose": "Nenavazuje: vybírej od ovladače, nebo tam dej přijímač pohybu",
+  "astrafabrica.motion.box_loose": "Přidáno %s, %s nenavazuje: chce to přijímač pohybu",
+  "astrafabrica.motion.left_loose": "%s vybraných bloků už nenavazuje"
 }

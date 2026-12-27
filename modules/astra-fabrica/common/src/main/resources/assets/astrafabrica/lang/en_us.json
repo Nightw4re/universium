@@ -165,5 +165,9 @@
   "item.astrafabrica.gun_barrel": "Gun Barrel",
   "item.astrafabrica.assembly_drill.energy": "%s / %s FE",
   "astrafabrica.drill.empty": "The drill needs %s FE: use it on an energy interface",
-  "astrafabrica.drill.charged": "Drill charged: %s / %s FE"
+  "astrafabrica.drill.charged": "Drill charged: %s / %s FE",
+  "block.astrafabrica.motion_receiver": "Motion Receiver",
+  "astrafabrica.motion.refused.loose": "Not connected: pick from the controller outwards, or place a motion receiver there",
+  "astrafabrica.motion.box_loose": "%s added, %s not connected: they need a motion receiver",
+  "astrafabrica.motion.left_loose": "%s picked blocks are no longer connected"
 }

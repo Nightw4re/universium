@@ -97,6 +97,7 @@ public final class Setup {
         block("creative_energy_source", CreativeSourceBlock::new);
         block("cannon", CannonBlock::new);
         Content.arrowCannon = block("arrow_cannon", CannonBlock::new);
+        Content.receiver = block("motion_receiver", Block::new);
         Supplier<Block> store = block("ammunition_store", AmmoStoreBlock::new);
         Content.ammoStore = registrar.add(Registries.BLOCK_ENTITY_TYPE, "ammunition_store",
                 key -> new BlockEntityType<>(AmmoStoreBlockEntity::new, Set.of(store.get())));
