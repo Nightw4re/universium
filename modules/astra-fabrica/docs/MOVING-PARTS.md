@@ -480,3 +480,10 @@ groups, orange marks, yellow the controller.
 
 Not built: automatic targeting, rows in ship guns, larger engines.
 
+
+### A turret on a flying ship (for Astra Navis, not built)
+
+The owner wants it to be possible; the work is Astra Navis's. A flying ship's blocks stand in the shipyard dimension
+and only their picture flies, so Navis needs: a gunner's seat on the ship, drawing of the turned blocks in the ship's
+model, aim and shots turned by the ship, and ammunition and power from what the ship holds. Fabrica would offer the
+turret's groups, what each costs and how its blocks turn (`core.Aim`), and the shot (`turret.Shots`).

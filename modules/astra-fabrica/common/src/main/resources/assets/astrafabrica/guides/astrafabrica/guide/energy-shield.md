@@ -9,16 +9,84 @@ item_ids:
 
 # Energy Shield
 
-While power reaches it, shots do not get through a ball about the emitter. A use with an empty hand widens the
-ball, from 3 to 12 blocks; sneaking changes whether it stops what comes in, what goes out, or both. Balls that overlap
-have no wall between them. It does not stop players, mobs or blasts from outside.
+While power reaches it, shots do not get through. It is either a ball about the emitter or a shape you build.
 
-Power it with a source or an energy interface beside it. Picked into a turret's group, it goes round with the turret
-and draws from what stands beside the controller.
+## 1. Give it power
 
-**A shape of your own.** Build it from one kind of block, use the drill on the emitter and then on one of the blocks:
-all of that kind touching it, corners too, become the shield and vanish. Gaps stay open and a flat wall works. The
-drill on the emitter gives the blocks back.
+Put an energy source, or a filled energy interface, right beside the emitter. A use with an empty hand widens the
+ball from 3 to 12 blocks; sneaking changes whether it stops what comes in, what goes out, or both.
 
-A broken emitter keeps its radius, its way and its shape. Each stopped shot costs energy. A shield that runs out stays
-down for a while; `shield_cooldown` in `config/astrafabrica.json` says how many seconds (10).
+## 2. Build your shape
+
+Build the shape from **one kind of block**, anywhere within 64 blocks: oak planks, glass, anything solid. Blocks only
+have to touch, a corner is enough. Holes you leave stay holes.
+
+<GameScene zoom="3" interactive={true}>
+  <Block id="astrafabrica:creative_energy_source" />
+  <Block id="astrafabrica:energy_shield" y="1" />
+  <Block id="minecraft:oak_planks" x="-1" z="-3" />
+  <Block id="minecraft:oak_planks" x="-1" y="1" z="-3" />
+  <Block id="minecraft:oak_planks" x="-1" y="2" z="-3" />
+  <Block id="minecraft:oak_planks" z="-3" />
+  <Block id="minecraft:oak_planks" y="2" z="-3" />
+  <Block id="minecraft:oak_planks" x="1" z="-3" />
+  <Block id="minecraft:oak_planks" x="1" y="1" z="-3" />
+  <Block id="minecraft:oak_planks" x="1" y="2" z="-3" />
+  <IsometricCamera yaw="45" pitch="30" />
+</GameScene>
+
+## 3. Give the shape to the emitter
+
+Hold the <ItemLink id="astrafabrica:assembly_drill" />.
+
+1. **Sneak** and use it on the emitter. The message says to pick a block.
+2. Use it on **one** block of your shape.
+
+All of that kind that touch it vanish. They are the shield now, and sparks show where:
+
+<GameScene zoom="3" interactive={true}>
+  <Block id="astrafabrica:creative_energy_source" />
+  <Block id="astrafabrica:energy_shield" y="1" />
+  <BoxAnnotation min="-1 0 -3" max="0 1 -2" color="#40d0ff">
+    A part of the shield: shots are stopped here
+  </BoxAnnotation>
+  <BoxAnnotation min="-1 1 -3" max="0 2 -2" color="#40d0ff">
+    A part of the shield: shots are stopped here
+  </BoxAnnotation>
+  <BoxAnnotation min="-1 2 -3" max="0 3 -2" color="#40d0ff">
+    A part of the shield: shots are stopped here
+  </BoxAnnotation>
+  <BoxAnnotation min="0 0 -3" max="1 1 -2" color="#40d0ff">
+    A part of the shield: shots are stopped here
+  </BoxAnnotation>
+  <BoxAnnotation min="0 2 -3" max="1 3 -2" color="#40d0ff">
+    A part of the shield: shots are stopped here
+  </BoxAnnotation>
+  <BoxAnnotation min="1 0 -3" max="2 1 -2" color="#40d0ff">
+    A part of the shield: shots are stopped here
+  </BoxAnnotation>
+  <BoxAnnotation min="1 1 -3" max="2 2 -2" color="#40d0ff">
+    A part of the shield: shots are stopped here
+  </BoxAnnotation>
+  <BoxAnnotation min="1 2 -3" max="2 3 -2" color="#40d0ff">
+    A part of the shield: shots are stopped here
+  </BoxAnnotation>
+  <BoxAnnotation min="0 1 -3" max="1 2 -2" color="#ff4040">
+    The hole stays open
+  </BoxAnnotation>
+  <IsometricCamera yaw="45" pitch="30" />
+</GameScene>
+
+Use the drill on the emitter again to get the blocks back.
+
+## Good to know
+
+- Nothing happened? Without power a shield shows no sparks. And with a motion controller chosen, a plain use of the
+  drill adds a block to its group: sneak on the emitter.
+- A broken emitter keeps its radius, way and shape.
+- Each stopped shot costs energy. A shield that runs out stays down for a while; `shield_cooldown` in
+  `config/astrafabrica.json` says how many seconds (10).
+- It does not stop players, mobs or blasts from outside.
+- Picked into a turret's group, it goes round with the turret and draws on its power.
+
+<RecipeFor id="astrafabrica:energy_shield" />

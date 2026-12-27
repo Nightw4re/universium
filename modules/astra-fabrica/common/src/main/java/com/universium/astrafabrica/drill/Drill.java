@@ -62,8 +62,8 @@ public class Drill extends Item {
             return joining != null && joining.leaves(player, pos, false) ? null : InteractionResult.SUCCESS;
         }
         if (level.getBlockState(pos).getBlock() instanceof ShieldBlock) {
-            // Within a turret being picked, an emitter is one more block of it.
-            if (Selection.chosen(one)) {
+            // Within a turret being picked, an emitter is one more block of it; sneaking always shapes it.
+            if (Selection.chosen(one) && !player.isShiftKeyDown()) {
                 Selection.block(server, one, pos);
             } else {
                 Shaping.choose(server, one, pos);

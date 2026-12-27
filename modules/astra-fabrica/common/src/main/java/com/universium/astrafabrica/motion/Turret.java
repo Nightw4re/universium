@@ -357,7 +357,7 @@ public final class Turret {
                 ItemStack first = null;
                 int loaded = 0;
                 while (loaded < row) {
-                    ItemStack ammunition = ammunition(level, controller.getBlockPos(), arrows, first);
+                    ItemStack ammunition = ammunition(level, controller, arrows, first);
                     if (ammunition != null && !Breathing.of(level.getServer())
                             .shoot(level, controller.getBlockPos(), arrows ? ARROW : ROCKET)) {
                         dead = true;
@@ -450,12 +450,14 @@ public final class Turret {
     }
 
     /** A stack to take a piece from; after the first piece, only more of the same. */
-    private static @Nullable ItemStack ammunition(ServerLevel level, BlockPos controller, boolean arrows,
+    private static @Nullable ItemStack ammunition(ServerLevel level, ControllerBlockEntity controller, boolean arrows,
                                                   @Nullable ItemStack like) {
         List<BlockPos> beside = new ArrayList<>();
         for (Direction side : Direction.values()) {
-            beside.add(controller.relative(side));
+            beside.add(controller.getBlockPos().relative(side));
         }
+        // And any store that is part of the turret, wherever in it.
+        ready(controller).forEach(group -> group.blocks().forEach(local -> beside.add(controller.world(local))));
         for (BlockPos pos : beside) {
             if (level.getBlockEntity(pos) instanceof AmmoStoreBlockEntity store) {
                 for (int slot = 0; slot < store.getContainerSize(); slot++) {
