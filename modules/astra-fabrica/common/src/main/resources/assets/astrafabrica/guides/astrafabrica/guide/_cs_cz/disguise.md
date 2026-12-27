@@ -1,0 +1,14 @@
+---
+navigation:
+  title: Maskování
+  icon: minecraft:bookshelf
+  position: 8
+---
+
+# Maskování
+
+Stroj může vypadat jako kterýkoli plný blok a zůstat sám sebou. Klikni na něj s tím blokem v ruce: nic se
+nespotřebuje. Vlastní vzhled mu vrátíš kliknutím se shiftem a prázdnýma rukama. Chceš-li k němu blok přistavět,
+drž shift.
+
+Tvar, světlo a těžení zůstávají podle stroje. Maskovaný blok řídicí jednotka pohybu nepřemístí.

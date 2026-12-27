@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.gametest;
 
+import com.universium.astrafabrica.client.Disguises;
+import com.universium.astrafabrica.camo.Camouflage;
 import com.universium.astrafabrica.turret.Shots;
 import com.universium.astrafabrica.screen.DeviceMenu;
 import com.universium.astrafabrica.client.DeviceScreen;
@@ -112,6 +114,8 @@ public final class NeoForgeClientSmoke {
                     level.setBlockAndUpdate(at, BuiltInRegistries.BLOCK
                             .getValue(Identifier.fromNamespaceAndPath(AstraFabrica.MOD_ID, "motion_controller"))
                             .defaultBlockState());
+                    // Disguised from the start: all that the controller draws has to show still.
+                    Camouflage.set(level, at, Blocks.BOOKSHELF.defaultBlockState());
                     ControllerBlockEntity controller = (ControllerBlockEntity) level.getBlockEntity(at);
                     for (int i = 0; i < GROUP.size(); i++) {
                         BlockPos pos = at.offset(i - 4, 0, 0);
@@ -154,6 +158,7 @@ public final class NeoForgeClientSmoke {
                 next(60);
             }
             case 2 -> {
+                check(Disguises.built > 0, "the chunk is built with the borrowed look");
                 drawn = ControllerRenderer.drawn;
                 check(drawn == 0, "nothing is drawn of a group at rest");
                 onServer(minecraft, level -> {

@@ -37,6 +37,7 @@
   "astrafabrica.motion.unloaded": "Část oblasti není načtená",
   "astrafabrica.motion.refused.air": "Tady žádný blok není",
   "astrafabrica.motion.refused.controller": "Řídicím blokem nejde hýbat",
+  "astrafabrica.motion.refused.disguised": "Maskovaný blok nejde hýbat; nejdřív na něj klikni prázdnou rukou se shiftem",
   "astrafabrica.motion.refused.data": "Blokem s daty nebo obsahem nejde hýbat",
   "astrafabrica.motion.refused.unbreakable": "Nerozbitným blokem nejde hýbat",
   "astrafabrica.motion.refused.fluid": "Tekutinami a zatopenými bloky nejde hýbat",

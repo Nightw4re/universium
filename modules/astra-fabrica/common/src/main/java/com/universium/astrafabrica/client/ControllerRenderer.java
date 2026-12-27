@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.client;
 
+import com.universium.astrafabrica.camo.Camouflage;
 import net.minecraft.world.level.block.Blocks;
 import com.universium.astrafabrica.motion.ControllerBlock;
 import com.universium.astrafabrica.motion.Outline;
@@ -145,7 +146,7 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
             state.blocks.add(new ControllerRenderState.Shown(
                     at.subtract(Vec3.atLowerCornerOf(base)).add(off, off, off), new Vec3(size, size, size),
                     light(level, from, BlockPos.of(view.to()[i]), view.open()),
-                    model(view.palette().get(view.state()[i]), resolved),
+                    model(Camouflage.drawn(from, view.palette().get(view.state()[i])), resolved),
                     false));
         }
     }
@@ -296,7 +297,7 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
         Vec3 middle = Vec3.atCenterOf(turn.hinge()).add(now).subtract(Vec3.atLowerCornerOf(base));
         state.blocks.add(new ControllerRenderState.Shown(middle, new Vec3(INSIDE, INSIDE, INSIDE),
                 LightCoordsUtil.getLightCoords(level, BlockPos.of(view.from()[i])),
-                model(view.palette().get(view.state()[i]), resolved), false,
+                model(Camouflage.drawn(BlockPos.of(view.from()[i]), view.palette().get(view.state()[i])), resolved), false,
                 new Quaternionf().rotationAxis((float) angle, (float) axis.x, (float) axis.y, (float) axis.z)));
     }
 

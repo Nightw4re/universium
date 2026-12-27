@@ -1,5 +1,9 @@
 package com.universium.astrafabrica.neoforge;
 
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import com.universium.astrafabrica.camo.Camouflage;
+import com.universium.astrafabrica.camo.CamoLooks;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import com.universium.astrafabrica.shield.ShieldBlock;
 import com.universium.astrafabrica.motion.Claims;
@@ -41,6 +45,9 @@ public final class AstraFabricaNeoForge {
                 Content.ammoStore.get(), (store, side) -> VanillaContainerWrapper.of(store)));
         NeoForge.EVENT_BUS.addListener(PlayerInteractEvent.RightClickBlock.class, event -> {
             var result = Drill.onBlock(event.getEntity(), event.getHand(), event.getPos());
+            if (result == null) {
+                result = Camouflage.onBlock(event.getEntity(), event.getHand(), event.getPos());
+            }
             if (result != null) {
                 event.setCancellationResult(result);
                 event.setCanceled(true);
@@ -52,6 +59,15 @@ public final class AstraFabricaNeoForge {
                 event.setCanceled(true);
             }
         });
+        modBus.addListener(RegisterPayloadHandlersEvent.class, event -> event.registrar("1").optional()
+                .playToClient(CamoLooks.TYPE, CamoLooks.CODEC));
+        Camouflage.network((player, message) -> {
+            if (player.connection.hasChannel(CamoLooks.TYPE)) {
+                PacketDistributor.sendToPlayer(player, message);
+            }
+        });
+        NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> Camouflage.tick(event.getServer()));
+        NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> Camouflage.stopped(event.getServer()));
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> Breathing.tick(event.getServer()));
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> Breathing.stopped(event.getServer()));
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> Motion.tick(event.getServer()));

@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.gametest;
 
+import com.universium.astrafabrica.camo.Camouflage;
 import net.minecraft.world.entity.monster.Guardian;
 import net.minecraft.world.entity.projectile.hurtingprojectile.WitherSkull;
 import com.universium.astrafabrica.AstraFabrica;
@@ -128,6 +129,7 @@ public final class AstraFabricaGameTests {
         BODIES.put("a_shield_on_a_turret_is_fed_by_it", AstraFabricaGameTests::carried);
         BODIES.put("an_energy_shield_stops_shots", AstraFabricaGameTests::shield);
         BODIES.put("a_shield_catches_a_skull_shot_close_to_it", AstraFabricaGameTests::skull);
+        BODIES.put("a_tagged_block_borrows_a_look", AstraFabricaGameTests::disguises);
         BODIES.put("a_shield_wards_off_spells", AstraFabricaGameTests::spells);
         BODIES.put("redstone_switches_a_shield_and_air", AstraFabricaGameTests::switched);
         BODIES.put("a_shield_pays_by_the_block_and_the_window_shows_it", AstraFabricaGameTests::paid);
@@ -212,6 +214,43 @@ public final class AstraFabricaGameTests {
             register.accept(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id),
                     new TestData<>(environment, Level.OVERWORLD, Identifier.withDefaultNamespace("empty"), 900, 0,
                             true, Rotation.NONE, false, 1, 1, false, 48)));
+        });
+    }
+
+    private static void disguises(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 2, 1));
+        BlockPos plain = at.east(2);
+        level.setBlockAndUpdate(at, block("motion_receiver").defaultBlockState());
+        level.setBlockAndUpdate(plain, Blocks.STONE.defaultBlockState());
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        player.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 2.5);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BOOKSHELF, 3));
+        check(helper, Camouflage.onBlock(player, InteractionHand.MAIN_HAND, plain) == null,
+                "a block without the tag takes a block placed on it as ever");
+        check(helper, Camouflage.onBlock(player, InteractionHand.MAIN_HAND, at) != null
+                && Camouflage.look(level, at) == Blocks.BOOKSHELF.defaultBlockState(), "the look is borrowed");
+        check(helper, level.getBlockState(at).is(block("motion_receiver"))
+                && player.getMainHandItem().getCount() == 3, "and nothing else changes or is used up");
+        check(helper, "disguised".equals(Movable.refusal(level.getBlockState(at), level, at)),
+                "a disguised block is not moved");
+        player.setShiftKeyDown(true);
+        check(helper, Camouflage.onBlock(player, InteractionHand.MAIN_HAND, at) == null,
+                "sneaking with a block places it");
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        Camouflage.onBlock(player, InteractionHand.MAIN_HAND, at);
+        check(helper, Camouflage.look(level, at) == null, "sneaking with empty hands takes it off");
+        player.setShiftKeyDown(false);
+        check(helper, !Camouflage.set(level, plain, Blocks.BOOKSHELF.defaultBlockState()), "only tagged blocks");
+        check(helper, !Camouflage.lends(Blocks.OAK_STAIRS.defaultBlockState())
+                && Camouflage.lends(Blocks.GLASS.defaultBlockState()), "only full blocks lend their look");
+        Camouflage.set(level, at, Blocks.GLASS.defaultBlockState());
+        level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
+        helper.runAfterDelay(2, () -> {
+            level.setBlockAndUpdate(at, block("motion_receiver").defaultBlockState());
+            check(helper, Camouflage.look(level, at) == null, "a look goes with its block");
+            helper.succeed();
         });
     }
 
