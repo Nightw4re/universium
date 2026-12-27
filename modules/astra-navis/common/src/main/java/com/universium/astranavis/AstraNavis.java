@@ -2,7 +2,7 @@ package com.universium.astranavis;
 
 import com.universium.astrafabrica.air.Breathing;
 import com.universium.astrafabrica.drill.Drill;
-import com.universium.astrafabrica.motion.Motion;
+import com.universium.astrafabrica.api.Movers;
 import com.universium.astranavis.drill.AssemblyDrill;
 import com.universium.astranavis.ship.Shipyard;
 
@@ -18,7 +18,7 @@ public final class AstraNavis {
     public static void init() {
         Drill.joining = new AssemblyDrill();
         // A movement set off aboard would lose its way when the ship is set down.
-        Motion.forbidden = level -> level.dimension() == Content.SHIPYARD ? "aboard" : null;
+        Movers.rule((level, owner, places) -> level.dimension() == Content.SHIPYARD ? "aboard" : null);
         // The air of ships is breathed and warm like any other that Astra Fabrica knows of.
         Breathing.supply((level, at, ball) -> Shipyard.of(level.getServer()).air(level, at, ball));
     }

@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.gametest;
 
+import com.universium.astrafabrica.api.Movers;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.block.SlabBlock;
@@ -116,6 +117,7 @@ public final class AstraFabricaGameTests {
         BODIES.put("a_wing_turns_with_its_controller", AstraFabricaGameTests::turnedWing);
         BODIES.put("the_settings_change_a_controller", AstraFabricaGameTests::settings);
         BODIES.put("a_held_group_is_open_while_signalled", AstraFabricaGameTests::held);
+        BODIES.put("other_mods_open_and_close_and_ask", AstraFabricaGameTests::api);
         BODIES.put("a_preview_changes_nothing", AstraFabricaGameTests::preview);
         BODIES.put("a_group_spins_while_signalled", AstraFabricaGameTests::spinning);
         BODIES.put("a_door_and_a_spinner_share_a_controller", AstraFabricaGameTests::spinningBeside);
@@ -1559,6 +1561,48 @@ public final class AstraFabricaGameTests {
         helper.runAfterDelay(33, () -> level.setBlockAndUpdate(signal, Blocks.AIR.defaultBlockState()));
         helper.runAfterDelay(50, () -> {
             check(helper, !controller.open() && controller.moving() == null && wing.closed(level), "turned back");
+            helper.succeed();
+        });
+    }
+
+    private static void api(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Wing wing = Wing.build(helper, 136);
+        ControllerBlockEntity controller = wing.controller();
+        BlockPos at = wing.at();
+        // Rules and listeners stay for good, so they only look at this controller.
+        boolean[] no = new boolean[2];
+        List<Boolean> arrivals = new ArrayList<>();
+        Movers.rule((in, owner, places) -> no[0] && places.contains(at) ? "first" : null);
+        Movers.rule((in, owner, places) -> no[1] && places.contains(wing.hinge().south()) ? "second" : null);
+        Movers.onArrival((in, pos, open) -> {
+            if (pos.equals(at)) {
+                arrivals.add(open);
+            }
+        });
+        check(helper, Movers.state(level, at) == Movers.State.CLOSED && Movers.sealed(level, at)
+                && Movers.progress(level, at) == 1 && Movers.close(level, at) == null && controller.moving() == null,
+                "closed and whole");
+        check(helper, Movers.NO_CONTROLLER.equals(Movers.open(level, at.above(3)))
+                && Movers.state(level, at.above(3)) == null, "nothing there");
+        no[0] = true;
+        check(helper, "first".equals(Movers.open(level, at)) && wing.closed(level), "one rule");
+        no[0] = false;
+        no[1] = true;
+        check(helper, "second".equals(Movers.open(level, at)) && wing.closed(level), "or another, by a place");
+        no[1] = false;
+        check(helper, Movers.open(level, at) == null && Movers.open(level, at) == null
+                && Movers.state(level, at) == Movers.State.OPENING && !Movers.sealed(level, at), "opening once");
+        helper.runAfterDelay(8, () -> {
+            float part = Movers.progress(level, at);
+            check(helper, part > 0 && part < 1 && Movers.close(level, at) == null
+                    && Movers.state(level, at) == Movers.State.CLOSING, "turned back");
+        });
+        helper.runAfterDelay(20, () -> {
+            check(helper, Movers.state(level, at) == Movers.State.CLOSED && arrivals.equals(List.of(false))
+                    && Movers.sealed(level, at), "arrived once: " + arrivals);
+            level.setBlockAndUpdate(wing.hinge().east(), Blocks.AIR.defaultBlockState());
+            check(helper, !Movers.sealed(level, at), "not with a block gone");
             helper.succeed();
         });
     }
