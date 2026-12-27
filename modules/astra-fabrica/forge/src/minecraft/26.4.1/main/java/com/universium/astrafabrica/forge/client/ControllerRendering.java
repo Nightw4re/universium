@@ -2,7 +2,7 @@ package com.universium.astrafabrica.forge.client;
 
 import com.universium.astrafabrica.turret.Bullet;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.entity.ThrownItemRenderer;
+import com.universium.astrafabrica.client.BulletRenderer;
 import net.minecraft.client.gui.screens.MenuScreens;
 import com.universium.astrafabrica.motion.ControllerMenu;
 import com.universium.astrafabrica.client.ControllerScreen;
@@ -54,7 +54,7 @@ final class ControllerRendering {
     }
 
     private static EntityRendererProvider<Bullet> bullet() {
-        return ThrownItemRenderer::new;
+        return BulletRenderer::new;
     }
 
     private static BlockEntityRendererProvider<ControllerBlockEntity, ControllerRenderState> controller() {

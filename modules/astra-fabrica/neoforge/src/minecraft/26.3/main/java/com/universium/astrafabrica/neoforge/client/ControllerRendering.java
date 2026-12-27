@@ -1,6 +1,6 @@
 package com.universium.astrafabrica.neoforge.client;
 
-import net.minecraft.client.renderer.entity.ThrownItemRenderer;
+import com.universium.astrafabrica.client.BulletRenderer;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import com.universium.astrafabrica.client.ControllerScreen;
 import com.universium.astrafabrica.client.DeviceScreen;
@@ -20,7 +20,7 @@ final class ControllerRendering {
         modBus.addListener(EntityRenderersEvent.RegisterRenderers.class, event -> event
                 .registerBlockEntityRenderer(Content.controller.get(), ControllerRenderer::new));
         modBus.addListener(EntityRenderersEvent.RegisterRenderers.class, event -> event
-                .registerEntityRenderer(Content.bullet.get(), ThrownItemRenderer::new));
+                .registerEntityRenderer(Content.bullet.get(), BulletRenderer::new));
         modBus.addListener(RegisterMenuScreensEvent.class, event -> event.register(Content.controllerMenu.get(),
                 ControllerScreen::new));
         modBus.addListener(RegisterMenuScreensEvent.class, event -> event.register(Content.deviceMenu.get(),

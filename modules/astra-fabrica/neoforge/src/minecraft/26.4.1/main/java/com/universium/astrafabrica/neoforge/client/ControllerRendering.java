@@ -2,7 +2,7 @@ package com.universium.astrafabrica.neoforge.client;
 
 import com.universium.astrafabrica.turret.Bullet;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.client.renderer.entity.ThrownItemRenderer;
+import com.universium.astrafabrica.client.BulletRenderer;
 import net.minecraft.world.inventory.MenuType;
 import com.universium.astrafabrica.motion.ControllerMenu;
 import com.universium.astrafabrica.client.ControllerScreen;
@@ -32,7 +32,7 @@ final class ControllerRendering {
         renderers.register(modBus);
         var entities = DependentDeferredRegister.createEntityRenderers(AstraFabrica.MOD_ID);
         entities.registerRenderer(DeferredHolder.<EntityType<?>, EntityType<Bullet>>create(Registries.ENTITY_TYPE,
-                Content.id("bullet")), ThrownItemRenderer::new);
+                Content.id("bullet")), BulletRenderer::new);
         entities.register(modBus);
         var screens = DependentDeferredRegister.createMenuScreens(AstraFabrica.MOD_ID);
         screens.registerScreen(DeferredHolder.<MenuType<?>, MenuType<ControllerMenu>>create(Registries.MENU,

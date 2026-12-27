@@ -1,7 +1,7 @@
 package com.universium.astrafabrica.fabric.client;
 
 import net.minecraft.client.renderer.entity.EntityRenderers;
-import net.minecraft.client.renderer.entity.ThrownItemRenderer;
+import com.universium.astrafabrica.client.BulletRenderer;
 import net.minecraft.client.gui.screens.MenuScreens;
 import com.universium.astrafabrica.client.ControllerScreen;
 import com.universium.astrafabrica.client.DeviceScreen;
@@ -17,7 +17,7 @@ final class ControllerRendering {
     }
 
     static void register() {
-        EntityRenderers.register(Content.bullet.get(), ThrownItemRenderer::new);
+        EntityRenderers.register(Content.bullet.get(), BulletRenderer::new);
         BlockEntityRenderers.register(Content.controller.get(), ControllerRenderer::new);
         MenuScreens.register(Content.controllerMenu.get(), ControllerScreen::new);
         MenuScreens.register(Content.deviceMenu.get(), DeviceScreen::new);

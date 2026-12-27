@@ -2,7 +2,7 @@ package com.universium.astrafabrica.fabric.client;
 
 import com.universium.astrafabrica.turret.Bullet;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.entity.ThrownItemRenderer;
+import com.universium.astrafabrica.client.BulletRenderer;
 import net.minecraft.client.gui.screens.MenuScreens;
 import com.universium.astrafabrica.motion.ControllerMenu;
 import com.universium.astrafabrica.client.ControllerScreen;
@@ -26,7 +26,7 @@ final class ControllerRendering {
     @SuppressWarnings("unchecked")
     static void register() {
         Registry.register((Registry<EntityRendererProvider<?>>) BuiltInClientRegistries.ENTITY_RENDERER,
-                Content.id("bullet"), (EntityRendererProvider<Bullet>) ThrownItemRenderer::new);
+                Content.id("bullet"), (EntityRendererProvider<Bullet>) BulletRenderer::new);
         Registry.register((Registry<BlockEntityRendererProvider<?, ?>>) BuiltInClientRegistries.BLOCK_ENTITY_RENDERER,
                 Content.id("motion_controller"),
                 (BlockEntityRendererProvider<ControllerBlockEntity, ControllerRenderState>) ControllerRenderer::new);
