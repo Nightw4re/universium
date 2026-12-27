@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.motion;
 
+import com.universium.astrafabrica.shield.ShieldBlock;
+import com.universium.astrafabrica.block.AmmoStoreBlock;
 import com.universium.astrafabrica.Content;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -23,6 +25,14 @@ public final class Movable {
     public static final TagKey<Block> IMMOVABLE = TagKey.create(Registries.BLOCK, Content.id("immovable"));
 
     private Movable() {
+    }
+
+    /**
+     * Whether a turret may take a block along although it keeps data: a turret leaves its blocks where they are, so
+     * that nothing they keep is moved. A group that does move them refuses them.
+     */
+    static boolean carried(BlockState state) {
+        return state.getBlock() instanceof ShieldBlock || state.getBlock() instanceof AmmoStoreBlock;
     }
 
     /** Why a block may not be moved, as the end of a language key, or null when it may. */

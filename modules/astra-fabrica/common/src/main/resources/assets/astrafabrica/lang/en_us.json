@@ -109,9 +109,10 @@
   "astrafabrica.turret.no_power": "No power for the shot",
   "astrafabrica.shield.chosen": "Now use the drill on a block of the shape",
   "astrafabrica.shield.unchosen": "Shape not picked",
-  "astrafabrica.shield.shaped": "The shield has the shape of %s blocks",
+  "astrafabrica.shield.shaped": "The shield has the shape of %s blocks; it works while it has power",
   "astrafabrica.shield.released": "The blocks of the shape are back",
   "astrafabrica.shield.refused": "Such a block cannot make a shape",
   "astrafabrica.shield.full": "A shape may have %s blocks at the most",
-  "astrafabrica.shield.gone": "The emitter is gone"
+  "astrafabrica.shield.gone": "The emitter is gone",
+  "astrafabrica.motion.added_emitter": "Emitter added to the group (%s). For a shape of its own, sneak and use the drill on it"
 }

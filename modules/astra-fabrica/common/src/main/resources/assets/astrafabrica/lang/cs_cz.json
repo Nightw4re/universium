@@ -109,9 +109,10 @@
   "astrafabrica.turret.no_power": "Na výstřel není energie",
   "astrafabrica.shield.chosen": "Teď klikni vrtačkou na blok tvaru",
   "astrafabrica.shield.unchosen": "Tvar se nevybírá",
-  "astrafabrica.shield.shaped": "Štít má tvar z %s bloků",
+  "astrafabrica.shield.shaped": "Štít má tvar z %s bloků; funguje, dokud má energii",
   "astrafabrica.shield.released": "Bloky tvaru jsou zpátky",
   "astrafabrica.shield.refused": "Z takového bloku tvar udělat nejde",
   "astrafabrica.shield.full": "Tvar může mít nejvýš %s bloků",
-  "astrafabrica.shield.gone": "Vysílač je pryč"
+  "astrafabrica.shield.gone": "Vysílač je pryč",
+  "astrafabrica.motion.added_emitter": "Vysílač přidán do skupiny (%s). Pro vlastní tvar na něj klikni vrtačkou se Shiftem"
 }

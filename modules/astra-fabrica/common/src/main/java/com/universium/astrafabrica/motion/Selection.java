@@ -1,7 +1,7 @@
 package com.universium.astrafabrica.motion;
 
-import com.universium.astrafabrica.shield.Shaping;
 import com.universium.astrafabrica.shield.ShieldBlock;
+import com.universium.astrafabrica.shield.Shaping;
 import com.universium.astrafabrica.air.Breathing;
 import com.universium.astrafabrica.drill.Drill;
 import java.util.ArrayList;
@@ -150,7 +150,7 @@ public final class Selection {
             return;
         }
         String no = !pos.closerThan(controller.getBlockPos(), REACH) ? "far"
-                : level.getBlockState(pos).getBlock() instanceof ShieldBlock ? null
+                : Movable.carried(level.getBlockState(pos)) ? null
                 : Movable.refusal(level.getBlockState(pos), level, pos);
         boolean turns = controller.group().kind().hinged();
         // The hinge of a turning group is often one of its own blocks.
@@ -177,6 +177,11 @@ public final class Selection {
             blocks.add(local);
         }
         controller.setChanged();
+        // Somebody who wanted to shape an emitter and has a controller chosen is told how.
+        if (!sneaking && level.getBlockState(pos).getBlock() instanceof ShieldBlock) {
+            say(player, "added_emitter", blocks.size());
+            return;
+        }
         say(player, sneaking ? "storage_added" : "added_one", sneaking ? marks.size() : blocks.size());
     }
 
@@ -214,7 +219,8 @@ public final class Selection {
                 continue;
             }
             if (!pos.closerThan(controller.getBlockPos(), REACH)
-                    || Movable.refusal(level.getBlockState(pos), level, pos) != null
+                    || !Movable.carried(level.getBlockState(pos))
+                    && Movable.refusal(level.getBlockState(pos), level, pos) != null
                     || taken(controller, local) && !(controller.group().kind().hinged()
                     && controller.group().marks().containsKey(local))) {
                 refused++;

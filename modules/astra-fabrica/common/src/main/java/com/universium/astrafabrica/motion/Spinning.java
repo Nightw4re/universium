@@ -1,6 +1,5 @@
 package com.universium.astrafabrica.motion;
 
-import com.universium.astrafabrica.shield.ShieldBlock;
 import com.universium.astrafabrica.Content;
 import java.util.Collections;
 import java.util.HashMap;
@@ -51,8 +50,8 @@ public final class Spinning {
      * and what is only liquid is not drawn as a block.
      */
     public static boolean spinnable(BlockState state) {
-        // An emitter of a turret is drawn turned like the rest; what it keeps stays on the server.
-        return !state.isAir() && (!state.hasBlockEntity() || state.getBlock() instanceof ShieldBlock)
+        // What keeps data is drawn turned like the rest; the data stays on the server.
+        return !state.isAir() && (!state.hasBlockEntity() || Movable.carried(state))
                 && state.getFluidState().isEmpty();
     }
 

@@ -105,6 +105,7 @@ public final class AstraFabricaGameTests {
         BODIES.put("a_group_moves_and_comes_back", AstraFabricaGameTests::moves);
         BODIES.put("cannons_in_a_row_fire_as_one", AstraFabricaGameTests::row);
         BODIES.put("a_turret_seats_who_steers_it", AstraFabricaGameTests::seat);
+        BODIES.put("an_ammunition_store_can_be_part_of_a_turret", AstraFabricaGameTests::stored);
         BODIES.put("a_shield_takes_its_shape_from_blocks", AstraFabricaGameTests::shaped);
         BODIES.put("a_shield_on_a_turret_is_fed_by_it", AstraFabricaGameTests::carried);
         BODIES.put("an_energy_shield_stops_shots", AstraFabricaGameTests::shield);
@@ -722,8 +723,16 @@ public final class AstraFabricaGameTests {
         List<BlockPos> glass = List.of(wall, wall.above().south(), wall.above(2));
         glass.forEach(pos -> level.setBlockAndUpdate(pos, Blocks.GLASS.defaultBlockState()));
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        Shaping.choose(level, player, at);
-        Shaping.take(level, player, wall);
+        // As a player does it, with a controller still chosen: sneaking and the drill on the emitter, then a block.
+        BlockPos other = at.north(3);
+        controller(level, other, Direction.DOWN, 1).own(player.getUUID());
+        player.snapTo(at.getX() + 0.5, at.getY() + 1, at.getZ() + 1.5);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Content.drill.get()));
+        Drill.onBlock(player, InteractionHand.MAIN_HAND, other);
+        player.setShiftKeyDown(true);
+        Drill.onBlock(player, InteractionHand.MAIN_HAND, at);
+        player.setShiftKeyDown(false);
+        Drill.onBlock(player, InteractionHand.MAIN_HAND, wall);
         ShieldBlockEntity emitter = (ShieldBlockEntity) level.getBlockEntity(at);
         check(helper, emitter.shape().size() == 3 && glass.stream().allMatch(pos -> level.getBlockState(pos).isAir()),
                 "what touches by a corner too " + emitter.shape().size());
@@ -769,6 +778,35 @@ public final class AstraFabricaGameTests {
                 });
             });
         });
+    }
+
+    /** A store two blocks away from the controller, picked with the drill into the turret, feeds it. */
+    private static void stored(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 180, 1));
+        BlockPos pivot = at.north();
+        BlockPos gun = pivot.above();
+        BlockPos box = pivot.north();
+        level.setBlockAndUpdate(pivot, Blocks.IRON_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(gun, module("arrow_cannon", Direction.NORTH));
+        level.setBlockAndUpdate(box, block("ammunition_store").defaultBlockState());
+        level.setBlockAndUpdate(at.south(), block("creative_energy_source").defaultBlockState());
+        ControllerBlockEntity controller = controller(level, at, Direction.DOWN, 1, pivot, gun);
+        controller.kind(ControllerBlockEntity.Kind.AIM);
+        controller.group().marks().put(controller.local(pivot), level.getBlockState(pivot));
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.snapTo(at.getX() + 0.5, at.getY() + 1, at.getZ() + 1.5);
+        controller.own(player.getUUID());
+        Selection.choose(level, player, at);
+        Selection.block(level, player, box);
+        check(helper, controller.group().blocks().contains(controller.local(box)), "the drill takes the store");
+        AmmoStoreBlockEntity store = (AmmoStoreBlockEntity) level.getBlockEntity(box);
+        store.setItem(0, new ItemStack(Items.ARROW, 3));
+        check(helper, Turret.take(level, player, controller) == null, "taken");
+        check(helper, Turret.fire(level, player, controller) == 1 && store.getItem(0).getCount() == 2,
+                "fed from within");
+        level.getEntitiesOfClass(AbstractArrow.class, new AABB(at).inflate(30)).forEach(arrow -> arrow.discard());
+        helper.succeed();
     }
 
     private static void shield(GameTestHelper helper) {
