@@ -7,6 +7,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.core.BlockPos;
@@ -69,7 +70,7 @@ public class ControllerBlock extends Block implements EntityBlock {
             if (signal != controller.powered()) {
                 controller.powered(signal);
                 // Spinning follows the signal itself; its loss is seen by the tick.
-                if (signal) {
+                if (signal || controller.held()) {
                     controller.ask(level.getGameTime() + 1);
                 }
             }
@@ -87,7 +88,7 @@ public class ControllerBlock extends Block implements EntityBlock {
                 : (in, pos, at, entity) -> ControllerBlockEntity.tick(in, pos, at, (ControllerBlockEntity) entity);
     }
 
-    /** Until the controller has a screen: a use with an empty hand turns the way, a sneaking one adds distance. */
+    /** A use with an empty hand opens the settings. */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
                                                BlockHitResult hit) {
@@ -98,33 +99,9 @@ public class ControllerBlock extends Block implements EntityBlock {
                 && level.getBlockEntity(pos) instanceof ControllerBlockEntity controller) {
             if (!Selection.mayChange(one.level(), one, controller)) {
                 one.sendOverlayMessage(Component.translatable("astrafabrica.motion.not_yours"));
-            } else if (controller.busy()) {
-                one.sendOverlayMessage(Component.translatable("astrafabrica.motion.close_first"));
             } else {
-                Direction way = controller.way();
-                int distance = controller.distance();
-                if (player.isShiftKeyDown()) {
-                    // A turn is a quarter or a half.
-                    distance = distance % (controller.group().kind() == ControllerBlockEntity.Kind.ROTATE ? 2
-                            : Motion.farthest(one.level().getServer())) + 1;
-                } else {
-                    way = Direction.values()[(way.ordinal() + 1) % Direction.values().length];
-                    // After all six ways comes the next kind of movement.
-                    if (way == Direction.DOWN) {
-                        var kinds = ControllerBlockEntity.Kind.values();
-                        controller.kind(kinds[(controller.group().kind().ordinal() + 1) % kinds.length]);
-                    }
-                }
-                controller.moves(way, distance);
-                Component towards = Component.translatable("astrafabrica.motion.way." + way.getSerializedName());
-                one.sendOverlayMessage(switch (controller.group().kind()) {
-                    case SHIFT -> Component.translatable("astrafabrica.motion.moves", towards, distance);
-                    case HIDE -> Component.translatable("astrafabrica.motion.hides", towards);
-                    case TELESCOPE -> Component.translatable("astrafabrica.motion.telescopes", towards);
-                    case ROTATE -> Component.translatable("astrafabrica.motion.turns", towards,
-                            Math.min(distance, 2) * 90);
-                    case SPIN -> Component.translatable("astrafabrica.motion.spins", towards);
-                });
+                one.openMenu(new SimpleMenuProvider((id, inventory, who) -> new ControllerMenu(id, inventory,
+                        controller), Component.translatable("block.astrafabrica.motion_controller")));
             }
         }
         return InteractionResult.SUCCESS;

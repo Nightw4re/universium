@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.motion;
 
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -141,6 +142,9 @@ public class ControllerBlockEntity extends ShownBlockEntity {
 
     /** As many groups as a controller may have. */
     public static final int MOST_GROUPS = 8;
+    public static final int MOST_DELAY = 200;
+    public static final int MOST_SPEED = 40;
+    public static final int MOST_THICKNESS = 16;
 
     private final List<Group> groups = new ArrayList<>(List.of(new Group()));
     /** The group that the drill and the empty hand change. */
@@ -148,6 +152,8 @@ public class ControllerBlockEntity extends ShownBlockEntity {
     private @Nullable UUID owner;
     private boolean open;
     private boolean powered;
+    private boolean held;
+    private @Nullable Preview preview;
     private @Nullable Moving moving;
     /** What is out of the world while the group is open. */
     private @Nullable Stored stored;
@@ -204,6 +210,44 @@ public class ControllerBlockEntity extends ShownBlockEntity {
         setChanged();
     }
 
+    /** Takes away the edited group, unless it is the only one or anything is out of place. */
+    public void delete() {
+        if (groups.size() > 1 && !busy()) {
+            groups.remove(editing);
+            editing = Math.min(editing, groups.size() - 1);
+            setChanged();
+        }
+    }
+
+    /** Whether the groups are open only while there is a signal, instead of each signal changing them. */
+    public boolean held() {
+        return held;
+    }
+
+    public void held(boolean now) {
+        held = now;
+        setChanged();
+        if (level != null && !level.isClientSide()) {
+            ask(level.getGameTime() + 1);
+        }
+    }
+
+    /** On a client: the preview to draw, while its settings are looked at. */
+    public @Nullable Preview preview() {
+        return preview;
+    }
+
+    /** Shows one player a preview, or with null takes it away. */
+    void show(ServerPlayer player, @Nullable Preview seen) {
+        CompoundTag tag = new CompoundTag();
+        tag.putBoolean("preview_shown", true);
+        if (seen != null) {
+            tag.put("preview", Preview.CODEC.encodeStart(
+                    player.registryAccess().createSerializationContext(NbtOps.INSTANCE), seen).getOrThrow());
+        }
+        player.connection.send(ClientboundBlockEntityDataPacket.create(this, (entity, registries) -> tag));
+    }
+
     public boolean open() {
         return open;
     }
@@ -241,18 +285,22 @@ public class ControllerBlockEntity extends ShownBlockEntity {
 
     public void kind(Kind now) {
         group().kind = now;
+        // A hinge may be a block of its group; no other mark may.
+        if (!now.hinged()) {
+            group().marks.keySet().removeAll(group().blocks);
+        }
         setChanged();
     }
 
     public void thickness(int blocks) {
-        group().thickness = Math.max(1, blocks);
+        group().thickness = Math.clamp(blocks, 1, MOST_THICKNESS);
         setChanged();
     }
 
     /** How long the edited group waits on opening, and how long it takes for a block, in ticks. */
     public void timing(int delay, int speed) {
-        group().delay = Math.max(0, delay);
-        group().speed = Math.max(1, speed);
+        group().delay = Math.clamp(delay, 0, MOST_DELAY);
+        group().speed = Math.clamp(speed, 1, MOST_SPEED);
         setChanged();
     }
 
@@ -460,6 +508,10 @@ public class ControllerBlockEntity extends ShownBlockEntity {
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
+        if (input.getBooleanOr("preview_shown", false)) {
+            preview = input.read("preview", Preview.CODEC).orElse(null);
+            return;
+        }
         if (input.getBooleanOr("shown", false)) {
             View now = input.read("view", View.CODEC).orElse(null);
             // What ends is drawn a little longer: the real blocks are not there yet.
@@ -474,6 +526,7 @@ public class ControllerBlockEntity extends ShownBlockEntity {
         owner = input.read("owner", UUIDUtil.CODEC).orElse(null);
         open = input.getBooleanOr("open", false);
         powered = input.getBooleanOr("powered", false);
+        held = input.getBooleanOr("held", false);
         moving = input.read("moving", Moving.CODEC).orElse(null);
         stored = input.read("stored", Stored.CODEC).orElse(null);
         asked = input.getBooleanOr("asked", false);
@@ -509,6 +562,7 @@ public class ControllerBlockEntity extends ShownBlockEntity {
         output.storeNullable("stored", Stored.CODEC, stored);
         output.putBoolean("asked", asked);
         output.putLong("due", due);
+        output.putBoolean("held", held);
         output.putLong("spin_since", spinSince);
         output.putLong("spin_stop", spinStop);
         output.store("groups", Group.CODEC.listOf(), groups);

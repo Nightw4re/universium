@@ -1,5 +1,7 @@
 package com.universium.astrafabrica;
 
+import com.universium.astrafabrica.motion.ControllerMenu;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.block.Block;
 import com.universium.astrafabrica.motion.ControllerBlockEntity;
 import com.universium.astrafabrica.block.EnergyInterfaceBlockEntity;
@@ -31,6 +33,7 @@ public final class Content {
     public static Supplier<Block> folded;
     /** Only ever in a client's level, under a spinning model. */
     public static Supplier<Block> spinning;
+    public static Supplier<MenuType<ControllerMenu>> controllerMenu;
     public static Supplier<BlockEntityType<ControllerBlockEntity>> controller;
 
     /** Items that used to be of Astra Navis and are no blocks, by the path of their old id. */

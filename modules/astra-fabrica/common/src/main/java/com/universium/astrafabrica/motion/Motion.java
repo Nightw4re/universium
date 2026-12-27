@@ -97,9 +97,11 @@ public final class Motion {
         if (spins && controller.powered()) {
             no = spin(level, controller);
         }
-        // With nothing but spinning groups there is nothing to open.
-        if (!spins || controller.open() || controller.moving() != null || controller.groups().stream()
-                .anyMatch(group -> group.kind() != ControllerBlockEntity.Kind.SPIN && !group.blocks().isEmpty())) {
+        // With nothing but spinning groups there is nothing to open. A held one moves only to agree with its signal.
+        boolean headed = controller.moving() != null ? controller.moving().open() : controller.open();
+        if ((!controller.held() || headed != controller.powered())
+                && (!spins || controller.open() || controller.moving() != null || controller.groups().stream()
+                .anyMatch(group -> group.kind() != ControllerBlockEntity.Kind.SPIN && !group.blocks().isEmpty()))) {
             String stopped = move(level, controller);
             no = stopped != null ? stopped : no;
         }
@@ -119,6 +121,37 @@ public final class Motion {
         if (no.equals("occupied")) {
             controller.ask(level.getGameTime() + 20);
         }
+    }
+
+    /**
+     * What opening a closed controller would do, without doing it. Who stands in the way and what would not hold where
+     * it goes is only found out by moving.
+     */
+    static Preview preview(ServerLevel level, ControllerBlockEntity controller, ControllerMenu menu) {
+        if (controller.busy()) {
+            menu.reason(null);
+            return Preview.of(List.of(), List.of(), controller);
+        }
+        String no = forbidden.apply(level);
+        List<Moving.Drawn> drawn = List.of();
+        List<BlockPos> blocking = List.of();
+        boolean spinsOnly = controller.groups().stream()
+                .allMatch(group -> group.blocks().isEmpty() || group.kind() == ControllerBlockEntity.Kind.SPIN)
+                && controller.groups().stream().anyMatch(group -> !group.blocks().isEmpty());
+        if (no == null && !spinsOnly) {
+            Planned planned = opening(level, controller);
+            no = planned.no();
+            blocking = planned.blocking();
+            if (planned.moving() != null) {
+                drawn = planned.moving().drawn();
+            }
+        }
+        if (no == null && controller.groups().stream().anyMatch(group -> group.kind() == ControllerBlockEntity.Kind.SPIN
+                && !group.blocks().isEmpty() && group.marks().size() != 1)) {
+            no = "no_hinge";
+        }
+        menu.reason(no);
+        return Preview.of(drawn, blocking, controller);
     }
 
     /** How long a turn of a spinning group takes: four blocks for each quarter. */

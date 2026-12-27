@@ -1,5 +1,8 @@
 package com.universium.astrafabrica;
 
+import com.universium.astrafabrica.motion.ControllerMenu;
+import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.inventory.MenuType;
 import com.universium.astrafabrica.motion.FoldedBlock;
 import com.universium.astrafabrica.motion.MovingBlock;
 import com.universium.astrafabrica.motion.SpinningBlock;
@@ -68,6 +71,8 @@ public final class Setup {
         Content.spinning = registrar.add(Registries.BLOCK, "spinning",
                 key -> new SpinningBlock(BlockBehaviour.Properties.of().setId(key).strength(1.5F, 6.0F)
                         .dynamicShape().noLootTable().noOcclusion().pushReaction(PushReaction.IMMOVEABLE)));
+        Content.controllerMenu = registrar.add(Registries.MENU, "motion_controller",
+                key -> new MenuType<>(ControllerMenu::new, FeatureFlags.DEFAULT_FLAGS));
         Content.drill = registrar.add(Registries.ITEM, "assembly_drill",
                 key -> new Drill(new Item.Properties().setId(key).stacksTo(1)));
         listed.add(Content.drill);

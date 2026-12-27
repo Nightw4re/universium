@@ -1,5 +1,8 @@
 package com.universium.astrafabrica.fabric.client;
 
+import net.minecraft.client.gui.screens.MenuScreens;
+import com.universium.astrafabrica.motion.ControllerMenu;
+import com.universium.astrafabrica.client.ControllerScreen;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.client.ControllerRenderState;
 import com.universium.astrafabrica.client.ControllerRenderer;
@@ -18,5 +21,8 @@ final class ControllerRendering {
         Registry.register((Registry<BlockEntityRendererProvider<?, ?>>) BuiltInClientRegistries.BLOCK_ENTITY_RENDERER,
                 Content.id("motion_controller"),
                 (BlockEntityRendererProvider<ControllerBlockEntity, ControllerRenderState>) ControllerRenderer::new);
+        Registry.register((Registry<MenuScreens.ScreenConstructor<?, ?>>) BuiltInClientRegistries.MENU_SCREEN,
+                Content.id("motion_controller"),
+                (MenuScreens.ScreenConstructor<ControllerMenu, ControllerScreen>) ControllerScreen::new);
     }
 }

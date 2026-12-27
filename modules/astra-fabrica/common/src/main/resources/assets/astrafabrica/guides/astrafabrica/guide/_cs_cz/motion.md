@@ -25,8 +25,9 @@ Dveře a poklopy postavené z vlastních bloků. Každá skupina se posune, nebo
 
 ## Pohyb
 
-- Kliknutím na řídicí blok prázdnou rukou měníš směr, se Shiftem přidáváš vzdálenost, nejvýš 32 (`largest_move`
-  v nastavení).
+- Kliknutím prázdnou rukou na řídicí blok otevřeš nastavení: skupina, druh pohybu, směr, vzdálenost nebo úhel,
+  zpoždění, rychlost, tloušťka plátu a jestli signál přepíná, nebo drží. Dokud je otevřené, vidíš, kde by skupiny
+  skončily; co překáží, je červené.
 - Když přijde redstone signál, třeba z tlačítka, skupina se otevře; další signál ji zavře.
 - Posouvaná skupina jede jen do vzduchu nebo do označených bloků. Dokud v cestě někdo stojí, čeká.
 - Ujede čtyři bloky za sekundu; průchod je volný, až dojede. Signál během jízdy ji obrátí zpátky. Bloky smějí být nejvýš 64 bloků od řídicího bloku.
@@ -45,7 +46,7 @@ postelemi, vysokými rostlinami a bloky přichycenými na jiných. Tlačítky a 
 
 ## Schování a nahrazení
 
-Prázdnou rukou na řídicím bloku projdi šest směrů posunu až ke schování. Se Shiftem označ vrtačkou bloky, do kterých má skupina zajet, například podlahu pod dveřmi. Každá část dveří potřebuje takový blok přímo před sebou.
+V nastavení zvol schování. Se Shiftem označ vrtačkou bloky, do kterých má skupina zajet, například podlahu pod dveřmi. Každá část dveří potřebuje takový blok přímo před sebou.
 
 Posouvaná skupina jede jen do vzduchu, ledaže bloky v cestě stejně označíš: ty po dobu otevření ustoupí a po zavření se vrátí.
 
@@ -59,7 +60,7 @@ Třetí druh, po posunu a schování, zasune skupinu do sebe: řady zajedou jedn
 
 ## Otáčení
 
-Čtvrtý druh otáčí skupinu kolem pantu: označ vrtačkou jeden blok, může patřit do skupiny. Svislý směr skupiny otevírá dveře, nahoru na jednu stranu a dolů na druhou; vodorovný zvedá rampu. Se Shiftem a prázdnou rukou přepneš mezi čtvrtinou a polovinou otáčky. Dráha skupiny musí být volná; co v ní stojí, zčervená.
+Čtvrtý druh otáčí skupinu kolem pantu: označ vrtačkou jeden blok, může patřit do skupiny. Svislý směr skupiny otevírá dveře, nahoru na jednu stranu a dolů na druhou; vodorovný zvedá rampu. Úhel v nastavení je čtvrtina nebo polovina otáčky. Dráha skupiny musí být volná; co v ní stojí, zčervená.
 
 ## Točení
 

@@ -25,8 +25,9 @@ Doors and hatches built of your own blocks. Each group shifts, or hides into blo
 
 ## Moving
 
-- Use the controller with an empty hand to turn the way the group goes; sneaking adds to the distance, up to 32
-  (`largest_move` in the config).
+- Use the controller with an empty hand to open its settings: the group, the kind of movement, the direction, the
+  distance or angle, the delay, the speed, the slat thickness and whether the signal switches or holds. While they are
+  open you see where the groups would end; what is in the way shows red.
 - A redstone signal that comes on, as of a button, opens the group; the next one closes it.
 - A shifting group goes only into air or marked blocks. It waits while somebody stands in the way.
 - It moves four blocks a second; the way is free once it has arrived. A signal on the way turns it back. Its blocks may be up to 64 blocks from the controller.
@@ -45,7 +46,7 @@ blocks, doors, beds, tall plants and blocks that hang on others. Buttons and lev
 
 ## Hiding and replacing
 
-With an empty hand on the controller go past the six ways of shifting to hiding. Sneak and use the drill on the blocks the group is to go into, such as the floor under a door. Every part of the door needs one straight ahead.
+Choose hiding in the settings. Sneak and use the drill on the blocks the group is to go into, such as the floor under a door. Every part of the door needs one straight ahead.
 
 A shifting group goes only into air, unless you mark the blocks in its way the same way: those give way while it is open and come back when it closes.
 
@@ -59,7 +60,7 @@ A third kind, after shifting and hiding, slides the group into itself: its rows 
 
 ## Turning
 
-The fourth kind turns the group about a hinge: mark one block with the drill, it may be one of the group. An upright way of the group opens a door, up to one side and down to the other; a level way raises a ramp. Sneaking with an empty hand switches between a quarter and a half turn. The way the group swings must be clear; what is in it shows red.
+The fourth kind turns the group about a hinge: mark one block with the drill, it may be one of the group. An upright way of the group opens a door, up to one side and down to the other; a level way raises a ramp. The angle in the settings is a quarter or a half turn. The way the group swings must be clear; what is in it shows red.
 
 ## Spinning
 

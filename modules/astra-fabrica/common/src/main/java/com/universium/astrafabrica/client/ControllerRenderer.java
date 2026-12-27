@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.client;
 
+import net.minecraft.world.level.block.Blocks;
+import com.universium.astrafabrica.motion.Preview;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.universium.astrafabrica.core.Spin;
 import com.universium.astrafabrica.motion.ControllerBlockEntity;
@@ -47,6 +49,11 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
     public static int floored;
     /** How many spinning blocks have been drawn; the same. */
     public static int spun;
+    /** How many cubes of previews have been drawn; the same. */
+    public static int previewed;
+    private static final double GHOST = 0.6;
+    private static final double OVER = 1.02;
+    private static final double BAR = 0.2;
 
     private final BlockModelResolver models;
 
@@ -77,6 +84,10 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
             blocks(now, level, base, time, state, resolved);
             floors(now, level, base, state, resolved);
             spins(now, level, base, time, state, resolved);
+        }
+        Preview preview = controller.preview();
+        if (preview != null) {
+            preview(preview, level, base, state, resolved);
         }
         View arrived = controller.arrived(level.getGameTime());
         if (arrived != null) {
@@ -122,6 +133,32 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
                     LightCoordsUtil.getLightCoords(level, from), model(view.palette().get(view.state()[i]), resolved),
                     false));
         }
+    }
+
+    /** Small blocks where the groups would end, red panes around what is in the way, and a bar along each hinge. */
+    private void preview(Preview preview, Level level, BlockPos base, ControllerRenderState state,
+                         Map<BlockState, BlockModelRenderState> resolved) {
+        for (Preview.Ghost ghost : preview.ghosts()) {
+            cube(ghost.at(), new Vec3(GHOST, GHOST, GHOST), ghost.state(), level, base, state, resolved);
+        }
+        for (BlockPos pos : preview.blocked()) {
+            cube(pos, new Vec3(OVER, OVER, OVER), Blocks.STAINED_GLASS.red().defaultBlockState(), level, base, state,
+                    resolved);
+        }
+        for (Preview.Hinge hinge : preview.hinges()) {
+            Vec3 along = Vec3.atLowerCornerOf(hinge.axis().getUnitVec3i());
+            cube(hinge.at(), new Vec3(BAR + Math.abs(along.x), BAR + Math.abs(along.y), BAR + Math.abs(along.z)),
+                    Blocks.GOLD_BLOCK.defaultBlockState(), level, base, state, resolved);
+        }
+    }
+
+    /** A block of a size, in the middle of a place. */
+    private void cube(BlockPos pos, Vec3 size, BlockState block, Level level, BlockPos base,
+                      ControllerRenderState state, Map<BlockState, BlockModelRenderState> resolved) {
+        Vec3 corner = Vec3.atCenterOf(pos).subtract(size.scale(0.5)).subtract(Vec3.atLowerCornerOf(base));
+        state.blocks.add(new ControllerRenderState.Shown(corner, size, LightCoordsUtil.FULL_BRIGHT,
+                model(block, resolved), false));
+        previewed++;
     }
 
     private void spins(View view, Level level, BlockPos base, double time, ControllerRenderState state,

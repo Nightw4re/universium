@@ -5,6 +5,7 @@ import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.block.SlabBlock;
 import java.util.ArrayList;
 import java.util.Optional;
+import com.universium.astrafabrica.motion.ControllerMenu;
 import com.universium.astrafabrica.motion.View;
 import com.universium.astrafabrica.motion.Moving;
 import com.universium.astrafabrica.motion.Change;
@@ -113,6 +114,9 @@ public final class AstraFabricaGameTests {
         BODIES.put("a_telescope_survives_crashes_and_breakings", AstraFabricaGameTests::telescopeCut);
         BODIES.put("a_wing_turns_in_its_frame_and_back", AstraFabricaGameTests::wing);
         BODIES.put("a_wing_turns_with_its_controller", AstraFabricaGameTests::turnedWing);
+        BODIES.put("the_settings_change_a_controller", AstraFabricaGameTests::settings);
+        BODIES.put("a_held_group_is_open_while_signalled", AstraFabricaGameTests::held);
+        BODIES.put("a_preview_changes_nothing", AstraFabricaGameTests::preview);
         BODIES.put("a_group_spins_while_signalled", AstraFabricaGameTests::spinning);
         BODIES.put("a_door_and_a_spinner_share_a_controller", AstraFabricaGameTests::spinningBeside);
         BODIES.put("a_group_mined_away_can_still_be_closed", AstraFabricaGameTests::minedAway);
@@ -1477,6 +1481,104 @@ public final class AstraFabricaGameTests {
                 helper.succeed();
             });
         });
+    }
+
+    private static void settings(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Wing wing = Wing.build(helper, 112);
+        ControllerBlockEntity controller = wing.controller();
+        ServerPlayer owner = helper.makeMockServerPlayerInLevel();
+        ServerPlayer stranger = helper.makeMockServerPlayerInLevel();
+        controller.own(owner.getUUID());
+        owner.snapTo(wing.at().getX() + 0.5, wing.at().getY() + 1, wing.at().getZ() + 0.5);
+        stranger.snapTo(wing.at().getX() + 0.5, wing.at().getY() + 1, wing.at().getZ() + 0.5);
+        ControllerMenu menu = new ControllerMenu(1, owner.getInventory(), controller);
+        check(helper, !new ControllerMenu(2, stranger.getInventory(), controller)
+                .clickMenuButton(stranger, ControllerMenu.MORE_DELAY), "not for a stranger");
+        check(helper, menu.clickMenuButton(owner, ControllerMenu.MORE_DELAY)
+                && menu.clickMenuButton(owner, ControllerMenu.LESS_SPEED)
+                && menu.clickMenuButton(owner, ControllerMenu.MORE_THICKNESS)
+                && menu.clickMenuButton(owner, ControllerMenu.SIGNAL), "changes");
+        var read = (ControllerBlockEntity) BlockEntity.loadStatic(wing.at(), level.getBlockState(wing.at()),
+                controller.saveWithFullMetadata(level.registryAccess()), level.registryAccess());
+        check(helper, read.group().delay() == 5 && read.group().speed() == 4 && read.group().thickness() == 2
+                && read.held(), "saved");
+        for (int i = 0; i < 100; i++) {
+            menu.clickMenuButton(owner, ControllerMenu.MORE_DELAY);
+            menu.clickMenuButton(owner, ControllerMenu.LESS_SPEED);
+            menu.clickMenuButton(owner, ControllerMenu.MORE_THICKNESS);
+            menu.clickMenuButton(owner, ControllerMenu.MORE_DISTANCE);
+        }
+        check(helper, controller.group().delay() == 200 && controller.group().speed() == 1
+                && controller.group().thickness() == 16 && controller.distance() == 2, "within limits");
+        // The hinge is a block of the group: a kind that goes about none drops the mark.
+        check(helper, menu.clickMenuButton(owner, ControllerMenu.NEXT_KIND)
+                && controller.group().kind() == ControllerBlockEntity.Kind.SPIN
+                && controller.group().marks().size() == 1
+                && menu.clickMenuButton(owner, ControllerMenu.NEXT_KIND)
+                && controller.group().marks().isEmpty(), "the mark goes with the hinge");
+        check(helper, menu.clickMenuButton(owner, ControllerMenu.ADD_GROUP) && controller.editing() == 1
+                && menu.clickMenuButton(owner, ControllerMenu.DELETE_GROUP) && controller.groups().size() == 1
+                && menu.clickMenuButton(owner, ControllerMenu.DELETE_GROUP) && controller.groups().size() == 1,
+                "groups come and go, but not the last");
+        owner.snapTo(wing.at().getX() + 20.5, wing.at().getY() + 1, wing.at().getZ() + 0.5);
+        check(helper, !menu.clickMenuButton(owner, ControllerMenu.MORE_DELAY), "not from afar");
+        owner.snapTo(wing.at().getX() + 0.5, wing.at().getY() + 1, wing.at().getZ() + 0.5);
+        controller.group().kind();
+        controller.open(true);
+        check(helper, !menu.clickMenuButton(owner, ControllerMenu.MORE_DELAY), "not while open");
+        controller.open(false);
+        helper.succeed();
+    }
+
+    private static void held(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Wing wing = Wing.build(helper, 120);
+        ControllerBlockEntity controller = wing.controller();
+        controller.timing(0, 1);
+        controller.held(true);
+        BlockPos signal = wing.at().above();
+        // A short pulse in the middle of nothing: without a held signal it stays closed.
+        level.setBlockAndUpdate(signal, Blocks.REDSTONE_BLOCK.defaultBlockState());
+        helper.runAfterDelay(15, () -> {
+            check(helper, controller.open() && wing.open(level), "open while on");
+            level.setBlockAndUpdate(signal, Blocks.AIR.defaultBlockState());
+        });
+        helper.runAfterDelay(30, () -> {
+            check(helper, !controller.open() && wing.closed(level), "closed when off");
+            level.setBlockAndUpdate(signal, Blocks.REDSTONE_BLOCK.defaultBlockState());
+        });
+        // Off again on the way: it turns back.
+        helper.runAfterDelay(33, () -> level.setBlockAndUpdate(signal, Blocks.AIR.defaultBlockState()));
+        helper.runAfterDelay(50, () -> {
+            check(helper, !controller.open() && controller.moving() == null && wing.closed(level), "turned back");
+            helper.succeed();
+        });
+    }
+
+    private static void preview(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Wing wing = Wing.build(helper, 128);
+        ControllerBlockEntity controller = wing.controller();
+        ServerPlayer owner = helper.makeMockServerPlayerInLevel();
+        controller.own(owner.getUUID());
+        ControllerMenu menu = new ControllerMenu(1, owner.getInventory(), controller);
+        menu.broadcastChanges();
+        check(helper, menu.get(ControllerMenu.REASON) == 0 && wing.closed(level) && !controller.open()
+                && controller.moving() == null, "it can move, and did not");
+        BlockPos post = wing.hinge().offset(1, 0, 1);
+        level.setBlockAndUpdate(post, Blocks.STONE.defaultBlockState());
+        menu = new ControllerMenu(2, owner.getInventory(), controller);
+        menu.broadcastChanges();
+        check(helper, "blocked".equals(ControllerMenu.REASONS.get(menu.get(ControllerMenu.REASON) - 1))
+                && "blocked".equals(Motion.move(level, controller)) && wing.closed(level), "says what move says");
+        controller.group().marks().clear();
+        menu = new ControllerMenu(3, owner.getInventory(), controller);
+        menu.broadcastChanges();
+        check(helper, "no_hinge".equals(ControllerMenu.REASONS.get(menu.get(ControllerMenu.REASON) - 1)),
+                "needs a hinge");
+        menu.removed(owner);
+        helper.succeed();
     }
 
     private static void spinning(GameTestHelper helper) {
