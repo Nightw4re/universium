@@ -39,13 +39,19 @@ public record Stored(GlobalPos controller, List<Part> parts) {
      * @param other for a hidden block the floor it went into, for a moved one where it is now
      * @param edge for a floor, the block of the group whose edge shows in it
      */
-    public record Held(Kind kind, BlockPos pos, BlockState state, Optional<BlockPos> other, Optional<BlockState> edge) {
+    public record Held(Kind kind, BlockPos pos, BlockState state, Optional<BlockPos> other, Optional<BlockState> edge,
+                       int lag) {
+        Held(Kind kind, BlockPos pos, BlockState state, Optional<BlockPos> other, Optional<BlockState> edge) {
+            this(kind, pos, state, other, edge, 0);
+        }
+
         static final Codec<Held> CODEC = RecordCodecBuilder.create(held -> held.group(
                 StringRepresentable.fromEnum(Kind::values).fieldOf("kind").forGetter(Held::kind),
                 BlockPos.CODEC.fieldOf("pos").forGetter(Held::pos),
                 BlockState.CODEC.fieldOf("state").forGetter(Held::state),
                 BlockPos.CODEC.optionalFieldOf("other").forGetter(Held::other),
-                BlockState.CODEC.optionalFieldOf("edge").forGetter(Held::edge)).apply(held, Held::new));
+                BlockState.CODEC.optionalFieldOf("edge").forGetter(Held::edge),
+                Codec.INT.optionalFieldOf("lag", 0).forGetter(Held::lag)).apply(held, Held::new));
     }
 
     /**

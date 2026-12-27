@@ -19,7 +19,7 @@ import org.jspecify.annotations.Nullable;
  */
 public record View(long start, int duration, List<BlockState> palette, long[] from, long[] to, long[] floor,
                    int[] state, int[] delay, int[] length, int[] way, long[] floors, int[] floorState, int[] edge,
-                   int[] floorWay) {
+                   int[] floorWay, int[] lag, boolean open) {
     /** No floor: the block is seen all the way. */
     public static final long NONE = Long.MIN_VALUE;
 
@@ -45,7 +45,9 @@ public record View(long start, int duration, List<BlockState> palette, long[] fr
             longs().fieldOf("floors").forGetter(View::floors),
             ints().fieldOf("floor_state").forGetter(View::floorState),
             ints().fieldOf("edge").forGetter(View::edge),
-            ints().fieldOf("floor_way").forGetter(View::floorWay)).apply(view, View::new));
+            ints().fieldOf("floor_way").forGetter(View::floorWay),
+            ints().fieldOf("lag").forGetter(View::lag),
+            Codec.BOOL.fieldOf("open").forGetter(View::open)).apply(view, View::new));
 
     /** Null when there is nothing to draw. */
     public static @Nullable View of(@Nullable Moving moving, @Nullable Stored stored) {
@@ -74,6 +76,7 @@ public record View(long start, int duration, List<BlockState> palette, long[] fr
         int[] delay = new int[drawn.size()];
         int[] length = new int[drawn.size()];
         int[] way = new int[drawn.size()];
+        int[] lag = new int[drawn.size()];
         for (int i = 0; i < drawn.size(); i++) {
             Moving.Drawn one = drawn.get(i);
             from[i] = one.from().asLong();
@@ -82,7 +85,9 @@ public record View(long start, int duration, List<BlockState> palette, long[] fr
             state[i] = palette.computeIfAbsent(one.state(), key -> palette.size());
             delay[i] = one.delay();
             length[i] = one.length();
-            way[i] = one.way().get3DDataValue();
+            // The slat of a telescope rides along with the way.
+            way[i] = one.way().get3DDataValue() + 8 * one.slat();
+            lag[i] = one.lag();
         }
         long[] places = new long[floors.size()];
         int[] looks = new int[floors.size()];
@@ -97,7 +102,24 @@ public record View(long start, int duration, List<BlockState> palette, long[] fr
         }
         return new View(moving == null ? 0 : moving.start(), moving == null ? 1 : moving.duration(),
                 new ArrayList<>(palette.keySet()), from, to, floor, state, delay, length, way, places, looks, edges,
-                floorWay);
+                floorWay, lag, moving == null || moving.open());
+    }
+
+    /**
+     * Where between its two places a block is, as a part of the way between them. A block of a telescope waits until it
+     * is reached on opening, and on closing is left behind early.
+     */
+    public double along(int block, double time) {
+        double eased = progress(block, time);
+        if (lag[block] == 0) {
+            return eased;
+        }
+        double blocks = BlockPos.of(from[block]).distManhattan(BlockPos.of(to[block]));
+        if (blocks == 0) {
+            return 0;
+        }
+        double gone = eased * (blocks + lag[block]);
+        return (open ? Math.max(0, gone - lag[block]) : Math.min(blocks, gone)) / blocks;
     }
 
     /** How much of its way a block has behind it at a time, slow to start and to stop. */

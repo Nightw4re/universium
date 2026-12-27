@@ -52,3 +52,7 @@ Posouvaná skupina jede jen do vzduchu, ledaže bloky v cestě stejně označí�
 ## Více skupin
 
 Řídicí blok má až osm skupin, třeba dvě křídla vrat. Vyber ho a se Shiftem na něj klikni vrtačkou znovu: přejdeš na další skupinu. Všechny jedou na jeden signál; když jedna nemůže, nejede žádná.
+
+## Zasouvání do sebe
+
+Třetí druh, po posunu a schování, zasune skupinu do sebe: řady zajedou jedna do druhé do řady na konci, jako pláty posuvných vrat. Když za tím koncem označíš bloky, zajedou celá vrata do nich.

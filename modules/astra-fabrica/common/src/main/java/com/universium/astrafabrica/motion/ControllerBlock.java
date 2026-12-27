@@ -102,16 +102,19 @@ public class ControllerBlock extends Block implements EntityBlock {
                     distance = distance % Motion.farthest(one.level().getServer()) + 1;
                 } else {
                     way = Direction.values()[(way.ordinal() + 1) % Direction.values().length];
-                    // After all six ways it changes between shifting and hiding.
+                    // After all six ways comes the next kind of movement.
                     if (way == Direction.DOWN) {
-                        controller.hides(!controller.hides());
+                        var kinds = ControllerBlockEntity.Kind.values();
+                        controller.kind(kinds[(controller.group().kind().ordinal() + 1) % kinds.length]);
                     }
                 }
                 controller.moves(way, distance);
                 Component towards = Component.translatable("astrafabrica.motion.way." + way.getSerializedName());
-                one.sendOverlayMessage(controller.hides()
-                        ? Component.translatable("astrafabrica.motion.hides", towards)
-                        : Component.translatable("astrafabrica.motion.moves", towards, distance));
+                one.sendOverlayMessage(switch (controller.group().kind()) {
+                    case SHIFT -> Component.translatable("astrafabrica.motion.moves", towards, distance);
+                    case HIDE -> Component.translatable("astrafabrica.motion.hides", towards);
+                    case TELESCOPE -> Component.translatable("astrafabrica.motion.telescopes", towards);
+                });
             }
         }
         return InteractionResult.SUCCESS;

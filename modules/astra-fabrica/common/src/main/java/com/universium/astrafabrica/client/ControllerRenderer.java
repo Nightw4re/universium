@@ -89,8 +89,8 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
         for (int i = 0; i < view.from().length; i++) {
             BlockPos from = BlockPos.of(view.from()[i]);
             Vec3 at = Vec3.atLowerCornerOf(from)
-                    .lerp(Vec3.atLowerCornerOf(BlockPos.of(view.to()[i])), view.progress(i, time));
-            Vec3 way = Vec3.atLowerCornerOf(Direction.from3DDataValue(view.way()[i]).getUnitVec3i());
+                    .lerp(Vec3.atLowerCornerOf(BlockPos.of(view.to()[i])), view.along(i, time));
+            Vec3 way = Vec3.atLowerCornerOf(Direction.from3DDataValue(view.way()[i] & 7).getUnitVec3i());
             float size = 1;
             if (view.floor()[i] != View.NONE) {
                 // Past the near face of its floor a block is gone.
@@ -99,6 +99,8 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
                 }
                 size = INSIDE;
             }
+            // A slat is a touch smaller than the one it slides into.
+            size -= 0.003F * Math.min(view.way()[i] >> 3, 16);
             float off = (1 - size) / 2;
             state.blocks.add(new ControllerRenderState.Shown(
                     at.subtract(Vec3.atLowerCornerOf(base)).add(off, off, off), new Vec3(size, size, size),
