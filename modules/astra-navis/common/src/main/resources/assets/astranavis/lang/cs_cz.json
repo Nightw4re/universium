@@ -83,7 +83,7 @@
   "astranavis.guns.none": "Tahle loď nemá děla",
   "astranavis.guns.one": "%s na %s, %s, %s",
   "astranavis.hud.weapons": "Skupina %s: %s z %s děl",
-  "astranavis.hud.ammunition": "Raketky %s/%s/%s  Šípy %s",
+  "astranavis.hud.ammunition": "Raketky %s/%s/%s  Náboje %s",
   "key.astranavis.autopilot": "Autopilot",
   "key.astranavis.recall": "Přivolat loď z kompasu v ruce",
   "astranavis.auto.hold": "Autopilot: drží rychlost, směr a výšku",

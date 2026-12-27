@@ -15,12 +15,15 @@ může být ve více. Údaje u kormidla ukazují skupinu a zbývající munici.
 
 ## Boj
 
-<ItemLink id="astrafabrica:cannon" /> střílí ohnivé koule a <ItemLink id="astrafabrica:arrow_cannon" /> šípy tam, kam míří.
+<ItemLink id="astrafabrica:cannon" /> střílí ohnivé koule a <ItemLink id="astrafabrica:arrow_cannon" /> náboje tam, kam míří.
 Obojí bere munici ze <ItemLink id="astrafabrica:ammunition_store" />. Stiskni <KeyBind id="key.astranavis.fire" />.
+
+Pilot střílí z děl, která nejsou součástí turretu. Dělo vybrané do skupiny turretu ovladače patří tomu
+turretu; na lodi zatím turret ovládat nejde.
 
 <ItemLink id="astranavis:shield_generator" /> zachytí výbuchy dřív než trup a sám se dobíjí.
 
 - Výbuch, který projde, urazí nejbližší bloky. Ty vypadnou i s obsahem.
 - Zásah do kormidla loď zničí. Zbytek zůstane na místě jako bloky, truhly plné. Kormidlo vypadne.
-- Šípy se o trup zastaví bez škody.
+- Náboje i šípy se o trup zastaví bez škody.
 - Ztráta motorů mění chování lodi, viz [Motory a vyvážení](engines.md).

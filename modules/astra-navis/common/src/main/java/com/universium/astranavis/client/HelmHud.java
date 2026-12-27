@@ -66,9 +66,9 @@ public final class HelmHud {
         if (!guns.isEmpty()) {
             long ready = guns.stream().filter(gun -> (gun.mask() & 1 << now.group()) != 0).count();
             lines.add(line(ready == 0 ? LOW : PLAIN, "weapons", now.group() + 1, ready, guns.size()));
-            boolean none = now.flight1() + now.flight2() + now.flight3() + now.arrows() == 0;
+            boolean none = now.flight1() + now.flight2() + now.flight3() + now.bullets() == 0;
             lines.add(line(none ? BAD : PLAIN, "ammunition", now.flight1(), now.flight2(), now.flight3(),
-                    now.arrows()));
+                    now.bullets()));
         }
         if (now.auto() > 0) {
             lines.add(line(PLAIN, "auto." + now.auto()));

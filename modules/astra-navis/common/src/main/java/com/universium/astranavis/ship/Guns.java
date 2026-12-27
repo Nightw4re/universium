@@ -1,6 +1,7 @@
 package com.universium.astranavis.ship;
 
 import com.universium.astrafabrica.block.AmmoStoreBlockEntity;
+import com.universium.astrafabrica.turret.BulletItem;
 import com.universium.astrafabrica.turret.Shots;
 import java.util.ArrayList;
 import java.util.List;
@@ -9,7 +10,6 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;
 import net.minecraft.world.item.ItemStack;
@@ -19,8 +19,8 @@ import net.minecraft.world.item.component.Fireworks;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * What the cannons of the ships shoot: a cannon sends a fireball for a firework rocket, an arrow cannon an arrow.
- * Both are the game's own projectiles, taken from the ammunition stores of the ship.
+ * What the cannons of the ships shoot: a cannon sends a fireball for a firework rocket, a bullet cannon a bullet,
+ * as they do in a turret of Astra Fabrica. Both are taken from the ammunition stores of the ship.
  */
 final class Guns {
     /** Marks a shot with the ship it came from, which it passes unharmed. */
@@ -35,12 +35,12 @@ final class Guns {
     private final List<Starred> starred = new ArrayList<>();
 
     /** The first ammunition of this kind aboard, or null. */
-    static ItemStack ammunition(ServerLevel shipyard, BlockPos plot, List<BlockPos> cells, boolean arrows) {
+    static ItemStack ammunition(ServerLevel shipyard, BlockPos plot, List<BlockPos> cells, boolean bullets) {
         for (BlockPos local : cells) {
             if (shipyard.getBlockEntity(plot.offset(local)) instanceof AmmoStoreBlockEntity store) {
                 for (int slot = 0; slot < store.getContainerSize(); slot++) {
                     ItemStack stack = store.getItem(slot);
-                    if (arrows ? stack.is(ItemTags.ARROWS) : stack.is(Items.FIREWORK_ROCKET)) {
+                    if (bullets ? stack.getItem() instanceof BulletItem : stack.is(Items.FIREWORK_ROCKET)) {
                         store.setChanged();
                         return stack;
                     }
@@ -50,14 +50,14 @@ final class Guns {
         return null;
     }
 
-    /** How much is aboard: rockets of flight 1, 2 and 3 or more, then arrows. */
+    /** How much is aboard: rockets of flight 1, 2 and 3 or more, then bullets. */
     static int[] stock(ServerLevel shipyard, BlockPos plot, List<BlockPos> cells) {
         int[] stock = new int[4];
         for (BlockPos local : cells) {
             if (shipyard.getBlockEntity(plot.offset(local)) instanceof AmmoStoreBlockEntity store) {
                 for (int slot = 0; slot < store.getContainerSize(); slot++) {
                     ItemStack stack = store.getItem(slot);
-                    if (stack.is(ItemTags.ARROWS)) {
+                    if (stack.getItem() instanceof BulletItem) {
                         stock[3] += stack.getCount();
                     } else if (stack.is(Items.FIREWORK_ROCKET)) {
                         stock[flight(stack) - 1] += stack.getCount();

@@ -83,7 +83,7 @@
   "astranavis.guns.none": "This ship has no cannons",
   "astranavis.guns.one": "%s at %s, %s, %s",
   "astranavis.hud.weapons": "Group %s: %s of %s cannons",
-  "astranavis.hud.ammunition": "Rockets %s/%s/%s  Arrows %s",
+  "astranavis.hud.ammunition": "Rockets %s/%s/%s  Bullets %s",
   "key.astranavis.autopilot": "Autopilot",
   "key.astranavis.recall": "Call the ship of the compass you hold",
   "astranavis.auto.hold": "Autopilot: holding speed, heading and height",

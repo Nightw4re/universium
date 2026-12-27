@@ -46,6 +46,8 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
+import com.universium.astrafabrica.motion.ControllerBlockEntity;
+import com.universium.astrafabrica.turret.Bullet;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.Item;
@@ -112,7 +114,8 @@ public final class AstraNavisGameTests {
         BODIES.put("a_long_leaning_ship_can_be_set_down", AstraNavisGameTests::leaning);
         BODIES.put("a_long_fall_breaks_what_struck_first", AstraNavisGameTests::crashes);
         BODIES.put("others_stay_aboard_and_the_hull_stops_shots", AstraNavisGameTests::hull);
-        BODIES.put("an_arrow_cannon_shoots_what_its_store_holds", AstraNavisGameTests::arrows);
+        BODIES.put("a_bullet_cannon_shoots_what_its_store_holds", AstraNavisGameTests::bullets);
+        BODIES.put("a_cannon_of_a_turret_is_not_the_pilots", AstraNavisGameTests::turret);
         BODIES.put("the_autopilot_holds_and_lands", AstraNavisGameTests::autopilot);
         BODIES.put("an_energy_interface_feeds_a_flying_ship", AstraNavisGameTests::fed);
         BODIES.put("a_ship_waits_for_its_moving_parts", AstraNavisGameTests::waits);
@@ -751,13 +754,14 @@ public final class AstraNavisGameTests {
                 .thenSucceed();
     }
 
-    private static void arrows(GameTestHelper helper) {
+    private static void bullets(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 50, 0)), Direction.SOUTH);
         level.setBlockAndUpdate(helm.above(), module("arrow_cannon", Direction.SOUTH));
         BlockPos at = helm.above().west();
         level.setBlockAndUpdate(at, BuiltInRegistries.BLOCK.getValue(com.universium.astrafabrica.Content.id("ammunition_store")).defaultBlockState());
-        ((AmmoStoreBlockEntity) level.getBlockEntity(at)).setItem(4, new ItemStack(Items.ARROW, 2));
+        Item round = BuiltInRegistries.ITEM.getValue(com.universium.astrafabrica.Content.id("iron_bullet"));
+        ((AmmoStoreBlockEntity) level.getBlockEntity(at)).setItem(4, new ItemStack(round, 2));
         Shipyard yard = Shipyard.of(level.getServer());
         Shipyard.Result made = assemble(yard, level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
@@ -771,21 +775,21 @@ public final class AstraNavisGameTests {
                 })
                 .thenIdle(10)
                 .thenExecute(() -> {
-                    check(helper, level.getEntitiesOfClass(Arrow.class, ahead).isEmpty(), "not of this group");
+                    check(helper, level.getEntitiesOfClass(Bullet.class, ahead).isEmpty(), "not of this group");
                     ShipEntity ship = yard.entity(made.ship());
                     yard.arm(made.ship(), new ShipGuns(ship.guns().get(0).at(), 3));
                     check(helper, ship.guns().size() == 1 && ship.guns().get(0).mask() == 3, "" + ship.guns());
                     check(helper, yard.status(made.ship()).group() == 1
-                            && yard.status(made.ship()).arrows() == 2, "" + yard.status(made.ship()));
+                            && yard.status(made.ship()).bullets() == 2, "" + yard.status(made.ship()));
                 })
-                .thenIdle(5)
-                .thenExecute(() -> check(helper, !level.getEntitiesOfClass(Arrow.class, ahead).isEmpty(),
-                        "an arrow is under way"))
-                // Time for more shots than there are arrows.
+                // A bullet is fast and soon gone: looked for every tick.
+                .thenWaitUntil(() -> check(helper, !level.getEntitiesOfClass(Bullet.class, ahead).isEmpty(),
+                        "a bullet is under way"))
+                // Time for more shots than there are bullets.
                 .thenIdle(80)
                 .thenExecute(() -> {
                     yard.steer(made.ship(), ShipWorld.Input.NONE);
-                    check(helper, level.getEntitiesOfClass(Arrow.class, ahead).size() <= 2, "no more than it held");
+                    check(helper, level.getEntitiesOfClass(Bullet.class, ahead).size() <= 2, "no more than it held");
                 })
                 .thenIdle(40)
                 .thenExecute(() -> {
@@ -794,10 +798,43 @@ public final class AstraNavisGameTests {
                     int left = 0;
                     for (BlockPos pos : BlockPos.betweenClosed(helm.offset(-8, -8, -8), helm.offset(8, 8, 8))) {
                         if (level.getBlockEntity(pos) instanceof AmmoStoreBlockEntity store) {
-                            left += store.countItem(Items.ARROW) + 1000;
+                            left += store.countItem(round) + 1000;
                         }
                     }
                     check(helper, left == 1000, "one store, emptied: " + left);
+                })
+                .thenSucceed();
+    }
+
+    /** Two cannons, one of them picked into a turret with its hinge: the pilot has the other alone. */
+    private static void turret(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        // Not to the south, so that the turret group has to turn with its controller.
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 50, 0)), Direction.EAST);
+        BlockPos free = helm.above();
+        BlockPos held = helm.offset(-1, 0, 0);
+        BlockPos at = held.above();
+        level.setBlockAndUpdate(free, module("cannon", Direction.EAST));
+        level.setBlockAndUpdate(held, module("arrow_cannon", Direction.EAST));
+        level.setBlockAndUpdate(at, BuiltInRegistries.BLOCK.getValue(com.universium.astrafabrica.Content.id("motion_controller"))
+                .defaultBlockState());
+        ControllerBlockEntity controller = (ControllerBlockEntity) level.getBlockEntity(at);
+        controller.group().blocks().add(controller.local(held));
+        controller.kind(ControllerBlockEntity.Kind.AIM);
+        controller.group().marks().put(controller.local(held), level.getBlockState(held));
+        controller.setChanged();
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = assemble(yard, level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        helper.startSequence()
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    ShipEntity ship = yard.entity(made.ship());
+                    check(helper, ship.guns().size() == 1, "one cannon for the pilot: " + ship.guns());
+                    check(helper, ship.blocks().get(ship.guns().get(0).at()).getBlock()
+                            != com.universium.astrafabrica.Content.arrowCannon.get(), "the free one: " + ship.guns());
+                    Shipyard.Result down = yard.disassemble(made.ship());
+                    check(helper, down.done(), "set down: " + down.message().getString());
                 })
                 .thenSucceed();
     }
@@ -954,7 +991,7 @@ public final class AstraNavisGameTests {
         BlockPos beside = helm.offset(8, 0, 0);
         level.setBlockAndUpdate(beside, module("energy_interface", Direction.UP));
         level.setBlockAndUpdate(beside.above(), module("containment_shield", Direction.UP));
-        check(helper, cable.push(level, beside, 5_000, true) == 5_000, "fed on the ground");
+        check(helper, cable.push(level, beside, 50_000, true) == 50_000, "fed on the ground");
 
         check(helper, cable.push(level, port, 60_000, false) == 60_000, "offered");
         check(helper, stored(level, port) == 0, "what was not kept is gone: " + stored(level, port));
@@ -973,7 +1010,7 @@ public final class AstraNavisGameTests {
                     check(helper, stored(shipyard, aboard) == 0, "passed on to the ship");
                     check(helper, yard.status(made.ship()).energy() > 9_000, "stored: " + yard.status(made.ship()).energy());
                     check(helper, Math.abs(ship.getY() - height) < 1, "flies on it: " + (ship.getY() - height));
-                    check(helper, stored(level, beside) < 5_000, "the shield drew on it");
+                    check(helper, stored(level, beside) < 50_000, "the shield drew on it");
                 })
                 // Well past the 300 ticks after which a dimension without players stops by itself.
                 .thenIdle(460)
