@@ -460,3 +460,23 @@ Added by the owner on the same day:
   would be; a mod that protects only placing is not heard.
 - A controller placed before this keeps its owner's id, but the name is `AstraFabrica` until it is chosen again by hand.
 - Tested with listeners of the loaders' own events, not with any particular claim mod.
+
+## Turret steered by a player, as built (2026-12-27)
+
+A group kind **Turret** (the fifth): blocks picked with the drill and a pivot marked by sneaking. An empty hand on the
+controller takes it over, Space fires, Shift leaves, a sneaking use opens the settings.
+
+- A controller that touches the group seats the player on itself and turns with the group; otherwise it is steered
+  from within 8 blocks.
+- The blocks stay where they are on the server and are drawn turned, so an ammunition store and the power beside the
+  controller stay put.
+- Cannons standing one behind another, facing alike, are one barrel: the front one fires, as many times as strong, and
+  each piece of ammunition and its energy is used. Ammunition: firework rockets or fire charges for cannons (a charge
+  is stronger than any rocket), arrows for arrow cannons.
+- A shot costs energy from a source or an energy interface beside the controller: 200 a rocket, 50 an arrow.
+
+The drill now draws outlines around what is picked instead of particles: white the group being edited, grey the other
+groups, orange marks, yellow the controller.
+
+Not built: automatic targeting, rows in ship guns, larger engines.
+

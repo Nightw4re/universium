@@ -1,4 +1,11 @@
 {
+  "astrafabrica.screen.kind.aim": "Turret",
+  "astrafabrica.turret.taken": "Turret: míříš pohledem, mezerník střílí, Shift pustí",
+  "astrafabrica.turret.no_ammunition": "V zásobníku vedle řídicího bloku není munice",
+  "astrafabrica.motion.stopped.busy": "Ovládá ho někdo jiný",
+  "block.astrafabrica.cannon": "Dělo",
+  "block.astrafabrica.arrow_cannon": "Šípomet",
+  "block.astrafabrica.ammunition_store": "Zásobník munice",
   "itemGroup.astrafabrica": "Astra Fabrica",
   "block.astrafabrica.oxygen_generator": "Generátor kyslíku",
   "block.astrafabrica.containment_shield": "Zádržný štít",
@@ -93,5 +100,11 @@
   "astrafabrica.screen.ready": "Připraveno (ochrana pozemků se ověří při pohybu)",
   "astrafabrica.motion.signal_off": "Nejdřív vypni signál",
   "astrafabrica.motion.stopped.other": "Pohyb teď nejde provést",
-  "astrafabrica.motion.stopped.claimed": "Cizí chráněné území: tam se bloky hýbat nesmí"
+  "astrafabrica.motion.stopped.claimed": "Cizí chráněné území: tam se bloky hýbat nesmí",
+  "block.astrafabrica.energy_shield": "Energetický štít",
+  "astrafabrica.shield.set": "Poloměr %s, zastavuje střely %s",
+  "astrafabrica.shield.stops.in": "dovnitř",
+  "astrafabrica.shield.stops.out": "ven",
+  "astrafabrica.shield.stops.both": "oběma směry",
+  "astrafabrica.turret.no_power": "Na výstřel není energie"
 }

@@ -1,20 +1,19 @@
 ---
 navigation:
   title: Arrow Cannon
-  icon: astranavis:arrow_cannon
+  icon: astrafabrica:arrow_cannon
   position: 11
-  parent: blocks.md
 item_ids:
-  - astranavis:arrow_cannon
+  - astrafabrica:arrow_cannon
 ---
 
 # Arrow Cannon
 
 <Row>
-  <BlockImage id="astranavis:arrow_cannon" scale="4" />
+  <BlockImage id="astrafabrica:arrow_cannon" scale="4" />
 </Row>
 
-Shoots arrows the way it faces, as a bow does. Press <KeyBind id="key.astranavis.fire" /> at the helm.
+Shoots arrows the way it faces, as a bow does. On a ship of Astra Navis press R at the helm; on the ground put it on a turret.
 
 ## Ammunition
 

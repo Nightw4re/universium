@@ -1,17 +1,16 @@
 ---
 navigation:
   title: Ammunition Store
-  icon: astranavis:ammunition_store
+  icon: astrafabrica:ammunition_store
   position: 12
-  parent: blocks.md
 item_ids:
-  - astranavis:ammunition_store
+  - astrafabrica:ammunition_store
 ---
 
 # Ammunition Store
 
 <Row>
-  <BlockImage id="astranavis:ammunition_store" scale="4" />
+  <BlockImage id="astrafabrica:ammunition_store" scale="4" />
 </Row>
 
 Nine slots for firework rockets and arrows. Cannons take from here only, never from chests with cargo.

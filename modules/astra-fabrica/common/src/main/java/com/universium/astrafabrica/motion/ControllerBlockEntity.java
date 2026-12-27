@@ -134,11 +134,18 @@ public class ControllerBlockEntity extends ShownBlockEntity {
         /** Turns about its marked hinge; its way is the axis, its distance the quarter turns. */
         ROTATE,
         /** Goes round about its hinge for as long as there is a signal; its blocks stay where they are. */
-        SPIN;
+        SPIN,
+        /** A turret: turns after the eyes of whoever steers it, about its hinge; its blocks stay where they are. */
+        AIM;
+
+        /** Whether its blocks never leave their places. */
+        boolean stays() {
+            return this == SPIN || this == AIM;
+        }
 
         /** Whether it goes about a hinge, which may be one of its own blocks. */
         boolean hinged() {
-            return this == ROTATE || this == SPIN;
+            return this == ROTATE || stays();
         }
     }
 
@@ -157,6 +164,8 @@ public class ControllerBlockEntity extends ShownBlockEntity {
     private boolean powered;
     private boolean held;
     private @Nullable Preview preview;
+    private @Nullable Outline outline;
+    private long outlinedAt;
     private @Nullable Moving moving;
     /** What is out of the world while the group is open. */
     private @Nullable Stored stored;
@@ -174,6 +183,9 @@ public class ControllerBlockEntity extends ShownBlockEntity {
     private long spinSince = -1;
     /** Ticks after that at which they were told to stop, or {@link Spin#RUNNING}. */
     private long spinStop = Spin.RUNNING;
+    /** Who steers the turret, and from which game time it may shoot again; neither is kept over a restart. */
+    private @Nullable UUID pilot;
+    private long nextShot;
     /** On a client: when it was last drawn, and what it keeps out of the level. */
     private long seen;
     private final Set<BlockPos> hidden = new LinkedHashSet<>();
@@ -252,6 +264,18 @@ public class ControllerBlockEntity extends ShownBlockEntity {
     /** On a client: the preview to draw, while its settings are looked at. */
     public @Nullable Preview preview() {
         return preview;
+    }
+
+    /** On a client: the outline of what is picked, gone soon after the server stops telling it. */
+    public @Nullable Outline outline(long time) {
+        return time - outlinedAt > 10 ? null : outline;
+    }
+
+    void outline(ServerPlayer player, Outline edges) {
+        CompoundTag tag = new CompoundTag();
+        tag.put("outline", Outline.CODEC.encodeStart(
+                player.registryAccess().createSerializationContext(NbtOps.INSTANCE), edges).getOrThrow());
+        player.connection.send(ClientboundBlockEntityDataPacket.create(this, (entity, registries) -> tag));
     }
 
     /** Shows one player a preview, or with null takes it away. */
@@ -370,15 +394,36 @@ public class ControllerBlockEntity extends ShownBlockEntity {
 
     /** Whether every block picked for a group that leaves its place is in the world. */
     public boolean whole() {
-        return level != null && groups.stream().anyMatch(group -> group.kind() != Kind.SPIN && !group.blocks().isEmpty())
-                && groups.stream().filter(group -> group.kind() != Kind.SPIN)
+        return level != null && groups.stream().anyMatch(group -> !group.kind().stays() && !group.blocks().isEmpty())
+                && groups.stream().filter(group -> !group.kind().stays())
                 .flatMap(group -> group.blocks().stream()).map(this::world)
                 .allMatch(pos -> level.isLoaded(pos) && !level.getBlockState(pos).isAir());
     }
 
     /** Whether a group is away from where it was picked, or spinning. */
     public boolean busy() {
-        return open || moving != null || spinning();
+        return open || moving != null || spinning() || pilot != null;
+    }
+
+    public @Nullable UUID pilot() {
+        return pilot;
+    }
+
+    /** Puts the turret into a player's hands, or with null takes it out, and tells those who draw it. */
+    void pilot(@Nullable UUID player) {
+        pilot = player;
+        setChanged();
+        if (level != null) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    long nextShot() {
+        return nextShot;
+    }
+
+    void nextShot(long time) {
+        nextShot = time;
     }
 
     public boolean spinning() {
@@ -458,6 +503,15 @@ public class ControllerBlockEntity extends ShownBlockEntity {
         if (controller.spinning()) {
             Motion.spun(server, controller);
         }
+        if (Turret.has(controller)) {
+            Turret.known(controller);
+        }
+        if (controller.pilot() == null && controller.getBlockState().getValue(ControllerBlock.MANNED)) {
+            Turret.vacate(server, controller);
+        }
+        if (controller.pilot != null) {
+            Turret.tick(server, controller);
+        }
     }
 
     @Override
@@ -472,7 +526,11 @@ public class ControllerBlockEntity extends ShownBlockEntity {
         CompoundTag tag = new CompoundTag();
         // Never empty, or a client keeps what it had.
         tag.putBoolean("shown", true);
-        View now = View.of(moving, stored, Motion.spinners(this));
+        List<View.Spinner> going = new ArrayList<>(Motion.spinners(this));
+        if (level instanceof ServerLevel server) {
+            going.addAll(Turret.aimed(server, this));
+        }
+        View now = View.of(moving, stored, going);
         if (now != null) {
             tag.put("view", View.CODEC.encodeStart(NbtOps.INSTANCE, now).getOrThrow());
         }
@@ -544,6 +602,12 @@ public class ControllerBlockEntity extends ShownBlockEntity {
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
+        var edges = input.read("outline", Outline.CODEC);
+        if (edges.isPresent()) {
+            outline = edges.get();
+            outlinedAt = level == null ? 0 : level.getGameTime();
+            return;
+        }
         if (input.getBooleanOr("preview_shown", false)) {
             preview = input.read("preview", Preview.CODEC).orElse(null);
             return;

@@ -1,20 +1,19 @@
 ---
 navigation:
   title: Dělo
-  icon: astranavis:cannon
+  icon: astrafabrica:cannon
   position: 10
-  parent: blocks.md
 item_ids:
-  - astranavis:cannon
+  - astrafabrica:cannon
 ---
 
 # Dělo
 
 <Row>
-  <BlockImage id="astranavis:cannon" scale="4" />
+  <BlockImage id="astrafabrica:cannon" scale="4" />
 </Row>
 
-Střílí ohnivou kouli tam, kam ses díval, když jsi ho pokládal. U kormidla stiskni <KeyBind id="key.astranavis.fire" />.
+Střílí ohnivou kouli tam, kam ses díval, když jsi ho pokládal. Na lodi Astra Navis stiskni u kormidla R, na zemi ho dej na turret.
 
 ## Munice
 

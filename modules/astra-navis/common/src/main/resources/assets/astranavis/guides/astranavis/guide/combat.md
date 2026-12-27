@@ -1,7 +1,7 @@
 ---
 navigation:
   title: Shields, cannons and damage
-  icon: astranavis:cannon
+  icon: astrafabrica:cannon
   position: 50
 ---
 
@@ -15,8 +15,8 @@ every group; a cannon may be in several. The helm display shows the group and th
 
 ## Fighting
 
-A <ItemLink id="astranavis:cannon" /> shoots fireballs and an <ItemLink id="astranavis:arrow_cannon" /> arrows the way they
-face. Both take their ammunition from an <ItemLink id="astranavis:ammunition_store" />. Press
+A <ItemLink id="astrafabrica:cannon" /> shoots fireballs and an <ItemLink id="astrafabrica:arrow_cannon" /> arrows the way they
+face. Both take their ammunition from an <ItemLink id="astrafabrica:ammunition_store" />. Press
 <KeyBind id="key.astranavis.fire" />.
 
 A <ItemLink id="astranavis:shield_generator" /> takes blasts before the hull does and recharges.

@@ -1,4 +1,4 @@
-package com.universium.astranavis.block;
+package com.universium.astrafabrica.block;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionResult;
@@ -10,7 +10,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
-/** Where the cannons of a ship take their rockets and arrows from, and from nowhere else. */
+/** Where cannons, of a ship or of a turret, take their rockets and arrows from, and from nowhere else. */
 public class AmmoStoreBlock extends BaseEntityBlock {
     public AmmoStoreBlock(Properties properties) {
         super(properties);

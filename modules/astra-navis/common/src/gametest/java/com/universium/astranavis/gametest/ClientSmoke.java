@@ -194,7 +194,8 @@ public final class ClientSmoke {
     }
 
     private static void place(ServerLevel level, BlockPos pos, String name, Direction facing) {
-        level.setBlockAndUpdate(pos, BuiltInRegistries.BLOCK.getValue(Join.id(name)).defaultBlockState()
+        level.setBlockAndUpdate(pos, BuiltInRegistries.BLOCK.getValue(name.endsWith("cannon")
+                ? com.universium.astrafabrica.Content.id(name) : Join.id(name)).defaultBlockState()
                 .setValue(BlockStateProperties.FACING, facing));
     }
 

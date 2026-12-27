@@ -1,8 +1,13 @@
 package com.universium.astrafabrica.client;
 
 import net.minecraft.world.level.block.Blocks;
+import com.universium.astrafabrica.motion.ControllerBlock;
+import com.universium.astrafabrica.motion.Outline;
+import java.util.Arrays;
 import com.universium.astrafabrica.motion.Preview;
+import net.minecraft.world.level.block.Block;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.universium.astrafabrica.core.Aim;
 import com.universium.astrafabrica.core.Spin;
 import com.universium.astrafabrica.motion.ControllerBlockEntity;
 import com.universium.astrafabrica.motion.Spinning;
@@ -22,6 +27,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -51,6 +57,8 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
     public static int spun;
     /** How many cubes of previews have been drawn; the same. */
     public static int previewed;
+    /** How many bars of outlines have been drawn; the same. */
+    public static int outlined;
     /** How many blocks have been drawn without any light, as if they stood inside the ground; the same. */
     public static int unlit;
     private static final double GHOST = 0.6;
@@ -85,17 +93,21 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
         if (now != null) {
             blocks(now, level, base, time, state, resolved);
             floors(now, level, base, state, resolved);
-            spins(now, level, base, time, state, resolved);
+            spins(now, level, base, time, partial, state, resolved);
         }
         Preview preview = controller.preview();
         if (preview != null) {
             preview(preview, level, base, state, resolved);
         }
+        Outline edges = controller.outline(level.getGameTime());
+        if (edges != null) {
+            outline(edges, base, state, resolved);
+        }
         View arrived = controller.arrived(level.getGameTime());
         if (arrived != null) {
             blocks(arrived, level, base, time, state, resolved);
             if (now == null || now.spins().isEmpty()) {
-                spins(arrived, level, base, time, state, resolved);
+                spins(arrived, level, base, time, partial, state, resolved);
             }
         }
     }
@@ -183,6 +195,28 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
         }
     }
 
+    /** Thin bright bars along the edges of what is picked, a colour for each sort of pick. */
+    private void outline(Outline edges, BlockPos base, ControllerRenderState state,
+                         Map<BlockState, BlockModelRenderState> resolved) {
+        for (Outline.Bar bar : edges.bars()) {
+            Block block = switch (bar.around()) {
+                case Outline.EDITED -> Blocks.CONCRETE.white();
+                case Outline.MARK -> Blocks.CONCRETE.orange();
+                case Outline.CORNER -> Blocks.CONCRETE.lightBlue();
+                case Outline.CONTROLLER -> Blocks.CONCRETE.yellow();
+                default -> Blocks.CONCRETE.gray();
+            };
+            // A little thicker for what matters more, so that it wins where two colours share an edge.
+            double thick = bar.around() == Outline.OTHER ? 0.04 : bar.around() == Outline.MARK ? 0.09 : 0.06;
+            Vec3 corner = Vec3.atLowerCornerOf(bar.from().subtract(base)).add(-thick / 2, -thick / 2, -thick / 2);
+            Vec3 size = new Vec3(thick + (bar.axis() == 0 ? bar.length() : 0),
+                    thick + (bar.axis() == 1 ? bar.length() : 0), thick + (bar.axis() == 2 ? bar.length() : 0));
+            state.blocks.add(new ControllerRenderState.Shown(corner, size, LightCoordsUtil.FULL_BRIGHT,
+                    model(block.defaultBlockState(), resolved), false));
+            outlined++;
+        }
+    }
+
     /** A block of a size, in the middle of a place. */
     private void cube(BlockPos pos, Vec3 size, BlockState block, Level level, BlockPos base,
                       ControllerRenderState state, Map<BlockState, BlockModelRenderState> resolved) {
@@ -192,26 +226,53 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
         previewed++;
     }
 
-    private void spins(View view, Level level, BlockPos base, double time, ControllerRenderState state,
-                       Map<BlockState, BlockModelRenderState> resolved) {
+    private void spins(View view, Level level, BlockPos base, double time, float partial,
+                       ControllerRenderState state, Map<BlockState, BlockModelRenderState> resolved) {
         for (View.Spinner spinner : view.spins()) {
             double angle = Spin.angle(time - spinner.since(), spinner.stop(), spinner.period()) * 2 * Math.PI;
             BlockPos hinge = BlockPos.of(spinner.hinge());
             Vec3 axis = Vec3.atLowerCornerOf(spinner.axis().getUnitVec3i());
             Quaternionf turned = new Quaternionf().rotationAxis((float) angle, (float) axis.x, (float) axis.y,
                     (float) axis.z);
+            // A turret follows the eyes of who steers it, read here so that it is as smooth as they are.
+            Player pilot = spinner.pilot().map(level::getPlayerByUUID).orElse(null);
+            float yaw = pilot == null ? spinner.rest() : pilot.getViewYRot(partial);
+            float pitch = pilot == null ? 0 : pilot.getViewXRot(partial);
+            if (spinner.pilot().isPresent()) {
+                turned = new Quaternionf().rotationY((float) Math.toRadians(-yaw))
+                        .rotateX((float) Math.toRadians(Aim.tilt(pitch)))
+                        .rotateY((float) Math.toRadians(spinner.rest()));
+            }
             for (long at : spinner.blocks()) {
                 BlockPos pos = BlockPos.of(at);
                 BlockState block = Spinning.real(level, pos);
                 if (!Spinning.spinnable(block)) {
                     continue;
                 }
-                Vec3 middle = Vec3.atCenterOf(hinge).add(about(Vec3.atLowerCornerOf(pos.subtract(hinge)), axis, angle))
-                        .subtract(Vec3.atLowerCornerOf(base));
+                Vec3 arm = Vec3.atLowerCornerOf(pos.subtract(hinge));
+                Vec3 now = about(arm, axis, angle);
+                if (spinner.pilot().isPresent()) {
+                    double[] aimed = Aim.turn(arm.x, arm.y, arm.z, spinner.rest(), yaw, pitch);
+                    now = new Vec3(aimed[0], aimed[1], aimed[2]);
+                }
+                Vec3 middle = Vec3.atCenterOf(hinge).add(now).subtract(Vec3.atLowerCornerOf(base));
                 // Where the stand-in is there is no light to read: that above it serves.
                 state.blocks.add(new ControllerRenderState.Shown(middle, new Vec3(INSIDE, INSIDE, INSIDE),
                         LightCoordsUtil.getLightCoords(level, pos.above()), model(block, resolved), false, turned));
                 spun++;
+            }
+            // Whoever sits on the controller takes it round with them.
+            BlockState own = level.getBlockState(base);
+            if (spinner.pilot().isPresent() && own.hasProperty(ControllerBlock.MANNED)
+                    && own.getValue(ControllerBlock.MANNED) && Arrays.stream(spinner.blocks())
+                    .anyMatch(at -> BlockPos.of(at).distManhattan(base) == 1)) {
+                Vec3 arm = Vec3.atLowerCornerOf(base.subtract(hinge));
+                double[] aimed = Aim.turn(arm.x, arm.y, arm.z, spinner.rest(), yaw, pitch);
+                Vec3 middle = Vec3.atCenterOf(hinge).add(aimed[0], aimed[1], aimed[2])
+                        .subtract(Vec3.atLowerCornerOf(base));
+                state.blocks.add(new ControllerRenderState.Shown(middle, new Vec3(INSIDE, INSIDE, INSIDE),
+                        LightCoordsUtil.getLightCoords(level, base.above()),
+                        model(own.setValue(ControllerBlock.MANNED, false), resolved), false, turned));
             }
         }
     }

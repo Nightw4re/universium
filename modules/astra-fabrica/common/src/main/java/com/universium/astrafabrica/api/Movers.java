@@ -103,7 +103,7 @@ public final class Movers {
         if (controller.moving() != null) {
             return controller.moving().open() ? State.OPENING : State.CLOSING;
         }
-        return controller.open() ? State.OPEN : controller.spinning() ? State.SPINNING : State.CLOSED;
+        return controller.open() ? State.OPEN : controller.spinning() || controller.pilot() != null ? State.SPINNING : State.CLOSED;
     }
 
     /** How much of the movement under way is done, from 0 to 1; 1 at rest. */

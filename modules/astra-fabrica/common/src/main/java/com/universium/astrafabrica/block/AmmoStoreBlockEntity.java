@@ -1,6 +1,6 @@
-package com.universium.astranavis.block;
+package com.universium.astrafabrica.block;
 
-import com.universium.astranavis.Content;
+import com.universium.astrafabrica.Content;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.chat.Component;
@@ -29,7 +29,7 @@ public class AmmoStoreBlockEntity extends BaseContainerBlockEntity {
 
     @Override
     protected Component getDefaultName() {
-        return Component.translatable("block.astranavis.ammunition_store");
+        return Component.translatable("block.astrafabrica.ammunition_store");
     }
 
     @Override

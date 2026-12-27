@@ -17,7 +17,7 @@ What each block of a ship does. Hold the guide key on a block to open its page.
 - [Stabilisers](block-stabiliser.md)
 - [Travel Drives](block-travel-drive.md)
 - [Shield Generator](block-shield-generator.md)
-- [Cannon](block-cannon.md)
-- [Arrow Cannon](block-arrow-cannon.md)
-- [Ammunition Store](block-ammunition-store.md)
+- <ItemLink id="astrafabrica:cannon" />
+- <ItemLink id="astrafabrica:arrow_cannon" />
+- <ItemLink id="astrafabrica:ammunition_store" />
 

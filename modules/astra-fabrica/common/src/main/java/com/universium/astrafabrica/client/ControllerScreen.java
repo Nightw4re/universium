@@ -13,7 +13,7 @@ import net.minecraft.world.entity.player.Inventory;
  * sits to the left so that the preview can be seen beside it.
  */
 public class ControllerScreen extends BareScreen implements MenuAccess<ControllerMenu> {
-    private static final String[] KINDS = {"shift", "hide", "telescope", "rotate", "spin"};
+    private static final String[] KINDS = {"shift", "hide", "telescope", "rotate", "spin", "aim"};
     private static final int LEFT = 8;
     private static final int ROW = 20;
     private static final int TEXT = 150;

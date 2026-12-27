@@ -1,7 +1,7 @@
 ---
 navigation:
   title: Štíty, děla a poškození
-  icon: astranavis:cannon
+  icon: astrafabrica:cannon
   position: 50
 ---
 
@@ -15,8 +15,8 @@ může být ve více. Údaje u kormidla ukazují skupinu a zbývající munici.
 
 ## Boj
 
-<ItemLink id="astranavis:cannon" /> střílí ohnivé koule a <ItemLink id="astranavis:arrow_cannon" /> šípy tam, kam míří.
-Obojí bere munici ze <ItemLink id="astranavis:ammunition_store" />. Stiskni <KeyBind id="key.astranavis.fire" />.
+<ItemLink id="astrafabrica:cannon" /> střílí ohnivé koule a <ItemLink id="astrafabrica:arrow_cannon" /> šípy tam, kam míří.
+Obojí bere munici ze <ItemLink id="astrafabrica:ammunition_store" />. Stiskni <KeyBind id="key.astranavis.fire" />.
 
 <ItemLink id="astranavis:shield_generator" /> zachytí výbuchy dřív než trup a sám se dobíjí.
 

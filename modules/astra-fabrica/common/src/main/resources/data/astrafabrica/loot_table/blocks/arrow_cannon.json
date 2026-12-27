@@ -6,7 +6,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "astranavis:ammunition_store"
+          "name": "astrafabrica:arrow_cannon"
         }
       ],
       "conditions": [

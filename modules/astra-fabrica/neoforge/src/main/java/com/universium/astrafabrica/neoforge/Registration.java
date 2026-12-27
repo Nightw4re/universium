@@ -35,6 +35,8 @@ final class Registration implements Registrar {
                 registration.registers.get(Registries.ITEM).addAlias(Content.navisId(old), Content.id(now)));
         registration.registers.get(Registries.BLOCK_ENTITY_TYPE)
                 .addAlias(Content.navisId("energy_interface"), Content.id("energy_interface"));
+        registration.registers.get(Registries.BLOCK_ENTITY_TYPE)
+                .addAlias(Content.navisId("ammunition_store"), Content.id("ammunition_store"));
         registration.registers.values().forEach(register -> register.register(modBus));
     }
 

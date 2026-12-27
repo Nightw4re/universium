@@ -6,10 +6,13 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
@@ -24,14 +27,23 @@ public record View(long start, int duration, List<BlockState> palette, long[] fr
      * Blocks that go round about an axis through the middle of the hinge, so many ticks a turn, from a game time;
      * {@code stop} as of {@link com.universium.astrafabrica.core.Spin}.
      */
-    public record Spinner(long hinge, Direction axis, long[] blocks, int period, long since, long stop) {
+    public record Spinner(long hinge, Direction axis, long[] blocks, int period, long since, long stop,
+                          Optional<UUID> pilot, float rest) {
+        /** One that goes round by itself. */
+        Spinner(long hinge, Direction axis, long[] blocks, int period, long since, long stop) {
+            this(hinge, axis, blocks, period, since, stop, Optional.empty(), 0);
+        }
+
         static final Codec<Spinner> CODEC = RecordCodecBuilder.create(spinner -> spinner.group(
                 Codec.LONG.fieldOf("hinge").forGetter(Spinner::hinge),
                 Direction.CODEC.fieldOf("axis").forGetter(Spinner::axis),
-                longs().fieldOf("blocks").forGetter(Spinner::blocks),
+                // Not View.longs(): a spinner made first would start View, which waits for this codec.
+                Codec.LONG_STREAM.xmap(LongStream::toArray, LongStream::of).fieldOf("blocks").forGetter(Spinner::blocks),
                 Codec.INT.fieldOf("period").forGetter(Spinner::period),
                 Codec.LONG.fieldOf("since").forGetter(Spinner::since),
-                Codec.LONG.fieldOf("stop").forGetter(Spinner::stop)).apply(spinner, Spinner::new));
+                Codec.LONG.fieldOf("stop").forGetter(Spinner::stop),
+                UUIDUtil.CODEC.optionalFieldOf("pilot").forGetter(Spinner::pilot),
+                Codec.FLOAT.optionalFieldOf("rest", 0.0F).forGetter(Spinner::rest)).apply(spinner, Spinner::new));
     }
 
     /** The floors of hidden groups: where, what they look like, whose edge shows, and which way it went in. */

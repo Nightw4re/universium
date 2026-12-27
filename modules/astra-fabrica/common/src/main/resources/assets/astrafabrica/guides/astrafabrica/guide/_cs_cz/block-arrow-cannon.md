@@ -1,20 +1,19 @@
 ---
 navigation:
   title: Šípomet
-  icon: astranavis:arrow_cannon
+  icon: astrafabrica:arrow_cannon
   position: 11
-  parent: blocks.md
 item_ids:
-  - astranavis:arrow_cannon
+  - astrafabrica:arrow_cannon
 ---
 
 # Šípomet
 
 <Row>
-  <BlockImage id="astranavis:arrow_cannon" scale="4" />
+  <BlockImage id="astrafabrica:arrow_cannon" scale="4" />
 </Row>
 
-Střílí šípy tam, kam míří, jako luk. U kormidla stiskni <KeyBind id="key.astranavis.fire" />.
+Střílí šípy tam, kam míří, jako luk. Na lodi Astra Navis stiskni u kormidla R, na zemi ho dej na turret.
 
 ## Munice
 

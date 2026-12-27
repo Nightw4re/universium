@@ -1,6 +1,7 @@
 package com.universium.astranavis.ship;
 
-import com.universium.astranavis.block.AmmoStoreBlockEntity;
+import com.universium.astrafabrica.block.AmmoStoreBlockEntity;
+import com.universium.astrafabrica.turret.Shots;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -8,19 +9,14 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.ProjectileItem;
 import net.minecraft.world.item.component.FireworkExplosion;
 import net.minecraft.world.item.component.Fireworks;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.core.Direction;
 
 /**
  * What the cannons of the ships shoot: a cannon sends a fireball for a firework rocket, an arrow cannon an arrow.
@@ -84,35 +80,15 @@ final class Guns {
     void shoot(ServerLevel level, int ship, ServerPlayer pilot, ItemStack ammunition, Vec3 from, Vec3 way,
                Vec3 speed) {
         ItemStack one = ammunition.split(1);
-        Projectile shot;
-        if (one.is(Items.FIREWORK_ROCKET)) {
-            Fireworks rocket = one.getOrDefault(DataComponents.FIREWORKS, new Fireworks(1, List.of()));
-            // Flight 1 to 3 is a blast of 2 to 4.
-            int power = 1 + Math.max(1, Math.min(3, rocket.flightDuration()));
-            LargeFireball ball = pilot == null ? new LargeFireball(
-                    net.minecraft.world.entity.EntityTypes.FIREBALL, level)
-                    : new LargeFireball(level, pilot, way, power);
-            ball.setPos(from);
-            ball.setDeltaMovement(way.scale(0.5).add(speed));
-            ball.addTag(BLAST + power);
-            List<Integer> colors = rocket.explosions().stream()
-                    .flatMap(star -> star.colors().intStream().boxed()).toList();
+        Projectile shot = Shots.make(level, pilot, one, from, way);
+        shot.setDeltaMovement(shot.getDeltaMovement().add(speed));
+        if (shot instanceof LargeFireball ball) {
+            ball.addTag(BLAST + Shots.power(one));
+            List<Integer> colors = one.getOrDefault(DataComponents.FIREWORKS, new Fireworks(1, List.of())).explosions()
+                    .stream().flatMap(star -> star.colors().intStream().boxed()).toList();
             if (!colors.isEmpty()) {
                 starred.add(new Starred(ball, colors));
             }
-            shot = ball;
-            level.playSound(null, from.x, from.y, from.z, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 2.0F, 0.8F);
-        } else {
-            Projectile arrow = ((ProjectileItem) one.getItem()).asProjectile(level, from, one, Direction.getApproximateNearest(way));
-            arrow.setDeltaMovement(way.scale(3).add(speed));
-            if (arrow instanceof AbstractArrow flying) {
-                flying.pickup = AbstractArrow.Pickup.ALLOWED;
-            }
-            if (pilot != null) {
-                arrow.setOwner(pilot);
-            }
-            shot = arrow;
-            level.playSound(null, from.x, from.y, from.z, SoundEvents.ARROW_SHOOT, SoundSource.BLOCKS, 2.0F, 1.0F);
         }
         shot.addTag(FROM + ship);
         level.addFreshEntity(shot);

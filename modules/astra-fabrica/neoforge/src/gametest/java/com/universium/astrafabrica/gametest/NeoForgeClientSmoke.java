@@ -1,5 +1,8 @@
 package com.universium.astrafabrica.gametest;
 
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.InteractionHand;
+import com.universium.astrafabrica.motion.Selection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.SimpleMenuProvider;
 import com.universium.astrafabrica.motion.ControllerMenu;
@@ -9,6 +12,7 @@ import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.client.ControllerRenderer;
 import com.universium.astrafabrica.motion.ControllerBlockEntity;
 import com.universium.astrafabrica.motion.Motion;
+import com.universium.astrafabrica.motion.Turret;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
@@ -298,6 +302,42 @@ public final class NeoForgeClientSmoke {
             }
             case 17 -> {
                 check(minecraft.gui.screen() == null && ControllerRenderer.previewed == drawn, "the preview is gone");
+                // A turret in the player's hands: its blocks are stand-ins here and are drawn turned.
+                onServer(minecraft, level -> {
+                    var player = level.getServer().getPlayerList().getPlayers().getFirst();
+                    ControllerBlockEntity controller = (ControllerBlockEntity) level.getBlockEntity(at);
+                    player.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() - 1.5);
+                    controller.group().blocks().clear();
+                    controller.group().marks().clear();
+                    for (int i = 1; i <= 2; i++) {
+                        BlockPos pos = at.offset(0, i, 0);
+                        level.setBlockAndUpdate(pos, Blocks.IRON_BLOCK.defaultBlockState());
+                        controller.group().blocks().add(controller.local(pos));
+                    }
+                    controller.kind(ControllerBlockEntity.Kind.AIM);
+                    controller.group().marks().put(controller.local(at.offset(0, 1, 0)),
+                            Blocks.IRON_BLOCK.defaultBlockState());
+                    String no = Turret.take(level, player, controller);
+                    check(no == null, "taken: " + no);
+                });
+                drawn = ControllerRenderer.spun;
+                next(30);
+            }
+            case 18 -> {
+                check(ControllerRenderer.spun > drawn, "the turret is drawn");
+                check(minecraft.player.getVehicle() != null, "seated");
+                check(minecraft.level.getBlockState(at.offset(0, 2, 0)).is(Content.spinning.get()),
+                        "and its blocks are out of the way");
+                drawn = ControllerRenderer.outlined;
+                onServer(minecraft, level -> {
+                    var player = level.getServer().getPlayerList().getPlayers().getFirst();
+                    player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Content.drill.get()));
+                    Selection.choose(level, player, at);
+                });
+                next(30);
+            }
+            case 19 -> {
+                check(ControllerRenderer.outlined > drawn, "the outline is drawn");
                 finish(minecraft, "PASSED");
             }
             default -> {
