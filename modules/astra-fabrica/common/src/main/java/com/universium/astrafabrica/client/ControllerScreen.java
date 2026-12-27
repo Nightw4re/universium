@@ -3,7 +3,6 @@ package com.universium.astrafabrica.client;
 import com.universium.astrafabrica.motion.ControllerMenu;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.StringWidget;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.MenuAccess;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -13,7 +12,7 @@ import net.minecraft.world.entity.player.Inventory;
  * The settings screen of a controller. Made of widgets only, as each version of the game draws screens its own way. It
  * sits to the left so that the preview can be seen beside it.
  */
-public class ControllerScreen extends Screen implements MenuAccess<ControllerMenu> {
+public class ControllerScreen extends BareScreen implements MenuAccess<ControllerMenu> {
     private static final String[] KINDS = {"shift", "hide", "telescope", "rotate", "spin"};
     private static final int LEFT = 8;
     private static final int ROW = 20;
@@ -42,7 +41,7 @@ public class ControllerScreen extends Screen implements MenuAccess<ControllerMen
         buttons(top, "<", ControllerMenu.PREVIOUS_GROUP, ">", ControllerMenu.NEXT_GROUP);
         add(LEFT + TEXT + 48, top, "+", ControllerMenu.ADD_GROUP);
         add(LEFT + TEXT + 72, top, "x", ControllerMenu.DELETE_GROUP);
-        add(LEFT + TEXT, top + ROW, ">", ControllerMenu.NEXT_KIND);
+        buttons(top + ROW, "<", ControllerMenu.PREVIOUS_KIND, ">", ControllerMenu.NEXT_KIND);
         add(LEFT + TEXT, top + 2 * ROW, ">", ControllerMenu.NEXT_WAY);
         buttons(top + 3 * ROW, "-", ControllerMenu.LESS_DISTANCE, "+", ControllerMenu.MORE_DISTANCE);
         buttons(top + 4 * ROW, "-", ControllerMenu.LESS_DELAY, "+", ControllerMenu.MORE_DELAY);

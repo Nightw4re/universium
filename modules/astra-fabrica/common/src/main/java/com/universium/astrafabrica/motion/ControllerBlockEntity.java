@@ -227,7 +227,11 @@ public class ControllerBlockEntity extends ShownBlockEntity {
     public void held(boolean now) {
         held = now;
         setChanged();
-        if (level != null && !level.isClientSide()) {
+        // Held, it follows its signal at once; switching waits for the next one, also of a request still waiting.
+        if (!now) {
+            asked = false;
+        } else if (level != null && !level.isClientSide()) {
+            powered = level.hasNeighborSignal(worldPosition);
             ask(level.getGameTime() + 1);
         }
     }
