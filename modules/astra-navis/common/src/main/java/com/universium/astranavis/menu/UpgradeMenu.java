@@ -3,7 +3,7 @@ package com.universium.astranavis.menu;
 import com.universium.astrafabrica.api.Windows;
 import com.universium.astrafabrica.screen.Wide;
 import com.universium.astranavis.Content;
-import com.universium.astranavis.block.UpgradeBlock;
+import com.universium.astranavis.block.ModuleBlock;
 import com.universium.astranavis.core.ModuleKind;
 import com.universium.astranavis.item.UpgradeCard;
 import com.universium.astranavis.ship.ModuleData;
@@ -156,7 +156,7 @@ public class UpgradeMenu extends AbstractContainerMenu {
         if (kind instanceof ModuleKind.Engine engine) {
             main = engine.thrust();
             upright = engine.hover();
-            power = engine.power();
+            power = state.getValue(ModuleBlock.FACING).getAxis().isVertical() ? engine.hoverPower() : engine.power();
         } else if (kind instanceof ModuleKind.Gyroscope gyroscope) {
             what = GYROSCOPE;
             main = gyroscope.torque();
@@ -179,8 +179,9 @@ public class UpgradeMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return level == null || Windows.reaches(this, player)
-                || player.level() == level && stillThere() && player.blockPosition().closerThan(pos, NEAR);
+        // A block that is gone has dropped its cards: nothing more is taken from its window.
+        return level == null || stillThere() && (Windows.reaches(this, player)
+                || player.level() == level && player.blockPosition().closerThan(pos, NEAR));
     }
 
     @Override

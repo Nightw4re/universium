@@ -41,7 +41,7 @@ On a planet every ship flies at most 50 blocks a second. In space the best stren
 limit: without a card 50, then 70, 90, 120 and 150.
 
 A server sets the limits in `config/astranavis-server.json`, by dimension, by a group of dimensions, for `weightless`
-ones or as the `default`; one number, or five by the card. A changed file takes hold within seconds.
+ones or as the `default`; one number, or five by the card, from 1 to 200. A changed file takes hold within seconds.
 
 ```json
 {

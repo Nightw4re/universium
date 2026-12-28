@@ -40,7 +40,7 @@ Na planetě letí každá loď nejvýš 50 bloků za sekundu. Ve vesmíru určuj
 karty 50, pak 70, 90, 120 a 150.
 
 Server nastavuje stropy v `config/astranavis-server.json`: pro dimenzi, pro skupinu dimenzí, pro beztížné
-(`weightless`) nebo jako `default`; jedno číslo, nebo pět podle karty. Změněný soubor platí během několika sekund.
+(`weightless`) nebo jako `default`; jedno číslo, nebo pět podle karty, od 1 do 200. Změněný soubor platí během několika sekund.
 
 ```json
 {
