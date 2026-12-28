@@ -20,17 +20,26 @@ modules/astra-fabrica/forge/gradlew -p modules/astra-fabrica/forge -PminecraftVe
 
 Java mods do not run on [Horizon](https://github.com/horizon-rust/horizon), so `rust/` is a mod of its own. It shares no code with the Java mod, only behaviour: `core/` and `rust/src/rules/` are the same rules written twice, with the same inputs, and both have to answer [`scenarios/rules.txt`](scenarios/rules.txt) alike. Change a rule on both sides and add its case there.
 
-The first slice, built for Minecraft 26.3 (`c666da0`, the pin in `rust/horizon-mod.toml`): the energy shield, the creative energy source, and the machine casing, control chip, power cell and field lens with their recipes. The shield stops shots coming in from outside, with a charge, a cooldown and overlap as on Java; right-clicking it steps the radius from 3 to 12 and shows its charge. It was tried on a local server with a scripted player. No game client has drawn it.
+| Minecraft | `horizon` to check against | Tool | Instance it was built into |
+| --- | --- | --- | --- |
+| 26.3 (the pin in `rust/horizon-mod.toml`) | `c666da0ce8ba97d5542e9d321d40f9df10455e29` | `.local-artifacts/tools/horizon-c666da0` | `testmods` |
+| 26.4.1 | `fe2aeab55844548807f4d4569ef6d4eae54906b1` | `.local-artifacts/tools/horizon` (shared with Astra Porta) | `testmods26-4-1` (the launcher built it for the newer `0ee5716`) |
 
-Missing on Horizon: the shield's window, cards, shapes, blasts, spells, holding back mobs and players, and a settings file for its numbers; a shield works only within 48 blocks of a player. Moving builds, turrets, oxygen, the drill and camouflage are not ported.
+The first slice: the energy shield, the creative energy source, and the machine casing, control chip, power cell and field lens with their recipes. The shield stops shots coming in from outside, with a charge, a cooldown and overlap as on Java; right-clicking it steps the radius from 3 to 12 and shows its charge. On both versions it was tried on a local server with a scripted player, powered by the creative source (right-clicking was tried on 26.3 only); filling it with stored FE has not been tried. No game client has drawn it.
+
+Missing on Horizon: the shield's window, cards, shapes, blasts, spells, holding back mobs and players, and a settings file for its numbers; a shield works only within 48 blocks of a player. Its numbers (2000 charge, 5 a tick, 10 s down, 1 FE a block) are written in `Climate.java` and `shield.rs` alike and no scenario checks them. Nothing is built for Sunrise, a fork of Horizon with its own mod format. Moving builds, turrets, oxygen, the drill and camouflage are not ported.
 
 ```powershell
 python rust/tools/assets.py   # copies models, textures, recipes and names from common/; rerun after they change
 cd rust
-cargo horizon-mod check       # the tool installed from the pinned Horizon commit; fetches its SDK into .horizon/sdk/
+$root = git rev-parse --show-toplevel
+& "$root/.local-artifacts/tools/horizon-c666da0/bin/cargo-horizon-mod.exe" horizon-mod check   # fetches the SDK into .horizon/sdk/
 cargo test
-& "$env:LOCALAPPDATA\Programs\Horizon Launcher\horizon-launcher.exe" native-build . --instance testmods --trust-native-code
+$launcher = "$env:LOCALAPPDATA\Programs\Horizon Launcher\horizon-launcher.exe"   # a window program: wait for it
+Start-Process $launcher -ArgumentList native-build, ".", --instance, testmods, --trust-native-code -NoNewWindow -Wait
 ```
+
+For 26.4.1, copy `rust/` (without `target/` and `.horizon/`) and `scenarios/` side by side elsewhere, set `game = "26.4.1"` and the other `horizon` in the copy's `horizon-mod.toml`, then run the same steps there with the other tool and instance. No source change was needed.
 
 ## What other mods use
 
