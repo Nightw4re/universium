@@ -1,5 +1,10 @@
 package com.universium.astrafabrica.machine;
 
+import com.universium.astrafabrica.tech.TechnologyCard;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.SimpleContainer;
+import org.jspecify.annotations.Nullable;
+import java.util.Comparator;
 import com.universium.astrafabrica.fluid.FluidStore;
 import com.universium.astrafabrica.fluid.Tanks;
 import java.util.EnumMap;
@@ -47,6 +52,8 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
     private final MachineKind kind;
     /** The inputs, then the outputs. */
     private final NonNullList<ItemStack> items;
+    /** Kept apart from the rest, where no pipe or hopper reaches. */
+    private final SimpleContainer cards;
     private final Tanks tanks;
     /** The fluid the batch under way makes; empty when it makes none. */
     private Tanks.Held pouring = Tanks.Held.NOTHING;
@@ -63,6 +70,18 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
         super(Content.machines.get(kind).get(), pos, state);
         this.kind = kind;
         items = NonNullList.withSize(kind.inputs + kind.outputs, ItemStack.EMPTY);
+        cards = new SimpleContainer(kind.cards) {
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                MachineBlockEntity.this.setChanged();
+            }
+
+            @Override
+            public int getMaxStackSize() {
+                return 1;
+            }
+        };
         tanks = new Tanks(kind.fluidInputs, kind.fluidOutputs, TANK, false, this::setChanged);
     }
 
@@ -77,6 +96,37 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
 
     public int time() {
         return time;
+    }
+
+    /** What a machine waits for, or nothing while it works. */
+    public enum Status {
+        IDLE, WORKING, NO_POWER, NO_CARD, NO_ROOM
+    }
+
+    private Status status = Status.IDLE;
+    /** The key of the card a recipe lies ready for, while the status says so. */
+    private @Nullable Identifier missing;
+
+    public Status status() {
+        return status;
+    }
+
+    public @Nullable Identifier missingCard() {
+        return missing;
+    }
+
+    public SimpleContainer cards() {
+        return cards;
+    }
+
+    /** Whether a card of the technology is at hand. Asked when a batch starts and not again. */
+    public boolean knows(Identifier technology) {
+        for (int i = 0; i < cards.getContainerSize(); i++) {
+            if (technology.equals(TechnologyCard.keyOf(cards.getItem(i)))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
@@ -102,8 +152,10 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
             draw(level, power - energy);
         }
         if (energy < power) {
+            status = Status.NO_POWER;
             return;
         }
+        status = Status.WORKING;
         energy -= power;
         if (--left <= 0) {
             finish();
@@ -118,6 +170,8 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
     }
 
     private void start(ServerLevel level) {
+        status = Status.IDLE;
+        missing = null;
         List<ItemStack> places = items.subList(0, kind.inputs);
         for (MachineRecipe recipe : recipes(level.getServer().getRecipeManager(), kind)) {
             int[] takes = recipe.takes(places);
@@ -128,7 +182,15 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
             List<ItemStack> results = recipe.results().stream().map(result -> result.create()).toList();
             Tanks.Held fluid = recipe.fluidResult().map(made -> new Tanks.Held(made.fluid(), made.amount()))
                     .orElse(Tanks.Held.NOTHING);
+            if (recipe.card().isPresent() && !knows(recipe.card().get())) {
+                if (status == Status.IDLE) {
+                    status = Status.NO_CARD;
+                    missing = recipe.card().get();
+                }
+                continue;
+            }
             if (!fits(results) || !room(fluid)) {
+                status = Status.NO_ROOM;
                 continue;
             }
             for (int i = 0; i < drains.length; i++) {
@@ -146,6 +208,8 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
             power = recipe.power();
             time = recipe.time();
             left = time;
+            status = Status.WORKING;
+            missing = null;
             setChanged();
             return;
         }
@@ -154,11 +218,18 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
     /** The recipes of each kind, looked for once: a reload of data makes a new manager. */
     private static final Map<RecipeManager, Map<MachineKind, List<MachineRecipe>>> RECIPES = new WeakHashMap<>();
 
+    /** In one order every time: what asks for more goes first, then by name. */
     private static List<MachineRecipe> recipes(RecipeManager manager, MachineKind kind) {
         return RECIPES.computeIfAbsent(manager, key -> new EnumMap<>(MachineKind.class))
-                .computeIfAbsent(kind, key -> manager.getRecipes().stream().map(RecipeHolder::value)
-                        .filter(recipe -> recipe instanceof MachineRecipe machine && machine.kind() == key)
-                        .map(MachineRecipe.class::cast).toList());
+                .computeIfAbsent(kind, key -> manager.getRecipes().stream()
+                        .filter(holder -> holder.value() instanceof MachineRecipe machine && machine.kind() == key)
+                        .sorted(Comparator.<RecipeHolder<?>>comparingInt(holder -> -asks((MachineRecipe) holder.value()))
+                                .thenComparing(holder -> holder.id().identifier()))
+                        .map(holder -> (MachineRecipe) holder.value()).toList());
+    }
+
+    private static int asks(MachineRecipe recipe) {
+        return recipe.items().size() + recipe.fluids().size();
     }
 
     /** Whether the tank of what is made takes this much more. */
@@ -240,6 +311,8 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
         super.preRemoveSideEffects(pos, state);
         taken.forEach(stack -> Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack));
         taken.clear();
+        Containers.dropContents(level, pos, cards);
+        cards.clearContent();
     }
 
     @Override
@@ -334,6 +407,8 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
         ContainerHelper.loadAllItems(input, items);
         energy = input.getLongOr("energy", 0);
         tanks.load(input);
+        cards.clearContent();
+        input.child("cards").ifPresent(saved -> ContainerHelper.loadAllItems(saved, cards.getItems()));
         pouring = input.read("pouring", Tanks.Held.CODEC).orElse(Tanks.Held.NOTHING);
         taken.clear();
         input.read("taken", ItemStack.CODEC.listOf()).ifPresent(taken::addAll);
@@ -351,6 +426,7 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
         ContainerHelper.saveAllItems(output, items);
         output.putLong("energy", energy);
         tanks.save(output);
+        ContainerHelper.saveAllItems(output.child("cards"), cards.getItems());
         if (time > 0) {
             output.store("taken", ItemStack.CODEC.listOf(), List.copyOf(taken));
             output.store("making", ItemStack.CODEC.listOf(), List.copyOf(making));

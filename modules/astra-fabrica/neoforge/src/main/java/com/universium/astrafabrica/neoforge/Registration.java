@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.neoforge;
 
+import com.universium.astrafabrica.tech.TechnologyCard;
 import com.universium.astrafabrica.fluid.FluidKind;
 import net.minecraft.world.level.material.Fluid;
 import com.universium.astrafabrica.AstraFabrica;
@@ -64,7 +65,7 @@ final class Registration implements Registrar {
     @Override
     public CreativeModeTab tab(Component title, Supplier<ItemStack> icon, List<Supplier<? extends Item>> items) {
         return CreativeModeTab.builder().title(title).icon(icon)
-                .displayItems((parameters, output) -> items.forEach(entry -> output.accept(entry.get())))
+                .displayItems((parameters, output) -> items.forEach(entry -> TechnologyCard.listed(entry.get()).forEach(output::accept)))
                 .build();
     }
 }

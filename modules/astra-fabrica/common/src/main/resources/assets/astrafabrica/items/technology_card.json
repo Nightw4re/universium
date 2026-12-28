@@ -1,0 +1,153 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:component",
+    "component": "astrafabrica:technology",
+    "cases": [
+      {
+        "when": "astrafabrica:a",
+        "model": {
+          "type": "minecraft:model",
+          "model": "astrafabrica:item/technology_card_a"
+        }
+      },
+      {
+        "when": "astrafabrica:b",
+        "model": {
+          "type": "minecraft:model",
+          "model": "astrafabrica:item/technology_card_b"
+        }
+      },
+      {
+        "when": "astrafabrica:c",
+        "model": {
+          "type": "minecraft:model",
+          "model": "astrafabrica:item/technology_card_c"
+        }
+      },
+      {
+        "when": "astrafabrica:d",
+        "model": {
+          "type": "minecraft:model",
+          "model": "astrafabrica:item/technology_card_d"
+        }
+      },
+      {
+        "when": "astrafabrica:e",
+        "model": {
+          "type": "minecraft:model",
+          "model": "astrafabrica:item/technology_card_e"
+        }
+      },
+      {
+        "when": "astrafabrica:f",
+        "model": {
+          "type": "minecraft:model",
+          "model": "astrafabrica:item/technology_card_f"
+        }
+      },
+      {
+        "when": "astrafabrica:g",
+        "model": {
+          "type": "minecraft:model",
+          "model": "astrafabrica:item/technology_card_g"
+        }
+      },
+      {
+        "when": "astrafabrica:h",
+        "model": {
+          "type": "minecraft:model",
+          "model": "astrafabrica:item/technology_card_h"
+        }
+      },
+      {
+        "when": "astrafabrica:i",
+        "model": {
+          "type": "minecraft:model",
+          "model": "astrafabrica:item/technology_card_i"
+        }
+      },
+      {
+        "when": "astrafabrica:j",
+        "model": {
+          "type": "minecraft:model",
+          "model": "astrafabrica:item/technology_card_j"
+        }
+      },
+      {
+        "when": "astrafabrica:k",
+        "model": {
+          "type": "minecraft:model",
+          "model": "astrafabrica:item/technology_card_k"
+        }
+      },
+      {
+        "when": "astrafabrica:l",
+        "model": {
+          "type": "minecraft:model",
+          "model": "astrafabrica:item/technology_card_l"
+        }
+      },
+      {
+        "when": "astrafabrica:m",
+        "model": {
+          "type": "minecraft:model",
+          "model": "astrafabrica:item/technology_card_m"
+        }
+      },
+      {
+        "when": "astrafabrica:n",
+        "model": {
+          "type": "minecraft:model",
+          "model": "astrafabrica:item/technology_card_n"
+        }
+      },
+      {
+        "when": "astrafabrica:o",
+        "model": {
+          "type": "minecraft:model",
+          "model": "astrafabrica:item/technology_card_o"
+        }
+      },
+      {
+        "when": "astrafabrica:p",
+        "model": {
+          "type": "minecraft:model",
+          "model": "astrafabrica:item/technology_card_p"
+        }
+      },
+      {
+        "when": "astrafabrica:q",
+        "model": {
+          "type": "minecraft:model",
+          "model": "astrafabrica:item/technology_card_q"
+        }
+      },
+      {
+        "when": "astrafabrica:r",
+        "model": {
+          "type": "minecraft:model",
+          "model": "astrafabrica:item/technology_card_r"
+        }
+      },
+      {
+        "when": "astrafabrica:s",
+        "model": {
+          "type": "minecraft:model",
+          "model": "astrafabrica:item/technology_card_s"
+        }
+      },
+      {
+        "when": "astrafabrica:t",
+        "model": {
+          "type": "minecraft:model",
+          "model": "astrafabrica:item/technology_card_t"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "astrafabrica:item/technology_card"
+    }
+  }
+}

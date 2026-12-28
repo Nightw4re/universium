@@ -1,0 +1,26 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:field_coil",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:spatial_plate",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:resonance_matrix",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "id": "astrafabrica:containment_ring",
+      "count": 2
+    }
+  ],
+  "card": "astrafabrica:k",
+  "power": 240,
+  "time": 140
+}

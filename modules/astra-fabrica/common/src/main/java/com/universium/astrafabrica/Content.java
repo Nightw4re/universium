@@ -82,6 +82,9 @@ public final class Content {
     public static Supplier<BlockEntityType<ReservoirBlockEntity>> reservoir;
     public static Supplier<DataComponentType<ReservoirContents>> reservoirContents;
 
+    public static Supplier<Item> technologyCard;
+    public static Supplier<DataComponentType<Identifier>> technology;
+
     private Content() {
     }
 

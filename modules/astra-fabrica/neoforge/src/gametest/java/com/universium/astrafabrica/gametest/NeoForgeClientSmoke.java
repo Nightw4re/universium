@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.gametest;
 
+import com.universium.astrafabrica.tech.Technology;
 import net.minecraft.world.level.material.Fluids;
 import com.universium.astrafabrica.machine.MachineBlockEntity;
 import com.universium.astrafabrica.client.MachineScreen;
@@ -414,7 +415,7 @@ public final class NeoForgeClientSmoke {
             case 23 -> {
                 check(minecraft.gui.screen() instanceof DeviceScreen screen && screen.framed(),
                         "the generator lies on its sheet");
-                minecraft.gui.screen().onClose();
+                // Not closed from here: a close on its way would shut the window opened next.
                 onServer(minecraft, level -> {
                     var player = level.getServer().getPlayerList().getPlayers().getFirst();
                     var pos = player.blockPosition().west(2).above(2);
@@ -432,6 +433,25 @@ public final class NeoForgeClientSmoke {
                 var window = ((MachineScreen) minecraft.gui.screen()).getMenu();
                 check(window.tank(0).fluid() == Fluids.WATER && window.tank(0).amount() == 3000,
                         "the tank came across: " + window.tank(0));
+                // Not closed from here: a close on its way would shut the window opened next.
+                onServer(minecraft, level -> {
+                    var player = level.getServer().getPlayerList().getPlayers().getFirst();
+                    var pos = player.blockPosition().north(2).above(2);
+                    level.setBlockAndUpdate(pos, BuiltInRegistries.BLOCK.getValue(Content.id("molecular_fabricator"))
+                            .defaultBlockState());
+                    var fabricator = (MachineBlockEntity) level.getBlockEntity(pos);
+                    fabricator.setItem(0, new ItemStack(BuiltInRegistries.ITEM.getValue(Content.id("power_cell"))));
+                    fabricator.setItem(1, new ItemStack(BuiltInRegistries.ITEM.getValue(Content.id("ferrite_ingot"))));
+                    fabricator.setItem(2, new ItemStack(BuiltInRegistries.ITEM.getValue(Content.id("copper_coil"))));
+                    player.openMenu(fabricator.menus());
+                });
+                next(20);
+            }
+            case 25 -> {
+                check(minecraft.gui.screen() instanceof MachineScreen screen && screen.framed(),
+                        "the fabricator lies on its sheet");
+                var window = ((MachineScreen) minecraft.gui.screen()).getMenu();
+                check(window.missingCard() == Technology.A, "it says which card it waits for: " + window.status());
                 minecraft.gui.screen().onClose();
                 finish(minecraft, "PASSED");
             }

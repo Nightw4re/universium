@@ -3,9 +3,11 @@ package com.universium.astrafabrica.machine;
 /** The machines that work recipes: what their recipes are called and how much room they have. */
 public enum MachineKind {
     /** b09 of the assignment. */
-    PRESS("alloy_press", "pressing", 3, 1, 1, 0, 100_000),
+    PRESS("alloy_press", "pressing", 3, 1, 1, 0, 0, 100_000),
     /** b08 of the assignment. */
-    PROCESSOR("fluid_processor", "processing", 3, 1, 2, 1, 100_000);
+    PROCESSOR("fluid_processor", "processing", 3, 1, 2, 1, 0, 100_000),
+    /** b10 of the assignment: the machine that needs cards. */
+    FABRICATOR("molecular_fabricator", "fabricating", 9, 4, 2, 0, 8, 8_000_000);
 
     public final String block;
     /** The name of the recipe type. */
@@ -15,16 +17,19 @@ public enum MachineKind {
     /** Tanks filled from outside, and tanks of what the machine makes. */
     public final int fluidInputs;
     public final int fluidOutputs;
+    /** Places for technology cards. */
+    public final int cards;
     public final long energy;
 
     MachineKind(String block, String recipes, int inputs, int outputs, int fluidInputs, int fluidOutputs,
-                long energy) {
+                int cards, long energy) {
         this.block = block;
         this.recipes = recipes;
         this.inputs = inputs;
         this.outputs = outputs;
         this.fluidInputs = fluidInputs;
         this.fluidOutputs = fluidOutputs;
+        this.cards = cards;
         this.energy = energy;
     }
 }

@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.fabric;
 
+import com.universium.astrafabrica.tech.TechnologyCard;
 import com.universium.astrafabrica.Source;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
@@ -59,7 +60,7 @@ public final class AstraFabricaFabric implements ModInitializer {
         @Override
         public CreativeModeTab tab(Component title, Supplier<ItemStack> icon, List<Supplier<? extends Item>> items) {
             return FabricCreativeModeTab.builder().title(title).icon(icon)
-                    .displayItems((parameters, output) -> items.forEach(entry -> output.accept(entry.get())))
+                    .displayItems((parameters, output) -> items.forEach(entry -> TechnologyCard.listed(entry.get()).forEach(output::accept)))
                     .build();
         }
     }

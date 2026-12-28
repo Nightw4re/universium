@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "astrafabrica:reinforced_frame",
+    "astrafabrica:reinforced_frame",
+    "astrafabrica:prism_chip",
+    "astrafabrica:prism_chip",
+    "astrafabrica:field_lens",
+    "astrafabrica:power_cell",
+    "astrafabrica:copper_coil",
+    "minecraft:diamond"
+  ],
+  "result": {
+    "id": "astrafabrica:molecular_fabricator",
+    "count": 1
+  }
+}

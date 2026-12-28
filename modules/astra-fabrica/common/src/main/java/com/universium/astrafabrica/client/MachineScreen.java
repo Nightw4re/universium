@@ -1,5 +1,8 @@
 package com.universium.astrafabrica.client;
 
+import com.universium.astrafabrica.machine.MachineLayout;
+import com.universium.astrafabrica.tech.TechnologyCard;
+import java.util.Locale;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import java.util.ArrayList;
@@ -18,6 +21,7 @@ import net.minecraft.world.level.material.Fluids;
 /** The window of a machine: tanks, slots, a bar of how far the batch is and the energy. */
 public class MachineScreen extends OpenSheet<MachineMenu> {
     private static final int BAR_X = 96;
+    private static final int TEXT_X = 38;
     private static final int BAR_WIDTH = 34;
     private static final int TANK_Y = 18;
     private static final int TANK_WIDTH = 12;
@@ -26,27 +30,43 @@ public class MachineScreen extends OpenSheet<MachineMenu> {
     private final List<StringWidget> abouts = new ArrayList<>();
 
     public MachineScreen(MachineMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title, MachineMenu.WIDTH, MachineMenu.HEIGHT);
+        super(menu, inventory, title, MachineLayout.WIDTH, MachineLayout.of(menu.kind).height());
     }
 
     @Override
     protected void written(GuiGraphicsExtractor graphics) {
         line(graphics, title, 8, 7);
         int x = leftPos + BAR_X;
-        int y = topPos + MachineMenu.SLOTS_Y + 5;
+        int y = topPos + menu.layout.outputY() + 5;
         Panel.well(graphics, x, y, BAR_WIDTH, 7);
         if (menu.time() > 0) {
             int full = (BAR_WIDTH - 2) * menu.done() / menu.time();
             graphics.fill(x + 1, y + 1, x + 1 + full, y + 6, 0xFF3C9A5F);
         }
         for (int i = 0; i < menu.kind.fluidInputs; i++) {
-            tank(graphics, menu.tank(i), MachineMenu.TANK_X + i * (TANK_WIDTH + 2));
+            tank(graphics, menu.tank(i), MachineLayout.TANK_X + i * (TANK_WIDTH + 2));
         }
         for (int i = 0; i < menu.kind.fluidOutputs; i++) {
-            tank(graphics, menu.tank(menu.kind.fluidInputs + i), MachineMenu.OUT_TANK_X - i * (TANK_WIDTH + 2));
+            tank(graphics, menu.tank(menu.kind.fluidInputs + i), MachineLayout.OUT_TANK_X - i * (TANK_WIDTH + 2));
         }
-        line(graphics, Component.translatable("astrafabrica.machine.energy", menu.stored(), menu.kind.energy),
-                MachineMenu.INPUT_X, 58);
+        line(graphics, energy(menu.stored()), MachineLayout.INPUT_X, menu.layout.textY());
+        line(graphics, status(), MachineLayout.TANK_X, menu.layout.textY() + 12);
+    }
+
+    private Component energy(long stored) {
+        return Component.translatable("astrafabrica.machine.energy", stored, menu.kind.energy);
+    }
+
+    /** What the machine does or waits for, so that a missing card does not look like a broken machine. */
+    private Component status() {
+        var status = menu.status();
+        String key = "astrafabrica.machine.status." + status.name().toLowerCase(Locale.ROOT);
+        if (status != MachineBlockEntity.Status.NO_CARD) {
+            return Component.translatable(key);
+        }
+        var card = menu.missingCard();
+        return card == null ? Component.translatable(key + "_other")
+                : Component.translatable(key, TechnologyCard.name(card.key()));
     }
 
     private void tank(GuiGraphicsExtractor graphics, Tanks.Held held, int at) {
@@ -70,9 +90,11 @@ public class MachineScreen extends OpenSheet<MachineMenu> {
 
     /** Whether the window is on the screen, its slots and tanks on the window and its energy line within it. */
     public boolean framed() {
-        Component energy = Component.translatable("astrafabrica.machine.energy", menu.kind.energy, menu.kind.energy);
         return leftPos >= 0 && topPos >= 0 && leftPos + imageWidth <= width && topPos + imageHeight <= height
-                && MachineMenu.INPUT_X + font.width(energy) <= imageWidth
+                && MachineLayout.INPUT_X + font.width(energy(menu.kind.energy)) <= imageWidth
+                && MachineLayout.TANK_X + font.width(status()) <= imageWidth
+                && menu.slots.stream().allMatch(one -> menu.slots.stream().allMatch(other -> one == other
+                        || Math.abs(one.x - other.x) >= 18 || Math.abs(one.y - other.y) >= 18))
                 && menu.slots.stream().allMatch(slot -> slot.x > 0 && slot.y > 0 && slot.x + 17 < imageWidth
                         && slot.y + 17 < imageHeight)
                 && abouts.stream().allMatch(tank -> tank.getX() > leftPos
@@ -86,7 +108,7 @@ public class MachineScreen extends OpenSheet<MachineMenu> {
         abouts.clear();
         for (int i = 0; i < menu.kind.fluidInputs + menu.kind.fluidOutputs; i++) {
             int in = i - menu.kind.fluidInputs;
-            int x = in < 0 ? MachineMenu.TANK_X + i * (TANK_WIDTH + 2) : MachineMenu.OUT_TANK_X - in * (TANK_WIDTH + 2);
+            int x = in < 0 ? MachineLayout.TANK_X + i * (TANK_WIDTH + 2) : MachineLayout.OUT_TANK_X - in * (TANK_WIDTH + 2);
             abouts.add(addRenderableWidget(new StringWidget(leftPos + x, topPos + TANK_Y, TANK_WIDTH, TANK_HEIGHT,
                     Component.empty(), font)));
         }

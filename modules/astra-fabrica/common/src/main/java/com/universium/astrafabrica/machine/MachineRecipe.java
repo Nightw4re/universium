@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.machine;
 
+import net.minecraft.resources.Identifier;
 import com.universium.astrafabrica.fluid.Tanks;
 import com.mojang.serialization.DataResult;
 import net.minecraft.core.HolderSet;
@@ -31,8 +32,8 @@ import java.util.List;
  * mods give their parts such recipes in data alone, as {@code astrafabrica:pressing} and the like.
  */
 public record MachineRecipe(MachineKind kind, List<Amount> items, List<FluidAmount> fluids,
-                            List<ItemStackTemplate> results, Optional<FluidResult> fluidResult, int power,
-                            int time) implements Recipe<MachineInput> {
+                            List<ItemStackTemplate> results, Optional<FluidResult> fluidResult,
+                            Optional<Identifier> card, int power, int time) implements Recipe<MachineInput> {
     /** So much of one fluid, or of any of a tag, in thousandths of a bucket. */
     public record FluidAmount(HolderSet<Fluid> fluid, int amount) {
         static final Codec<FluidAmount> CODEC = RecordCodecBuilder.create(fields -> fields.group(
@@ -69,10 +70,11 @@ public record MachineRecipe(MachineKind kind, List<Amount> items, List<FluidAmou
                 ItemStackTemplate.CODEC.listOf(0, kind.outputs).optionalFieldOf("results", List.of())
                         .forGetter(MachineRecipe::results),
                 FluidResult.CODEC.optionalFieldOf("fluid_result").forGetter(MachineRecipe::fluidResult),
+                Identifier.CODEC.optionalFieldOf("card").forGetter(MachineRecipe::card),
                 Codec.intRange(0, 100_000).fieldOf("power").forGetter(MachineRecipe::power),
                 Codec.intRange(1, 32_000).fieldOf("time").forGetter(MachineRecipe::time)
-        ).apply(fields, (items, fluids, results, fluidResult, power, time) -> new MachineRecipe(kind, items, fluids,
-                results, fluidResult, power, time))).validate(recipe -> recipe.sound());
+        ).apply(fields, (items, fluids, results, fluidResult, card, power, time) -> new MachineRecipe(kind, items,
+                fluids, results, fluidResult, card, power, time))).validate(recipe -> recipe.sound());
         return new RecipeSerializer<>(codec, ByteBufCodecs.fromCodecWithRegistries(codec.codec()));
     }
 
@@ -85,6 +87,9 @@ public record MachineRecipe(MachineKind kind, List<Amount> items, List<FluidAmou
         }
         if (fluidResult.isPresent() && kind.fluidOutputs == 0) {
             return DataResult.error(() -> "this machine has no tank for a fluid it would make");
+        }
+        if (card.isPresent() && kind.cards == 0) {
+            return DataResult.error(() -> "this machine has no place for a technology card");
         }
         return DataResult.success(this);
     }

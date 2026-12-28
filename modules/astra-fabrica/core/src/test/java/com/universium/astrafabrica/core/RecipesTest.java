@@ -69,6 +69,27 @@ class RecipesTest {
             Map.entry("fluid_reservoir", new Recipe(1, Map.of("minecraft:glass", 4, "astrafabrica:structural_plate", 2))),
             Map.entry("asterium_ingot", new Recipe(2, Map.of("astrafabrica:raw_asterium", 2, "astrafabrica:trinium_ingot", 1,
                     "astrafabrica:thermal_flux", 250))),
+            Map.entry("thermal_cell", new Recipe(1, Map.of("astrafabrica:power_cell", 1, "minecraft:blaze_powder", 1, "astrafabrica:ferrite_ingot", 1))),
+            Map.entry("shielding_plate", new Recipe(2, Map.of("astrafabrica:dense_galena", 1, "astrafabrica:trinium_plate", 1))),
+            Map.entry("spatial_plate", new Recipe(2, Map.of("astrafabrica:asterium_ingot", 2, "astrafabrica:trinium_plate", 1, "astrafabrica:cryogel", 250))),
+            Map.entry("resonance_matrix", new Recipe(2, Map.of("astrafabrica:resonium", 1, "astrafabrica:prism_chip", 1, "minecraft:ender_pearl", 1, "astrafabrica:resonant_fluid", 250))),
+            Map.entry("power_relay", new Recipe(2, Map.of("astrafabrica:power_cell", 1, "astrafabrica:ferrite_ingot", 1, "astrafabrica:copper_coil", 1))),
+            Map.entry("ion_nozzle", new Recipe(2, Map.of("astrafabrica:trinium_plate", 2, "astrafabrica:pyrite_flux", 1, "astrafabrica:thermal_flux", 250))),
+            Map.entry("targeting_lens", new Recipe(2, Map.of("astrafabrica:nyx_glass", 1, "astrafabrica:field_lens", 1, "astrafabrica:prism_chip", 1))),
+            Map.entry("storm_capacitor", new Recipe(2, Map.of("astrafabrica:voltaic_crystal", 1, "astrafabrica:power_cell", 1, "astrafabrica:cryogel", 250))),
+            Map.entry("comet_cell", new Recipe(2, Map.of("astrafabrica:comet_ice", 1, "astrafabrica:pressure_vessel", 1, "astrafabrica:cryogel", 500))),
+            Map.entry("iridium_contact", new Recipe(4, Map.of("astrafabrica:iridium_nodule", 1, "astrafabrica:ferrite_ingot", 1))),
+            Map.entry("reactor_bus", new Recipe(4, Map.of("astrafabrica:voltaic_crystal", 1, "astrafabrica:field_coil", 1, "astrafabrica:power_relay", 1))),
+            Map.entry("survey_beacon", new Recipe(2, Map.of("astrafabrica:field_lens", 1, "astrafabrica:prism_chip", 1, "astrafabrica:power_cell", 1, "minecraft:ender_pearl", 1))),
+            Map.entry("reactor_heart", new Recipe(1, Map.of("astrafabrica:storm_capacitor", 4, "astrafabrica:reactor_bus", 2, "astrafabrica:containment_ring", 1, "minecraft:nether_star", 1))),
+            Map.entry("orbital_cpu", new Recipe(2, Map.of("astrafabrica:navigation_processor", 2, "astrafabrica:iridium_contact", 2, "astrafabrica:memory_matrix", 1))),
+            Map.entry("precision_actuator", new Recipe(2, Map.of("astrafabrica:servo_motor", 2, "astrafabrica:memory_matrix", 1, "astrafabrica:trinium_plate", 1))),
+            Map.entry("containment_ring", new Recipe(2, Map.of("astrafabrica:field_coil", 2, "astrafabrica:spatial_plate", 1, "astrafabrica:resonance_matrix", 1))),
+            Map.entry("archive_crystal", new Recipe(1, Map.of("astrafabrica:prism_chip", 2, "minecraft:amethyst_shard", 1, "minecraft:quartz", 1))),
+            Map.entry("lab_sample", new Recipe(1, Map.of("minecraft:glass_bottle", 1, "minecraft:amethyst_shard", 1, "minecraft:paper", 1))),
+            Map.entry("superconductor", new Recipe(4, Map.of("astrafabrica:trinium_plate", 1, "astrafabrica:conductive_wire", 1, "astrafabrica:cryogel", 250))),
+            Map.entry("fusion_injector", new Recipe(2, Map.of("astrafabrica:iridium_contact", 1, "astrafabrica:comet_cell", 1, "astrafabrica:superconductor", 1, "astrafabrica:ion_nozzle", 1))),
+            Map.entry("molecular_fabricator", new Recipe(1, Map.of("astrafabrica:reinforced_frame", 2, "astrafabrica:prism_chip", 2, "astrafabrica:field_lens", 1, "astrafabrica:power_cell", 1, "astrafabrica:copper_coil", 1, "minecraft:diamond", 1))),
             Map.entry("assembly_drill", new Recipe(1, Map.of("astrafabrica:reinforced_frame", 1, "astrafabrica:servo_motor", 1, "astrafabrica:power_cell", 1, "astrafabrica:prism_chip", 1))));
 
     @Test
@@ -119,7 +140,8 @@ class RecipesTest {
                 char mark = key.group(1).charAt(0);
                 inputs.put(key.group(2), (int) cells.chars().filter(cell -> cell == mark).count());
             }
-        } else if (text.contains("\"astrafabrica:pressing\"") || text.contains("\"astrafabrica:processing\"")) {
+        } else if (text.contains("\"astrafabrica:pressing\"") || text.contains("\"astrafabrica:processing\"")
+                || text.contains("\"astrafabrica:fabricating\"")) {
             Matcher amount = Pattern.compile("\"item\"\\s*:\\s*\"([a-z0-9_.:]+)\"\\s*,\\s*\"count\"\\s*:\\s*(\\d+)").matcher(text);
             while (amount.find()) {
                 inputs.merge(amount.group(1), Integer.parseInt(amount.group(2)), Integer::sum);

@@ -1,0 +1,26 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:voltaic_crystal",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:field_coil",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:power_relay",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "id": "astrafabrica:reactor_bus",
+      "count": 4
+    }
+  ],
+  "card": "astrafabrica:p",
+  "power": 200,
+  "time": 120
+}

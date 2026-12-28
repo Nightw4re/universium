@@ -1,5 +1,7 @@
 package com.universium.astrafabrica;
 
+import com.universium.astrafabrica.tech.TechnologyCard;
+import net.minecraft.resources.Identifier;
 import com.universium.astrafabrica.fluid.FluidKind;
 import com.universium.astrafabrica.fluid.ReservoirBlock;
 import com.universium.astrafabrica.fluid.ReservoirBlockEntity;
@@ -194,7 +196,7 @@ public final class Setup {
                 "navigation_processor",
                 "field_coil",
                 "oxygen_membrane",
-                "crystal_oscillator", "raw_ferrite", "raw_trinium", "asterium_ingot")) {
+                "crystal_oscillator", "raw_ferrite", "raw_trinium", "asterium_ingot", "thermal_cell", "shielding_plate", "spatial_plate", "resonance_matrix", "power_relay", "ion_nozzle", "targeting_lens", "storm_capacitor", "comet_cell", "iridium_contact", "reactor_bus", "survey_beacon", "reactor_heart", "orbital_cpu", "precision_actuator", "containment_ring", "archive_crystal", "lab_sample", "superconductor", "fusion_injector")) {
             listed.add(registrar.add(Registries.ITEM, part, key -> new Item(new Item.Properties().setId(key))));
         }
         Supplier<Block> oxygen = block("oxygen_generator", AirBlock::new);
@@ -214,6 +216,12 @@ public final class Setup {
         Supplier<Block> reservoir = block("fluid_reservoir", properties -> new ReservoirBlock(properties.noOcclusion()));
         Content.reservoir = registrar.add(Registries.BLOCK_ENTITY_TYPE, "fluid_reservoir",
                 key -> new BlockEntityType<>(ReservoirBlockEntity::new, Set.of(reservoir.get())));
+        Content.technology = registrar.add(Registries.DATA_COMPONENT_TYPE, "technology",
+                key -> DataComponentType.<Identifier>builder().persistent(Identifier.CODEC)
+                        .networkSynchronized(Identifier.STREAM_CODEC).build());
+        Content.technologyCard = registrar.add(Registries.ITEM, "technology_card",
+                key -> new TechnologyCard(new Item.Properties().setId(key).stacksTo(1)));
+        listed.add(Content.technologyCard);
         Content.machineCategory = registrar.add(Registries.RECIPE_BOOK_CATEGORY, "machines",
                 key -> new RecipeBookCategory());
         for (MachineKind kind : MachineKind.values()) {

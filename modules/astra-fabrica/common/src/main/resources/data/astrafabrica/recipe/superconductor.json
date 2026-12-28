@@ -1,0 +1,28 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:trinium_plate",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:conductive_wire",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "astrafabrica:cryogel",
+      "amount": 250
+    }
+  ],
+  "results": [
+    {
+      "id": "astrafabrica:superconductor",
+      "count": 4
+    }
+  ],
+  "card": "astrafabrica:f",
+  "power": 140,
+  "time": 100
+}

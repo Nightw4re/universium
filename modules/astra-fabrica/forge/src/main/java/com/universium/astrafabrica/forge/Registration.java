@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.forge;
 
+import com.universium.astrafabrica.tech.TechnologyCard;
 import java.util.EnumMap;
 import com.universium.astrafabrica.fluid.AstraFluid;
 import com.universium.astrafabrica.fluid.FluidKind;
@@ -67,7 +68,7 @@ final class Registration implements Registrar {
     @Override
     public CreativeModeTab tab(Component title, Supplier<ItemStack> icon, List<Supplier<? extends Item>> items) {
         return CreativeModeTab.builder().title(title).icon(icon)
-                .displayItems((parameters, output) -> items.forEach(entry -> output.accept(entry.get())))
+                .displayItems((parameters, output) -> items.forEach(entry -> TechnologyCard.listed(entry.get()).forEach(output::accept)))
                 .build();
     }
 }

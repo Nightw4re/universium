@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:glass_bottle",
+    "minecraft:amethyst_shard",
+    "minecraft:paper"
+  ],
+  "result": {
+    "id": "astrafabrica:lab_sample",
+    "count": 1
+  }
+}

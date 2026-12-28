@@ -33,6 +33,7 @@ public final class AstraFabricaForge {
         Claims.loader = new ForgeClaims();
         EnergyPort.register();
         TankPort.register();
+        ItemPort.register();
         if (FMLEnvironment.dist == Dist.CLIENT) {
             AstraFabricaForgeClient.register(context.getModBusGroup());
         }

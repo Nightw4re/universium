@@ -1,5 +1,11 @@
 package com.universium.astrafabrica.gametest;
 
+import com.universium.astrafabrica.tech.Technology;
+import com.universium.astrafabrica.tech.TechnologyCard;
+import com.universium.astrafabrica.machine.MachineRecipe;
+import com.universium.astrafabrica.machine.MachineKind;
+import java.util.stream.IntStream;
+import com.mojang.serialization.JsonOps;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.material.Fluid;
 import com.universium.astrafabrica.fluid.ReservoirBlockEntity;
@@ -207,6 +213,7 @@ public final class AstraFabricaGameTests {
         BODIES.put("a_press_works_one_batch_at_a_time", AstraFabricaGameTests::pressing);
         BODIES.put("a_processor_makes_fluids_from_fluids", AstraFabricaGameTests::processing);
         BODIES.put("a_mined_reservoir_keeps_its_fluid", AstraFabricaGameTests::reservoir);
+        BODIES.put("the_fabricator_needs_the_card_only_to_start", AstraFabricaGameTests::fabricating);
         BODIES.put("the_ores_grow_and_drop_their_raw_metal", AstraFabricaGameTests::ores);
         BODIES.put("the_sources_grow_and_give_their_material", AstraFabricaGameTests::sources);
         BODIES.put("a_picked_bulb_gives_again_later", AstraFabricaGameTests::regrowing);
@@ -1194,7 +1201,7 @@ public final class AstraFabricaGameTests {
             Identifier id = BuiltInRegistries.ITEM.getKey(item);
             if (!id.getNamespace().equals(AstraFabrica.MOD_ID) || id.getPath().equals("creative_energy_source")
                     // Dug out of the ground, not crafted.
-                    || id.getPath().endsWith("_ore") || id.getPath().startsWith("raw_") || found(id.getPath()) || id.getPath().endsWith("_bucket")) {
+                    || id.getPath().endsWith("_ore") || id.getPath().startsWith("raw_") || found(id.getPath()) || id.getPath().endsWith("_bucket") || id.getPath().equals("technology_card")) {
                 continue;
             }
             JsonObject recipe;
@@ -1456,6 +1463,64 @@ public final class AstraFabricaGameTests {
         check(helper, placed.tanks().fill(Fluids.WATER, 10, true) == 0, "and takes nothing else");
         level.removeBlock(at, false);
         helper.succeed();
+    }
+
+    private static void fabricating(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(0, 110, 0));
+        level.setBlockAndUpdate(at, module("molecular_fabricator", Direction.UP));
+        MachineBlockEntity machine = (MachineBlockEntity) level.getBlockEntity(at);
+        // p27: card A, a power cell, a ferrite ingot and a copper coil.
+        machine.setItem(0, stack("astrafabrica:power_cell"));
+        machine.setItem(1, stack("astrafabrica:ferrite_ingot"));
+        machine.setItem(2, stack("astrafabrica:copper_coil"));
+        machine.cards().setItem(0, TechnologyCard.of(Technology.B.key()));
+        Identifier strange = Identifier.fromNamespaceAndPath("somebody", "else");
+        machine.cards().setItem(1, TechnologyCard.of(strange));
+        level.setBlockAndUpdate(at.east(), module("creative_energy_source", Direction.UP));
+        check(helper, IntStream.range(0, machine.getContainerSize())
+                .noneMatch(slot -> TechnologyCard.keyOf(machine.getItem(slot)) != null), "cards are not among the things");
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    check(helper, machine.time() == 0 && !machine.getItem(0).isEmpty(), "the wrong card starts nothing");
+                    check(helper, machine.status() == MachineBlockEntity.Status.NO_CARD
+                            && Technology.A.key().equals(machine.missingCard()), "and it says which: " + machine.status());
+                    machine.cards().setItem(2, TechnologyCard.of(Technology.A.key()));
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    check(helper, machine.time() == 80 && machine.getItem(0).isEmpty(), "with the card it starts");
+                    machine.cards().setItem(2, ItemStack.EMPTY);
+                    CompoundTag saved = machine.saveWithFullMetadata(level.registryAccess());
+                    var loaded = (MachineBlockEntity) BlockEntity.loadStatic(at, machine.getBlockState(), saved,
+                            level.registryAccess());
+                    check(helper, loaded.time() == 80, "the batch is kept without the card");
+                    check(helper, loaded.knows(strange), "and a card of somebody else stays what it is");
+                })
+                .thenWaitUntil(() -> check(helper, machine.getItem(9).is(stack("astrafabrica:power_relay").getItem())
+                        && machine.getItem(9).getCount() == 2, "two relays: " + machine.getItem(9)))
+                .thenExecute(() -> {
+                    var recipe = level.getServer().getRecipeManager().byKey(ResourceKey.create(Registries.RECIPE,
+                            Content.id("power_relay")));
+                    check(helper, recipe.isPresent(), "read");
+                    level.removeBlock(at.east(), false);
+                    level.removeBlock(at, false);
+                    var dropped = level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(2));
+                    check(helper, dropped.stream().filter(one -> TechnologyCard.keyOf(one.getItem()) != null).count() == 2,
+                            "a broken machine gives the cards back");
+                    dropped.forEach(ItemEntity::discard);
+                    // A recipe may ask for a fluid by tag.
+                    var tagged = MachineRecipe.serializer(MachineKind.PROCESSOR).codec().codec().parse(
+                            level.registryAccess().createSerializationContext(JsonOps.INSTANCE),
+                            JsonParser.parseString("{\"fluids\":[{\"fluid\":\"#minecraft:water\",\"amount\":10}],"
+                                    + "\"fluid_result\":{\"fluid\":\"minecraft:lava\",\"amount\":1},"
+                                    + "\"power\":1,\"time\":1}"));
+                    check(helper, tagged.result().isPresent()
+                            && tagged.result().get().fluids().get(0).test(Fluids.WATER)
+                            && !tagged.result().get().fluids().get(0).test(Fluids.LAVA), "a tag of fluids: " + tagged);
+                })
+                .thenSucceed();
     }
 
     private static ItemStack stack(String id) {

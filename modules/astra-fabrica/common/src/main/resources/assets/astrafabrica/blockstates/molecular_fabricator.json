@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "astrafabrica:block/molecular_fabricator"
+    },
+    "facing=south": {
+      "model": "astrafabrica:block/molecular_fabricator",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "astrafabrica:block/molecular_fabricator",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "astrafabrica:block/molecular_fabricator",
+      "y": 90
+    },
+    "facing=up": {
+      "model": "astrafabrica:block/molecular_fabricator",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "astrafabrica:block/molecular_fabricator",
+      "x": 90
+    }
+  }
+}

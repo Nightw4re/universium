@@ -19,13 +19,20 @@ The whole assignment 0.2, on branch `feat/astra-fabrica-1.1`, one commit a miles
   only. Recipe type `astrafabrica:processing`; both types also take `fluids` (`fluid`: id or `#tag`, `amount`) and
   `fluid_result` (`fluid`, `amount`). A bucket by hand fills an input or takes out; a mined machine loses its fluids,
   the reservoir keeps them. Not checked: the pipes of another mod, and how fluids look in a tank of another mod.
-- [ ] 3. Molecular Fabricator b10 and technology cards
-- [ ] 4. All recipes of the assignment's table
-- [ ] 5. Scanner b07, archive b12, repeater b35
-- [ ] 6. Research Laboratory b11
-- [ ] 7. Suits
-- [ ] 8. Stellar generator b32
-- [ ] 9. Sides, providers, the query of player properties, optional AE2
+- [x] 3. Molecular Fabricator b10 (9 inputs, 2 tanks, 4 outputs, 8 cards, 8 MFE) and technology cards A-T (one item,
+  the key in `astrafabrica:technology`; unknown keys stay). Recipe type `astrafabrica:fabricating`, optional `card`.
+  Cards sit apart from the rest, out of reach of pipes; asked only when a batch starts. The new parts p14, p18, p20,
+  p21, p27, p29, p32, p33, p39, p40, p43, p45, p47, p50-p54, p56, p59 are made from the table of the assignment.
+  Item ports on Forge added for the machines, the dynamo and the ammunition store (1.0.0 had none for the last two).
+  Cards cannot be got in survival until steps 4 and 5.
+- [ ] 4. Scanner b07: copying a card, card D from a spyglass
+- [ ] 5. Research Laboratory b11 (a field's Caelium gets another input of Fabrica's, so it works without Astra Navis)
+- [ ] 6. The existing table recipes move to the machines of the assignment
+- [ ] 7. Archive b12 and repeater b35
+- [ ] 8. Suits
+- [ ] 9. Stellar generator b32
+- [ ] 10. Sides, providers, the query of player properties, optional AE2; a test through the real item and fluid
+  ports of each loader (Fabric: 80 droplets move none, 100 move 81, an abort changes nothing)
 
 ## State
 

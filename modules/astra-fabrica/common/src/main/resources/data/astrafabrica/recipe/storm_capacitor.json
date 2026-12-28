@@ -1,0 +1,28 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:voltaic_crystal",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:power_cell",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "astrafabrica:cryogel",
+      "amount": 250
+    }
+  ],
+  "results": [
+    {
+      "id": "astrafabrica:storm_capacitor",
+      "count": 2
+    }
+  ],
+  "card": "astrafabrica:p",
+  "power": 180,
+  "time": 120
+}
