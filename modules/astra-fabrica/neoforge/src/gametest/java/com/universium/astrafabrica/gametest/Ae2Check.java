@@ -36,9 +36,32 @@ final class Ae2Check {
         var press = (MachineBlockEntity) level.getBlockEntity(at);
         helper.assertTrue(press.getItem(0).getCount() + press.getItem(1).getCount() == 2,
                 Component.literal("and it lies in the press"));
-        LoggerFactory.getLogger("astrafabrica").info("AE2 CHECK PASSED");
+        // One provider for the way in and the way back: the ingots go into it through the face the batch came by.
+        level.setBlockAndUpdate(at.south(), BuiltInRegistries.BLOCK.getValue(
+                net.minecraft.resources.Identifier.fromNamespaceAndPath("ae2", "pattern_provider")).defaultBlockState());
         press.clearContent();
-        level.removeBlock(at, false);
-        helper.succeed();
+        var again = new KeyCounter();
+        again.add(AEItemKey.of(Items.IRON_INGOT), 1);
+        var ore = new KeyCounter();
+        ore.add(AEItemKey.of(ferrite), 1);
+        helper.assertTrue(ICraftingMachine.of(level, at, Direction.SOUTH)
+                .pushPattern(null, new KeyCounter[]{again, ore}, Direction.NORTH), Component.literal("handed over"));
+        press.insert(press.capacity());
+        helper.startSequence()
+                .thenIdle(90)
+                .thenExecute(() -> {
+                    helper.assertTrue(press.time() == 0 && press.isEmpty(), Component.literal("made and gone back"));
+                    var provider = level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK,
+                            at.south(), Direction.NORTH);
+                    long back = 0;
+                    for (int i = 0; i < provider.size(); i++) {
+                        back += provider.getAmountAsLong(i);
+                    }
+                    helper.assertTrue(back == 2, Component.literal("into the provider: " + back));
+                    LoggerFactory.getLogger("astrafabrica").info("AE2 CHECK PASSED");
+                    level.removeBlock(at.south(), false);
+                    level.removeBlock(at, false);
+                })
+                .thenSucceed();
     }
 }

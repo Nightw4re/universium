@@ -43,6 +43,8 @@ public class ResearchBlockEntity extends MachineBlockEntity {
     private final Map<Identifier, Integer> failures = new LinkedHashMap<>();
     private final Set<Identifier> known = new LinkedHashSet<>();
     private ResearchState.@Nullable Attempt attempt;
+    /** Whether the next attempts make a thing instead of a card. */
+    private boolean prototype;
     /** Where the rolls come from; a test puts its own here. */
     public @Nullable DoubleSupplier rolls;
 
@@ -100,7 +102,34 @@ public class ResearchBlockEntity extends MachineBlockEntity {
 
     public int failures() {
         Identifier id = field();
-        return id == null ? 0 : failures.getOrDefault(id, 0);
+        return id == null ? 0 : failures.getOrDefault(counter(id, prototype()), 0);
+    }
+
+    /** Prototypes count their failures apart from cards. */
+    private static Identifier counter(Identifier field, boolean prototype) {
+        return prototype ? field.withSuffix("/prototype") : field;
+    }
+
+    /** What the chosen field can make here: the listed things that are installed. */
+    public List<ResearchField.Prototype> prototypes() {
+        ResearchField chosen = chosen();
+        return chosen == null ? List.of() : chosen.prototypes().stream()
+                .filter(one -> BuiltInRegistries.ITEM.containsKey(one.item())).toList();
+    }
+
+    /** Whether the next attempt, or the one under way, makes a prototype. */
+    public boolean prototype() {
+        return attempt != null ? attempt.prototype() : prototype && !prototypes().isEmpty();
+    }
+
+    /** Switches between cards and prototypes, where the field has any; an attempt under way keeps its own. */
+    public boolean switchMode() {
+        if (attempt != null || prototypes().isEmpty()) {
+            return false;
+        }
+        prototype = !prototype();
+        setChanged();
+        return true;
     }
 
     /** Goes to the next field or the one before; an attempt under way keeps its own. */
@@ -132,15 +161,27 @@ public class ResearchBlockEntity extends MachineBlockEntity {
             status = Status.NO_FIELD;
             return;
         }
-        List<ResearchField.Card> candidates = candidates(all, chosen);
-        if (candidates.isEmpty()) {
+        boolean thing = prototype();
+        List<Identifier> ids;
+        int[] weights;
+        if (thing) {
+            ids = prototypes().stream().map(ResearchField.Prototype::item).toList();
+            weights = prototypes().stream().mapToInt(ResearchField.Prototype::weight).toArray();
+        } else {
+            List<ResearchField.Card> candidates = candidates(all, chosen);
+            ids = candidates.stream().map(ResearchField.Card::technology).toList();
+            weights = candidates.stream().mapToInt(ResearchField.Card::weight).toArray();
+        }
+        if (ids.isEmpty()) {
             status = Status.ALL_KNOWN;
             return;
         }
         List<MachineRecipe.Amount> needed = new ArrayList<>(chosen.samples());
         needed.add(new MachineRecipe.Amount(Ingredient.of(BuiltInRegistries.ITEM.getValue(Content.id("lab_sample"))),
                 1, false));
-        needed.add(new MachineRecipe.Amount(Ingredient.of(Content.blankCard.get()), 1, false));
+        if (!thing) {
+            needed.add(new MachineRecipe.Amount(Ingredient.of(Content.blankCard.get()), 1, false));
+        }
         List<ItemStack> places = items.subList(0, kind.inputs);
         int[] takes = MachineRecipe.takes(needed, places);
         int[] drains = MachineRecipe.drains(chosen.fluid().map(List::of).orElse(List.of()), tanks());
@@ -164,11 +205,11 @@ public class ResearchBlockEntity extends MachineBlockEntity {
             }
         }
         DoubleSupplier roll = rolls != null ? rolls : level.getRandom()::nextDouble;
-        int drawn = Research.draw(chosen.chance(), failures.getOrDefault(field, 0), roll.getAsDouble(),
-                roll.getAsDouble(), candidates.stream().mapToInt(ResearchField.Card::weight).toArray());
+        int drawn = Research.draw(chosen.chance(), failures.getOrDefault(counter(field, thing), 0),
+                roll.getAsDouble(), roll.getAsDouble(), weights);
         resume(new ResearchState.Attempt(UUID.randomUUID(), field,
-                drawn < 0 ? Optional.empty() : Optional.of(candidates.get(drawn).technology()), chosen.power(),
-                chosen.time(), chosen.time()));
+                drawn < 0 ? Optional.empty() : Optional.of(ids.get(drawn)), chosen.power(), chosen.time(),
+                chosen.time(), thing));
         status = Status.WORKING;
         setChanged();
     }
@@ -176,7 +217,12 @@ public class ResearchBlockEntity extends MachineBlockEntity {
     private void resume(ResearchState.Attempt one) {
         attempt = one;
         making.clear();
-        making.add(one.card().map(TechnologyCard::of).orElseGet(() -> new ItemStack(Content.blankCard.get())));
+        if (!one.prototype()) {
+            making.add(one.card().map(TechnologyCard::of).orElseGet(() -> new ItemStack(Content.blankCard.get())));
+        } else if (one.card().isPresent()) {
+            // A plain thing, with nothing of anybody in it.
+            making.add(new ItemStack(BuiltInRegistries.ITEM.getValue(one.card().get())));
+        }
         power = one.power();
         time = one.time();
         left = one.left();
@@ -188,11 +234,14 @@ public class ResearchBlockEntity extends MachineBlockEntity {
         if (attempt == null) {
             return;
         }
+        Identifier counter = counter(attempt.field(), attempt.prototype());
         if (attempt.card().isPresent()) {
-            known.add(attempt.card().get());
-            failures.remove(attempt.field());
+            if (!attempt.prototype()) {
+                known.add(attempt.card().get());
+            }
+            failures.remove(counter);
         } else {
-            failures.merge(attempt.field(), 1, Integer::sum);
+            failures.merge(counter, 1, Integer::sum);
         }
         attempt = null;
     }
@@ -200,7 +249,7 @@ public class ResearchBlockEntity extends MachineBlockEntity {
     private ResearchState state() {
         return new ResearchState(Optional.ofNullable(field), Map.copyOf(failures), List.copyOf(known),
                 Optional.ofNullable(attempt).map(one -> new ResearchState.Attempt(one.id(), one.field(), one.card(),
-                        one.power(), one.time(), left)));
+                        one.power(), one.time(), left, one.prototype())), prototype);
     }
 
     private void restore(ResearchState state) {
@@ -210,6 +259,7 @@ public class ResearchBlockEntity extends MachineBlockEntity {
         known.clear();
         known.addAll(state.known());
         attempt = null;
+        prototype = state.prototype();
         state.attempt().ifPresent(this::resume);
     }
 
@@ -239,7 +289,7 @@ public class ResearchBlockEntity extends MachineBlockEntity {
         super.collectImplicitComponents(components);
         ResearchState state = state();
         if (state.field().isPresent() || !state.failures().isEmpty() || !state.known().isEmpty()
-                || state.attempt().isPresent()) {
+                || state.attempt().isPresent() || state.prototype()) {
             components.set(Content.research.get(), state);
         }
     }

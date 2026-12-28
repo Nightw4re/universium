@@ -18,16 +18,18 @@ import java.util.UUID;
  * the attempt under way with its result already drawn. The result is never told before the attempt is done.
  */
 public record ResearchState(Optional<Identifier> field, Map<Identifier, Integer> failures, List<Identifier> known,
-                            Optional<Attempt> attempt) {
-    /** One experiment: a card's key when it will succeed, none when it will fail. */
-    public record Attempt(UUID id, Identifier field, Optional<Identifier> card, int power, int time, int left) {
+                            Optional<Attempt> attempt, boolean prototype) {
+    /** One experiment: the key of the card, or of the prototype, when it will succeed; none when it will fail. */
+    public record Attempt(UUID id, Identifier field, Optional<Identifier> card, int power, int time, int left,
+                          boolean prototype) {
         static final Codec<Attempt> CODEC = RecordCodecBuilder.create(fields -> fields.group(
                 UUIDUtil.CODEC.fieldOf("id").forGetter(Attempt::id),
                 Identifier.CODEC.fieldOf("field").forGetter(Attempt::field),
                 Identifier.CODEC.optionalFieldOf("card").forGetter(Attempt::card),
                 Codec.INT.fieldOf("power").forGetter(Attempt::power),
                 Codec.INT.fieldOf("time").forGetter(Attempt::time),
-                Codec.INT.fieldOf("left").forGetter(Attempt::left)
+                Codec.INT.fieldOf("left").forGetter(Attempt::left),
+                Codec.BOOL.optionalFieldOf("prototype", false).forGetter(Attempt::prototype)
         ).apply(fields, Attempt::new));
     }
 
@@ -36,11 +38,12 @@ public record ResearchState(Optional<Identifier> field, Map<Identifier, Integer>
             Codec.unboundedMap(Identifier.CODEC, Codec.INT).optionalFieldOf("failures", Map.of())
                     .forGetter(ResearchState::failures),
             Identifier.CODEC.listOf().optionalFieldOf("known", List.of()).forGetter(ResearchState::known),
-            Attempt.CODEC.optionalFieldOf("attempt").forGetter(ResearchState::attempt)
+            Attempt.CODEC.optionalFieldOf("attempt").forGetter(ResearchState::attempt),
+            Codec.BOOL.optionalFieldOf("prototype", false).forGetter(ResearchState::prototype)
     ).apply(fields, ResearchState::new));
 
     /** A client gets the item without what the attempt drew. */
     public static final StreamCodec<RegistryFriendlyByteBuf, ResearchState> STREAM_CODEC = ByteBufCodecs.fromCodecWithRegistries(CODEC).map(
             state -> state,
-            state -> new ResearchState(state.field, state.failures, state.known, Optional.empty()));
+            state -> new ResearchState(state.field, state.failures, state.known, Optional.empty(), state.prototype));
 }

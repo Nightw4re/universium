@@ -43,8 +43,10 @@ public class MachineMenu extends AbstractContainerMenu {
     private static final int NEEDS_POWER = CHANCE + 1;
     private static final int NEEDS_TIME = NEEDS_POWER + 1;
     private static final int LOCKED = NEEDS_TIME + 2;
-    private static final int DATA = LOCKED + 1;
+    private static final int MODE = LOCKED + 1;
+    private static final int DATA = MODE + 1;
     public static final int LOCK_BUTTON = 2;
+    public static final int MODE_BUTTON = 3;
     /** The laboratory shows its field, what an attempt takes and what it can give. */
     private static final int SHOWN = 1 + MachineLayout.NEEDS + MachineLayout.CARDS_SHOWN;
 
@@ -152,6 +154,9 @@ public class MachineMenu extends AbstractContainerMenu {
         if (!may()) {
             return false;
         }
+        if (button == MODE_BUTTON) {
+            return machine instanceof ResearchBlockEntity laboratory && laboratory.switchMode();
+        }
         if (button == LOCK_BUTTON) {
             return machine != null && machine.toggleLock();
         }
@@ -171,7 +176,9 @@ public class MachineMenu extends AbstractContainerMenu {
                     + id.getPath().replaceFirst("^research_", ""), id.toString())));
             List<ItemStack> needs = new ArrayList<>();
             needs.add(new ItemStack(BuiltInRegistries.ITEM.getValue(Content.id("lab_sample"))));
-            needs.add(new ItemStack(Content.blankCard.get()));
+            if (!laboratory.prototype()) {
+                needs.add(new ItemStack(Content.blankCard.get()));
+            }
             field.samples().forEach(sample -> sample.item().items().findFirst()
                     .ifPresent(item -> needs.add(new ItemStack(item.value(), sample.count()))));
             field.fluid().ifPresent(fluid -> fluid.fluid().stream().findFirst().ifPresent(one -> needs.add(named(
@@ -180,9 +187,12 @@ public class MachineMenu extends AbstractContainerMenu {
             for (int i = 0; i < Math.min(needs.size(), MachineLayout.NEEDS); i++) {
                 places.set(1 + i, needs.get(i));
             }
-            List<Identifier> cards = laboratory.possible();
-            for (int i = 0; i < Math.min(cards.size(), MachineLayout.CARDS_SHOWN); i++) {
-                places.set(1 + MachineLayout.NEEDS + i, TechnologyCard.of(cards.get(i)));
+            List<ItemStack> gives = laboratory.prototype()
+                    ? laboratory.prototypes().stream()
+                    .map(one -> new ItemStack(BuiltInRegistries.ITEM.getValue(one.item()))).toList()
+                    : laboratory.possible().stream().map(TechnologyCard::of).toList();
+            for (int i = 0; i < Math.min(gives.size(), MachineLayout.CARDS_SHOWN); i++) {
+                places.set(1 + MachineLayout.NEEDS + i, gives.get(i));
             }
         }
         for (int i = 0; i < SHOWN; i++) {
@@ -190,6 +200,7 @@ public class MachineMenu extends AbstractContainerMenu {
                 shown.setItem(i, places.get(i));
             }
         }
+        data.set(MODE, laboratory.prototypes().isEmpty() ? 0 : laboratory.prototype() ? 2 : 1);
         data.set(CHANCE, field == null ? 0 : laboratory.failures() >= Research.GUARANTEE ? 100
                 : Math.round(field.chance() * 100));
         data.set(NEEDS_POWER, field == null ? 0 : field.power());
@@ -205,6 +216,11 @@ public class MachineMenu extends AbstractContainerMenu {
 
     public MachineBlockEntity.Status status() {
         return MachineBlockEntity.Status.values()[data.get(STATUS)];
+    }
+
+    /** Nought: the field makes cards alone; one: it could make prototypes; two: it is set to. */
+    public int mode() {
+        return data.get(MODE);
     }
 
     public boolean locked() {

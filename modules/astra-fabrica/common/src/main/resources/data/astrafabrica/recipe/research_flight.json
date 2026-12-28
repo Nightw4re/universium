@@ -20,5 +20,11 @@
   ],
   "chance": 0.35,
   "power": 320,
-  "time": 21600
+  "time": 21600,
+  "prototypes": [
+    {
+      "item": "astrafabrica:ion_nozzle",
+      "weight": 40
+    }
+  ]
 }

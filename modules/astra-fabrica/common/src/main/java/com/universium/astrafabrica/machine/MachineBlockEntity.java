@@ -144,6 +144,16 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
 
     public static Pipes pipes;
 
+    /** As {@link Pipes}, of a fluid in thousandths of a bucket. */
+    public interface Pours {
+        int pour(ServerLevel level, BlockPos pos, Direction side, Fluid fluid, int amount);
+    }
+
+    public static Pours pours;
+
+    /** The face the last batch was handed over through; what it makes goes back that way. */
+    private @Nullable Direction returns;
+
     /** Ticks between two pushes of products. */
     private static final int PUSH = 10;
 
@@ -183,7 +193,7 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
 
     private void push(ServerLevel level) {
         for (Direction side : Direction.values()) {
-            if (face(side) != Face.OUT || pipes == null) {
+            if (face(side) != Face.OUT && !(side == returns && face(side).out()) || pipes == null) {
                 continue;
             }
             BlockPos beside = worldPosition.relative(side);
@@ -199,6 +209,15 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
                 if (moved > 0) {
                     stack.shrink(moved);
                     setChanged();
+                }
+            }
+            for (int i = tanks.inputs(); i < tanks.size(); i++) {
+                Tanks.Held held = tanks.held(i);
+                if (!held.isEmpty()) {
+                    int moved = pours.pour(level, beside, side.getOpposite(), held.fluid(), held.amount());
+                    if (moved > 0) {
+                        tanks.take(i, held.fluid(), moved, false);
+                    }
                 }
             }
         }
@@ -504,9 +523,9 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
                 return false;
             }
         }
+        // Nothing is taken that would then lie here, out of reach of who handed it over.
         boolean starts = recipes(server.getServer().getRecipeManager(), kind).entrySet().stream()
-                .anyMatch(entry -> (locked == null || locked.equals(entry.getKey()))
-                        && entry.getValue().uses(places) != null && entry.getValue().drains(tanks) != null);
+                .anyMatch(entry -> (locked == null || locked.equals(entry.getKey())) && ready(entry.getValue(), places));
         if (!starts) {
             tanks.restore(before);
             return false;
@@ -514,8 +533,18 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
         for (int i = 0; i < places.size(); i++) {
             items.set(i, places.get(i));
         }
+        returns = side;
         setChanged();
         return true;
+    }
+
+    /** Whether a batch of the recipe could start on these now, energy aside. */
+    private boolean ready(MachineRecipe recipe, List<ItemStack> places) {
+        return recipe.uses(places) != null && recipe.drains(tanks) != null
+                && (recipe.card().isEmpty() || knows(recipe.card().get()))
+                && fits(recipe.results().stream().map(result -> result.create()).toList())
+                && room(recipe.fluidResult().map(made -> new Tanks.Held(made.fluid(), made.amount()))
+                .orElse(Tanks.Held.NOTHING));
     }
 
     @Override
@@ -635,6 +664,7 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
         for (int side = 0; side < faces.length; side++) {
             faces[side] = Face.values()[packed >> 2 * side & 3];
         }
+        returns = input.getInt("returns").map(at -> Direction.values()[at]).orElse(null);
         locked = input.getString("locked").map(Identifier::tryParse).orElse(null);
         last = input.getString("last").map(Identifier::tryParse).orElse(null);
         items.clear();
@@ -663,6 +693,9 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
             packed |= face(side).ordinal() << 2 * side.ordinal();
         }
         output.putInt("faces", packed);
+        if (returns != null) {
+            output.putInt("returns", returns.ordinal());
+        }
         if (locked != null) {
             output.putString("locked", locked.toString());
         }

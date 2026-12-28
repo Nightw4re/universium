@@ -1,5 +1,8 @@
 package com.universium.astrafabrica.fabric;
 
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
 import com.universium.astrafabrica.machine.MachineBlockEntity;
 import com.universium.astrafabrica.api.PlayerProperties;
 import com.universium.astrafabrica.Product;
@@ -101,6 +104,22 @@ public final class AstraFabricaFabric implements ModInitializer {
                 int moved = (int) storage.insert(ItemVariant.of(stack), stack.getCount(), transaction);
                 transaction.commit();
                 return moved;
+            }
+        };
+        MachineBlockEntity.pours = (level, pos, side, fluid, amount) -> {
+            var storage = FluidStorage.SIDED.find(level, pos, side);
+            if (storage == null) {
+                return 0;
+            }
+            long droplets = FluidConstants.BUCKET / 1000;
+            try (Transaction transaction = Transaction.openOuter()) {
+                long moved = storage.insert(FluidVariant.of(fluid), amount * droplets, transaction);
+                // Only whole thousandths leave the machine.
+                if (moved % droplets != 0) {
+                    return 0;
+                }
+                transaction.commit();
+                return (int) (moved / droplets);
             }
         };
         ServerLifecycleEvents.SERVER_STARTED.register(PlayerProperties::read);

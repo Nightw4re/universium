@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.neoforge;
 
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.fml.ModList;
 import com.universium.astrafabrica.machine.MachineBlockEntity;
 import com.universium.astrafabrica.api.PlayerProperties;
@@ -50,6 +51,17 @@ public final class AstraFabricaNeoForge {
             try (Transaction transaction = Transaction.openRoot()) {
                 int moved = ResourceHandlerUtil.insertStacking(handler, ItemResource.of(stack), stack.getCount(),
                         transaction);
+                transaction.commit();
+                return moved;
+            }
+        };
+        MachineBlockEntity.pours = (level, pos, side, fluid, amount) -> {
+            var handler = level.getCapability(Capabilities.Fluid.BLOCK, pos, side);
+            if (handler == null) {
+                return 0;
+            }
+            try (Transaction transaction = Transaction.openRoot()) {
+                int moved = ResourceHandlerUtil.insertStacking(handler, FluidResource.of(fluid), amount, transaction);
                 transaction.commit();
                 return moved;
             }

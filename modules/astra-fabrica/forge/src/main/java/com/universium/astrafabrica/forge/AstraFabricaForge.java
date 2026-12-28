@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.forge;
 
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.capability.IFluidHandler;
 import com.universium.astrafabrica.machine.MachineBlockEntity;
 import com.universium.astrafabrica.api.PlayerProperties;
 import com.universium.astrafabrica.Product;
@@ -53,6 +55,11 @@ public final class AstraFabricaForge {
             return entity.getCapability(ForgeCapabilities.ITEM_HANDLER, side).map(handler ->
                     stack.getCount() - ItemHandlerHelper.insertItemStacked(handler, stack.copy(), false).getCount())
                     .orElse(0);
+        };
+        MachineBlockEntity.pours = (level, pos, side, fluid, amount) -> {
+            var entity = level.getBlockEntity(pos);
+            return entity == null ? 0 : entity.getCapability(ForgeCapabilities.FLUID_HANDLER, side).map(handler ->
+                    handler.fill(new FluidStack(fluid, amount), IFluidHandler.FluidAction.EXECUTE)).orElse(0);
         };
         ServerStartedEvent.BUS.addListener(event -> PlayerProperties.read(event.getServer()));
         OnDatapackSyncEvent.BUS.addListener(event -> {

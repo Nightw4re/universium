@@ -46,14 +46,17 @@ record TankPort(FluidStore store, @Nullable Direction face) implements IFluidHan
         return face == null || store.lets(face, in);
     }
 
-    /** Forge fills without naming a tank, so any tank that wants it will do. */
-    private boolean wanted(Fluid fluid) {
+    /** Forge fills without naming a tank: the first that wants the fluid and has room takes it, and no other. */
+    private int in(Fluid fluid, int amount, boolean simulate) {
         for (int i = 0; i < store.tanks().size(); i++) {
             if (store.tanks().takesIn(i, fluid) && store.wants(i, fluid)) {
-                return true;
+                int moved = store.tanks().insert(i, fluid, amount, simulate);
+                if (moved > 0) {
+                    return moved;
+                }
             }
         }
-        return false;
+        return 0;
     }
 
     @Override
@@ -83,7 +86,7 @@ record TankPort(FluidStore store, @Nullable Direction face) implements IFluidHan
 
     @Override
     public int fill(FluidStack stack, FluidAction action) {
-        return lets(true) && plain(stack) && wanted(stack.getFluid()) ? store.tanks().fill(stack.getFluid(), stack.getAmount(), action.simulate()) : 0;
+        return lets(true) && plain(stack) ? in(stack.getFluid(), stack.getAmount(), action.simulate()) : 0;
     }
 
     @Override

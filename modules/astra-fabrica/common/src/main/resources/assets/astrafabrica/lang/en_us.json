@@ -358,5 +358,7 @@
   "astrafabrica.property.product": "You lack what is needed to use this",
   "astrafabrica.way.in": "input",
   "astrafabrica.way.out": "output, up to 8192 FE/t",
-  "astrafabrica.way.off": "closed"
+  "astrafabrica.way.off": "closed",
+  "astrafabrica.research.card": "Makes a card; click for a prototype",
+  "astrafabrica.research.prototype": "Makes a prototype; click for a card"
 }

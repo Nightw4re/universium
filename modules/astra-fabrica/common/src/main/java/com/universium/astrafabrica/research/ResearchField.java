@@ -25,7 +25,16 @@ import java.util.Optional;
  * likely it succeeds and which technologies it can give.
  */
 public record ResearchField(List<MachineRecipe.Amount> samples, Optional<MachineRecipe.FluidAmount> fluid,
-                            List<Card> cards, float chance, int power, int time) implements Recipe<MachineInput> {
+                            List<Card> cards, float chance, int power, int time, List<Prototype> prototypes)
+        implements Recipe<MachineInput> {
+    /** A thing a field can give in place of a card; one of a mod that is not installed is left out. */
+    public record Prototype(Identifier item, int weight) {
+        static final Codec<Prototype> CODEC = RecordCodecBuilder.create(fields -> fields.group(
+                Identifier.CODEC.fieldOf("item").forGetter(Prototype::item),
+                Codec.intRange(1, 1000).optionalFieldOf("weight", 1).forGetter(Prototype::weight)
+        ).apply(fields, Prototype::new));
+    }
+
     /** A technology a field gives, and how likely beside the others of the field. */
     public record Card(Identifier technology, int weight) {
         static final Codec<Card> CODEC = RecordCodecBuilder.create(fields -> fields.group(
@@ -42,7 +51,9 @@ public record ResearchField(List<MachineRecipe.Amount> samples, Optional<Machine
                 Card.CODEC.listOf(1, 16).fieldOf("cards").forGetter(ResearchField::cards),
                 Codec.floatRange(0, 1).fieldOf("chance").forGetter(ResearchField::chance),
                 Codec.intRange(0, 30_000).fieldOf("power").forGetter(ResearchField::power),
-                Codec.intRange(1, 1_000_000).fieldOf("time").forGetter(ResearchField::time)
+                Codec.intRange(1, 1_000_000).fieldOf("time").forGetter(ResearchField::time),
+                Prototype.CODEC.listOf(0, 16).optionalFieldOf("prototypes", List.of())
+                        .forGetter(ResearchField::prototypes)
         ).apply(fields, ResearchField::new));
         return new RecipeSerializer<>(codec, ByteBufCodecs.fromCodecWithRegistries(codec.codec()));
     }

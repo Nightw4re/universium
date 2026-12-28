@@ -236,6 +236,7 @@ public final class AstraFabricaGameTests {
         BODIES.put("an_energy_interface_passes_by_its_sides", AstraFabricaGameTests::ways);
         BODIES.put("a_rule_asks_for_a_property", AstraFabricaGameTests::properties);
         BODIES.put("two_fabricators_work_from_one_archived_card", AstraFabricaGameTests::parallel);
+        BODIES.put("a_laboratory_makes_a_prototype", AstraFabricaGameTests::prototypes);
         BODIES.put("a_stellar_generator_burns_a_bucket", AstraFabricaGameTests::stellar);
         BODIES.put("the_ores_grow_and_drop_their_raw_metal", AstraFabricaGameTests::ores);
         BODIES.put("the_sources_grow_and_give_their_material", AstraFabricaGameTests::sources);
@@ -1849,6 +1850,16 @@ public final class AstraFabricaGameTests {
         check(helper, !chemical.deliver(side, List.of(stack("astrafabrica:resonium").copyWithCount(2)), brineBatch),
                 "and no second on top of it");
         chemical.clearContent();
+        chemical.tanks().set(0, Tanks.Held.NOTHING);
+        // What a batch made goes back the way it came, the fluid too.
+        BlockPos hand = at.above(12);
+        level.setBlockAndUpdate(hand, module("fluid_processor", Direction.UP));
+        level.setBlockAndUpdate(hand.relative(side), block("fluid_reservoir").defaultBlockState());
+        var back = (ReservoirBlockEntity) level.getBlockEntity(hand.relative(side));
+        var worker = (MachineBlockEntity) level.getBlockEntity(hand);
+        worker.insert(worker.capacity());
+        check(helper, worker.deliver(side, List.of(stack("astrafabrica:resonium").copyWithCount(2)), brineBatch),
+                "handed over");
         level.removeBlock(processor, false);
 
         BlockPos dynamo = at.above(6);
@@ -1858,6 +1869,18 @@ public final class AstraFabricaGameTests {
         check(helper, cable.pull(level, dynamo, side, 60) == 60, "a cable draws from it");
         level.removeBlock(dynamo, false);
 
+        BlockPos fabricator = at.above(9);
+        level.setBlockAndUpdate(fabricator, module("molecular_fabricator", Direction.UP));
+        var maker = (MachineBlockEntity) level.getBlockEntity(fabricator);
+        var relay = List.of(stack("astrafabrica:power_cell"), stack("astrafabrica:ferrite_ingot"),
+                stack("astrafabrica:copper_coil"));
+        check(helper, !maker.deliver(side, relay, List.of()) && maker.isEmpty(), "not without the card");
+        maker.cards().setItem(0, TechnologyCard.of(Technology.A.key()));
+        check(helper, maker.deliver(side, relay, List.of()), "with it");
+        maker.clearContent();
+        maker.cards().clearContent();
+        level.removeBlock(fabricator, false);
+
         press.insert(press.capacity());
         press.setItem(0, new ItemStack(Items.IRON_INGOT));
         press.setItem(1, stack("astrafabrica:raw_ferrite"));
@@ -1865,6 +1888,12 @@ public final class AstraFabricaGameTests {
         press.face(Direction.EAST, Face.OUT);
         var chest = (ChestBlockEntity) level.getBlockEntity(at.east());
         helper.startSequence()
+                .thenWaitUntil(() -> check(helper, back.tanks().held(0).amount() == 1000,
+                        "the fluid came back: " + back.tanks().held(0)))
+                .thenExecute(() -> {
+                    level.removeBlock(hand.relative(side), false);
+                    level.removeBlock(hand, false);
+                })
                 .thenWaitUntil(() -> check(helper, chest.countItem(ingot) == 2 && press.getItem(3).isEmpty(),
                         "the products are pushed out: " + chest.countItem(ingot)))
                 .thenExecute(() -> {
@@ -2026,6 +2055,37 @@ public final class AstraFabricaGameTests {
                 .thenWaitUntil(() -> check(helper, next.stored() == 19_900 && port.stored() == 0,
                         "and passes on: " + next.stored()))
                 .thenExecute(() -> {
+                    level.removeBlock(at.east(), false);
+                    level.removeBlock(at, false);
+                })
+                .thenSucceed();
+    }
+
+    private static void prototypes(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(0, 250, 0));
+        level.setBlockAndUpdate(at, module("research_laboratory", Direction.UP));
+        ResearchBlockEntity laboratory = (ResearchBlockEntity) level.getBlockEntity(at);
+        laboratory.choose(Content.id("research_service"));
+        check(helper, !laboratory.switchMode(), "a field without a list has no prototypes");
+        laboratory.choose(Content.id("research_flight"));
+        check(helper, laboratory.switchMode() && laboratory.prototype(), "flight has");
+        check(helper, laboratory.prototypes().size() == 1, "of what is installed");
+        laboratory.rolls = () -> 0;
+        laboratory.setItem(0, stack("astrafabrica:asterium_ingot").copyWithCount(2));
+        laboratory.setItem(1, stack("astrafabrica:ion_nozzle"));
+        laboratory.setItem(2, stack("astrafabrica:lab_sample"));
+        laboratory.insert(laboratory.capacity());
+        level.setBlockAndUpdate(at.east(), module("creative_energy_source", Direction.UP));
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    check(helper, laboratory.time() > 0, "starts without a blank card: " + laboratory.status());
+                    check(helper, !laboratory.switchMode(), "the attempt keeps its mode");
+                    CompoundTag saved = laboratory.saveWithFullMetadata(level.registryAccess());
+                    var loaded = (ResearchBlockEntity) BlockEntity.loadStatic(at, laboratory.getBlockState(), saved,
+                            level.registryAccess());
+                    check(helper, loaded.prototype() && loaded.time() == laboratory.time(), "kept");
                     level.removeBlock(at.east(), false);
                     level.removeBlock(at, false);
                 })

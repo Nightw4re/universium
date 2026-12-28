@@ -358,5 +358,7 @@
   "astrafabrica.property.product": "K použití vám chybí potřebná vlastnost",
   "astrafabrica.way.in": "dovnitř",
   "astrafabrica.way.out": "ven, nejvýš 8192 FE/t",
-  "astrafabrica.way.off": "zavřená"
+  "astrafabrica.way.off": "zavřená",
+  "astrafabrica.research.card": "Vyrábí kartu; kliknutím prototyp",
+  "astrafabrica.research.prototype": "Vyrábí prototyp; kliknutím kartu"
 }

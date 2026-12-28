@@ -31,6 +31,7 @@ public class MachineScreen extends OpenSheet<MachineMenu> {
 
     private final List<StringWidget> abouts = new ArrayList<>();
     private @Nullable Button lock;
+    private @Nullable Button mode;
 
     public MachineScreen(MachineMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, MachineLayout.WIDTH, MachineLayout.of(menu.kind).height());
@@ -130,6 +131,10 @@ public class MachineScreen extends OpenSheet<MachineMenu> {
         }
         about();
         lock = null;
+        mode = null;
+        if (menu.kind == MachineKind.LABORATORY) {
+            mode();
+        }
         if (menu.kind == MachineKind.PRESS || menu.kind == MachineKind.PROCESSOR || menu.kind == MachineKind.FABRICATOR) {
             lock = addRenderableWidget(Button.builder(Component.empty(), pressed -> minecraft.gameMode
                             .handleInventoryButtonClick(menu.containerId, MachineMenu.LOCK_BUTTON))
@@ -151,6 +156,7 @@ public class MachineScreen extends OpenSheet<MachineMenu> {
         super.containerTick();
         about();
         locked();
+        mode();
     }
 
     /** A full diamond while the machine keeps to one recipe. */
@@ -160,6 +166,28 @@ public class MachineScreen extends OpenSheet<MachineMenu> {
             lock.setTooltip(Tooltip.create(Component.translatable(
                     menu.locked() ? "astrafabrica.machine.locked" : "astrafabrica.machine.lock")));
         }
+    }
+
+    /** There only while the field can make prototypes: a card or a thing. */
+    private void mode() {
+        if (menu.kind != MachineKind.LABORATORY) {
+            return;
+        }
+        if (menu.mode() == 0) {
+            if (mode != null) {
+                removeWidget(mode);
+                mode = null;
+            }
+            return;
+        }
+        if (mode == null) {
+            mode = addRenderableWidget(Button.builder(Component.empty(), pressed -> minecraft.gameMode
+                            .handleInventoryButtonClick(menu.containerId, MachineMenu.MODE_BUTTON))
+                    .bounds(leftPos + imageWidth - 20, topPos + 4, 14, 14).build());
+        }
+        mode.setMessage(Component.literal(menu.mode() == 2 ? "P" : "K"));
+        mode.setTooltip(Tooltip.create(Component.translatable(
+                menu.mode() == 2 ? "astrafabrica.research.prototype" : "astrafabrica.research.card")));
     }
 
     private void about() {
