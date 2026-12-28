@@ -21,7 +21,7 @@ from release_history import (
 ROOT = Path(__file__).resolve().parents[1]
 NAME = re.compile(r"[a-z0-9][a-z0-9-]*")
 SHA = re.compile(r"[0-9a-f]{40,64}")
-OUTPUT = Path(".local-artifacts/releases")
+OUTPUT = Path("releases/output")
 TYPES = {"requiredDependency", "optionalDependency", "embeddedLibrary", "incompatible", "tool"}
 
 

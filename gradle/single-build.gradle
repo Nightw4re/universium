@@ -1,0 +1,16 @@
+// One build per module and Minecraft target: a successful jar deletes the builds before it.
+// A failed build never reaches this action, so the last good JAR stays.
+tasks.named("jar", Jar).configure { jar ->
+    def built = jar.archiveFile
+    def prefix = jar.archiveBaseName
+    jar.doLast {
+        def current = built.get().asFile
+        current.parentFile.listFiles()
+                .findAll { it.isFile() && it.name.startsWith(prefix.get() + "-") && it.name.endsWith(".jar") && it != current }
+                .each { old ->
+                    if (!old.delete()) {
+                        logger.warn("Could not delete the previous build, something still holds it open: {}", old)
+                    }
+                }
+    }
+}

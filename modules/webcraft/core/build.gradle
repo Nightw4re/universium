@@ -43,11 +43,11 @@ neoForge {
     runs {
         client {
             client()
-            gameDirectory = rootProject.file(".local-artifacts/webcraft-exporter/${target.minecraft}/client")
+            gameDirectory = file("../run/${target.minecraft}/client")
         }
         server {
             server()
-            gameDirectory = rootProject.file(".local-artifacts/webcraft-core/${target.minecraft}/server")
+            gameDirectory = file("../run/${target.minecraft}/server")
             programArgument "--nogui"
         }
     }
