@@ -31,6 +31,12 @@ Obsah truhel a nápisy cestují s lodí. Za letu truhly otevřít nejde.
 U kormidla <KeyBind id="key.astranavis.autopilot" /> přepíná: drž rychlost, směr a výšku, které máš; potom přistaň
 pod sebou; potom zase řídíš ty. Stiskem řídicí klávesy převezmeš řízení. Překážky před sebou přelétá.
 
+## Zastavení
+
+U kormidla <KeyBind id="key.astranavis.stop" /> brzdí loď ve všech směrech, dokud nestojí, i ve vesmíru a bez
+stabilizátoru. Potřebuje energii a motory; stisk řídicí klávesy brzdění zruší. Aby se loď zastavila sama, když řízení
+pustíš, dej na ni [stabilizátor](block-stabiliser.md): těžký ji zastaví hned, obyčejný jen pomalu.
+
 ## Přivolání lodi
 
 Drž lodní kompas lodi, kterou jsi postavil, a stiskni <KeyBind id="key.astranavis.recall" />. Přiletí k tobě a sedne

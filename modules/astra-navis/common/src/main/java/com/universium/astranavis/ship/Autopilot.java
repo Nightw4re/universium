@@ -16,7 +16,9 @@ final class Autopilot {
         HOLD,
         /** To a place, and down there. */
         COME,
-        LAND
+        LAND,
+        /** Braking to a standstill; the shipyard takes the speed off, this gives no orders. */
+        STOP
     }
 
     /** How far down the ground is looked for. */
@@ -47,6 +49,10 @@ final class Autopilot {
                 null);
     }
 
+    static Autopilot stop() {
+        return new Autopilot(Mode.STOP, 0, 0, 0, null);
+    }
+
     static Autopilot come(Vec3 target, double heading) {
         return new Autopilot(Mode.COME, target.y + 16, heading, 0, target);
     }
@@ -60,6 +66,11 @@ final class Autopilot {
 
     /** The orders for this tick; null when it is done. */
     ShipWorld.Input steer(ServerLevel level, ShipWorld.Pose pose, ShipWorld.Bounds box, double facing, double brakes) {
+        if (mode == Mode.STOP) {
+            // Standing for a while: engines that are still running down would push it on again.
+            still = Math.hypot(Math.hypot(pose.vx(), pose.vz()), pose.vy()) < 1 ? still + 1 : 0;
+            return still > 40 ? null : ShipWorld.Input.NONE;
+        }
         double ahead = pose.vx() * Math.sin(facing) + pose.vz() * Math.cos(facing);
         double reach = Math.max(box.maxX() - box.minX(), box.maxZ() - box.minZ()) / 2;
         double middleX = (box.minX() + box.maxX()) / 2;
