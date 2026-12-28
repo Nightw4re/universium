@@ -6,3 +6,5 @@ rust/mod.wasm
 __pycache__/
 run/
 native/target/
+rust/assets/
+rust/data/

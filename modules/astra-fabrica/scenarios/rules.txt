@@ -1,0 +1,84 @@
+# The rules of Astra Fabrica. The Java tests and the Rust tests read this file and both have to give the same answers.
+# <rule> <arguments> = <result>   A list is split by ";", the parts of one item by ",", "-" is an empty list.
+
+# Turrets: the pitch they allow, and an arm turned by rest yaw, yaw and pitch.
+tilt -90 = -70
+tilt 90 = 45
+tilt 12.5 = 12.5
+turn 0,0,1 0 90 0 = -1,0,0
+turn 0,0,1 90 0 30 = 1,0,0
+turn 1,2,3 -90 135 -80 = 3.208402,1.623733,-1.034239
+
+# Shields: cards, charge, colour.
+raised 10000 5000 0 = 10000
+raised 10000 5000 4 = 30000
+filled 0 1000 100 5000 200 = 100
+filled 950 1000 100 5000 200 = 50
+filled 0 1000 100 250 200 = 50
+filled 0 1000 100 100 200 = 0
+tint 0 1000 = ffffff
+tint 200 1000 = ffffff
+tint 600 1000 = ace2ff
+tint 1000 1000 = 58c4ff
+tint 5 0 = ffffff
+
+# What a shield spends.
+surface 0.5 = 3
+surface 5 = 314
+passive 314 20 0.01 = 63
+passive 1 1 0.01 = 1
+fireball 1 10 = 510
+fireball 3 2.5 = 568
+bullet 8.5 = 298
+arrow 2 = 300
+
+# Where a shot meets a ball: own ball x,y,z,radius; other balls; from; to; stops coming in; stops going out.
+crossing 0,0,0,5 - 10,0,0 0,0,0 true false = 0.48
+crossing 0,0,0,5 - 0,0,0 10,0,0 true false = -1
+crossing 0,0,0,5 - 0,0,0 10,0,0 false true = 0.5
+crossing 0,0,0,5 4,0,0,3 10,0,0 0,0,0 true false = -1
+crossing 0,0,0,5 - 10,8,0 -10,8,0 true true = -1
+
+# The same for a shape of whole cubes: cells; emitter; from; to; in; out.
+entering 0,0,0;1,0,0 0.5,0.5,0.5 -3,0.5,0.5 0.5,0.5,0.5 true false = 0.833333
+entering 0,0,0;1,0,0 0.5,0.5,0.5 0.5,0.5,0.5 -3,0.5,0.5 true false = -1
+entering -1,-1,-1 -0.5,-0.5,-0.5 -0.5,3,-0.5 -0.5,-0.5,-0.5 true true = 0.833333
+
+# The outline of a shape.
+edges 0,0,0 = 0,0,0,0,1;0,0,1,0,1;0,1,0,0,1;0,1,1,0,1;0,0,0,1,1;0,0,1,1,1;1,0,0,1,1;1,0,1,1,1;0,0,0,2,1;0,1,0,2,1;1,0,0,2,1;1,1,0,2,1
+edges 0,0,0;1,0,0 = 0,0,0,0,2;0,0,1,0,2;0,1,0,0,2;0,1,1,0,2;0,0,0,1,1;0,0,1,1,1;2,0,0,1,1;2,0,1,1,1;0,0,0,2,1;0,1,0,2,1;2,0,0,2,1;2,1,0,2,1
+edges 0,0,0;1,1,0 = 0,0,0,0,1;0,0,1,0,1;0,1,0,0,2;0,1,1,0,2;1,2,0,0,1;1,2,1,0,1;0,0,0,1,1;0,0,1,1,1;1,0,0,1,2;1,0,1,1,2;2,1,0,1,1;2,1,1,1,1;0,0,0,2,1;0,1,0,2,1;1,0,0,2,1;1,1,0,2,1;1,2,0,2,1;2,1,0,2,1;2,2,0,2,1
+edges -1,0,0;0,0,0;0,1,0 = -1,0,0,0,2;-1,0,1,0,2;-1,1,0,0,1;-1,1,1,0,1;0,2,0,0,1;0,2,1,0,1;-1,0,0,1,1;-1,0,1,1,1;0,1,0,1,1;0,1,1,1,1;1,0,0,1,2;1,0,1,1,2;-1,0,0,2,1;-1,1,0,2,1;0,1,0,2,1;0,2,0,2,1;1,0,0,2,1;1,2,0,2,1
+
+# Picked places that no held one reaches: picked; held.
+loose 0,0,0;1,0,0;3,0,0 0,0,0 = 3,0,0
+loose 0,0,0;0,1,0;0,2,0 - = 0,0,0;0,1,0;0,2,0
+
+# The air a generator fills: place; limit; open cells.
+sealed 0,0,0 10 1,0,0;2,0,0;0,1,0 = 0,1,0;1,0,0;2,0,0
+sealed 0,0,0 2 1,0,0;2,0,0;3,0,0;0,1,0 = 0,1,0
+sealed 0,0,0 2 1,0,0;2,0,0;0,1,0 = -
+sealed 0,0,0 0 1,0,0 = -
+
+# Constant rotation: ticks; stop asked (-1 running); ticks a turn.
+brakes 0 80 = 80
+brakes 100 80 = 160
+ends 100 80 = 180
+angle -5 -1 80 = 0
+angle 10 -1 80 = 0.03125
+angle 100 -1 80 = 1.125
+angle 170 100 80 = 1.96875
+angle 1000 100 80 = 2
+
+# Turning about a hinge: cell; quarter turns.
+turned 2,1 1 = -1,2
+turned 2,1 -1 = 1,-2
+turned 2,1 6 = -2,-1
+path 1,0 1 = 1,0;1,1;0,1;0,0
+path 2,0 -1 = 2,0;2,-1;1,-1;2,-2;1,-2;0,-2
+path 0,0 1 = 0,0
+
+# A movement torn by a crash: chunk:found of each place it changed; the result is whether it holds, then what to change.
+torn 0:BEFORE;1:BEFORE = false;-
+torn 0:AFTER;0:BEFORE;1:BEFORE = true;2
+torn 0:UNFINISHED;1:BEFORE;1:OTHER = true;0;1

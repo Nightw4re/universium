@@ -16,6 +16,22 @@ modules/astra-fabrica/fabric/gradlew -p modules/astra-fabrica/fabric -Pminecraft
 modules/astra-fabrica/forge/gradlew -p modules/astra-fabrica/forge -PminecraftVersion=26.3 build runGameTestServer
 ```
 
+## Horizon (Rust)
+
+Java mods do not run on [Horizon](https://github.com/horizon-rust/horizon), so `rust/` is a mod of its own. It shares no code with the Java mod, only behaviour: `core/` and `rust/src/rules/` are the same rules written twice, with the same inputs, and both have to answer [`scenarios/rules.txt`](scenarios/rules.txt) alike. Change a rule on both sides and add its case there.
+
+The first slice, built for Minecraft 26.3 (`c666da0`, the pin in `rust/horizon-mod.toml`): the energy shield, the creative energy source, and the machine casing, control chip, power cell and field lens with their recipes. The shield stops shots coming in from outside, with a charge, a cooldown and overlap as on Java; right-clicking it steps the radius from 3 to 12 and shows its charge. It was tried on a local server with a scripted player. No game client has drawn it.
+
+Missing on Horizon: the shield's window, cards, shapes, blasts, spells, holding back mobs and players, and a settings file for its numbers; a shield works only within 48 blocks of a player. Moving builds, turrets, oxygen, the drill and camouflage are not ported.
+
+```powershell
+python rust/tools/assets.py   # copies models, textures, recipes and names from common/; rerun after they change
+cd rust
+cargo horizon-mod check       # the tool installed from the pinned Horizon commit; fetches its SDK into .horizon/sdk/
+cargo test
+& "$env:LOCALAPPDATA\Programs\Horizon Launcher\horizon-launcher.exe" native-build . --instance testmods --trust-native-code
+```
+
 ## What other mods use
 
 - `Breathing.holdsAir(level, point)`: whether held air is there; Astra Mundis asks it in space.
