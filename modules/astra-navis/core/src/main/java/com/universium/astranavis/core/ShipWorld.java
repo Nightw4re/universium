@@ -23,7 +23,7 @@ import java.util.Optional;
 public final class ShipWorld implements AutoCloseable {
     private static final int EVENT = 9;
     private static final int PILOT = 11;
-    private static final int FLIGHT = PILOT + 13 + 6 + 4;
+    private static final int FLIGHT = PILOT + 13 + 6 + 2;
     private static final int HOLD = 0;
     private static final int COME = 1;
     private static final int STOP = 3;
@@ -85,6 +85,7 @@ public final class ShipWorld implements AutoCloseable {
         private final ExportFunction found;
         private final Map<String, ExportFunction> exports = new HashMap<>();
         private Cells asked;
+        private Solid solid;
         private RuntimeException refused;
         private Throwable dead;
 
@@ -93,8 +94,12 @@ public final class ShipWorld implements AutoCloseable {
                     List.of(ValType.I32));
             HostFunction takes = new HostFunction("astranavis", "takes", question,
                     (caller, a) -> new long[]{answer((int) a[0], (int) a[1], (int) a[2])});
+            FunctionType place = FunctionType.of(List.of(ValType.F64, ValType.F64, ValType.F64), List.of(ValType.I32));
+            HostFunction solid = new HostFunction("astranavis", "solid", place,
+                    (caller, a) -> new long[]{probe(Double.longBitsToDouble(a[0]), Double.longBitsToDouble(a[1]),
+                            Double.longBitsToDouble(a[2]))});
             instance = Instance.builder(Rules.load())
-                    .withImportValues(ImportValues.builder().addFunction(takes).build())
+                    .withImportValues(ImportValues.builder().addFunction(takes, solid).build())
                     .withMachineFactory(Rules::create)
                     .build();
             memory = instance.memory();
@@ -190,19 +195,31 @@ public final class ShipWorld implements AutoCloseable {
             return taken;
         }
 
-        /** How far ahead a pilot wants to know of what is solid. */
-        public double far(double[] pilot, Pose pose, Bounds box, double facing, double brakes) {
-            return Double.longBitsToDouble(call("an_pilot_far", flight(pilot, pose, box, facing, brakes, 0, 0)));
+        /** Whether something solid is at a place of the world. */
+        @FunctionalInterface
+        public interface Solid {
+            boolean at(double x, double y, double z);
         }
 
-        /**
-         * The orders of a pilot for this tick, null when it is done: {@code below} is the air under the ship,
-         * {@code near} how far something solid lies ahead, or {@link #far} when nothing does. The pilot is changed.
-         */
-        public Input steer(double[] pilot, Pose pose, Bounds box, double facing, double brakes, double below,
-                           double near) {
-            int at = flight(pilot, pose, box, facing, brakes, below, near);
-            boolean goes = call("an_pilot_steer", at) != 0;
+        /** The orders of a pilot for this tick, null when it is done. The pilot is changed. */
+        public Input steer(double[] pilot, Pose pose, Bounds box, double facing, double brakes, Solid world) {
+            double[] values = new double[FLIGHT + 3];
+            System.arraycopy(pilot, 0, values, 0, PILOT);
+            System.arraycopy(pose.values(), 0, values, PILOT, 13);
+            System.arraycopy(new double[]{box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ(),
+                    facing, brakes}, 0, values, PILOT + 13, 8);
+            int at = put(values);
+            solid = world;
+            refused = null;
+            boolean goes;
+            try {
+                goes = call("an_pilot_steer", at) != 0;
+            } finally {
+                solid = null;
+            }
+            if (refused != null) {
+                throw refused;
+            }
             System.arraycopy(take(at, PILOT), 0, pilot, 0, PILOT);
             if (!goes) {
                 return null;
@@ -211,14 +228,14 @@ public final class ShipWorld implements AutoCloseable {
             return new Input(orders[0], 0, orders[1], orders[2], false, false);
         }
 
-        private int flight(double[] pilot, Pose pose, Bounds box, double facing, double brakes, double below,
-                           double near) {
-            double[] values = new double[FLIGHT + 3];
-            System.arraycopy(pilot, 0, values, 0, PILOT);
-            System.arraycopy(pose.values(), 0, values, PILOT, 13);
-            System.arraycopy(new double[]{box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ(),
-                    facing, brakes, below, near}, 0, values, PILOT + 13, 10);
-            return put(values);
+        /** What a solid place of the world answers the pilot; kept from crossing it like {@link #answer}. */
+        private int probe(double x, double y, double z) {
+            try {
+                return refused == null && solid.at(x, y, z) ? 1 : 0;
+            } catch (RuntimeException e) {
+                refused = e;
+                return 0;
+            }
         }
 
         /** Whether a step goes through a ball, the ways asked about; a teleport does not. */
@@ -296,6 +313,36 @@ public final class ShipWorld implements AutoCloseable {
             throw new IllegalStateException("The world is closed");
         }
         return world;
+    }
+
+    /** A shot that meets the hull: true when it gets through the shields and the block is to break. */
+    public boolean strike(int ship) {
+        return library.call("an_ship_strike", world(), ship) != 0;
+    }
+
+    /**
+     * The blocks a blast breaks, after the shields took what they could: its middle is in the ship's grid. A charge of
+     * the ship's own takes {@code all} within reach, another blast the nearest few.
+     */
+    public List<Cell> blast(int ship, double x, double y, double z, double radius, boolean all) {
+        return library.cells((int) library.call("an_ship_blast", world(), ship, bits(x), bits(y), bits(z),
+                bits(radius), all ? 1 : 0));
+    }
+
+    /** The blocks that break when a ship runs into something at this speed, on the side given in its grid. */
+    public List<Cell> crash(int ship, double speed, double x, double y, double z) {
+        return library.cells((int) library.call("an_ship_crash", world(), ship, bits(speed), bits(x), bits(y),
+                bits(z)));
+    }
+
+    /** Takes off the speed of a ship what is over {@code top} blocks a second. */
+    public void limitSpeed(int ship, double top) {
+        library.call("an_ship_limit_speed", world(), ship, bits(top));
+    }
+
+    /** What is wrong with a ship, in the bits of {@code rust/src/ship/warnings.rs}. */
+    public int warnings(int ship, boolean ports, boolean empty) {
+        return (int) library.call("an_ship_warnings", world(), ship, ports ? 1 : 0, empty ? 1 : 0);
     }
 
     /** Takes speed off a ship for one tick. False when it has no power or no engine to brake with. */

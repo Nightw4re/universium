@@ -6,6 +6,7 @@ pub mod around;
 pub mod fill;
 pub mod modules;
 pub mod pilot;
+pub mod warnings;
 mod save;
 #[cfg(test)]
 mod tests;
@@ -19,6 +20,13 @@ pub use modules::{Facing, Kind, Module};
 
 /// The game runs twenty ticks a second.
 pub const TICK: f64 = 1.0 / 20.0;
+/// The damage of one shot, and what breaks one block.
+const SHOT: f64 = 10.0;
+/// The speed a ship may lose at once without harm, the damage of each block a second over it, and the most blocks one
+/// blow takes.
+const SAFE: f64 = 12.0;
+const CRASH: f64 = 5.0;
+const MOST_BROKEN: usize = 16;
 /// The fewest physics steps in a tick.
 const SUBSTEPS: u32 = 4;
 /// The furthest the fastest ship goes in one step, so that nothing passes through a wall.
@@ -563,6 +571,59 @@ impl World {
             }
         }
         Some(report)
+    }
+
+    /// A shot that meets the hull: true when it gets through the shields and the block is to break.
+    pub fn strike(&mut self, id: u32) -> bool {
+        self.damage(id, SHOT) > 0.0
+    }
+
+    /// The blocks a blast breaks, nearest first: `at` is its middle in the ship's grid. Shields take it first. A charge
+    /// of the ship's own (`all`) takes everything within what is left of its reach; another blast the nearest few.
+    pub fn blast(&mut self, id: u32, at: [f64; 3], radius: f64, all: bool) -> Vec<[i32; 3]> {
+        let Some(ship) = self.ships.get(&id) else { return Vec::new() };
+        let square = |cell: &[i32; 3]| (0..3).map(|i| (f64::from(cell[i]) + 0.5 - at[i]).powi(2)).sum::<f64>();
+        let mut near: Vec<(f64, [i32; 3])> =
+            ship.cargo.blocks.keys().map(|cell| (square(cell), *cell)).filter(|(far, _)| *far <= radius * radius).collect();
+        if near.is_empty() {
+            return Vec::new();
+        }
+        near.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let left = self.damage(id, radius * SHOT);
+        if left <= 0.0 {
+            return Vec::new();
+        }
+        let reach = left / SHOT;
+        let count = if all {
+            near.iter().take_while(|(far, _)| *far <= reach * reach).count()
+        } else {
+            near.len().min(MOST_BROKEN.min(reach.ceil() as usize))
+        };
+        near.into_iter().take(count).map(|(_, cell)| cell).collect()
+    }
+
+    /// The blocks that break when a ship runs into something at this speed: the furthest towards `side`, which is in
+    /// the ship's grid. Shields take it first, and a slow touch breaks nothing.
+    pub fn crash(&mut self, id: u32, speed: f64, side: [f64; 3]) -> Vec<[i32; 3]> {
+        let left = self.damage(id, (speed - SAFE) * CRASH);
+        let Some(ship) = self.ships.get(&id) else { return Vec::new() };
+        if left <= 0.0 {
+            return Vec::new();
+        }
+        let towards = |cell: &[i32; 3]| (0..3).map(|i| f64::from(cell[i]) * side[i]).sum::<f64>();
+        let mut cells: Vec<(f64, [i32; 3])> = ship.cargo.blocks.keys().map(|cell| (towards(cell), *cell)).collect();
+        cells.sort_by(|a, b| b.0.total_cmp(&a.0));
+        cells.into_iter().take(MOST_BROKEN.min((left / SHOT).ceil() as usize)).map(|(_, cell)| cell).collect()
+    }
+
+    /// Takes off the speed of a ship what is over `top` blocks a second.
+    pub fn limit_speed(&mut self, id: u32, top: f64) {
+        let Some(state) = self.state(id) else { return };
+        let speed = state.pose.velocity.iter().map(|v| v * v).sum::<f64>().sqrt();
+        if speed > top {
+            let velocity = state.pose.velocity.map(|v| v * (top / speed));
+            self.set_pose(id, Pose6 { velocity, ..state.pose });
+        }
     }
 
     /// Lets a ship's shields take damage and returns what reaches its hull.
