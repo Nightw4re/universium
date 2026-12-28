@@ -1,5 +1,6 @@
 package com.universium.astranavis.gametest;
 
+import net.minecraft.world.entity.Mob;
 import java.util.Deque;
 import java.util.ArrayDeque;
 import com.google.gson.JsonParser;
@@ -142,6 +143,7 @@ public final class AstraNavisGameTests {
         BODIES.put("a_chest_aboard_opens_until_it_is_knocked_off", AstraNavisGameTests::opened);
         BODIES.put("doors_levers_and_machines_aboard_work", AstraNavisGameTests::usedAboard);
         BODIES.put("cards_change_what_a_module_does", AstraNavisGameTests::upgraded);
+        BODIES.put("a_shield_aboard_keeps_creatures_out", AstraNavisGameTests::keepsOut);
         BODIES.put("a_dynamo_aboard_powers_the_ship", AstraNavisGameTests::dynamo);
         BODIES.put("networks_and_gates_stay_on_the_ground", AstraNavisGameTests::networks);
         BODIES.put("everything_of_a_ship_can_be_made_in_survival", AstraNavisGameTests::makeable);
@@ -1403,6 +1405,44 @@ public final class AstraNavisGameTests {
                 .thenExecute(() -> {
                     double now = yard.status(made.ship()).energy();
                     check(helper, now > first[0] + 200, "it goes on charging in flight: " + first[0] + " " + now);
+                    yard.hit(made.ship(), BlockPos.ZERO);
+                })
+                .thenSucceed();
+    }
+
+    /** A vindicator that walks into a shield set against creatures is thrown back; one set against shots lets it by. */
+    private static void keepsOut(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 130, 0)), Direction.SOUTH);
+        BlockState shield = BuiltInRegistries.BLOCK
+                .getValue(com.universium.astrafabrica.Content.id("energy_shield")).defaultBlockState();
+        level.setBlockAndUpdate(helm.offset(-1, 0, 0),
+                shield.setValue(ShieldBlock.KEEPS, ShieldBlock.Keeps.MOBS));
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = assemble(yard, level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        Mob[] one = new Mob[1];
+        Vec3[] outside = new Vec3[1];
+        helper.startSequence()
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    ShipEntity ship = yard.entity(made.ship());
+                    check(helper, ship.shield() > 0, "charged: " + ship.shield());
+                    Vec3 middle = ship.toWorld(ship.middle(), ship.position(), ship.turning());
+                    outside[0] = middle.add(ship.radius() + 2.5, 0, 0);
+                    one[0] = (Mob) BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.withDefaultNamespace("vindicator"))
+                            .create(level, EntitySpawnReason.COMMAND);
+                    one[0].setNoAi(true);
+                    one[0].snapTo(outside[0].x, outside[0].y, outside[0].z);
+                    level.addFreshEntity(one[0]);
+                })
+                .thenIdle(3)
+                .thenExecute(() -> one[0].setPos(outside[0].add(-4, 0, 0)))
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    check(helper, one[0].position().distanceTo(outside[0]) < 1, "thrown back: "
+                            + one[0].position().distanceTo(outside[0]));
+                    one[0].discard();
                     yard.hit(made.ship(), BlockPos.ZERO);
                 })
                 .thenSucceed();

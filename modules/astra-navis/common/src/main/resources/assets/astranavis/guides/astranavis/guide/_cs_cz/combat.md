@@ -49,3 +49,5 @@ Motory, gyroskopy, stabilizátory, cestovní pohony, štíty, generátory vzduch
 pohybový ovladač a přijímač vybuchnou, když je zničí střela nebo exploze: do 3 bloků, po výbušné střele do 5. Sousední
 bloky mohou vybuchnout po nich. Nabité štíty zásah vezmou dřív. Kulka nebo šíp z děla takový blok zničí, jakmile
 štíty padnou.
+
+Štít na palubě nastavený proti **tvorům** nebo **hráčům** je zadrží i za letu, kolem celé lodi, dokud má nabití.
