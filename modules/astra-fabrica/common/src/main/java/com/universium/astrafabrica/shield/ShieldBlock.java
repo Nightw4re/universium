@@ -147,7 +147,7 @@ public class ShieldBlock extends Block implements EntityBlock {
             return super.useItemOn(stack, state, level, pos, player, hand, hit);
         }
         if (player instanceof ServerPlayer one) {
-            ShieldMenu.open(one, pos, this);
+            ShieldMenu.open(one, (ServerLevel) level, pos, this);
         }
         return InteractionResult.SUCCESS;
     }
@@ -159,7 +159,7 @@ public class ShieldBlock extends Block implements EntityBlock {
             return InteractionResult.PASS;
         }
         if (player instanceof ServerPlayer one) {
-            ShieldMenu.open(one, pos, this);
+            ShieldMenu.open(one, (ServerLevel) level, pos, this);
         }
         return InteractionResult.SUCCESS;
     }
