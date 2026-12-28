@@ -25,7 +25,7 @@ house your ship touches stays where it is.
 | Sneak and use in the air | Forgets the first corner. |
 | Use on the helm | Puts the ship together, when no corner is waiting. |
 
-While you hold the drill, yellow dots show what is joined near you. A box may span up to 500,000 places; several boxes
+While you hold the drill, white edges outline what is joined near you. A box may span up to 500,000 places; several boxes
 add up.
 
 What you place against a joined block is joined by itself. A ship you set down stays joined.

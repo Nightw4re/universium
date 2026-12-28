@@ -38,6 +38,7 @@ import com.universium.astranavis.ship.ShipEntity;
 import com.universium.astranavis.ship.ShipKeys;
 import com.universium.astranavis.ship.ShipGuns;
 import com.universium.astranavis.ship.ShipStatus;
+import com.universium.astrafabrica.api.Outlines;
 import com.universium.astranavis.ship.Shipyard;
 import com.universium.astrafabrica.turret.Shots;
 import java.io.IOException;
@@ -1189,7 +1190,7 @@ public final class AstraNavisGameTests {
                 "the same blocks: " + again.message().getString());
         check(helper, level.getBlockState(log).is(Blocks.OAK_LOG), "the tree still stays");
 
-        // More open faces than one showing holds: showing after showing reaches them all.
+        // What is joined is outlined: a slab has the twelve edges of its box, not those of every block.
         BlockPos floor = helm.above(8);
         for (BlockPos pos : BlockPos.betweenClosed(floor.offset(-10, 0, -10), floor.offset(9, 0, 9))) {
             level.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
@@ -1199,15 +1200,11 @@ public final class AstraNavisGameTests {
                 .getOrThrow()).getOrThrow();
         check(helper, saved.has(floor) && saved.size() == Marks.of(level).size() && saved.size() >= 400,
                 "what is joined is saved and read back: " + saved.size());
-        Set<Vec3> seen = new HashSet<>();
-        for (int i = 0; i < 60; i++) {
-            List<Vec3> shown = AssemblyDrill.dots(level, floor);
-            check(helper, shown.size() == AssemblyDrill.DOTS, "a full showing: " + shown.size());
-            seen.addAll(shown);
-        }
-        // The top and bottom of 400 blocks and the 80 faces around them.
-        long slab = seen.stream().filter(at -> Math.abs(at.y - floor.getY() - 0.5) < 0.6).count();
-        check(helper, slab >= 880, "every face comes up: " + slab);
+        List<BlockPos> slab = AssemblyDrill.shown(level, floor).stream()
+                .filter(pos -> pos.getY() == floor.getY()).toList();
+        check(helper, slab.size() == 400, "the slab is shown: " + slab.size());
+        check(helper, Outlines.bars(slab, Outlines.PICKED).size() == 12,
+                "its edges: " + Outlines.bars(slab, Outlines.PICKED).size());
 
         // With a motion controller chosen the drill picks for it and joins nothing; let go, it joins again.
         BlockPos controller = floor.above(4);
