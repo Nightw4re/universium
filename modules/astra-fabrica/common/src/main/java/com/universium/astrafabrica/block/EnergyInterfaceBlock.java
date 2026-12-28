@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.block;
 
+import net.minecraft.server.level.ServerLevel;
+import com.universium.astrafabrica.api.Windows;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -30,8 +32,10 @@ public class EnergyInterfaceBlock extends FacingBlock implements EntityBlock {
             return InteractionResult.PASS;
         }
         if (player instanceof ServerPlayer server && level.getBlockEntity(pos) instanceof EnergyInterfaceBlockEntity port) {
-            server.sendOverlayMessage(Component.translatable("astrafabrica.energy.stored", port.stored(),
-                    EnergyInterfaceBlockEntity.CAPACITY));
+            Windows.Reading aboard = Windows.reading((ServerLevel) level, pos);
+            server.sendOverlayMessage(Component.translatable("astrafabrica.energy.stored",
+                    aboard == null ? port.stored() : aboard.stored(),
+                    aboard == null ? EnergyInterfaceBlockEntity.CAPACITY : aboard.capacity()));
         }
         return InteractionResult.SUCCESS;
     }

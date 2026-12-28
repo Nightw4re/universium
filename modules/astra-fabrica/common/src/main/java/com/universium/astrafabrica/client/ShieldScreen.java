@@ -97,7 +97,9 @@ public class ShieldScreen extends SheetContainerScreen<ShieldMenu> {
         write(graphics, title, EDGE, 7, LINE);
         bar(graphics);
         write(graphics, say("shield.flow", menu.wide(ShieldMenu.RATE), menu.wide(ShieldMenu.USE)), EDGE, 37, LINE);
-        stands(graphics);
+        if (menu.wide(ShieldMenu.PER_BLAST) > 0) {
+            stands(graphics);
+        }
         write(graphics, say("state." + STATES[Math.floorMod(menu.get(ShieldMenu.STATE), STATES.length)],
                 menu.get(ShieldMenu.SECONDS)), EDGE, 107, LINE);
         write(graphics, Energy.line(menu.get(ShieldMenu.ENDLESS) == 1, menu.wide(ShieldMenu.STORED),
