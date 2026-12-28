@@ -1,0 +1,57 @@
+{
+  "id": "mini_warden",
+  "entity": "minecraft:warden",
+  "type": "follow",
+  "scale": 0.3,
+  "rarity": "epic",
+  "name": {
+    "en_us": "Little Warden",
+    "cs_cz": "Malý warden"
+  },
+  "icon": "minecraft:item/echo_shard",
+  "follow": {
+    "distance": 2.0,
+    "speed": 0.32
+  },
+  "sounds": {
+    "ambient": {
+      "sound": "minecraft:entity.warden.ambient",
+      "every": 20,
+      "volume": 0.25,
+      "pitch": 1.8
+    },
+    "walk": {
+      "sound": "minecraft:entity.warden.step",
+      "every": 1.2,
+      "volume": 0.25,
+      "pitch": 1.6
+    },
+    "follow": {
+      "sound": "minecraft:entity.warden.nearby_close",
+      "volume": 0.3,
+      "pitch": 1.8
+    },
+    "sniff": {
+      "sound": "minecraft:entity.warden.sniff",
+      "volume": 0.25,
+      "pitch": 1.7
+    },
+    "roar": {
+      "sound": "minecraft:entity.warden.roar",
+      "volume": 0.2,
+      "pitch": 1.8
+    }
+  },
+  "gestures": [
+    {
+      "animation": "roar",
+      "every": 45,
+      "lasts": 4.2
+    },
+    {
+      "animation": "sniff",
+      "every": 12,
+      "lasts": 4.2
+    }
+  ]
+}

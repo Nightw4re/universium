@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "com.universium.additum.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["HumanoidModelMixin", "GameRendererMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

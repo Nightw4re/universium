@@ -1,0 +1,35 @@
+{
+  "id": "storm_warden",
+  "name": {"en_us": "Storm Warden", "cs_cz": "Strážce bouře"},
+  "hostile": true,
+  "look": {"entity": "minecraft:skeleton", "scale": 1.6},
+  "attributes": {"max_health": 300, "movement_speed": 0.25, "attack_damage": 8, "follow_range": 48, "knockback_resistance": 0.8},
+  "ai": {"attack": "ranged", "shot_every": 2, "targets": ["players"], "stay_within": 32},
+  "abilities": [{"type": "area", "every": 12, "range": 5, "damage": 6}],
+  "phases": [
+    {
+      "below": 0.66,
+      "invulnerable": 3,
+      "message": "The Storm Warden calls for help.",
+      "sound": "minecraft:entity.lightning_bolt.thunder",
+      "abilities": [
+        {"type": "summon", "every": 15, "summon": "grave_brute", "count": 2, "max": 4},
+        {"type": "effect", "every": 9, "effect": "minecraft:slowness", "seconds": 4}
+      ]
+    },
+    {
+      "below": 0.33,
+      "invulnerable": 2,
+      "message": "The Storm Warden draws its blade.",
+      "look": {"entity": "minecraft:wither_skeleton", "scale": 1.9},
+      "attributes": {"movement_speed": 0.33, "attack_damage": 12},
+      "ai": {"attack": "melee", "targets": ["players"], "stay_within": 32},
+      "abilities": [{"type": "dash", "every": 6, "range": 16}, {"type": "heal", "every": 20, "amount": 15}]
+    }
+  ],
+  "drops": [{"item": "minecraft:nether_star"}, {"definition": "phantom", "chance": 0.5}],
+  "xp": 250,
+  "boss_bar": "blue",
+  "reset_after": 30,
+  "fire_immune": true
+}

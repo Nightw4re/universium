@@ -1,0 +1,14 @@
+{
+  "id": "wandering_keeper",
+  "name": {"en_us": "Wandering Keeper", "cs_cz": "Potulný chovatel"},
+  "look": {"entity": "minecraft:wandering_trader"},
+  "attributes": {"max_health": 30, "movement_speed": 0.25},
+  "ai": {"flee": ["minecraft:zombie"], "follows": "minecraft:emerald", "stay_within": 16, "retaliate": false},
+  "trades": [
+    {"buy": {"item": "minecraft:emerald", "count": 12}, "sell": {"definition": "baby_fox"}, "uses": 2},
+    {"buy": {"definition": "baby_fox"}, "sell": {"item": "minecraft:emerald", "count": 4}, "uses": 2},
+    {"buy": {"item": "minecraft:wheat", "count": 16}, "buy2": {"item": "minecraft:string", "count": 2}, "sell": {"item": "minecraft:emerald"}, "uses": 8}
+  ],
+  "restock": 1200,
+  "natural": {"biomes": ["minecraft:plains", "minecraft:meadow"], "chance": 0.01, "max_nearby": 1}
+}

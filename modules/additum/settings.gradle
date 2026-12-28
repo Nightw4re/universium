@@ -1,0 +1,12 @@
+// A build of its own: it targets another Minecraft than the root build and needs a local MCglTF jar.
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+        maven {
+            url = uri("https://maven.neoforged.net/releases")
+        }
+    }
+}
+
+rootProject.name = "additum"

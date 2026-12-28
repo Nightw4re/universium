@@ -1,0 +1,42 @@
+{
+  "id": "dog",
+  "model": "dog.glb",
+  "name": {
+    "en_us": "Little Dog",
+    "cs_cz": "Pejsek"
+  },
+  "icon": "dog.png",
+  "show": "inventory",
+  "drops": [],
+  "type": "follow",
+  "scale": 0.45,
+  "follow": {
+    "distance": 1.8,
+    "speed": 0.35,
+    "teleport": 14,
+    "hop": 0.12
+  },
+  "recipes": [
+    {
+      "type": "minecraft:crafting_shapeless",
+      "ingredients": [
+        "minecraft:bone",
+        "minecraft:bone",
+        "minecraft:cooked_beef"
+      ]
+    }
+  ],
+  "loot": [
+    {
+      "table": "minecraft:chests/village/village_plains_house",
+      "chance": 0.1
+    }
+  ],
+  "place": {
+    "sound": "wool",
+    "hardness": 0.5
+  },
+  "abilities": [
+    "crafting"
+  ]
+}

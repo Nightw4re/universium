@@ -1,0 +1,46 @@
+{
+  "id": "orb_magic",
+  "block": "minecraft:amethyst_block",
+  "type": "orbit",
+  "scale": 0.23,
+  "icon": "minecraft:item/amethyst_shard",
+  "rarity": "epic",
+  "name": {
+    "en_us": "Magic Orb",
+    "cs_cz": "Magický orb"
+  },
+  "orbit": {
+    "shape": "circle",
+    "radius": 2.0,
+    "height": 1.2,
+    "bob": 0,
+    "tilt": 15,
+    "turn": 120,
+    "period": 9,
+    "phase": 0.66,
+    "spin": 60,
+    "reverse": false,
+    "spin_x": 110,
+    "spin_z": 0
+  },
+  "glow": {
+    "color": "#b45cff",
+    "size": 0.85,
+    "strength": 0.75,
+    "pulse": 4
+  },
+  "light": 6,
+  "particles": [
+    {
+      "type": "minecraft:end_rod",
+      "color": "#c06bff",
+      "rate": 6,
+      "outward": 0.4,
+      "lifetime": 1.2,
+      "size": 0.7
+    }
+  ],
+  "place": {
+    "keys": "alt"
+  }
+}

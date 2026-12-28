@@ -1,0 +1,33 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+
+[[mixins]]
+config = "additum.mixins.json"
+
+[[mods]]
+modId = "additum"
+version = "${mod_version}"
+displayName = "Additum"
+description = '''Armor sets with .glb models, defined by JSON files in config/additum.'''
+
+[[dependencies.additum]]
+modId = "neoforge"
+type = "required"
+versionRange = "[26.3.0.119,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.additum]]
+modId = "minecraft"
+type = "required"
+versionRange = "[26.3, 26.4)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.additum]]
+modId = "mcgltf"
+type = "optional"
+versionRange = "[26.3-2.5.4,)"
+ordering = "AFTER"
+side = "CLIENT"

@@ -1,0 +1,144 @@
+{
+  "id": "baby_fox",
+  "entity": "minecraft:fox",
+  "baby": true,
+  "type": "follow",
+  "show": "inventory",
+  "rarity": "epic",
+  "scale": 1.0,
+  "name": {
+    "en_us": "Baby Fox",
+    "cs_cz": "Lišče"
+  },
+  "icon": "minecraft:item/sweet_berries",
+  "follow": {
+    "distance": 2.0,
+    "speed": 0.32
+  },
+  "bonus": [
+    {
+      "effect": "minecraft:night_vision",
+      "strength": 0.3
+    }
+  ],
+  "abilities": [
+    "ender_chest"
+  ],
+  "sounds": {
+    "ambient": {
+      "sound": "minecraft:entity.fox.ambient",
+      "every": 25,
+      "volume": 0.3,
+      "pitch": 1.5
+    },
+    "walk": {
+      "sound": "minecraft:block.wool.step",
+      "every": 0.8,
+      "volume": 0.4
+    },
+    "stay": {
+      "sound": "minecraft:entity.fox.sniff",
+      "volume": 0.6,
+      "pitch": 1.4
+    },
+    "sleep": {
+      "sound": "minecraft:entity.fox.sleep",
+      "every": 4,
+      "volume": 0.4,
+      "pitch": 1.4
+    }
+  },
+  "animations": {
+    "rest": [
+      {
+        "animation": "sit",
+        "after": 8
+      },
+      {
+        "animation": "sleep",
+        "after": 30
+      }
+    ]
+  },
+  "clicks": {
+    "plain": {
+      "action": "stay"
+    },
+    "sneak": {
+      "action": "pose"
+    }
+  },
+  "uses": {
+    "plain": "toggle",
+    "sneak": "ender_chest"
+  },
+  "place": {
+    "keys": "alt"
+  },
+  "loot": [
+    {
+      "table": "minecraft:chests/village/village_armorer",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_butcher",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_cartographer",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_desert_house",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_fisher",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_fletcher",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_mason",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_plains_house",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_savanna_house",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_shepherd",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_snowy_house",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_taiga_house",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_tannery",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_temple",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_toolsmith",
+      "chance": 0.03
+    },
+    {
+      "table": "minecraft:chests/village/village_weaponsmith",
+      "chance": 0.03
+    }
+  ]
+}
