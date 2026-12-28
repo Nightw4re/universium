@@ -231,6 +231,13 @@ It also settles the former open question 5.
   Astra Porta can reach main only after that camouflage is there.
 - Horizon keeps its own camouflage.
 
+## Addresses by command, 2026-12-28
+
+- `/astraporta addresses` lists the gates made by the game or data packs, at least one for every dimension, for
+  operators and players in creative. Gates of players are left out.
+- Horizon has no such list, and no gate for a dimension without a definition; its console has
+  `/astraporta reserve <destination>` only.
+
 ## Open questions
 
 Each has a suggestion; none is decided until the owner agrees.

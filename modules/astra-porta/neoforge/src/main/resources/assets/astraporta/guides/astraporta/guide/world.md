@@ -34,3 +34,6 @@ You may use, rebuild or take apart generated gates, and move their Core within t
 So do not build your home on a ruin you took apart.
 
 Gate blocks are about as hard as obsidian, resist explosions, the Wither and the dragon.
+
+**Operators and creative:** `/astraporta addresses` lists the address of the gates of every dimension; click one to
+copy it. Gates built by players are not listed.

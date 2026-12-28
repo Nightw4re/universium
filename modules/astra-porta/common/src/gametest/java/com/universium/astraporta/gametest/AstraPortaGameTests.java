@@ -10,6 +10,12 @@ import java.util.function.BiConsumer;
 import com.universium.astraporta.api.PortalControl;
 import com.universium.astrafabrica.api.Camouflages;
 import com.universium.astrafabrica.camo.Camouflage;
+import com.universium.astraporta.ui.GateCommand;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.permissions.PermissionSet;
+import com.mojang.brigadier.CommandDispatcher;
+import net.minecraft.commands.CommandSourceStack;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.universium.astraporta.block.CamoEntity;
 import com.universium.astraporta.gate.Appearance;
 import net.minecraft.tags.TagKey;
@@ -166,6 +172,7 @@ public final class AstraPortaGameTests {
         test("a_core_moved_while_its_place_is_unloaded_is_verified_on_use", 900, AstraPortaGameTests::movedUnseen);
         test("a_gate_the_registry_believes_carried_is_found_by_dialing", 900, AstraPortaGameTests::foundAgain);
         test("a_whole_gate_borrows_looks_at_once", 100, AstraPortaGameTests::skins);
+        test("addresses_of_every_dimension_by_command", 100, AstraPortaGameTests::addressList);
         test("a_tablet_points_at_the_nearest_gate", 100, AstraPortaGameTests::tabletPoints);
         test("energy_port", 100, AstraPortaGameTests::energyPort);
         test("asking_first_costs_nothing", 100, AstraPortaGameTests::askingFirst);
@@ -1051,6 +1058,43 @@ public final class AstraPortaGameTests {
         check(helper, port.extract(1000) == 0, "nothing can be taken out");
         check(helper, record.energy.amount() == 1_000_000, "committed energy stays");
         helper.succeed();
+    }
+
+    private static void addressList(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var server = level.getServer();
+        GateRecord own = gate(helper, 0);
+        List<String> lines = GateCommand.addresses(server).stream().map(Component::getString).toList();
+        for (ServerLevel each : server.getAllLevels()) {
+            String dimension = each.dimension().identifier().toString();
+            check(helper, lines.stream().anyMatch(line -> {
+                String[] words = line.split("  ");
+                GateRecord listed = GateRegistry.get(server).byAddress(words[1]);
+                return words[0].equals(dimension) && listed != null && listed.dimension().equals(dimension);
+            }), "an address for " + dimension + " in " + lines);
+        }
+        check(helper, lines.stream().noneMatch(line -> line.contains(own.address)), "a player's gate is not listed");
+        // The command as it is registered, asked by sources without any rights of an operator.
+        var dispatcher = new CommandDispatcher<CommandSourceStack>();
+        GateCommand.register(dispatcher);
+        var nobody = server.createCommandSourceStack().withPermission(PermissionSet.NO_PERMISSIONS).withSuppressedOutput();
+        check(helper, run(dispatcher, nobody) == 0, "nothing without rights");
+        // The mock player of the game is in creative.
+        ServerPlayer player = standAt(helper, own.pos());
+        check(helper, player.isCreative(), "in creative");
+        var creative = player.createCommandSourceStack().withPermission(PermissionSet.NO_PERMISSIONS);
+        check(helper, run(dispatcher, creative) == lines.size(), "all of them in creative");
+        check(helper, !dispatcher.getRoot().getChild("astraporta").getChild("stats").getRequirement().test(creative),
+                "the figures stay the operator's");
+        helper.succeed();
+    }
+
+    private static int run(CommandDispatcher<CommandSourceStack> dispatcher, CommandSourceStack source) {
+        try {
+            return dispatcher.execute("astraporta addresses", source);
+        } catch (CommandSyntaxException e) {
+            return -1;
+        }
     }
 
     private static void skins(GameTestHelper helper) {

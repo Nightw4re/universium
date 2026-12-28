@@ -153,5 +153,9 @@
   "astraporta.destination.nether_station.warning": "Pozor: dívej se pod nohy",
   "astraporta.destination.nether_station.riddle": "Čti to, jak se vrací ozvěna. Vezmi dost energie na cestu zpět",
   "astraporta.screen.look_through": "Dívat se skrz: %s",
-  "astraporta.screen.viewable": "Viditelná z jiných bran: %s"
+  "astraporta.screen.viewable": "Viditelná z jiných bran: %s",
+  "astraporta.command.addresses.unbuilt": "ještě nepostavená, vytočením se postaví",
+  "astraporta.command.addresses.rebuilt": "rozebraná, vytočením se obnoví",
+  "astraporta.command.addresses.unavailable": "nelze vytočit",
+  "astraporta.command.addresses.denied": "Adresy mohou vypsat jen operátoři a hráči v kreativu"
 }

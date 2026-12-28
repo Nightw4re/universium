@@ -153,5 +153,9 @@
   "astraporta.destination.nether_station.warning": "Warning: mind your step",
   "astraporta.destination.nether_station.riddle": "Read it the way an echo returns. Bring enough energy to get back",
   "astraporta.screen.look_through": "Look through: %s",
-  "astraporta.screen.viewable": "Seen from others: %s"
+  "astraporta.screen.viewable": "Seen from others: %s",
+  "astraporta.command.addresses.unbuilt": "not built yet, dialing builds it",
+  "astraporta.command.addresses.rebuilt": "taken apart, dialing rebuilds it",
+  "astraporta.command.addresses.unavailable": "cannot be dialed",
+  "astraporta.command.addresses.denied": "Only operators and players in creative can list addresses"
 }

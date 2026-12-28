@@ -162,7 +162,9 @@ page.
 `config/astraporta-synced.toml` (file name on NeoForge) holds the limits, costs and ranges. Under `[generated]`,
 `breakable`, `coreMovable` and `editable` (1 = allowed) restrict what players do with gates of the world. With all on,
 players can mine such a gate's ring with Silk Touch, dial it to have it rebuilt and repeat; set `breakable` or
-`editable` to 0 to prevent that. Operators read figures with `/astraporta stats`. A pack keeps entity types out of gates
+`editable` to 0 to prevent that. Operators read figures with `/astraporta stats`. Operators and
+players in creative list the addresses of the gates of every dimension with `/astraporta addresses` (click an address
+to copy it); gates built by players are not listed. A pack keeps entity types out of gates
 with the entity type tag `astraporta:no_travel`.
 
 ## Recipes

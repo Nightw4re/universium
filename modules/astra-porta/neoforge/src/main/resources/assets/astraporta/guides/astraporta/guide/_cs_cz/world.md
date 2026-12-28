@@ -34,3 +34,6 @@ brána **rozbitá, když ji někdo vytočí**, svět ji postaví znovu na původ
 Nestav si tedy dům na ruině, kterou jsi rozebral.
 
 Bloky brány jsou tvrdé asi jako obsidián a odolávají explozím, Witherovi i drakovi.
+
+**Operátor a kreativ:** `/astraporta addresses` vypíše adresy bran všech dimenzí; kliknutím adresu zkopíruješ. Brány
+postavené hráči ve výpisu nejsou.

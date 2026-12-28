@@ -14,12 +14,15 @@ Every change of behaviour comes with a test. A box is ticked when an automated t
 
 - [x] The mod loads on NeoForge 26.3 and 26.4.1
 - [x] Rules in `core/`: unit tests
-- [x] Gates built and used in a running server: the same 88 game tests on NeoForge, Fabric and Forge, 26.3 and 26.4.1
+- [x] Gates built and used in a running server: the same 89 game tests on NeoForge, Fabric and Forge, 26.3 and 26.4.1
 - [x] Screens, drawing, a player passing and a restart: client smoke test on NeoForge, Fabric and Forge, 26.3 and 26.4.1
 
 - [x] Borrowed looks through Astra Fabrica: a block in the hand, unlit and lit looks over a connection, a locked gate,
       a block whose look Astra Fabrica does not know yet (standing in for a move or an older world), and in the client
       that the looks of a frame block and of the Core arrive while the portal surface is still drawn
+
+- [x] `/astraporta addresses`: an address for every dimension that leads there, no gates of players, refused without rights
+      and allowed in creative
 
 ## Geometry
 
