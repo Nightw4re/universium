@@ -31,7 +31,8 @@ není (ledaže tam sedí někdo jiný), takže loď nejdřív zastav na místě 
 
 Kormidlo, motory, gyroskopy, stabilizátory a cestovní pohony si umí vypůjčit vzhled plného bloku, stejně jako bloky
 Astra Fabrica: vezmi blok do ruky a použij ho na ně; přikrčením s prázdnýma rukama vzhled sundáš. Udělej to před
-sestavením lodi; vzhled s ní letí i přistane.
+sestavením lodi; vzhled s ní letí i přistane. S plným blokem v ruce se kormidlo jen přestrojí: sestavuj prázdnou
+rukou.
 
 <ItemLink id="astrafabrica:energy_shield" /> spojený s lodí je jejím štítem: zachytí výbuchy dřív než trup a sám se
 dobíjí. Vydrží 100, výstřel bere 10 a dobíjí se o 5 za sekundu za 10 energie lodi. Víc štítů se sčítá. Na lodi jeho

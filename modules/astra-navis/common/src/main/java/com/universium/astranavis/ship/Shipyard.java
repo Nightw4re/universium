@@ -732,6 +732,7 @@ public final class Shipyard {
                 aboard.put(player, at);
             }
         }
+        turrets.release(id).forEach((player, at) -> aboard.put(player, entity.over(at) ? at : entity.standUp()));
         Map<Entity, Vec3> others = new HashMap<>();
         for (Entity other : others(entity)) {
             others.put(other, entity.toShip(other.position()));
@@ -853,7 +854,7 @@ public final class Shipyard {
     private void forget(ShipRecords.Ship ship) {
         space(ship.dimension).world.removeShip(ship.id);
         cushions.clear(ship.id);
-        turrets.release(ship.id, null);
+        turrets.release(ship.id);
         autos.remove(ship.id);
         ShipEntity entity = awake.remove(ship.id);
         if (entity != null) {
@@ -1065,6 +1066,7 @@ public final class Shipyard {
             }
         }
 
+        turrets.release(ship.id).forEach((player, at) -> aboard.put(player, at));
         keepCharge(ship.id, shipyard);
         List<BlockMover.Move> moves = new ArrayList<>();
         List<BlockPos> loose = new ArrayList<>();
@@ -1765,7 +1767,7 @@ public final class Shipyard {
             pilot.stopRiding();
         }
         List<Entity> others = others(old);
-        turrets.release(id, old);
+        turrets.release(id);
         from.removeShip(id);
         cushions.clear(id);
         old.discard();
@@ -1963,7 +1965,7 @@ public final class Shipyard {
             }
             if (!loaded(level, box.minX(), box.minZ(), box.maxX(), box.maxZ())) {
                 keep(ship, space.world);
-                turrets.release(ship.id, awake.get(ship.id));
+                turrets.release(ship.id);
                 space.world.removeShip(ship.id);
                 cushions.clear(ship.id);
                 ShipEntity entity = awake.remove(ship.id);

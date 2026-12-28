@@ -4,6 +4,7 @@ import com.universium.astranavis.ship.Hull;
 import com.universium.astranavis.ship.ShipEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -20,6 +21,9 @@ public final class Deck {
     private static Quaternionf turn;
     /** Whether the player sat at a helm in the last tick. */
     private static boolean seated;
+    /** Where in the grid the player last stood, and whether they sit at a turret since. */
+    private static Vec3 stood;
+    private static boolean gunning;
 
     private Deck() {
     }
@@ -90,6 +94,7 @@ public final class Deck {
             origin = ridden.position();
             turn = ridden.turning();
             seated = false;
+            gunning = player.getVehicle() instanceof ArmorStand;
             return;
         }
         if (loose(player)) {
@@ -109,6 +114,19 @@ public final class Deck {
                 return;
             }
         }
+        if (gunning) {
+            gunning = false;
+            // Off the turret, back to where they got on, by where this client has the ship.
+            if (ship != null && !ship.isRemoved() && ship.level() == player.level() && stood != null
+                    && ship.over(stood)) {
+                Vec3 to = ship.toWorld(stood, ship.position(), ship.turning());
+                player.setPos(to.x, to.y + 0.05, to.z);
+                player.setDeltaMovement(Vec3.ZERO);
+                origin = ship.position();
+                turn = ship.turning();
+                return;
+            }
+        }
         if (ship != null && !ship.isRemoved() && ship.level() == player.level()) {
             Vec3 local = ship.toShip(player.position(), origin, turn);
             if (aboard(ship, player, local)) {
@@ -121,6 +139,7 @@ public final class Deck {
         if (ship != null) {
             origin = ship.position();
             turn = ship.turning();
+            stood = ship.toShip(player.position());
         }
     }
 

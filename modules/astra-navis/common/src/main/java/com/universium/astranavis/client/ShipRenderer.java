@@ -6,7 +6,6 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.universium.astranavis.ship.ShipBlocks;
 import com.universium.astranavis.ship.ShipEntity;
 import com.universium.astranavis.ship.Turret;
-import java.util.stream.Collectors;
 import net.minecraft.world.entity.Entity;
 import org.joml.Quaternionf;
 import java.util.HashMap;
@@ -55,8 +54,7 @@ public class ShipRenderer extends EntityRenderer<ShipEntity, ShipRenderState> {
         ShipMesh mesh = meshes.get(ship);
         String turrets = ship.turretData();
         if (mesh == null || mesh.of != ship.parts() || !mesh.turrets.equals(turrets)) {
-            mesh = new ShipMesh(ship.parts(), turrets, ship.turrets().stream()
-                    .flatMap(turret -> turret.cells().stream()).collect(Collectors.toSet()));
+            mesh = new ShipMesh(ship.parts(), turrets, ship.turrets());
             meshes.put(ship, mesh);
         }
         return mesh;
@@ -73,17 +71,16 @@ public class ShipRenderer extends EntityRenderer<ShipEntity, ShipRenderState> {
             state.blocks.add(new ShipRenderState.Block(part.at(), model(resolved, part.look())));
         }
         state.turned.clear();
-        for (Turret turret : ship.turrets()) {
+        for (ShipMesh.Manned manned : state.mesh.manned) {
+            Turret turret = manned.turret();
             Entity gunner = ship.level().getEntity(turret.gunner());
             if (gunner == null) {
                 continue;
             }
             Quaternionf aim = turret.turn(turret.look(gunner.getViewVector(partial), state.rotation));
-            for (ShipBlocks.Part part : ship.parts()) {
-                if (turret.cells().contains(part.at())) {
-                    state.turned.add(new ShipRenderState.Turned(turret.pivot(), aim, part.at(),
-                            model(resolved, part.look())));
-                }
+            for (ShipBlocks.Part part : manned.parts()) {
+                state.turned.add(new ShipRenderState.Turned(turret.pivot(), aim, part.at(),
+                        model(resolved, part.look())));
             }
         }
     }
