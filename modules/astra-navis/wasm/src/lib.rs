@@ -9,7 +9,7 @@ mod ship;
 use std::cell::RefCell;
 
 use ship::pilot::{self, Pilot};
-use ship::{Environment, Event, Facing, Input, Kind, Module, Pose6, World, around, fill};
+use ship::{Environment, Event, Facing, Input, Kind, Module, Pose6, World, around, fill, warnings};
 
 /// The numbers of one event: type, module, position, direction and ship.
 const EVENT: usize = 9;
@@ -384,8 +384,8 @@ pub unsafe extern "C" fn an_ship_brake(world: *mut World, id: u32, most: f64) ->
 }
 
 /// The numbers a tick of a pilot reads: the pilot itself, the pose, the box around the ship, then which way it faces,
-/// what it can take off its speed each second, the air under it and how near something lies ahead.
-const FLIGHT: usize = pilot::NUMBERS + POSE + 6 + 4;
+/// what it can take off its speed each second.
+const FLIGHT: usize = pilot::NUMBERS + POSE + 6 + 2;
 
 /// Writes a new pilot: `kind` is one of the modes, `values` a pose for holding and a place for coming.
 ///
@@ -403,22 +403,14 @@ pub unsafe extern "C" fn an_pilot_new(kind: u32, values: *mut f64, heading: f64)
 }
 
 /// The pilot, pose, box and two more numbers of a flight.
-unsafe fn flight<'a>(values: *mut f64) -> (&'a mut [f64], Pilot, Pose6, pilot::Around, [f64; 4]) {
+unsafe fn flight<'a>(values: *mut f64) -> (&'a mut [f64], Pilot, Pose6, pilot::Around, [f64; 2]) {
     let values = unsafe { std::slice::from_raw_parts_mut(values, FLIGHT) };
     let (own, rest) = values.split_at_mut(pilot::NUMBERS);
     let pilot = Pilot::from_numbers((&*own).try_into().expect("the numbers of a pilot"));
     let around = &rest[POSE..];
     let around = ([around[0], around[1], around[2]], [around[3], around[4], around[5]]);
-    let more = [rest[POSE + 6], rest[POSE + 7], rest[POSE + 8], rest[POSE + 9]];
+    let more = [rest[POSE + 6], rest[POSE + 7]];
     (own, pilot, pose(rest), around, more)
-}
-
-/// # Safety
-/// `values` points to `FLIGHT` numbers.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn an_pilot_far(values: *mut f64) -> f64 {
-    let (_, _, pose, around, [facing, brakes, ..]) = unsafe { flight(values) };
-    Pilot::far(&pose, &around, facing, brakes)
 }
 
 /// Whether these keys take the ship from the pilot.
@@ -441,8 +433,9 @@ pub unsafe extern "C" fn an_pilot_taken(values: *mut f64, forward: f64, turn: f6
 /// `values` points to `FLIGHT` numbers and has room for 3 more.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn an_pilot_steer(values: *mut f64) -> u32 {
-    let (own, mut pilot, pose, around, [facing, brakes, below, near]) = unsafe { flight(values) };
-    let orders = pilot.steer(&pose, &around, facing, brakes, below, near);
+    let (own, mut pilot, pose, around, [facing, brakes]) = unsafe { flight(values) };
+    let solid = |[x, y, z]: [f64; 3]| unsafe { solid(x, y, z) } != 0;
+    let orders = pilot.steer(&pose, &around, facing, brakes, &solid);
     own.copy_from_slice(&pilot.numbers());
     let Some(orders) = orders else { return 0 };
     let out = unsafe { std::slice::from_raw_parts_mut(values.add(FLIGHT), 3) };
@@ -457,16 +450,69 @@ pub extern "C" fn an_crossed(
     around::crossed([lx, ly, lz], [nx, ny, nz], [mx, my, mz], radius, ways & 1 != 0, ways & 2 != 0).into()
 }
 
+/// Keeps cells for `an_found` and returns how many there are.
+fn found(cells: &[[i32; 3]]) -> u32 {
+    FOUND.with_borrow_mut(|found| {
+        found.clear();
+        found.extend(cells.iter().flatten());
+    });
+    cells.len() as u32
+}
+
+/// # Safety
+/// As `with`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_ship_strike(world: *mut World, id: u32) -> u32 {
+    unsafe { with(world, 0, |w| u32::from(w.strike(id))) }
+}
+
+/// # Safety
+/// As `with`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_ship_blast(world: *mut World, id: u32, x: f64, y: f64, z: f64, radius: f64, all: u32) -> u32 {
+    unsafe { with(world, 0, |w| found(&w.blast(id, [x, y, z], radius, all != 0))) }
+}
+
+/// # Safety
+/// As `with`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_ship_crash(world: *mut World, id: u32, speed: f64, x: f64, y: f64, z: f64) -> u32 {
+    unsafe { with(world, 0, |w| found(&w.crash(id, speed, [x, y, z]))) }
+}
+
+/// # Safety
+/// As `with`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_ship_limit_speed(world: *mut World, id: u32, top: f64) {
+    unsafe { with(world, (), |w| w.limit_speed(id, top)) }
+}
+
+/// The bits of `ship::warnings`.
+///
+/// # Safety
+/// As `with`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_ship_warnings(world: *mut World, id: u32, ports: u32, empty: u32) -> u32 {
+    unsafe { with(world, 0, |w| w.report(id).map_or(0, |r| warnings::of(&r, ports != 0, empty != 0))) }
+}
+
 #[cfg(target_arch = "wasm32")]
 #[link(wasm_import_module = "astranavis")]
 unsafe extern "C" {
     /// What Java says about a cell: not 0 to take it.
     fn takes(x: i32, y: i32, z: i32) -> u32;
+    /// Whether something solid is at a place of the world a pilot flies in.
+    fn solid(x: f64, y: f64, z: f64) -> u32;
 }
 
 /// Off WebAssembly there is nobody to ask: the crate builds there only for its tests.
 #[cfg(not(target_arch = "wasm32"))]
 unsafe fn takes(_x: i32, _y: i32, _z: i32) -> u32 {
+    0
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+unsafe fn solid(_x: f64, _y: f64, _z: f64) -> u32 {
     0
 }
 

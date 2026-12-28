@@ -3,7 +3,6 @@ package com.universium.astranavis.ship;
 import com.universium.astranavis.core.ShipWorld;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -22,8 +21,6 @@ final class Autopilot {
         STOP
     }
 
-    /** How far down the ground is looked for. */
-    private static final int DEEP = 96;
     Mode mode;
     private final ShipWorld.Library physics;
     /** The pilot as the physics keeps it; the mode in it is {@link #mode}. */
@@ -56,52 +53,9 @@ final class Autopilot {
     /** The orders for this tick; null when it is done. */
     ShipWorld.Input steer(ServerLevel level, ShipWorld.Pose pose, ShipWorld.Bounds box, double facing, double brakes) {
         memory[0] = mode.ordinal();
-        double below = DEEP;
-        double near = 0;
-        // Standing by, it has no need to look around.
-        if (mode != Mode.STOP) {
-            below = clearance(level, box);
-            double reach = Math.max(box.maxX() - box.minX(), box.maxZ() - box.minZ()) / 2;
-            near = nearest(level, box, (box.minX() + box.maxX()) / 2, (box.minZ() + box.maxZ()) / 2, facing, reach,
-                    physics.far(memory, pose, box, facing, brakes));
-        }
-        ShipWorld.Input orders = physics.steer(memory, pose, box, facing, brakes, below, near);
+        ShipWorld.Input orders = physics.steer(memory, pose, box, facing, brakes, (x, y, z) -> solid(level, x, y, z));
         mode = Mode.values()[(int) memory[0]];
         return orders;
-    }
-
-    private static double nearest(ServerLevel level, ShipWorld.Bounds box, double x, double z, double facing,
-                                  double reach, double far) {
-        double fx = Math.sin(facing);
-        double fz = Math.cos(facing);
-        for (double out = reach + 1; out < far; out += 1) {
-            for (double side = -1; side <= 1; side++) {
-                for (double y : new double[] {box.minY() + 0.5, (box.minY() + box.maxY()) / 2, box.maxY() - 0.5}) {
-                    if (solid(level, x + fx * out - fz * side * reach * 0.7, y, z + fz * out + fx * side * reach * 0.7)) {
-                        return out;
-                    }
-                }
-            }
-        }
-        return far;
-    }
-
-    /** How much air is under the ship, at most {@link #DEEP}. */
-    private static double clearance(ServerLevel level, ShipWorld.Bounds box) {
-        double best = DEEP;
-        for (double fx = 0; fx <= 1; fx += 0.5) {
-            for (double fz = 0; fz <= 1; fz += 0.5) {
-                double x = Mth.lerp(fx, box.minX() + 0.3, box.maxX() - 0.3);
-                double z = Mth.lerp(fz, box.minZ() + 0.3, box.maxZ() - 0.3);
-                for (int down = 0; down < best; down++) {
-                    if (solid(level, x, box.minY() - 0.1 - down, z)) {
-                        best = down;
-                        break;
-                    }
-                }
-            }
-        }
-        return best;
     }
 
     private static boolean solid(ServerLevel level, double x, double y, double z) {

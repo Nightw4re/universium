@@ -110,11 +110,10 @@ public final class Shipyard {
     public static final int MOST_BLOCKS = 300_000;
     /** Past this much ground among what hangs together, the ship is taken to stand on the world. */
     private static final int MOST_GROUND = 20_000;
+    /** The warnings of {@code rust/src/ship/warnings.rs}, in the order of their bits. */
+    private static final String[] WARNINGS = {"no_power", "weak_power", "no_charge", "no_upright",
+            "upright_one_sided", "too_heavy", "no_drive", "drive_one_sided", "overpowered"};
     private static final double GRAVITY = 9.81;
-    /** The speed a ship can lose at once without harm, and the damage for each block a second above it. */
-    private static final double SAFE = 12;
-    private static final double CRASH = 5;
-    private static final int MOST_BROKEN = 16;
     /** How long a ship lies fallen over before it is set down, in ticks. */
     private static final int FALLEN = 100;
     /** How many block places may be looked at to find room for a ship. */
@@ -126,8 +125,6 @@ public final class Shipyard {
                     + at.getY() * at.getY()).thenComparingInt(at -> -at.getY()))
             .toList();
     private static final double DRAG = 0.5;
-    /** How far a shot goes, what it takes from shields, and how large a hole it blows in the ground. */
-    private static final double SHOT = 10;
     /** The most speed braking takes off a ship, in blocks a second each second. */
     private static final double BRAKES = 20;
     /** For how many ticks after a use changes are looked for, and how far from the block that was used. */
@@ -594,39 +591,25 @@ public final class Shipyard {
         if (ship == null) {
             return List.of();
         }
-        ShipWorld.Report report = space(ship.dimension).world.report(id);
-        // Told against the weight on a planet, wherever the ship is.
-        double weight = report.mass() * 9.81;
+        ShipWorld world = space(ship.dimension).world;
+        ShipWorld.Report report = world.report(id);
         List<Component> lines = new ArrayList<>();
         lines.add(Component.translatable("astranavis.report.mass", Math.round(report.mass()),
                 Math.round(report.lift() / 9.81)));
         Inlets found = inlets.getOrDefault(id, new Inlets(List.of(), Set.of()));
         ServerLevel shipyard = server.getLevel(Content.SHIPYARD);
-        if (report.storage() == 0) {
-            lines.add(warning("no_power"));
-        } else if (found.ports().isEmpty()) {
-            if (report.supply() < report.need()) {
-                lines.add(warning("weak_power", Math.round(report.need()), Math.round(report.supply())));
-            }
-        } else if (report.supply() == 0 && report.energy() == 0 && shipyard != null && found.ports().stream()
+        boolean empty = shipyard != null && found.ports().stream()
                 .allMatch(at -> !(shipyard.getBlockEntity(at) instanceof EnergyInterfaceBlockEntity port)
-                        || port.stored() == 0)) {
-            lines.add(warning("no_charge"));
-        }
-        if (report.upright() == 0) {
-            lines.add(warning("no_upright"));
-        } else if (report.uprightOneSided()) {
-            lines.add(warning("upright_one_sided"));
-        } else if (report.lift() < weight) {
-            lines.add(warning("too_heavy"));
-        }
-        if (report.drive() == 0 && !report.driveOneSided()) {
-            lines.add(warning("no_drive"));
-        } else if (report.driveOneSided()) {
-            lines.add(warning("drive_one_sided"));
-        }
-        if (report.drive() > report.mass() * 15 * 3) {
-            lines.add(Component.translatable("astranavis.report.overpowered").withStyle(ChatFormatting.GRAY));
+                        || port.stored() == 0);
+        int wrong = world.warnings(id, !found.ports().isEmpty(), empty);
+        for (int i = 0; i < WARNINGS.length; i++) {
+            if ((wrong & 1 << i) != 0) {
+                lines.add(WARNINGS[i].equals("weak_power")
+                        ? warning(WARNINGS[i], Math.round(report.need()), Math.round(report.supply()))
+                        : WARNINGS[i].equals("overpowered")
+                        ? Component.translatable("astranavis.report.overpowered").withStyle(ChatFormatting.GRAY)
+                        : warning(WARNINGS[i]));
+            }
         }
         return lines;
     }
@@ -1015,21 +998,9 @@ public final class Shipyard {
                 continue;
             }
             Vec3 at = ship.toShip(center);
-            List<BlockPos> near = ship.blocks().keySet().stream()
-                    .filter(block -> Vec3.atCenterOf(block).distanceTo(at) <= radius)
-                    .sorted(java.util.Comparator.comparingDouble(block -> Vec3.atCenterOf(block).distanceToSqr(at)))
-                    .toList();
-            if (near.isEmpty()) {
-                continue;
-            }
-            // Shields take it first.
-            double left = space(record(id).dimension).world.damage(id, radius * SHOT);
-            if (left > 0) {
-                // An electronic block takes all within its reach, less what the shields held; others the nearest few.
-                double reach = left / SHOT;
-                List<BlockPos> broken = charged
-                        ? near.stream().filter(block -> Vec3.atCenterOf(block).distanceTo(at) <= reach).toList()
-                        : near.subList(0, Math.min(near.size(), Math.min(MOST_BROKEN, (int) Math.ceil(reach))));
+            List<BlockPos> broken = space(record(id).dimension).world.blast(id, at.x, at.y, at.z, radius, charged)
+                    .stream().map(cell -> new BlockPos(cell.x(), cell.y(), cell.z())).toList();
+            if (!broken.isEmpty()) {
                 blowUp(id, broken, explosiveShot ? SPARK_OF_A_BLAST : SPARK);
             }
         }
@@ -1138,7 +1109,7 @@ public final class Shipyard {
         BlockState state = ship.blocks().get(local);
         ShipRecords.Ship record = record(ship.ship());
         if (state != null && state.is(Content.VOLATILE) && record != null
-                && space(record.dimension).world.damage(record.id, SHOT) > 0) {
+                && space(record.dimension).world.strike(record.id)) {
             blowUp(record.id, List.of(local), SPARK);
         }
     }
@@ -1154,17 +1125,13 @@ public final class Shipyard {
         if (ship == null || entity == null) {
             return;
         }
-        double left = space(ship.dimension).world.damage(id, (impact.x() - SAFE) * CRASH);
-        if (left <= 0) {
-            return;
-        }
         Vector3d side = new Quaterniond(entity.turning()).conjugate()
                 .transform(new Vector3d(impact.dx(), impact.dy(), impact.dz()));
-        List<BlockPos> struck = ship.cells.stream()
-                .sorted(java.util.Comparator.<BlockPos>comparingDouble(
-                        at -> -(at.getX() * side.x + at.getY() * side.y + at.getZ() * side.z)))
-                .limit(Math.min(MOST_BROKEN, (int) Math.ceil(left / SHOT)))
-                .toList();
+        List<BlockPos> struck = space(ship.dimension).world.crash(id, impact.x(), side.x, side.y, side.z).stream()
+                .map(cell -> new BlockPos(cell.x(), cell.y(), cell.z())).toList();
+        if (struck.isEmpty()) {
+            return;
+        }
         server.getLevel(ship.dimension).playSound(null, entity.blockPosition(), SoundEvents.ANVIL_LAND,
                 SoundSource.BLOCKS, 1.0F, 0.6F);
         hit(id, struck);
@@ -2233,15 +2200,7 @@ public final class Shipyard {
             if (limit == null || !awake.containsKey(ship.id)) {
                 continue;
             }
-            ShipWorld world = space(ship.dimension).world;
-            ShipWorld.Pose pose = world.state(ship.id).pose();
-            double speed = Math.sqrt(pose.vx() * pose.vx() + pose.vy() * pose.vy() + pose.vz() * pose.vz());
-            if (speed > limit) {
-                double scale = limit / speed;
-                world.setPose(ship.id, new ShipWorld.Pose(pose.x(), pose.y(), pose.z(), pose.qx(), pose.qy(),
-                        pose.qz(), pose.qw(), pose.vx() * scale, pose.vy() * scale, pose.vz() * scale,
-                        pose.spinX(), pose.spinY(), pose.spinZ()));
-            }
+            space(ship.dimension).world.limitSpeed(ship.id, limit);
         }
     }
 

@@ -1,5 +1,5 @@
-//! The autopilot: what to order each tick. The world is the caller's, which says how much air is under the ship and how
-//! near something solid lies ahead.
+//! The autopilot: what to order each tick. The world is the caller's, which says what of it is solid; water and lava
+//! count, as a ship sets down on them, not on the bed below.
 
 use std::f64::consts::TAU;
 
@@ -29,6 +29,48 @@ pub struct Pilot {
     over: f64,
     flown: f64,
     until: f64,
+}
+
+/// How far down the ground is looked for.
+const DEEP: u32 = 96;
+
+/// Whether something solid is at a place of the world.
+pub type Solid<'a> = dyn Fn([f64; 3]) -> bool + 'a;
+
+/// How much air is under the ship, at most `DEEP`.
+fn clearance((least, most): &Around, solid: &Solid) -> f64 {
+    let mut best = DEEP;
+    for fx in [0.0, 0.5, 1.0] {
+        for fz in [0.0, 0.5, 1.0] {
+            let x = least[0] + 0.3 + fx * (most[0] - least[0] - 0.6);
+            let z = least[2] + 0.3 + fz * (most[2] - least[2] - 0.6);
+            if let Some(down) = (0..best).find(|&down| solid([x, least[1] - 0.1 - f64::from(down), z])) {
+                best = down;
+            }
+        }
+    }
+    best.into()
+}
+
+/// How far ahead the first solid thing lies, looking at the bottom, middle and top of the ship over its width; `far`
+/// when there is none.
+fn nearest(around: &Around, facing: f64, far: f64, solid: &Solid) -> f64 {
+    let (least, most) = around;
+    let reach = reach(around);
+    let (x, z) = ((least[0] + most[0]) / 2.0, (least[2] + most[2]) / 2.0);
+    let (fx, fz) = (facing.sin(), facing.cos());
+    let mut out = reach + 1.0;
+    while out < far {
+        for side in [-0.7, 0.0, 0.7] {
+            for y in [least[1] + 0.5, (least[1] + most[1]) / 2.0, most[1] - 0.5] {
+                if solid([x + fx * out - fz * side * reach, y, z + fz * out + fx * side * reach]) {
+                    return out;
+                }
+            }
+        }
+        out += 1.0;
+    }
+    far
 }
 
 /// The box around the ship as it is turned: the least and the greatest corner.
@@ -102,22 +144,13 @@ impl Pilot {
 
     /// How far ahead there is to look. A heavy ship with weak engines needs a long way to stop, so it looks and brakes
     /// from farther. `brakes` is what it can take off its speed each second.
-    pub fn far(pose: &Pose6, around: &Around, facing: f64, brakes: f64) -> f64 {
+    fn far(pose: &Pose6, around: &Around, facing: f64, brakes: f64) -> f64 {
         let speed = ahead(pose, facing).max(0.0);
         reach(around) + 6.0 + (speed * 3.0).max(speed * speed / (2.0 * brakes) + speed)
     }
 
-    /// The orders for this tick; `None` when it is done. `below` is the air under the ship, `near` how far something
-    /// solid lies ahead, or what [`Pilot::far`] said when nothing does.
-    pub fn steer(
-        &mut self,
-        pose: &Pose6,
-        around: &Around,
-        facing: f64,
-        brakes: f64,
-        below: f64,
-        near: f64,
-    ) -> Option<Input> {
+    /// The orders for this tick; `None` when it is done.
+    pub fn steer(&mut self, pose: &Pose6, around: &Around, facing: f64, brakes: f64, solid: &Solid) -> Option<Input> {
         let mut orders = Input::default();
         let [vx, vy, vz] = pose.velocity;
         if self.mode == STOP {
@@ -129,6 +162,7 @@ impl Pilot {
         }
         let ahead = ahead(pose, facing);
         let reach = reach(around);
+        let below = clearance(around, solid);
         if self.mode == LAND {
             self.still = if below < 1.5 && vy.abs() < 0.2 { self.still + 1 } else { 0 };
             orders.forward = (-ahead * 0.5).clamp(-1.0, 1.0);
@@ -170,7 +204,9 @@ impl Pilot {
         }
         let speed = ahead.max(0.0);
         let stopping = speed * speed / (2.0 * brakes);
-        if near < Self::far(pose, around, facing, brakes) && (wanted > 0.0 || ahead > 0.5) {
+        let far = Self::far(pose, around, facing, brakes);
+        let near = nearest(around, facing, far, solid);
+        if near < far && (wanted > 0.0 || ahead > 0.5) {
             climb = 1.0;
             // Once above it, it is no longer seen but still ahead.
             self.over = self.over.max(y + 1.5);
@@ -196,11 +232,16 @@ mod tests {
         Pose6 { velocity: [0.0, 0.0, vz], ..Pose6::at([0.0, 101.0, 0.0]) }
     }
 
+    /// A floor with its top at this height, and a wall from this far along z.
+    fn world(floor: f64, wall: f64) -> impl Fn([f64; 3]) -> bool {
+        move |at| at[1] < floor || at[2] > wall
+    }
+
     #[test]
     fn holds_what_it_had_and_survives_the_trip_to_numbers() {
         let pose = flying(8.0);
         let mut pilot = Pilot::hold(&pose, 0.0);
-        let orders = pilot.steer(&pose, &BOX, 0.0, 5.0, 50.0, Pilot::far(&pose, &BOX, 0.0, 5.0)).unwrap();
+        let orders = pilot.steer(&pose, &BOX, 0.0, 5.0, &world(50.0, f64::MAX)).unwrap();
         assert_eq!((orders.forward, orders.vertical, orders.turn), (0.0, 0.0, 0.0));
         assert_eq!(Pilot::from_numbers(&pilot.numbers()), pilot);
     }
@@ -209,8 +250,14 @@ mod tests {
     fn climbs_and_brakes_before_a_wall() {
         let pose = flying(8.0);
         let mut pilot = Pilot::hold(&pose, 0.0);
-        let orders = pilot.steer(&pose, &BOX, 0.0, 5.0, 50.0, 4.0).unwrap();
+        let orders = pilot.steer(&pose, &BOX, 0.0, 5.0, &world(50.0, 4.0)).unwrap();
         assert_eq!((orders.forward, orders.vertical), (-1.0, 1.0));
+    }
+
+    #[test]
+    fn measures_the_air_below() {
+        assert_eq!(clearance(&BOX, &world(90.0, f64::MAX)), 10.0);
+        assert_eq!(clearance(&BOX, &world(-500.0, f64::MAX)), 96.0);
     }
 
     #[test]
@@ -227,7 +274,7 @@ mod tests {
         let pose = flying(0.0);
         let mut pilot = Pilot::come([0.0, 80.0, 0.0], 0.0);
         let mut ticks = 0;
-        while pilot.steer(&pose, &BOX, 0.0, 5.0, 1.0, 100.0).is_some() {
+        while pilot.steer(&pose, &BOX, 0.0, 5.0, &world(99.0, f64::MAX)).is_some() {
             ticks += 1;
             assert!(ticks < 100);
         }
