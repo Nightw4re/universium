@@ -29,6 +29,6 @@ ${test_mods}
 [[dependencies.astranavis]]
     modId="astrafabrica"
     mandatory=true
-    versionRange="[1.0.0-alpha,)"
+    versionRange="[1.0.0,)"
     ordering="AFTER"
     side="BOTH"

@@ -1,5 +1,8 @@
 package com.universium.astranavis.gametest;
 
+import java.util.Deque;
+import java.util.ArrayDeque;
+import com.google.gson.JsonParser;
 import com.universium.astranavis.ship.SpeedLimits;
 import com.universium.astranavis.menu.UpgradeMenu;
 import com.universium.astranavis.item.UpgradeCard;
@@ -139,6 +142,9 @@ public final class AstraNavisGameTests {
         BODIES.put("a_chest_aboard_opens_until_it_is_knocked_off", AstraNavisGameTests::opened);
         BODIES.put("doors_levers_and_machines_aboard_work", AstraNavisGameTests::usedAboard);
         BODIES.put("cards_change_what_a_module_does", AstraNavisGameTests::upgraded);
+        BODIES.put("a_dynamo_aboard_powers_the_ship", AstraNavisGameTests::dynamo);
+        BODIES.put("networks_and_gates_stay_on_the_ground", AstraNavisGameTests::networks);
+        BODIES.put("everything_of_a_ship_can_be_made_in_survival", AstraNavisGameTests::makeable);
         BODIES.put("a_strong_engine_is_fast_in_space", AstraNavisGameTests::fast);
         BODIES.put("speed_limits_go_by_dimension_group_and_tier", AstraNavisGameTests::limited);
         BODIES.put("the_autopilot_holds_and_lands", AstraNavisGameTests::autopilot);
@@ -1306,6 +1312,95 @@ public final class AstraNavisGameTests {
         helper.setBlock(at, Blocks.OBSIDIAN);
         check(helper, AssemblyDrill.joins(helper.getLevel(), helper.absolutePos(at)), "obsidian is only hard");
         helper.succeed();
+    }
+
+    /** Every item of the mod has a recipe, and so does everything of ours that any of them asks for. */
+    private static void makeable(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        Deque<Identifier> wanted = new ArrayDeque<>();
+        for (Identifier id : BuiltInRegistries.ITEM.keySet()) {
+            // The heavy ones are only what old worlds still hold.
+            if (id.getNamespace().equals("astranavis") && !id.getPath().startsWith("heavy_")) {
+                wanted.add(id);
+            }
+        }
+        Set<Identifier> seen = new HashSet<>(wanted);
+        while (!wanted.isEmpty()) {
+            Identifier id = wanted.poll();
+            check(helper, !id.getPath().startsWith("creative"), "nothing needs " + id);
+            // A raw material is mined: its ore has to be in the world.
+            if (id.getPath().startsWith("raw_")) {
+                check(helper, server.getResourceManager().getResource(Identifier.fromNamespaceAndPath(id.getNamespace(),
+                        "worldgen/placed_feature/ore_" + id.getPath().substring(4) + ".json")).isPresent(),
+                        "an ore of " + id);
+                continue;
+            }
+            check(helper, server.getRecipeManager().byKey(ResourceKey.create(Registries.RECIPE, id)).isPresent(),
+                    "a recipe of " + id);
+            var file = server.getResourceManager().getResource(
+                    Identifier.fromNamespaceAndPath(id.getNamespace(), "recipe/" + id.getPath() + ".json"));
+            check(helper, file.isPresent(), "a recipe file of " + id);
+            try (var reader = file.get().openAsReader()) {
+                var recipe = JsonParser.parseReader(reader).getAsJsonObject();
+                List<String> asked = new ArrayList<>();
+                if (recipe.has("key")) {
+                    recipe.getAsJsonObject("key").entrySet().forEach(e -> asked.add(e.getValue().getAsString()));
+                } else {
+                    recipe.getAsJsonArray("ingredients").forEach(e -> asked.add(e.getAsString()));
+                }
+                for (String name : asked) {
+                    Identifier part = Identifier.parse(name);
+                    if (!part.getNamespace().equals("minecraft") && seen.add(part)) {
+                        wanted.add(part);
+                    }
+                }
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+        // And what powers the ship can be made too.
+        for (String needed : new String[] {"astrafabrica:thermal_dynamo", "astrafabrica:energy_interface",
+                "astrafabrica:assembly_drill"}) {
+            check(helper, server.getRecipeManager()
+                    .byKey(ResourceKey.create(Registries.RECIPE, Identifier.parse(needed))).isPresent(), needed);
+        }
+        helper.succeed();
+    }
+
+    /** A block of a network or a gate keeps the ship on the ground, and is named. */
+    private static void networks(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 40, 0)), Direction.SOUTH);
+        level.setBlockAndUpdate(helm.above(), Blocks.SPONGE.defaultBlockState());
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result no = assemble(yard, level, helm);
+        check(helper, !no.done() && !level.getBlockState(helm).isAir()
+                && no.message().getString().contains("Sponge"), "left on the ground: " + no.message().getString());
+        helper.succeed();
+    }
+
+    /** What a survival ship flies on: coal in a dynamo, and neither a source nor an interface. */
+    private static void dynamo(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 40, 0)), Direction.SOUTH);
+        level.setBlockAndUpdate(helm.offset(1, 0, 0), BuiltInRegistries.BLOCK
+                .getValue(com.universium.astrafabrica.Content.id("thermal_dynamo")).defaultBlockState());
+        ((com.universium.astrafabrica.block.ThermalDynamoBlockEntity) level.getBlockEntity(helm.offset(1, 0, 0)))
+                .feed(new ItemStack(Items.COAL, 16));
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = assemble(yard, level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        double[] first = new double[1];
+        helper.startSequence()
+                .thenIdle(20)
+                .thenExecute(() -> first[0] = yard.status(made.ship()).energy())
+                .thenIdle(100)
+                .thenExecute(() -> {
+                    double now = yard.status(made.ship()).energy();
+                    check(helper, now > first[0] + 200, "it goes on charging in flight: " + first[0] + " " + now);
+                    yard.hit(made.ship(), BlockPos.ZERO);
+                })
+                .thenSucceed();
     }
 
     private static void walled(GameTestHelper helper) {

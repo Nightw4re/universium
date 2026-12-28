@@ -31,3 +31,7 @@ For comparison the helm alone levels with 400.
 
 It takes its power **all the time** the helm works, and before the upright engines. Check your [power](block-energy.md)
 before adding a strength card.
+
+## Crafting
+
+<RecipeFor id="astranavis:gyroscope" />

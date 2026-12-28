@@ -29,3 +29,7 @@ Co dělá karta, ukazuje okno, které otevřeš prázdnou rukou. Viz [Karty vyle
 - Potřebuje kormidlo s energií a energii bere jen při brzdění.
 - Při gravitaci **nedrží výšku**. To dělají svislé [motory](block-engine.md).
 - Jeden obyčejný stabilizátor zpomaluje loď o 100 blocích asi o 2 bloky za sekundu každou sekundu.
+
+## Výroba
+
+<RecipeFor id="astranavis:stabiliser" />

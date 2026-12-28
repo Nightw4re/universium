@@ -41,3 +41,4 @@ Hlášky jsou ve hře anglicky.
 | Jede, ale nezatáčí | Jediný hnací motor je uprostřed. |
 | Stoupá velmi pomalu | Je na hraně nosnosti svislých motorů. Přidej další. |
 | Po puštění kláves ujíždí | Přidej [stabilizátor](block-stabiliser.md). |
+| Tohle zatím na lodi cestovat nemůže | Brány Astra Porta a sítě AE2 a Mekanismu zůstávají na zemi. |

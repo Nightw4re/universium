@@ -6,6 +6,7 @@ navigation:
   parent: blocks.md
 item_ids:
   - astranavis:helm
+  - astranavis:flight_recorder
 ---
 
 # Kormidlo
@@ -29,3 +30,10 @@ item_ids:
 
 - **Za letu:** drží loď rovně a zastavuje otáčení, které nikdo nepovelil. Bere 1 energie za sekundu.
 - Bez energie loď neposlouchá povely a sama se nesrovná.
+
+## Výroba
+
+<RecipeFor id="astranavis:helm" />
+<RecipeFor id="astranavis:flight_recorder" />
+
+Letový zapisovač je součást kormidla; vyrábí se z dílů Astra Fabriky.

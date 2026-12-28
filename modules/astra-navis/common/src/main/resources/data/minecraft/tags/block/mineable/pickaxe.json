@@ -1,0 +1,13 @@
+{
+  "values": [
+    "astranavis:helm",
+    "astranavis:engine",
+    "astranavis:travel_drive",
+    "astranavis:gyroscope",
+    "astranavis:stabiliser",
+    "astranavis:heavy_engine",
+    "astranavis:heavy_travel_drive",
+    "astranavis:heavy_gyroscope",
+    "astranavis:heavy_stabiliser"
+  ]
+}

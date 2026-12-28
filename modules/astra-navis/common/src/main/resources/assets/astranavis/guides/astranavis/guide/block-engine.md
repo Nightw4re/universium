@@ -48,3 +48,7 @@ Leave a margin: a ship near the limit hovers but hardly climbs.
 
 All upright engines on one side. The ship goes down, that side first. See
 [Engines and balance](engines.md).
+
+## Crafting
+
+<RecipeFor id="astranavis:engine" />

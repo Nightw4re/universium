@@ -48,3 +48,7 @@ Nech si rezervu: loď na hraně nosnosti visí, ale skoro nestoupá.
 
 Všechny svislé motory na jedné straně. Loď klesá, tou stranou napřed. Viz
 [Motory a vyvážení](engines.md).
+
+## Výroba
+
+<RecipeFor id="astranavis:engine" />

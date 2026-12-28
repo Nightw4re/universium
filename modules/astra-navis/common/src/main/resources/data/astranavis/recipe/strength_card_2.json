@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " G ",
+    "GXG",
+    " P "
+  ],
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "X": "astranavis:strength_card_1",
+    "P": "astrafabrica:power_cell"
+  },
+  "result": {
+    "id": "astranavis:strength_card_2",
+    "count": 1
+  }
+}

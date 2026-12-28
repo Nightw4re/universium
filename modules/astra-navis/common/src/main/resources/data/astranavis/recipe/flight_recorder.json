@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astrafabrica:memory_matrix",
+    "astrafabrica:blank_data_card",
+    "astrafabrica:crystal_oscillator"
+  ],
+  "result": {
+    "id": "astranavis:flight_recorder",
+    "count": 2
+  }
+}

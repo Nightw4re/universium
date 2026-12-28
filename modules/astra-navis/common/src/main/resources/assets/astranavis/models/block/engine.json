@@ -2,7 +2,7 @@
   "parent": "minecraft:block/orientable",
   "textures": {
     "front": "astranavis:block/engine",
-    "side": "astranavis:block/hull",
+    "side": "astranavis:block/engine_side",
     "top": "astranavis:block/hull"
   }
 }

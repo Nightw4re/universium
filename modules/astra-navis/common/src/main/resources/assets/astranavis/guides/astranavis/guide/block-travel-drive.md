@@ -27,3 +27,7 @@ Takes the ship to space, or from space back to the overworld. Hold <KeyBind id="
 What the card does is shown in the window, which an empty hand opens. See [Upgrade cards](upgrades.md).
 
 With too little power it charges more slowly. Letting go of the keys loses the charge.
+
+## Crafting
+
+<RecipeFor id="astranavis:travel_drive" />

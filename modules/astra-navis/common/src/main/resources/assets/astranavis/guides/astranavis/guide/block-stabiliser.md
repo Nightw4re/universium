@@ -29,3 +29,7 @@ What the card does is shown in the window, which an empty hand opens. See [Upgra
 - It needs a powered helm, and takes power only while braking.
 - Under gravity it does **not** hold height. Upright [engines](block-engine.md) do that.
 - One plain stabiliser slows a ship of 100 blocks by about 2 blocks a second, every second.
+
+## Crafting
+
+<RecipeFor id="astranavis:stabiliser" />

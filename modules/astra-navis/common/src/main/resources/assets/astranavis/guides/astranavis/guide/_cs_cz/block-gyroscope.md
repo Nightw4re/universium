@@ -31,3 +31,7 @@ Pro srovnání: samotné kormidlo srovnává silou 400.
 
 Energii bere **pořád**, dokud kormidlo funguje, a to dřív než svislé motory. Než přidáš kartu síly, zkontroluj
 [energii](block-energy.md).
+
+## Výroba
+
+<RecipeFor id="astranavis:gyroscope" />

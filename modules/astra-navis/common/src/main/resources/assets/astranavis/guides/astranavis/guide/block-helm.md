@@ -6,6 +6,7 @@ navigation:
   parent: blocks.md
 item_ids:
   - astranavis:helm
+  - astranavis:flight_recorder
 ---
 
 # Helm
@@ -29,3 +30,10 @@ The control panel. A ship has exactly one.
 
 - **In flight:** it holds the ship level and stops turns nobody ordered. It takes 1 power a second.
 - Without power the ship takes no orders and does not level itself.
+
+## Crafting
+
+<RecipeFor id="astranavis:helm" />
+<RecipeFor id="astranavis:flight_recorder" />
+
+The flight recorder is a part of the helm, made from parts of Astra Fabrica.
