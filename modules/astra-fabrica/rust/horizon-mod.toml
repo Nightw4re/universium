@@ -1,0 +1,16 @@
+id = "astrafabrica"
+name = "Astra Fabrica"
+version = "0.1.0"
+description = "Astra Fabrica: a first slice for Horizon, the energy shield."
+authors = ["Nightware"]
+license = "MIT"
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins.
+api = "0.2"
+# It adds blocks, so a joining player needs it too.
+side = "both"
+capabilities = ["registries"]
+
+[native]
+game = "26.3"
+horizon = "c666da0ce8ba97d5542e9d321d40f9df10455e29"
+mixins = "4b21053b491513f3991272cca1898e39889de06c"

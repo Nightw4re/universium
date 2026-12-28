@@ -7,4 +7,6 @@ dependencies {
 // TexturesTest reads them.
 tasks.named("test", Test) {
     inputs.dir(rootProject.file("common/src/main/resources/assets"))
+    // ScenariosTest reads it.
+    inputs.file(rootProject.file("scenarios/rules.txt"))
 }
