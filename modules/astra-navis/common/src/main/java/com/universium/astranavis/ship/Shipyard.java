@@ -183,7 +183,7 @@ public final class Shipyard {
     private final ShipTurrets turrets = new ShipTurrets(guns);
     /** The ships of this game, in one memory: they move between its dimensions. */
     private final ShipWorld.Library physics = ShipWorld.Library.load();
-    private final ShieldWalls walls = new ShieldWalls(physics);
+    private final ShieldWalls walls = new ShieldWalls();
     private final ShipHold hold = new ShipHold(physics);
     /** The window of a block of a ship that each player has open. */
     private final Map<UUID, Aboard.Open> opened = new HashMap<>();

@@ -10,6 +10,7 @@ mod save;
 #[cfg(test)]
 mod tests;
 
+use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
 use rapier3d_f64::prelude::*;
@@ -145,6 +146,8 @@ struct Memory {
 struct Cargo {
     // Ordered maps, so that the order parts were added in changes nothing.
     blocks: BTreeMap<[i32; 3], f64>,
+    /// The blocks as they are saved, kept until one changes: a ship is saved every second.
+    saved_blocks: OnceCell<Vec<u8>>,
     modules: BTreeMap<u32, (Module, Memory)>,
     energy: f64,
     input: Input,
@@ -271,6 +274,7 @@ impl World {
     pub fn set_block(&mut self, id: u32, at: [i32; 3], mass: f64) {
         if let Some(ship) = self.ships.get_mut(&id) {
             ship.cargo.blocks.insert(at, mass.max(0.001));
+            ship.cargo.saved_blocks.take();
         }
     }
 
@@ -278,6 +282,7 @@ impl World {
     pub fn remove_block(&mut self, id: u32, at: [i32; 3]) {
         if let Some(ship) = self.ships.get_mut(&id) {
             ship.cargo.blocks.remove(&at);
+            ship.cargo.saved_blocks.take();
             ship.cargo.modules.retain(|_, (module, _)| module.at != at);
         }
     }
@@ -466,11 +471,15 @@ impl World {
         let mut out = save::Writer::start();
         pose.position.iter().chain(&pose.rotation).chain(&pose.velocity).chain(&pose.spin).for_each(|&v| out.f64(v));
         out.f64(cargo.energy);
-        out.u32(cargo.blocks.len() as u32);
-        for (at, &mass) in &cargo.blocks {
-            at.iter().for_each(|&v| out.i32(v));
-            out.f64(mass);
-        }
+        out.0.extend_from_slice(cargo.saved_blocks.get_or_init(|| {
+            let mut part = save::Writer(Vec::with_capacity(4 + cargo.blocks.len() * 20));
+            part.u32(cargo.blocks.len() as u32);
+            for (at, &mass) in &cargo.blocks {
+                at.iter().for_each(|&v| part.i32(v));
+                part.f64(mass);
+            }
+            part.0
+        }));
         out.u32(cargo.modules.len() as u32);
         for (module, memory) in cargo.modules.values() {
             out.module(module);
