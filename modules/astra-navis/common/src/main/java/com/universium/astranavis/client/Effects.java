@@ -1,5 +1,6 @@
 package com.universium.astranavis.client;
 
+import com.universium.astrafabrica.shield.ShieldBlock;
 import com.universium.astranavis.ship.ShipEntity;
 import com.universium.astranavis.ship.Thrust;
 import java.util.HashMap;
@@ -85,6 +86,12 @@ public final class Effects {
         return facing.getAxis() == Direction.Axis.Z ? new Vec3(0, 0, -push) : new Vec3(-push, 0, 0);
     }
 
+    /** Whether a shield aboard is set to show itself. */
+    private static boolean shown(ShipEntity ship) {
+        return ship.parts().stream().anyMatch(part -> part.state().getBlock() instanceof ShieldBlock
+                && part.state().getValue(ShieldBlock.SHOWN));
+    }
+
     private static void shield(ClientLevel level, ShipEntity ship) {
         Settings.Shields when = Settings.shields();
         // Blows seen before this client knew the ship do not flash.
@@ -95,8 +102,10 @@ public final class Effects {
         } else if (last[1] > 0) {
             last[1]--;
         }
+        // A shield set to be seen is seen all the time, as on the ground; a hidden one only when something hits it.
+        // Fabrica draws it where its block is, which for a ship nobody looks at, so it is drawn here.
         int dots = when == Settings.Shields.OFF || ship.shield() <= 0 ? 0
-                : last[1] > 0 ? 80 : when == Settings.Shields.ALWAYS ? 6 : 0;
+                : last[1] > 0 ? 80 : when == Settings.Shields.ALWAYS || shown(ship) ? 12 : 0;
         if (dots == 0) {
             return;
         }
