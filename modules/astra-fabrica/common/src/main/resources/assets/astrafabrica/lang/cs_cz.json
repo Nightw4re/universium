@@ -339,5 +339,21 @@
   "item.astrafabrica.hull_seal": "Těsnění trupu",
   "astrafabrica.suit.charged": "Nabito: %s z %s FE",
   "block.astrafabrica.stellar_generator": "Hvězdný generátor",
-  "astrafabrica.stellar.state": "%s FE · %s"
+  "astrafabrica.stellar.state": "%s FE · %s",
+  "astrafabrica.machine.face": "Strana %s: %s",
+  "astrafabrica.machine.lock": "Zamknout na poslední recept",
+  "astrafabrica.machine.locked": "Zamčeno na jeden recept",
+  "astrafabrica.machine.status.recipe_gone": "Zamčený recept už neexistuje",
+  "astrafabrica.face.both": "dovnitř i ven",
+  "astrafabrica.face.in": "jen dovnitř",
+  "astrafabrica.face.out": "ven, výrobky vytlačuje",
+  "astrafabrica.face.off": "zavřená",
+  "astrafabrica.side.down": "dole",
+  "astrafabrica.side.up": "nahoře",
+  "astrafabrica.side.north": "sever",
+  "astrafabrica.side.south": "jih",
+  "astrafabrica.side.west": "západ",
+  "astrafabrica.side.east": "východ",
+  "astrafabrica.property.machine": "Z tohoto stroje smíte jen vybírat",
+  "astrafabrica.property.product": "K použití vám chybí potřebná vlastnost"
 }

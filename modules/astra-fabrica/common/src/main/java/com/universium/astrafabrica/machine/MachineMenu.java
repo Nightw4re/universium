@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.machine;
 
+import net.minecraft.server.level.ServerPlayer;
+import com.universium.astrafabrica.api.PlayerProperties;
 import com.universium.astrafabrica.research.ResearchBlockEntity;
 import com.universium.astrafabrica.research.ResearchField;
 import com.universium.astrafabrica.core.Research;
@@ -40,7 +42,9 @@ public class MachineMenu extends AbstractContainerMenu {
     private static final int CHANCE = MISSING + 1;
     private static final int NEEDS_POWER = CHANCE + 1;
     private static final int NEEDS_TIME = NEEDS_POWER + 1;
-    private static final int DATA = NEEDS_TIME + 2;
+    private static final int LOCKED = NEEDS_TIME + 2;
+    private static final int DATA = LOCKED + 1;
+    public static final int LOCK_BUTTON = 2;
     /** The laboratory shows its field, what an attempt takes and what it can give. */
     private static final int SHOWN = 1 + MachineLayout.NEEDS + MachineLayout.CARDS_SHOWN;
 
@@ -48,6 +52,8 @@ public class MachineMenu extends AbstractContainerMenu {
     private final @Nullable MachineBlockEntity machine;
     private final ContainerData data = new SimpleContainerData(DATA);
     private final SimpleContainer shown;
+    /** False for who lacks the property the machine asks for: they may take out and put nothing in. */
+    private final boolean may;
     public final MachineKind kind;
     public final MachineLayout layout;
 
@@ -76,10 +82,12 @@ public class MachineMenu extends AbstractContainerMenu {
         this.kind = kind;
         this.container = container;
         this.machine = machine;
+        may = machine == null || !(inventory.player instanceof ServerPlayer player)
+                || PlayerProperties.mayUseMachine(player, machine.getBlockState().getBlock());
         layout = MachineLayout.of(kind);
         for (int i = 0; i < kind.inputs; i++) {
             addSlot(new MachineSlot(container, i, MachineLayout.INPUT_X + i % 3 * 18, layout.inputY() + i / 3 * 18,
-                    stack -> true));
+                    stack -> may));
         }
         int columns = layout.outputColumns();
         for (int i = 0; i < kind.outputs; i++) {
@@ -88,7 +96,7 @@ public class MachineMenu extends AbstractContainerMenu {
         }
         for (int i = 0; i < kind.cards; i++) {
             addSlot(new MachineSlot(cards, i, MachineLayout.CARDS_X + i * 18, layout.cardsY(),
-                    stack -> TechnologyCard.keyOf(stack) != null));
+                    stack -> may && TechnologyCard.keyOf(stack) != null));
         }
         shown = new SimpleContainer(kind == MachineKind.LABORATORY ? SHOWN : 0);
         if (shown.getContainerSize() > 0) {
@@ -134,9 +142,15 @@ public class MachineMenu extends AbstractContainerMenu {
         return (int) Wide.join(data.get(NEEDS_TIME), data.get(NEEDS_TIME + 1));
     }
 
-    /** Buttons of the laboratory: nought the field before, one the next. */
+    /** Buttons: nought the field before and one the next in the laboratory, two the recipe lock. */
     @Override
     public boolean clickMenuButton(Player player, int button) {
+        if (!may) {
+            return false;
+        }
+        if (button == LOCK_BUTTON) {
+            return machine != null && machine.toggleLock();
+        }
         if (machine instanceof ResearchBlockEntity laboratory && button >= 0 && button <= 1) {
             laboratory.choose(button == 0 ? -1 : 1);
             return true;
@@ -189,6 +203,10 @@ public class MachineMenu extends AbstractContainerMenu {
         return MachineBlockEntity.Status.values()[data.get(STATUS)];
     }
 
+    public boolean locked() {
+        return data.get(LOCKED) != 0;
+    }
+
     /** The technology a recipe waits for, or null: none, or one of another mod. */
     public @Nullable Technology missingCard() {
         int card = data.get(MISSING);
@@ -212,6 +230,7 @@ public class MachineMenu extends AbstractContainerMenu {
                 show(laboratory);
             }
             data.set(STATUS, machine.status().ordinal());
+            data.set(LOCKED, machine.locked() == null ? 0 : 1);
             var card = machine.missingCard() == null ? null : Technology.of(machine.missingCard());
             data.set(MISSING, card == null ? -1 : card.ordinal());
             Tanks tanks = machine.tanks();

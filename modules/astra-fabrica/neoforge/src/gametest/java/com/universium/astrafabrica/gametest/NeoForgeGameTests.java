@@ -1,5 +1,11 @@
 package com.universium.astrafabrica.gametest;
 
+import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.material.Fluid;
 import com.universium.astrafabrica.AstraFabrica;
 import com.universium.astrafabrica.Content;
 import java.util.List;
@@ -44,6 +50,64 @@ public final class NeoForgeGameTests {
                     long given = level.getCapability(Capabilities.Energy.BLOCK, pos, side).extract(amount, transaction);
                     transaction.commit();
                     return given;
+                }
+            }
+        };
+        AstraFabricaGameTests.pipe = new AstraFabricaGameTests.Pipe() {
+            @Override
+            public int put(ServerLevel level, BlockPos pos, Direction side, ItemStack stack, boolean commit) {
+                try (Transaction transaction = Transaction.openRoot()) {
+                    int moved = ResourceHandlerUtil.insertStacking(
+                            level.getCapability(Capabilities.Item.BLOCK, pos, side), ItemResource.of(stack),
+                            stack.getCount(), transaction);
+                    if (commit) {
+                        transaction.commit();
+                    }
+                    return moved;
+                }
+            }
+
+            @Override
+            public int take(ServerLevel level, BlockPos pos, Direction side, Item item, int most) {
+                var handler = level.getCapability(Capabilities.Item.BLOCK, pos, side);
+                try (Transaction transaction = Transaction.openRoot()) {
+                    int moved = 0;
+                    for (int i = 0; i < handler.size() && moved < most; i++) {
+                        moved += handler.extract(i, ItemResource.of(item), most - moved, transaction);
+                    }
+                    transaction.commit();
+                    return moved;
+                }
+            }
+
+            @Override
+            public long units() {
+                return 1;
+            }
+
+            @Override
+            public long fill(ServerLevel level, BlockPos pos, Direction side, Fluid fluid, long units, boolean commit) {
+                try (Transaction transaction = Transaction.openRoot()) {
+                    int moved = ResourceHandlerUtil.insertStacking(
+                            level.getCapability(Capabilities.Fluid.BLOCK, pos, side), FluidResource.of(fluid),
+                            (int) units, transaction);
+                    if (commit) {
+                        transaction.commit();
+                    }
+                    return moved;
+                }
+            }
+
+            @Override
+            public long drain(ServerLevel level, BlockPos pos, Direction side, Fluid fluid, long units) {
+                var handler = level.getCapability(Capabilities.Fluid.BLOCK, pos, side);
+                try (Transaction transaction = Transaction.openRoot()) {
+                    int moved = 0;
+                    for (int i = 0; i < handler.size() && moved == 0; i++) {
+                        moved = handler.extract(i, FluidResource.of(fluid), (int) units, transaction);
+                    }
+                    transaction.commit();
+                    return moved;
                 }
             }
         };

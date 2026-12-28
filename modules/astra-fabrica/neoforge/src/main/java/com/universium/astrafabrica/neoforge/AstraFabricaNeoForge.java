@@ -1,5 +1,14 @@
 package com.universium.astrafabrica.neoforge;
 
+import com.universium.astrafabrica.machine.MachineBlockEntity;
+import com.universium.astrafabrica.api.PlayerProperties;
+import com.universium.astrafabrica.Product;
+import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.OnDatapackSyncEvent;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
 import net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -32,6 +41,31 @@ public final class AstraFabricaNeoForge {
     public AstraFabricaNeoForge(IEventBus modBus) {
         Registration.register(modBus);
         Claims.loader = new NeoForgeClaims();
+        MachineBlockEntity.pipes = (level, pos, side, stack) -> {
+            var handler = level.getCapability(Capabilities.Item.BLOCK, pos, side);
+            if (handler == null) {
+                return 0;
+            }
+            try (Transaction transaction = Transaction.openRoot()) {
+                int moved = ResourceHandlerUtil.insertStacking(handler, ItemResource.of(stack), stack.getCount(),
+                        transaction);
+                transaction.commit();
+                return moved;
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(ServerStartedEvent.class, event -> PlayerProperties.read(event.getServer()));
+        NeoForge.EVENT_BUS.addListener(OnDatapackSyncEvent.class, event -> {
+            // Without a player it is a reload.
+            if (event.getPlayer() == null) {
+                PlayerProperties.read(event.getPlayerList().getServer());
+            }
+        });
+        NeoForge.EVENT_BUS.addListener(PlayerInteractEvent.RightClickItem.class, event -> {
+            if (event.getEntity() instanceof ServerPlayer player && Product.refused(player, event.getItemStack())) {
+                event.setCancellationResult(InteractionResult.FAIL);
+                event.setCanceled(true);
+            }
+        });
         CreativeSourceBlock.feed = (level, pos, side, most) -> {
             var energy = level.getCapability(Capabilities.Energy.BLOCK, pos, side);
             if (energy != null) {
@@ -58,11 +92,11 @@ public final class AstraFabricaNeoForge {
         }));
         modBus.addListener(RegisterCapabilitiesEvent.class, event -> {
             Content.machines.values().forEach(machine -> event.registerBlockEntity(Capabilities.Fluid.BLOCK,
-                    machine.get(), (store, side) -> new TankPort(store)));
+                    machine.get(), (store, side) -> new TankPort(store, side)));
             event.registerBlockEntity(Capabilities.Fluid.BLOCK, Content.reservoir.get(),
-                    (store, side) -> new TankPort(store));
+                    (store, side) -> new TankPort(store, side));
             event.registerBlockEntity(Capabilities.Fluid.BLOCK, Content.stellarGenerator.get(),
-                    (store, side) -> new TankPort(store));
+                    (store, side) -> new TankPort(store, side));
         });
         // Pipes and other mods' transporters reach the store through this; hoppers need nothing.
         modBus.addListener(RegisterCapabilitiesEvent.class, event -> event.registerBlockEntity(Capabilities.Item.BLOCK,
@@ -70,7 +104,10 @@ public final class AstraFabricaNeoForge {
         modBus.addListener(RegisterCapabilitiesEvent.class, event -> event.registerBlockEntity(Capabilities.Item.BLOCK,
                 Content.dynamo.get(), (dynamo, side) -> VanillaContainerWrapper.of(dynamo)));
         NeoForge.EVENT_BUS.addListener(PlayerInteractEvent.RightClickBlock.class, event -> {
-            var result = Drill.onBlock(event.getEntity(), event.getHand(), event.getPos());
+            var result = Product.onBlock(event.getEntity(), event.getHand(), event.getPos());
+            if (result == null) {
+                result = Drill.onBlock(event.getEntity(), event.getHand(), event.getPos());
+            }
             if (result == null) {
                 result = Camouflage.onBlock(event.getEntity(), event.getHand(), event.getPos());
             }

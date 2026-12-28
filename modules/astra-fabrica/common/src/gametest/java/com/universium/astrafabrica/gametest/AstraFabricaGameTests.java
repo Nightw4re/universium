@@ -1,5 +1,9 @@
 package com.universium.astrafabrica.gametest;
 
+import com.universium.astrafabrica.machine.Face;
+import com.universium.astrafabrica.api.PlayerProperties;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.item.Item;
 import com.universium.astrafabrica.stellar.StellarGeneratorBlockEntity;
 import com.universium.astrafabrica.suit.SuitItem;
 import com.universium.astrafabrica.suit.Suits;
@@ -226,6 +230,9 @@ public final class AstraFabricaGameTests {
         BODIES.put("an_experiment_is_drawn_once_and_kept", AstraFabricaGameTests::research);
         BODIES.put("an_archive_serves_machines_through_repeaters", AstraFabricaGameTests::archive);
         BODIES.put("suits_give_air_and_warmth", AstraFabricaGameTests::suits);
+        BODIES.put("pipes_go_by_the_sides_and_the_lock", AstraFabricaGameTests::pipes);
+        BODIES.put("a_rule_asks_for_a_property", AstraFabricaGameTests::properties);
+        BODIES.put("two_fabricators_work_from_one_archived_card", AstraFabricaGameTests::parallel);
         BODIES.put("a_stellar_generator_burns_a_bucket", AstraFabricaGameTests::stellar);
         BODIES.put("the_ores_grow_and_drop_their_raw_metal", AstraFabricaGameTests::ores);
         BODIES.put("the_sources_grow_and_give_their_material", AstraFabricaGameTests::sources);
@@ -245,6 +252,23 @@ public final class AstraFabricaGameTests {
     }
 
     public static Cable cable;
+
+    /** Reaches the items and fluids of a block the way pipes of the loader do; each loader sets its own. */
+    public interface Pipe {
+        /** How many of the stack a side takes. Without {@code commit} the pipe only asks, or takes it back. */
+        int put(ServerLevel level, BlockPos pos, Direction side, ItemStack stack, boolean commit);
+
+        int take(ServerLevel level, BlockPos pos, Direction side, Item item, int most);
+
+        /** How many of the loader's units of fluid make a thousandth of a bucket. */
+        long units();
+
+        long fill(ServerLevel level, BlockPos pos, Direction side, Fluid fluid, long units, boolean commit);
+
+        long drain(ServerLevel level, BlockPos pos, Direction side, Fluid fluid, long units);
+    }
+
+    public static Pipe pipe;
 
     private AstraFabricaGameTests() {
     }
@@ -1766,6 +1790,171 @@ public final class AstraFabricaGameTests {
                     check(helper, port.stored() > 0, "and gives to what stands beside it: " + port.stored());
                     level.removeBlock(at.east(), false);
                     level.removeBlock(at, false);
+                })
+                .thenSucceed();
+    }
+
+    private static void pipes(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(0, 210, 0));
+        level.setBlockAndUpdate(at, module("alloy_press", Direction.UP));
+        MachineBlockEntity press = (MachineBlockEntity) level.getBlockEntity(at);
+        Direction side = Direction.NORTH;
+        ItemStack iron = new ItemStack(Items.IRON_INGOT, 5);
+        check(helper, pipe.put(level, at, side, iron.copy(), false) == 5 && press.isEmpty(), "only asked");
+        check(helper, pipe.put(level, at, side, iron.copy(), true) == 5 && press.getItem(0).getCount() == 5, "put in");
+        press.face(side, Face.OFF);
+        check(helper, pipe.put(level, at, side, iron.copy(), true) == 0, "a closed face takes nothing");
+        press.setItem(3, stack("astrafabrica:ferrite_ingot"));
+        Item ingot = stack("astrafabrica:ferrite_ingot").getItem();
+        check(helper, pipe.take(level, at, side, ingot, 1) == 0, "nor gives");
+        press.face(side, Face.IN);
+        check(helper, pipe.take(level, at, side, ingot, 1) == 0, "an input face gives nothing");
+        press.face(side, Face.OUT);
+        check(helper, pipe.put(level, at, side, iron.copy(), true) == 0, "an output face takes nothing");
+        check(helper, pipe.take(level, at, side, ingot, 1) == 1, "and gives the product");
+        press.face(side, Face.BOTH);
+        press.clearContent();
+
+        Fluid brine = BuiltInRegistries.FLUID.getValue(Content.id("brine"));
+        BlockPos processor = at.above(3);
+        level.setBlockAndUpdate(processor, module("fluid_processor", Direction.UP));
+        MachineBlockEntity chemical = (MachineBlockEntity) level.getBlockEntity(processor);
+        long units = pipe.units();
+        check(helper, pipe.fill(level, processor, side, brine, 1000 * units, false) == 1000 * units
+                && chemical.tanks().held(0).isEmpty(), "only asked, the tank stays empty");
+        if (units > 1) {
+            check(helper, pipe.fill(level, processor, side, brine, 80, true) == 0, "less than a thousandth stays");
+            check(helper, pipe.fill(level, processor, side, brine, 100, false) == units, "a whole one goes");
+            check(helper, chemical.tanks().held(0).isEmpty(), "and an abort changes nothing");
+            check(helper, pipe.fill(level, processor, side, brine, 100, true) == units, "no more than whole ones");
+        } else {
+            check(helper, pipe.fill(level, processor, side, brine, 1, true) == 1, "one");
+        }
+        check(helper, chemical.tanks().held(0).amount() == 1, "one thousandth: " + chemical.tanks().held(0));
+        chemical.face(side, Face.OFF);
+        check(helper, pipe.fill(level, processor, side, brine, 1000 * units, true) == 0
+                && pipe.drain(level, processor, side, brine, 1000 * units) == 0, "a closed face for fluids too");
+        level.removeBlock(processor, false);
+
+        BlockPos dynamo = at.above(6);
+        level.setBlockAndUpdate(dynamo, block("thermal_dynamo").defaultBlockState());
+        ((EnergyInterfaceBlockEntity) level.getBlockEntity(dynamo)).store(100);
+        check(helper, cable.push(level, dynamo, side, 10, true) == 0, "nothing goes into a generator");
+        check(helper, cable.pull(level, dynamo, side, 60) == 60, "a cable draws from it");
+        level.removeBlock(dynamo, false);
+
+        press.insert(press.capacity());
+        press.setItem(0, new ItemStack(Items.IRON_INGOT));
+        press.setItem(1, stack("astrafabrica:raw_ferrite"));
+        level.setBlockAndUpdate(at.east(), Blocks.CHEST.defaultBlockState());
+        press.face(Direction.EAST, Face.OUT);
+        var chest = (ChestBlockEntity) level.getBlockEntity(at.east());
+        helper.startSequence()
+                .thenWaitUntil(() -> check(helper, chest.countItem(ingot) == 2 && press.getItem(3).isEmpty(),
+                        "the products are pushed out: " + chest.countItem(ingot)))
+                .thenExecute(() -> {
+                    check(helper, press.toggleLock() && press.locked() != null, "locked to what it made");
+                    ItemStack sand = new ItemStack(Items.SAND);
+                    check(helper, pipe.put(level, at, side, sand, true) == 0, "only what the recipe takes");
+                    check(helper, pipe.put(level, at, side, new ItemStack(Items.IRON_INGOT, 64), true) == 64,
+                            "one place full");
+                    check(helper, pipe.put(level, at, side, new ItemStack(Items.IRON_INGOT, 64), true) == 0,
+                            "and not a second");
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    check(helper, press.time() == 0 && press.getItem(0).getCount() == 64, "half a delivery starts nothing");
+                    check(helper, pipe.put(level, at, side, stack("astrafabrica:raw_ferrite"), true) == 1, "the rest");
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    check(helper, press.time() > 0, "and it starts");
+                    level.removeBlock(at.east(), false);
+                    press.clearContent();
+                    level.removeBlock(at, false);
+                })
+                .thenSucceed();
+    }
+
+    private static void properties(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(0, 220, 0));
+        level.setBlockAndUpdate(at, module("alloy_press", Direction.UP));
+        MachineBlockEntity press = (MachineBlockEntity) level.getBlockEntity(at);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        Identifier property = Identifier.fromNamespaceAndPath("somebody", "steady_hand");
+        var rules = new JsonObject();
+        var use = new JsonObject();
+        use.addProperty("astrafabrica:alloy_press", property.toString());
+        rules.add("use_machine", use);
+        var product = new JsonObject();
+        product.addProperty("minecraft:stick", property.toString());
+        rules.add("use_product", product);
+        var files = Map.of(Content.id("property_rules/test.json"), rules);
+        // All within one tick, and the rules are gone again at its end.
+        var wrong = PlayerProperties.take(files);
+        check(helper, wrong.size() == 2 && wrong.get(0).contains("steady_hand") && wrong.get(0).contains("test.json"),
+                "a property nobody gives is named with its file: " + wrong);
+        check(helper, !PlayerProperties.mayUseMachine(player, block("alloy_press")), "and nobody has it");
+        check(helper, PlayerProperties.mayUseMachine(player, block("fluid_processor")), "no rule, no limit");
+        var menu = press.menus().createMenu(1, player.getInventory(), player);
+        check(helper, !menu.getSlot(0).mayPlace(new ItemStack(Items.IRON_INGOT)), "nothing is put in");
+        check(helper, !PlayerProperties.mayUse(player, new ItemStack(Items.STICK)), "nor the product used");
+        var gives = new PlayerProperties.Provider() {
+            @Override
+            public boolean knows(Identifier asked) {
+                return asked.equals(property);
+            }
+
+            @Override
+            public boolean has(ServerPlayer who, Identifier asked) {
+                return who == player;
+            }
+        };
+        PlayerProperties.provide(gives);
+        check(helper, PlayerProperties.take(files).isEmpty(), "now somebody gives it");
+        check(helper, PlayerProperties.mayUseMachine(player, block("alloy_press"))
+                && PlayerProperties.mayUse(player, new ItemStack(Items.STICK)), "and who has it may");
+        PlayerProperties.withdraw(gives);
+        PlayerProperties.take(Map.of());
+        level.removeBlock(at, false);
+        helper.succeed();
+    }
+
+    private static void parallel(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(0, 240, 0));
+        level.setBlockAndUpdate(at.above(3), module("blueprint_archive", Direction.UP));
+        ArchiveBlockEntity archive = (ArchiveBlockEntity) level.getBlockEntity(at.above(3));
+        archive.share(Sharing.PUBLIC);
+        archive.cards().setItem(0, TechnologyCard.of(Technology.A.key()));
+        List<BlockPos> places = List.of(at, at.east(2));
+        for (BlockPos place : places) {
+            level.setBlockAndUpdate(place, module("molecular_fabricator", Direction.UP));
+            MachineBlockEntity machine = (MachineBlockEntity) level.getBlockEntity(place);
+            machine.insert(machine.capacity());
+            machine.setItem(0, stack("astrafabrica:power_cell"));
+            machine.setItem(1, stack("astrafabrica:ferrite_ingot"));
+            machine.setItem(2, stack("astrafabrica:copper_coil"));
+        }
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    for (BlockPos place : places) {
+                        check(helper, ((MachineBlockEntity) level.getBlockEntity(place)).time() == 80,
+                                "both work from the one card");
+                    }
+                    archive.cards().setItem(0, ItemStack.EMPTY);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    for (BlockPos place : places) {
+                        check(helper, ((MachineBlockEntity) level.getBlockEntity(place)).done() > 5,
+                                "and go on when it is taken away");
+                        level.removeBlock(place, false);
+                    }
+                    level.removeBlock(at.above(3), false);
                 })
                 .thenSucceed();
     }

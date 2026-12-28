@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.machine;
 
+import java.util.LinkedHashMap;
 import com.universium.astrafabrica.archive.ArchiveNetwork;
 import com.universium.astrafabrica.archive.Owner;
 import java.util.Set;
@@ -103,7 +104,7 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
 
     /** What a machine waits for, or nothing while it works. */
     public enum Status {
-        IDLE, WORKING, NO_POWER, NO_CARD, NO_ROOM, NO_FIELD, ALL_KNOWN, NO_SAMPLES
+        IDLE, WORKING, NO_POWER, NO_CARD, NO_ROOM, NO_FIELD, ALL_KNOWN, NO_SAMPLES, RECIPE_GONE
     }
 
     protected Status status = Status.IDLE;
@@ -134,6 +135,72 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
         setChanged();
     }
 
+    /** Puts a stack into what stands at a place, through its side, and tells how much of it went. Each loader sets it. */
+    public interface Pipes {
+        int push(ServerLevel level, BlockPos pos, Direction side, ItemStack stack);
+    }
+
+    public static Pipes pipes;
+
+    /** Ticks between two pushes of products. */
+    private static final int PUSH = 10;
+
+    private final Face[] faces = new Face[Direction.values().length];
+    /** The recipe the machine was told to keep to, and the last one it started. */
+    private @Nullable Identifier locked;
+    private @Nullable Identifier last;
+
+    public Face face(Direction side) {
+        return faces[side.ordinal()] == null ? Face.BOTH : faces[side.ordinal()];
+    }
+
+    public void face(Direction side, Face face) {
+        faces[side.ordinal()] = face;
+        setChanged();
+    }
+
+    public @Nullable Identifier locked() {
+        return locked;
+    }
+
+    /** Whether the machine can be held to a recipe at all. */
+    public boolean locks() {
+        return kind == MachineKind.PRESS || kind == MachineKind.PROCESSOR || kind == MachineKind.FABRICATOR;
+    }
+
+    /** Holds the machine to the recipe it last worked, or lets it go again. False when there is none to hold to. */
+    public boolean toggleLock() {
+        if (!locks() || locked == null && last == null) {
+            return false;
+        }
+        locked = locked == null ? last : null;
+        setChanged();
+        return true;
+    }
+
+    private void push(ServerLevel level) {
+        for (Direction side : Direction.values()) {
+            if (face(side) != Face.OUT || pipes == null) {
+                continue;
+            }
+            BlockPos beside = worldPosition.relative(side);
+            if (!level.isLoaded(beside)) {
+                continue;
+            }
+            for (int i = kind.inputs; i < items.size(); i++) {
+                ItemStack stack = items.get(i);
+                if (stack.isEmpty()) {
+                    continue;
+                }
+                int moved = pipes.push(level, beside, side.getOpposite(), stack.copy());
+                if (moved > 0) {
+                    stack.shrink(moved);
+                    setChanged();
+                }
+            }
+        }
+    }
+
     /** What the archives in reach know for this machine. */
     protected Set<Identifier> archived() {
         return level instanceof ServerLevel server ? ArchiveNetwork.known(server, worldPosition, owner) : Set.of();
@@ -162,6 +229,9 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
     /** One tick of work, which the block gives it. */
     public void tick() {
         ServerLevel level = (ServerLevel) this.level;
+        if (level.getGameTime() % PUSH == 0) {
+            push(level);
+        }
         if (time == 0 && (changed || level.getGameTime() % AGAIN == 0)) {
             changed = false;
             start(level);
@@ -197,7 +267,17 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
         if (kind == MachineKind.SCANNER && copy(places)) {
             return;
         }
-        for (MachineRecipe recipe : recipes(level.getServer().getRecipeManager(), kind)) {
+        Map<Identifier, MachineRecipe> known = recipes(level.getServer().getRecipeManager(), kind);
+        if (locked != null && !known.containsKey(locked)) {
+            // Never another recipe in its stead.
+            status = Status.RECIPE_GONE;
+            return;
+        }
+        for (var entry : known.entrySet()) {
+            MachineRecipe recipe = entry.getValue();
+            if (locked != null && !locked.equals(entry.getKey())) {
+                continue;
+            }
             int[] takes = recipe.uses(places);
             int[] drains = takes == null ? null : recipe.drains(tanks);
             if (drains == null) {
@@ -229,6 +309,7 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
                 }
             }
             making.addAll(results);
+            last = entry.getKey();
             power = recipe.power();
             time = recipe.time();
             left = time;
@@ -274,16 +355,20 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
     }
 
     /** The recipes of each kind, looked for once: a reload of data makes a new manager. */
-    private static final Map<RecipeManager, Map<MachineKind, List<MachineRecipe>>> RECIPES = new WeakHashMap<>();
+    private static final Map<RecipeManager, Map<MachineKind, Map<Identifier, MachineRecipe>>> RECIPES = new WeakHashMap<>();
 
     /** In one order every time: what asks for more goes first, then by name. */
-    private static List<MachineRecipe> recipes(RecipeManager manager, MachineKind kind) {
+    private static Map<Identifier, MachineRecipe> recipes(RecipeManager manager, MachineKind kind) {
         return RECIPES.computeIfAbsent(manager, key -> new EnumMap<>(MachineKind.class))
-                .computeIfAbsent(kind, key -> manager.getRecipes().stream()
-                        .filter(holder -> holder.value() instanceof MachineRecipe machine && machine.kind() == key)
-                        .sorted(Comparator.<RecipeHolder<?>>comparingInt(holder -> -asks((MachineRecipe) holder.value()))
-                                .thenComparing(holder -> holder.id().identifier()))
-                        .map(holder -> (MachineRecipe) holder.value()).toList());
+                .computeIfAbsent(kind, key -> {
+                    Map<Identifier, MachineRecipe> found = new LinkedHashMap<>();
+                    manager.getRecipes().stream()
+                            .filter(holder -> holder.value() instanceof MachineRecipe machine && machine.kind() == key)
+                            .sorted(Comparator.<RecipeHolder<?>>comparingInt(holder -> -asks((MachineRecipe) holder.value()))
+                                    .thenComparing(holder -> holder.id().identifier()))
+                            .forEach(holder -> found.put(holder.id().identifier(), (MachineRecipe) holder.value()));
+                    return found;
+                });
     }
 
     private static int asks(MachineRecipe recipe) {
@@ -374,6 +459,11 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
     }
 
     @Override
+    public boolean lets(Direction side, boolean in) {
+        return in ? face(side).in() : face(side).out();
+    }
+
+    @Override
     public long stored() {
         return energy;
     }
@@ -445,22 +535,48 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
 
     @Override
     public int[] getSlotsForFace(Direction side) {
-        return IntStream.range(0, items.size()).toArray();
+        Face face = face(side);
+        return IntStream.range(face.in() ? 0 : kind.inputs, face.out() ? items.size() : kind.inputs).toArray();
     }
 
     @Override
     public boolean canPlaceItemThroughFace(int slot, ItemStack stack, Direction side) {
-        return canPlaceItem(slot, stack);
+        return face(side).in() && canPlaceItem(slot, stack) && wanted(slot, stack);
+    }
+
+    /**
+     * Held to a recipe, pipes and hoppers bring only what it takes, and each thing into one place, so that a part
+     * that comes early cannot fill the places of the others.
+     */
+    private boolean wanted(int slot, ItemStack stack) {
+        if (locked == null) {
+            return true;
+        }
+        if (!(level instanceof ServerLevel server)) {
+            return false;
+        }
+        MachineRecipe recipe = recipes(server.getServer().getRecipeManager(), kind).get(locked);
+        if (recipe == null || recipe.items().stream().noneMatch(amount -> amount.item().test(stack))) {
+            return false;
+        }
+        return !items.get(slot).isEmpty() || items.subList(0, kind.inputs).stream()
+                .noneMatch(there -> !there.isEmpty() && ItemStack.isSameItemSameComponents(there, stack));
     }
 
     @Override
     public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) {
-        return slot >= kind.inputs;
+        return slot >= kind.inputs && face(side).out();
     }
 
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
+        int packed = input.getIntOr("faces", 0);
+        for (int side = 0; side < faces.length; side++) {
+            faces[side] = Face.values()[packed >> 2 * side & 3];
+        }
+        locked = input.getString("locked").map(Identifier::tryParse).orElse(null);
+        last = input.getString("last").map(Identifier::tryParse).orElse(null);
         items.clear();
         ContainerHelper.loadAllItems(input, items);
         energy = input.getLongOr("energy", 0);
@@ -482,6 +598,17 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
+        int packed = 0;
+        for (Direction side : Direction.values()) {
+            packed |= face(side).ordinal() << 2 * side.ordinal();
+        }
+        output.putInt("faces", packed);
+        if (locked != null) {
+            output.putString("locked", locked.toString());
+        }
+        if (last != null) {
+            output.putString("last", last.toString());
+        }
         ContainerHelper.saveAllItems(output, items);
         output.putLong("energy", energy);
         if (owner != null) {

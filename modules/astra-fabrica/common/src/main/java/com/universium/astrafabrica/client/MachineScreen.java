@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.client;
 
+import org.jspecify.annotations.Nullable;
 import com.universium.astrafabrica.machine.MachineKind;
 import net.minecraft.client.gui.components.Button;
 import com.universium.astrafabrica.machine.MachineLayout;
@@ -29,6 +30,7 @@ public class MachineScreen extends OpenSheet<MachineMenu> {
     private static final int TANK_HEIGHT = 52;
 
     private final List<StringWidget> abouts = new ArrayList<>();
+    private @Nullable Button lock;
 
     public MachineScreen(MachineMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, MachineLayout.WIDTH, MachineLayout.of(menu.kind).height());
@@ -127,6 +129,13 @@ public class MachineScreen extends OpenSheet<MachineMenu> {
                     Component.empty(), font)));
         }
         about();
+        lock = null;
+        if (menu.kind == MachineKind.PRESS || menu.kind == MachineKind.PROCESSOR || menu.kind == MachineKind.FABRICATOR) {
+            lock = addRenderableWidget(Button.builder(Component.empty(), pressed -> minecraft.gameMode
+                            .handleInventoryButtonClick(menu.containerId, MachineMenu.LOCK_BUTTON))
+                    .bounds(leftPos + imageWidth - 20, topPos + 4, 14, 14).build());
+            locked();
+        }
         if (menu.kind == MachineKind.LABORATORY) {
             for (int step = 0; step < 2; step++) {
                 int button = step;
@@ -141,6 +150,16 @@ public class MachineScreen extends OpenSheet<MachineMenu> {
     protected void containerTick() {
         super.containerTick();
         about();
+        locked();
+    }
+
+    /** A full diamond while the machine keeps to one recipe. */
+    private void locked() {
+        if (lock != null) {
+            lock.setMessage(Component.literal(menu.locked() ? "\u25c6" : "\u25c7"));
+            lock.setTooltip(Tooltip.create(Component.translatable(
+                    menu.locked() ? "astrafabrica.machine.locked" : "astrafabrica.machine.lock")));
+        }
     }
 
     private void about() {

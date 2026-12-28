@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.forge;
 
+import java.util.EnumMap;
+import java.util.Map;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.fluid.FluidStore;
 import com.universium.astrafabrica.fluid.Tanks;
@@ -15,7 +17,7 @@ import net.minecraftforge.fluids.capability.IFluidHandler;
 import org.jspecify.annotations.Nullable;
 
 /** The tanks of a block as pipes and other mods see them. */
-record TankPort(FluidStore store) implements IFluidHandler {
+record TankPort(FluidStore store, @Nullable Direction face) implements IFluidHandler {
     static void register() {
         AttachCapabilitiesEvent.BlockEntities.BUS.addListener(TankPort::attach);
     }
@@ -24,14 +26,24 @@ record TankPort(FluidStore store) implements IFluidHandler {
         if (!(event.getObject() instanceof FluidStore store)) {
             return;
         }
-        LazyOptional<IFluidHandler> handler = LazyOptional.of(() -> new TankPort(store));
+        Map<Direction, LazyOptional<IFluidHandler>> faces = new EnumMap<>(Direction.class);
+        for (Direction side : Direction.values()) {
+            faces.put(side, LazyOptional.of(() -> new TankPort(store, side)));
+        }
+        LazyOptional<IFluidHandler> handler = LazyOptional.of(() -> new TankPort(store, null));
         event.addCapability(Content.id("fluid"), new ICapabilityProvider() {
             @Override
             public <T> LazyOptional<T> getCapability(Capability<T> capability, @Nullable Direction side) {
-                return capability == ForgeCapabilities.FLUID_HANDLER ? handler.cast() : LazyOptional.empty();
+                return capability == ForgeCapabilities.FLUID_HANDLER
+                        ? (side == null ? handler : faces.get(side)).cast() : LazyOptional.empty();
             }
         });
         event.addListener(handler::invalidate);
+        faces.values().forEach(one -> event.addListener(one::invalidate));
+    }
+
+    private boolean lets(boolean in) {
+        return face == null || store.lets(face, in);
     }
 
     @Override
@@ -61,18 +73,18 @@ record TankPort(FluidStore store) implements IFluidHandler {
 
     @Override
     public int fill(FluidStack stack, FluidAction action) {
-        return plain(stack) ? store.tanks().fill(stack.getFluid(), stack.getAmount(), action.simulate()) : 0;
+        return lets(true) && plain(stack) ? store.tanks().fill(stack.getFluid(), stack.getAmount(), action.simulate()) : 0;
     }
 
     @Override
     public FluidStack drain(FluidStack stack, FluidAction action) {
-        return plain(stack) ? out(stack.getFluid(), stack.getAmount(), action) : FluidStack.EMPTY;
+        return lets(false) && plain(stack) ? out(stack.getFluid(), stack.getAmount(), action) : FluidStack.EMPTY;
     }
 
     @Override
     public FluidStack drain(int most, FluidAction action) {
         Tanks tanks = store.tanks();
-        for (int i = 0; i < tanks.size(); i++) {
+        for (int i = 0; lets(false) && i < tanks.size(); i++) {
             if (tanks.givesOut(i) && !tanks.held(i).isEmpty()) {
                 return out(tanks.held(i).fluid(), most, action);
             }

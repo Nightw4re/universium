@@ -1,5 +1,13 @@
 package com.universium.astrafabrica.forge;
 
+import com.universium.astrafabrica.machine.MachineBlockEntity;
+import com.universium.astrafabrica.api.PlayerProperties;
+import com.universium.astrafabrica.Product;
+import net.minecraftforge.items.ItemHandlerHelper;
+import net.minecraftforge.event.server.ServerStartedEvent;
+import net.minecraftforge.event.OnDatapackSyncEvent;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
 import com.universium.astrafabrica.camo.Camouflage;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import com.universium.astrafabrica.shield.ShieldBlock;
@@ -37,6 +45,29 @@ public final class AstraFabricaForge {
         if (FMLEnvironment.dist == Dist.CLIENT) {
             AstraFabricaForgeClient.register(context.getModBusGroup());
         }
+        MachineBlockEntity.pipes = (level, pos, side, stack) -> {
+            var entity = level.getBlockEntity(pos);
+            if (entity == null) {
+                return 0;
+            }
+            return entity.getCapability(ForgeCapabilities.ITEM_HANDLER, side).map(handler ->
+                    stack.getCount() - ItemHandlerHelper.insertItemStacked(handler, stack.copy(), false).getCount())
+                    .orElse(0);
+        };
+        ServerStartedEvent.BUS.addListener(event -> PlayerProperties.read(event.getServer()));
+        OnDatapackSyncEvent.BUS.addListener(event -> {
+            // Without a player it is a reload.
+            if (event.getPlayer() == null) {
+                PlayerProperties.read(event.getPlayerList().getServer());
+            }
+        });
+        PlayerInteractEvent.RightClickItem.BUS.addListener(event -> {
+            if (event.getEntity() instanceof ServerPlayer player && Product.refused(player, event.getItemStack())) {
+                event.setCancellationResult(InteractionResult.FAIL);
+                return true;
+            }
+            return false;
+        });
         CreativeSourceBlock.feed = (level, pos, side, most) -> {
             var entity = level.getBlockEntity(pos);
             if (entity == null) {
@@ -47,7 +78,10 @@ public final class AstraFabricaForge {
                     .map(energy -> energy.receiveEnergy(offered, false)).orElse(0);
         };
         PlayerInteractEvent.RightClickBlock.BUS.addListener(event -> {
-            var result = Drill.onBlock(event.getEntity(), event.getHand(), event.getPos());
+            var result = Product.onBlock(event.getEntity(), event.getHand(), event.getPos());
+            if (result == null) {
+                result = Drill.onBlock(event.getEntity(), event.getHand(), event.getPos());
+            }
             if (result == null) {
                 result = Camouflage.onBlock(event.getEntity(), event.getHand(), event.getPos());
             }

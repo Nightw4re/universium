@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.fabric;
 
+import net.minecraft.core.Direction;
+import org.jspecify.annotations.Nullable;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.fluid.FluidStore;
 import com.universium.astrafabrica.fluid.Tanks;
@@ -22,7 +24,7 @@ import java.util.stream.IntStream;
  * One tank of a block as Fabric sees it. The mod counts in thousandths of a bucket and Fabric in droplets, 81 to each:
  * only whole thousandths move, so nothing is made or lost on the way.
  */
-record TankPort(FluidStore store, int tank) implements SingleSlotStorage<FluidVariant> {
+record TankPort(FluidStore store, int tank, @Nullable Direction side) implements SingleSlotStorage<FluidVariant> {
     private static final long DROPLETS = FluidConstants.BUCKET / Tanks.BUCKET;
 
     private static final class Journal extends SnapshotParticipant<List<Tanks.Held>> {
@@ -47,14 +49,18 @@ record TankPort(FluidStore store, int tank) implements SingleSlotStorage<FluidVa
 
     static void register() {
         Content.machines.values().forEach(machine ->
-                FluidStorage.SIDED.registerForBlockEntity((store, side) -> all(store), machine.get()));
-        FluidStorage.SIDED.registerForBlockEntity((store, side) -> all(store), Content.reservoir.get());
-        FluidStorage.SIDED.registerForBlockEntity((store, side) -> all(store), Content.stellarGenerator.get());
+                FluidStorage.SIDED.registerForBlockEntity((store, side) -> all(store, side), machine.get()));
+        FluidStorage.SIDED.registerForBlockEntity((store, side) -> all(store, side), Content.reservoir.get());
+        FluidStorage.SIDED.registerForBlockEntity((store, side) -> all(store, side), Content.stellarGenerator.get());
     }
 
-    private static Storage<FluidVariant> all(FluidStore store) {
+    private boolean lets(boolean in) {
+        return side == null || store.lets(side, in);
+    }
+
+    private static Storage<FluidVariant> all(FluidStore store, @Nullable Direction side) {
         return new CombinedStorage<>(IntStream.range(0, store.tanks().size())
-                .mapToObj(tank -> new TankPort(store, tank)).toList());
+                .mapToObj(tank -> new TankPort(store, tank, side)).toList());
     }
 
     /** The tanks keep no more of a fluid than which it is, so one that carries more stays out. */
@@ -65,7 +71,7 @@ record TankPort(FluidStore store, int tank) implements SingleSlotStorage<FluidVa
     @Override
     public long insert(FluidVariant variant, long most, TransactionContext transaction) {
         int amount = (int) Math.min(most / DROPLETS, Integer.MAX_VALUE);
-        if (!plain(variant) || store.tanks().insert(tank, variant.getFluid(), amount, true) == 0) {
+        if (!lets(true) || !plain(variant) || store.tanks().insert(tank, variant.getFluid(), amount, true) == 0) {
             return 0;
         }
         JOURNALS.computeIfAbsent(store, Journal::new).updateSnapshots(transaction);
@@ -75,7 +81,7 @@ record TankPort(FluidStore store, int tank) implements SingleSlotStorage<FluidVa
     @Override
     public long extract(FluidVariant variant, long most, TransactionContext transaction) {
         int amount = (int) Math.min(most / DROPLETS, Integer.MAX_VALUE);
-        if (!plain(variant) || store.tanks().extract(tank, variant.getFluid(), amount, true) == 0) {
+        if (!lets(false) || !plain(variant) || store.tanks().extract(tank, variant.getFluid(), amount, true) == 0) {
             return 0;
         }
         JOURNALS.computeIfAbsent(store, Journal::new).updateSnapshots(transaction);

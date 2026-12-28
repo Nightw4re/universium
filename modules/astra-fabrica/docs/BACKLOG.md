@@ -48,8 +48,12 @@ The whole assignment 0.2, on branch `feat/astra-fabrica-1.1`, one commit a miles
 - [x] 9. Stellar Generator b32. Fuels are data (`astrafabrica:stellar_fuel`: `fluid`, `power`, `time`). Void
   Condensate of Astra Navis gives 16 000 FE/t; so that it burns something without Navis, resonant fluid gives
   2 000 FE/t for 200 ticks a bucket (`data/astrafabrica/recipe/fuel_resonant_fluid.json`, an addition of ours).
-- [ ] 10. Sides, providers, the query of player properties, optional AE2; a test through the real item and fluid
-  ports of each loader (Fabric: 80 droplets move none, 100 move 81, an abort changes nothing)
+- [x] 10. Sides of the machines (sneak-click with an empty hand: in and out, in, out, closed), recipe lock, products
+  pushed out through output faces, `api/PlayerProperties` with rules in `data/*/property_rules/*.json`, tests through
+  the item and fluid ports of each loader.
+- [ ] 11. Open from the assignment: the optional AE2 adapter (AE2 has NeoForge alphas for 26.3 and 26.4.1; pattern
+  providers already reach the ordinary ports), prototype mode of the laboratory, fog for the expedition suit (nothing
+  defines it), the Energy Interface giving out by side as `vyzkum.md` b05/b06 says.
 
 ## State
 

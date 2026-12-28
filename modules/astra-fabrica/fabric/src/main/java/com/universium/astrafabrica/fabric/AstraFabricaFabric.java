@@ -1,5 +1,12 @@
 package com.universium.astrafabrica.fabric;
 
+import com.universium.astrafabrica.machine.MachineBlockEntity;
+import com.universium.astrafabrica.api.PlayerProperties;
+import com.universium.astrafabrica.Product;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.minecraft.server.level.ServerPlayer;
 import com.universium.astrafabrica.tech.TechnologyCard;
 import com.universium.astrafabrica.Source;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
@@ -85,6 +92,21 @@ public final class AstraFabricaFabric implements ModInitializer {
         EnergyPort.register();
         TankPort.register();
         Claims.loader = new FabricClaims();
+        MachineBlockEntity.pipes = (level, pos, side, stack) -> {
+            var storage = ItemStorage.SIDED.find(level, pos, side);
+            if (storage == null) {
+                return 0;
+            }
+            try (Transaction transaction = Transaction.openOuter()) {
+                int moved = (int) storage.insert(ItemVariant.of(stack), stack.getCount(), transaction);
+                transaction.commit();
+                return moved;
+            }
+        };
+        ServerLifecycleEvents.SERVER_STARTED.register(PlayerProperties::read);
+        ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, success) -> PlayerProperties.read(server));
+        UseItemCallback.EVENT.register((player, level, hand) -> player instanceof ServerPlayer server
+                && Product.refused(server, player.getItemInHand(hand)) ? InteractionResult.FAIL : InteractionResult.PASS);
         CreativeSourceBlock.feed = (level, pos, side, most) -> {
             EnergyStorage energy = EnergyStorage.SIDED.find(level, pos, side);
             if (energy != null && energy.supportsInsertion()) {
@@ -123,7 +145,10 @@ public final class AstraFabricaFabric implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(Camouflage::tick);
         ServerLifecycleEvents.SERVER_STOPPED.register(Camouflage::stopped);
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
-            InteractionResult result = Drill.onBlock(player, hand, hit.getBlockPos());
+            InteractionResult result = Product.onBlock(player, hand, hit.getBlockPos());
+            if (result == null) {
+                result = Drill.onBlock(player, hand, hit.getBlockPos());
+            }
             if (result == null) {
                 result = Camouflage.onBlock(player, hand, hit.getBlockPos());
             }

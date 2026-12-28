@@ -1,5 +1,12 @@
 package com.universium.astrafabrica.fabric;
 
+import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.material.Fluid;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.gametest.AstraFabricaGameTests;
 import java.util.List;
@@ -38,6 +45,55 @@ public final class FabricGameTests implements ModInitializer {
                     long given = EnergyStorage.SIDED.find(level, pos, side).extract(amount, transaction);
                     transaction.commit();
                     return given;
+                }
+            }
+        };
+        AstraFabricaGameTests.pipe = new AstraFabricaGameTests.Pipe() {
+            @Override
+            public int put(ServerLevel level, BlockPos pos, Direction side, ItemStack stack, boolean commit) {
+                try (Transaction transaction = Transaction.openOuter()) {
+                    long moved = ItemStorage.SIDED.find(level, pos, side)
+                            .insert(ItemVariant.of(stack), stack.getCount(), transaction);
+                    if (commit) {
+                        transaction.commit();
+                    }
+                    return (int) moved;
+                }
+            }
+
+            @Override
+            public int take(ServerLevel level, BlockPos pos, Direction side, Item item, int most) {
+                try (Transaction transaction = Transaction.openOuter()) {
+                    long moved = ItemStorage.SIDED.find(level, pos, side).extract(ItemVariant.of(item), most, transaction);
+                    transaction.commit();
+                    return (int) moved;
+                }
+            }
+
+            @Override
+            public long units() {
+                return 81;
+            }
+
+            @Override
+            public long fill(ServerLevel level, BlockPos pos, Direction side, Fluid fluid, long units, boolean commit) {
+                try (Transaction transaction = Transaction.openOuter()) {
+                    long moved = FluidStorage.SIDED.find(level, pos, side)
+                            .insert(FluidVariant.of(fluid), units, transaction);
+                    if (commit) {
+                        transaction.commit();
+                    }
+                    return moved;
+                }
+            }
+
+            @Override
+            public long drain(ServerLevel level, BlockPos pos, Direction side, Fluid fluid, long units) {
+                try (Transaction transaction = Transaction.openOuter()) {
+                    long moved = FluidStorage.SIDED.find(level, pos, side)
+                            .extract(FluidVariant.of(fluid), units, transaction);
+                    transaction.commit();
+                    return moved;
                 }
             }
         };

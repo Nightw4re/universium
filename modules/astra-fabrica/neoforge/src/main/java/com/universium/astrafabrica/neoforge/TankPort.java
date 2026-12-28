@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.neoforge;
 
+import net.minecraft.core.Direction;
+import org.jspecify.annotations.Nullable;
 import com.universium.astrafabrica.fluid.FluidStore;
 import com.universium.astrafabrica.fluid.Tanks;
 import net.neoforged.neoforge.transfer.ResourceHandler;
@@ -12,7 +14,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /** The tanks of a block as pipes and other mods see them. */
-record TankPort(FluidStore store) implements ResourceHandler<FluidResource> {
+record TankPort(FluidStore store, @Nullable Direction side) implements ResourceHandler<FluidResource> {
     private static final class Journal extends SnapshotJournal<List<Tanks.Held>> {
         private final java.lang.ref.WeakReference<FluidStore> store;
 
@@ -33,6 +35,10 @@ record TankPort(FluidStore store) implements ResourceHandler<FluidResource> {
 
     /** One journal per block, so that all its sides take part in a transaction once. */
     private static final Map<FluidStore, Journal> JOURNALS = new WeakHashMap<>();
+
+    private boolean lets(boolean in) {
+        return side == null || store.lets(side, in);
+    }
 
     @Override
     public int size() {
@@ -67,7 +73,7 @@ record TankPort(FluidStore store) implements ResourceHandler<FluidResource> {
 
     @Override
     public int insert(int tank, FluidResource resource, int amount, TransactionContext transaction) {
-        if (!plain(resource) || store.tanks().insert(tank, resource.getFluid(), amount, true) == 0) {
+        if (!lets(true) || !plain(resource) || store.tanks().insert(tank, resource.getFluid(), amount, true) == 0) {
             return 0;
         }
         JOURNALS.computeIfAbsent(store, Journal::new).updateSnapshots(transaction);
@@ -76,7 +82,7 @@ record TankPort(FluidStore store) implements ResourceHandler<FluidResource> {
 
     @Override
     public int extract(int tank, FluidResource resource, int amount, TransactionContext transaction) {
-        if (!plain(resource) || store.tanks().extract(tank, resource.getFluid(), amount, true) == 0) {
+        if (!lets(false) || !plain(resource) || store.tanks().extract(tank, resource.getFluid(), amount, true) == 0) {
             return 0;
         }
         JOURNALS.computeIfAbsent(store, Journal::new).updateSnapshots(transaction);

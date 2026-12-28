@@ -339,5 +339,21 @@
   "item.astrafabrica.hull_seal": "Hull Seal",
   "astrafabrica.suit.charged": "Charged: %s of %s FE",
   "block.astrafabrica.stellar_generator": "Stellar Generator",
-  "astrafabrica.stellar.state": "%s FE · %s"
+  "astrafabrica.stellar.state": "%s FE · %s",
+  "astrafabrica.machine.face": "%s face: %s",
+  "astrafabrica.machine.lock": "Lock to the last recipe",
+  "astrafabrica.machine.locked": "Locked to one recipe",
+  "astrafabrica.machine.status.recipe_gone": "The locked recipe is gone",
+  "astrafabrica.face.both": "in and out",
+  "astrafabrica.face.in": "input only",
+  "astrafabrica.face.out": "output, pushes products",
+  "astrafabrica.face.off": "closed",
+  "astrafabrica.side.down": "Bottom",
+  "astrafabrica.side.up": "Top",
+  "astrafabrica.side.north": "North",
+  "astrafabrica.side.south": "South",
+  "astrafabrica.side.west": "West",
+  "astrafabrica.side.east": "East",
+  "astrafabrica.property.machine": "You may only take things out of this machine",
+  "astrafabrica.property.product": "You lack what is needed to use this"
 }

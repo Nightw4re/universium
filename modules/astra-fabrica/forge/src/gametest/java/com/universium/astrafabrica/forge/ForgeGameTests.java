@@ -1,5 +1,11 @@
 package com.universium.astrafabrica.forge;
 
+import net.minecraftforge.items.ItemHandlerHelper;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.capability.IFluidHandler;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.material.Fluid;
 import com.universium.astrafabrica.AstraFabrica;
 import com.universium.astrafabrica.gametest.AstraFabricaGameTests;
 import java.util.function.Consumer;
@@ -36,6 +42,47 @@ public final class ForgeGameTests {
             @Override
             public long pull(ServerLevel level, BlockPos pos, Direction side, int amount) {
                 return at(level, pos, side).extractEnergy(amount, false);
+            }
+        };
+        AstraFabricaGameTests.pipe = new AstraFabricaGameTests.Pipe() {
+            @Override
+            public int put(ServerLevel level, BlockPos pos, Direction side, ItemStack stack, boolean commit) {
+                var handler = level.getBlockEntity(pos).getCapability(ForgeCapabilities.ITEM_HANDLER, side)
+                        .orElseThrow(IllegalStateException::new);
+                return stack.getCount()
+                        - ItemHandlerHelper.insertItemStacked(handler, stack.copy(), !commit).getCount();
+            }
+
+            @Override
+            public int take(ServerLevel level, BlockPos pos, Direction side, Item item, int most) {
+                var handler = level.getBlockEntity(pos).getCapability(ForgeCapabilities.ITEM_HANDLER, side)
+                        .orElseThrow(IllegalStateException::new);
+                int moved = 0;
+                for (int i = 0; i < handler.getSlots() && moved < most; i++) {
+                    if (handler.getStackInSlot(i).is(item)) {
+                        moved += handler.extractItem(i, most - moved, false).getCount();
+                    }
+                }
+                return moved;
+            }
+
+            @Override
+            public long units() {
+                return 1;
+            }
+
+            @Override
+            public long fill(ServerLevel level, BlockPos pos, Direction side, Fluid fluid, long units, boolean commit) {
+                return level.getBlockEntity(pos).getCapability(ForgeCapabilities.FLUID_HANDLER, side)
+                        .orElseThrow(IllegalStateException::new).fill(new FluidStack(fluid, (int) units),
+                                commit ? IFluidHandler.FluidAction.EXECUTE : IFluidHandler.FluidAction.SIMULATE);
+            }
+
+            @Override
+            public long drain(ServerLevel level, BlockPos pos, Direction side, Fluid fluid, long units) {
+                return level.getBlockEntity(pos).getCapability(ForgeCapabilities.FLUID_HANDLER, side)
+                        .orElseThrow(IllegalStateException::new).drain(new FluidStack(fluid, (int) units),
+                                IFluidHandler.FluidAction.EXECUTE).getAmount();
             }
         };
         // What a claim mod would do. Cancelled is what the listener says.

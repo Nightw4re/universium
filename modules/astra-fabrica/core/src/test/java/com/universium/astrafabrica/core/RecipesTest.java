@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.core;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -19,6 +21,22 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** The crafting recipes: the ones the assignment gives are as it gives them, and nothing needs what cannot be had. */
 class RecipesTest {
+    @Test
+    void everyEquipmentAssetHasItsTexture() throws Exception {
+        Path assets = Path.of("../common/src/main/resources/assets/astrafabrica");
+        try (var files = Files.list(assets.resolve("equipment"))) {
+            var all = files.toList();
+            assertFalse(all.isEmpty());
+            for (Path file : all) {
+                var matcher = java.util.regex.Pattern.compile("\"texture\"\\s*:\\s*\"astrafabrica:([a-z0-9_/]+)\"")
+                        .matcher(Files.readString(file));
+                assertTrue(matcher.find(), file.toString());
+                Path texture = assets.resolve("textures/entity/equipment/humanoid/" + matcher.group(1) + ".png");
+                assertTrue(Files.exists(texture), texture.toString());
+            }
+        }
+    }
+
     private static final Path RECIPES = Path.of("").toAbsolutePath().getParent()
             .resolve("common/src/main/resources/data/astrafabrica/recipe");
 
