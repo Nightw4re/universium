@@ -1,5 +1,12 @@
 package com.universium.astrafabrica;
 
+import com.universium.astrafabrica.machine.MachineBlock;
+import com.universium.astrafabrica.machine.MachineBlockEntity;
+import com.universium.astrafabrica.machine.MachineKind;
+import com.universium.astrafabrica.machine.MachineMenu;
+import com.universium.astrafabrica.machine.MachineRecipe;
+import net.minecraft.world.item.crafting.RecipeBookCategory;
+import net.minecraft.world.item.crafting.RecipeType;
 import com.universium.astrafabrica.shield.ShieldBlockEntity;
 import com.universium.astrafabrica.shield.ShieldBlock;
 import com.universium.astrafabrica.shield.ShieldCard;
@@ -77,6 +84,26 @@ public final class Setup {
                 key -> new BlockItem(ore.get(), new Item.Properties().setId(key).useBlockDescriptionPrefix())));
     }
 
+    /** A machine that works recipes: its block, what it keeps, its window and its kind of recipe. */
+    private void machine(MachineKind kind) {
+        Supplier<Block> block = block(kind.block, properties -> new MachineBlock(kind, properties));
+        Content.machines.put(kind, registrar.add(Registries.BLOCK_ENTITY_TYPE, kind.block,
+                key -> new BlockEntityType<>((pos, state) -> new MachineBlockEntity(kind, pos, state),
+                        Set.of(block.get()))));
+        Content.machineMenus.put(kind, registrar.add(Registries.MENU, kind.block,
+                key -> new MenuType<>((id, inventory) -> new MachineMenu(kind, id, inventory),
+                        FeatureFlags.DEFAULT_FLAGS)));
+        Content.machineRecipes.put(kind, registrar.add(Registries.RECIPE_TYPE, kind.recipes,
+                key -> new RecipeType<MachineRecipe>() {
+                    @Override
+                    public String toString() {
+                        return key.identifier().toString();
+                    }
+                }));
+        Content.machineSerializers.put(kind, registrar.add(Registries.RECIPE_SERIALIZER, kind.recipes,
+                key -> MachineRecipe.serializer(kind)));
+    }
+
     private Supplier<Item> bullet(String name, float damage) {
         Supplier<Item> item = registrar.add(Registries.ITEM, name,
                 key -> new BulletItem(new Item.Properties().setId(key), damage));
@@ -129,6 +156,11 @@ public final class Setup {
         Supplier<Block> port = block("energy_interface", EnergyInterfaceBlock::new);
         Content.energyInterface = registrar.add(Registries.BLOCK_ENTITY_TYPE, "energy_interface",
                 key -> new BlockEntityType<>(EnergyInterfaceBlockEntity::new, Set.of(port.get())));
+        Content.machineCategory = registrar.add(Registries.RECIPE_BOOK_CATEGORY, "machines",
+                key -> new RecipeBookCategory());
+        for (MachineKind kind : MachineKind.values()) {
+            machine(kind);
+        }
         Supplier<Block> generator = block("thermal_dynamo", ThermalDynamoBlock::new);
         Content.dynamo = registrar.add(Registries.BLOCK_ENTITY_TYPE, "thermal_dynamo",
                 key -> new BlockEntityType<>(ThermalDynamoBlockEntity::new, Set.of(generator.get())));

@@ -1,7 +1,7 @@
 package com.universium.astrafabrica.forge;
 
 import com.universium.astrafabrica.Content;
-import com.universium.astrafabrica.block.EnergyInterfaceBlockEntity;
+import com.universium.astrafabrica.block.EnergyStore;
 import net.minecraft.core.Direction;
 import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
@@ -12,13 +12,13 @@ import net.minecraftforge.event.AttachCapabilitiesEvent;
 import org.jspecify.annotations.Nullable;
 
 /** What a cable holds: energy only goes in. Forge can ask what would happen without doing it. */
-record EnergyPort(EnergyInterfaceBlockEntity port) implements IEnergyStorage {
+record EnergyPort(EnergyStore port) implements IEnergyStorage {
     static void register() {
         AttachCapabilitiesEvent.BlockEntities.BUS.addListener(EnergyPort::attach);
     }
 
     private static void attach(AttachCapabilitiesEvent.BlockEntities event) {
-        if (!(event.getObject() instanceof EnergyInterfaceBlockEntity port)) {
+        if (!(event.getObject() instanceof EnergyStore port)) {
             return;
         }
         LazyOptional<IEnergyStorage> power = LazyOptional.of(() -> new EnergyPort(port));
@@ -34,7 +34,7 @@ record EnergyPort(EnergyInterfaceBlockEntity port) implements IEnergyStorage {
     @Override
     public int receiveEnergy(int amount, boolean simulate) {
         if (simulate) {
-            return (int) Math.clamp(amount, 0, EnergyInterfaceBlockEntity.CAPACITY - port.stored());
+            return (int) Math.clamp(amount, 0, port.capacity() - port.stored());
         }
         return (int) port.insert(amount);
     }
@@ -51,7 +51,7 @@ record EnergyPort(EnergyInterfaceBlockEntity port) implements IEnergyStorage {
 
     @Override
     public int getMaxEnergyStored() {
-        return (int) EnergyInterfaceBlockEntity.CAPACITY;
+        return (int) port.capacity();
     }
 
     @Override

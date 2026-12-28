@@ -1,5 +1,8 @@
 package com.universium.astrafabrica.forge.client;
 
+import com.universium.astrafabrica.client.MachineScreen;
+import com.universium.astrafabrica.machine.MachineKind;
+import com.universium.astrafabrica.machine.MachineMenu;
 import com.universium.astrafabrica.turret.Bullet;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import com.universium.astrafabrica.client.BulletRenderer;
@@ -38,6 +41,9 @@ final class ControllerRendering {
         screens.register("motion_controller", ControllerRendering::screen);
         screens.register("device", ControllerRendering::device);
         screens.register("shield", ControllerRendering::shield);
+        for (MachineKind kind : MachineKind.values()) {
+            screens.register(kind.block, ControllerRendering::machine);
+        }
         screens.register((BusGroup) modBus);
     }
 
@@ -51,6 +57,10 @@ final class ControllerRendering {
 
     private static MenuScreens.ScreenConstructor<ShieldMenu, ShieldScreen> shield() {
         return ShieldScreen::new;
+    }
+
+    private static MenuScreens.ScreenConstructor<MachineMenu, MachineScreen> machine() {
+        return MachineScreen::new;
     }
 
     private static EntityRendererProvider<Bullet> bullet() {

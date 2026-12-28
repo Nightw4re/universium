@@ -58,6 +58,8 @@ class RecipesTest {
             Map.entry("containment_shield", new Recipe(1, Map.of("astrafabrica:reinforced_frame", 2, "astrafabrica:field_coil", 2, "astrafabrica:oxygen_membrane", 1, "astrafabrica:power_cell", 1))),
             Map.entry("thermal_dynamo", new Recipe(1, Map.of("astrafabrica:machine_casing", 1, "astrafabrica:copper_coil", 1,
                     "astrafabrica:power_cell", 1, "minecraft:blaze_powder", 1))),
+            Map.entry("alloy_press", new Recipe(1, Map.of("astrafabrica:machine_casing", 2, "astrafabrica:copper_coil", 2,
+                    "astrafabrica:power_cell", 1, "minecraft:diamond", 1))),
             Map.entry("assembly_drill", new Recipe(1, Map.of("astrafabrica:reinforced_frame", 1, "astrafabrica:servo_motor", 1, "astrafabrica:power_cell", 1, "astrafabrica:prism_chip", 1))));
 
     @Test
@@ -108,6 +110,11 @@ class RecipesTest {
                 char mark = key.group(1).charAt(0);
                 inputs.put(key.group(2), (int) cells.chars().filter(cell -> cell == mark).count());
             }
+        } else if (text.contains("\"astrafabrica:pressing\"")) {
+            Matcher amount = Pattern.compile("\"item\"\\s*:\\s*\"([a-z0-9_.:]+)\"\\s*,\\s*\"count\"\\s*:\\s*(\\d+)").matcher(text);
+            while (amount.find()) {
+                inputs.merge(amount.group(1), Integer.parseInt(amount.group(2)), Integer::sum);
+            }
         } else {
             Matcher list = Pattern.compile("\"ingredients\"\\s*:\\s*\\[(.*?)]", Pattern.DOTALL).matcher(text);
             list.find();
@@ -116,7 +123,8 @@ class RecipesTest {
                 inputs.merge(item.group(1), 1, Integer::sum);
             }
         }
-        Matcher count = Pattern.compile("\"count\"\\s*:\\s*(\\d+)").matcher(text);
+        Matcher count = Pattern.compile("\"count\"\\s*:\\s*(\\d+)")
+                .matcher(text.substring(Math.max(0, text.indexOf("\"result"))));
         return new Recipe(count.find() ? Integer.parseInt(count.group(1)) : 1, inputs);
     }
 }

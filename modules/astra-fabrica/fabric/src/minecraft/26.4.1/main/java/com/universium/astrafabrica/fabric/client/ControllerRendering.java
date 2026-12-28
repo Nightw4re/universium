@@ -1,5 +1,8 @@
 package com.universium.astrafabrica.fabric.client;
 
+import com.universium.astrafabrica.client.MachineScreen;
+import com.universium.astrafabrica.machine.MachineKind;
+import com.universium.astrafabrica.machine.MachineMenu;
 import com.universium.astrafabrica.turret.Bullet;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import com.universium.astrafabrica.client.BulletRenderer;
@@ -37,5 +40,9 @@ final class ControllerRendering {
                 Content.id("device"), (MenuScreens.ScreenConstructor<DeviceMenu, DeviceScreen>) DeviceScreen::new);
         Registry.register((Registry<MenuScreens.ScreenConstructor<?, ?>>) BuiltInClientRegistries.MENU_SCREEN,
                 Content.id("shield"), (MenuScreens.ScreenConstructor<ShieldMenu, ShieldScreen>) ShieldScreen::new);
+        for (MachineKind kind : MachineKind.values()) {
+            Registry.register((Registry<MenuScreens.ScreenConstructor<?, ?>>) BuiltInClientRegistries.MENU_SCREEN,
+                    Content.id(kind.block), (MenuScreens.ScreenConstructor<MachineMenu, MachineScreen>) MachineScreen::new);
+        }
     }
 }

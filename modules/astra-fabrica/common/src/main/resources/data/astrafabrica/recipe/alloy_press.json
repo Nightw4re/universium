@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "astrafabrica:machine_casing",
+    "astrafabrica:machine_casing",
+    "astrafabrica:copper_coil",
+    "astrafabrica:copper_coil",
+    "astrafabrica:power_cell",
+    "minecraft:diamond"
+  ],
+  "result": {
+    "id": "astrafabrica:alloy_press",
+    "count": 1
+  }
+}

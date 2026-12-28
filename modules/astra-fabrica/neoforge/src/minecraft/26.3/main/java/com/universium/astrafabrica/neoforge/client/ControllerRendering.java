@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.neoforge.client;
 
+import com.universium.astrafabrica.client.MachineScreen;
 import com.universium.astrafabrica.client.BulletRenderer;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import com.universium.astrafabrica.client.ControllerScreen;
@@ -27,5 +28,7 @@ final class ControllerRendering {
                 DeviceScreen::new));
         modBus.addListener(RegisterMenuScreensEvent.class, event -> event.register(Content.shieldMenu.get(),
                 ShieldScreen::new));
+        modBus.addListener(RegisterMenuScreensEvent.class, event -> Content.machineMenus.values()
+                .forEach(menu -> event.register(menu.get(), MachineScreen::new)));
     }
 }

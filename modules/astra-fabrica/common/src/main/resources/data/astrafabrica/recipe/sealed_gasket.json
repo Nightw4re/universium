@@ -1,12 +1,21 @@
 {
-  "type": "minecraft:crafting_shapeless",
-  "category": "misc",
-  "ingredients": [
-    "minecraft:slime_ball",
-    "minecraft:leather"
+  "type": "astrafabrica:pressing",
+  "items": [
+    {
+      "item": "minecraft:slime_ball",
+      "count": 1
+    },
+    {
+      "item": "minecraft:leather",
+      "count": 1
+    }
   ],
-  "result": {
-    "id": "astrafabrica:sealed_gasket",
-    "count": 4
-  }
+  "results": [
+    {
+      "id": "astrafabrica:sealed_gasket",
+      "count": 4
+    }
+  ],
+  "power": 60,
+  "time": 60
 }

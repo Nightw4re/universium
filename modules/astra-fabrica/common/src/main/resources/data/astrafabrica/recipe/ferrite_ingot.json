@@ -1,12 +1,21 @@
 {
-  "type": "minecraft:crafting_shapeless",
-  "category": "misc",
-  "ingredients": [
-    "astrafabrica:raw_ferrite",
-    "minecraft:iron_ingot"
+  "type": "astrafabrica:pressing",
+  "items": [
+    {
+      "item": "astrafabrica:raw_ferrite",
+      "count": 1
+    },
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 1
+    }
   ],
-  "result": {
-    "id": "astrafabrica:ferrite_ingot",
-    "count": 2
-  }
+  "results": [
+    {
+      "id": "astrafabrica:ferrite_ingot",
+      "count": 2
+    }
+  ],
+  "power": 40,
+  "time": 60
 }

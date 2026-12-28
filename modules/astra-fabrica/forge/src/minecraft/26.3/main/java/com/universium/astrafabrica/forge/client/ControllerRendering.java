@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.forge.client;
 
+import com.universium.astrafabrica.client.MachineScreen;
 import com.universium.astrafabrica.client.BulletRenderer;
 import net.minecraftforge.eventbus.api.bus.BusGroup;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
@@ -22,6 +23,7 @@ final class ControllerRendering {
             MenuScreens.register(Content.controllerMenu.get(), ControllerScreen::new);
             MenuScreens.register(Content.deviceMenu.get(), DeviceScreen::new);
             MenuScreens.register(Content.shieldMenu.get(), ShieldScreen::new);
+            Content.machineMenus.values().forEach(menu -> MenuScreens.register(menu.get(), MachineScreen::new));
         }));
         EntityRenderersEvent.RegisterRenderers.BUS.addListener(event -> event
                 .registerEntityRenderer(Content.bullet.get(), BulletRenderer::new));

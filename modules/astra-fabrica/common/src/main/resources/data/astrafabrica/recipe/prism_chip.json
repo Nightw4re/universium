@@ -1,12 +1,21 @@
 {
-  "type": "minecraft:crafting_shapeless",
-  "category": "misc",
-  "ingredients": [
-    "minecraft:quartz",
-    "astrafabrica:control_chip"
+  "type": "astrafabrica:pressing",
+  "items": [
+    {
+      "item": "minecraft:quartz",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:control_chip",
+      "count": 1
+    }
   ],
-  "result": {
-    "id": "astrafabrica:prism_chip",
-    "count": 2
-  }
+  "results": [
+    {
+      "id": "astrafabrica:prism_chip",
+      "count": 2
+    }
+  ],
+  "power": 40,
+  "time": 60
 }

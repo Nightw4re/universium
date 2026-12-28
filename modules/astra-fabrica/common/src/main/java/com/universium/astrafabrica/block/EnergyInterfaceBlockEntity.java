@@ -12,7 +12,7 @@ import net.minecraft.world.level.storage.ValueOutput;
  * What an energy interface was given and has not passed on yet, in the energy unit of the loader (FE and the like).
  * A flying ship of Astra Navis empties it into its store every tick, so how fast it charges depends only on the source.
  */
-public class EnergyInterfaceBlockEntity extends BlockEntity {
+public class EnergyInterfaceBlockEntity extends BlockEntity implements EnergyStore {
     /** External units that make one unit of ship energy. */
     public static final int PER_SHIP_UNIT = 10;
     public static final long CAPACITY = 100_000;
@@ -25,6 +25,11 @@ public class EnergyInterfaceBlockEntity extends BlockEntity {
 
     protected EnergyInterfaceBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
+    }
+
+    @Override
+    public long capacity() {
+        return CAPACITY;
     }
 
     public long stored() {

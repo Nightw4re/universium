@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.neoforge;
 
+import net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import com.universium.astrafabrica.camo.Camouflage;
@@ -44,6 +45,11 @@ public final class AstraFabricaNeoForge {
         };
         modBus.addListener(RegisterCapabilitiesEvent.class, event -> event.registerBlockEntity(Capabilities.Energy.BLOCK,
                 Content.energyInterface.get(), (port, side) -> new EnergyPort(port)));
+        modBus.addListener(RegisterCapabilitiesEvent.class, event -> Content.machines.values().forEach(machine -> {
+            event.registerBlockEntity(Capabilities.Energy.BLOCK, machine.get(), (store, side) -> new EnergyPort(store));
+            event.registerBlockEntity(Capabilities.Item.BLOCK, machine.get(),
+                    (store, side) -> new WorldlyContainerWrapper(store, side));
+        }));
         // Pipes and other mods' transporters reach the store through this; hoppers need nothing.
         modBus.addListener(RegisterCapabilitiesEvent.class, event -> event.registerBlockEntity(Capabilities.Item.BLOCK,
                 Content.ammoStore.get(), (store, side) -> VanillaContainerWrapper.of(store)));

@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.gametest;
 
+import com.universium.astrafabrica.machine.MachineBlockEntity;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import com.universium.astrafabrica.camo.CamoLooks;
@@ -191,6 +192,7 @@ public final class AstraFabricaGameTests {
         BODIES.put("a_turn_survives_crashes_and_breakings", AstraFabricaGameTests::turnCut);
         BODIES.put("a_ramp_turns_about_a_level_axis", AstraFabricaGameTests::ramp);
         BODIES.put("the_blocks_can_be_crafted", AstraFabricaGameTests::recipes);
+        BODIES.put("a_press_works_one_batch_at_a_time", AstraFabricaGameTests::pressing);
         BODIES.put("the_ores_grow_and_drop_their_raw_metal", AstraFabricaGameTests::ores);
         BODIES.put("what_was_of_astra_navis_is_found_under_its_old_id", AstraFabricaGameTests::oldIds);
     }
@@ -1187,6 +1189,13 @@ public final class AstraFabricaGameTests {
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }
+            if (recipe.get("type").getAsString().startsWith("astrafabrica:")) {
+                // A recipe of a machine: the game has to have read it.
+                check(helper, level.getServer().getRecipeManager()
+                        .byKey(ResourceKey.create(Registries.RECIPE, id)) != null, "not read: " + id);
+                crafted++;
+                continue;
+            }
             var rows = recipe.getAsJsonArray("pattern");
             int width = rows == null ? 3 : rows.get(0).getAsString().length();
             List<ItemStack> grid = new ArrayList<>();
@@ -1234,6 +1243,46 @@ public final class AstraFabricaGameTests {
             }
         }
         helper.succeed();
+    }
+
+    private static void pressing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(0, 80, 0));
+        level.setBlockAndUpdate(at, module("alloy_press", Direction.UP));
+        MachineBlockEntity press = (MachineBlockEntity) level.getBlockEntity(at);
+        press.setItem(0, new ItemStack(Items.IRON_INGOT, 2));
+        press.setItem(1, stack("astrafabrica:raw_ferrite").copyWithCount(2));
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    check(helper, press.time() == 60 && press.done() == 0, "waits for energy: " + press.done());
+                    check(helper, press.getItem(0).getCount() == 1 && press.getItem(1).getCount() == 1,
+                            "one batch is taken: " + press.getItem(0) + press.getItem(1));
+                    press.insert(20 * 40);
+                })
+                .thenIdle(25)
+                .thenExecute(() -> {
+                    check(helper, press.done() == 20 && press.stored() == 0, "as far as the energy goes: " + press.done());
+                    // Saved and read back, the batch is where it was, though its inputs are gone from the machine.
+                    press.clearContent();
+                    CompoundTag saved = press.saveWithFullMetadata(level.registryAccess());
+                    var loaded = (MachineBlockEntity) BlockEntity.loadStatic(at, press.getBlockState(), saved,
+                            level.registryAccess());
+                    check(helper, loaded.done() == 20 && loaded.time() == 60, "kept: " + loaded.done());
+                    level.setBlockAndUpdate(at.east(), module("creative_energy_source", Direction.UP));
+                })
+                .thenWaitUntil(() -> check(helper, !press.getItem(3).isEmpty(), "made"))
+                .thenExecute(() -> {
+                    check(helper, press.getItem(3).is(stack("astrafabrica:ferrite_ingot").getItem())
+                            && press.getItem(3).getCount() == 2, "two ingots: " + press.getItem(3));
+                    press.setItem(3, stack("astrafabrica:ferrite_ingot").copyWithCount(63));
+                    press.setItem(0, new ItemStack(Items.IRON_INGOT));
+                    press.setItem(1, stack("astrafabrica:raw_ferrite"));
+                })
+                .thenIdle(5)
+                .thenExecute(() -> check(helper, press.getItem(0).getCount() == 1 && press.time() == 0,
+                        "no room for two, so nothing is taken"))
+                .thenSucceed();
     }
 
     private static ItemStack stack(String id) {

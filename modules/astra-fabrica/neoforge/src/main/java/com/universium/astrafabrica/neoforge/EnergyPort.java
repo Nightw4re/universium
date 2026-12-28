@@ -1,6 +1,6 @@
 package com.universium.astrafabrica.neoforge;
 
-import com.universium.astrafabrica.block.EnergyInterfaceBlockEntity;
+import com.universium.astrafabrica.block.EnergyStore;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
@@ -8,11 +8,11 @@ import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 
 /** What a cable holds: energy only goes in, and a simulated insert leaves nothing behind. */
-record EnergyPort(EnergyInterfaceBlockEntity port) implements EnergyHandler {
+record EnergyPort(EnergyStore port) implements EnergyHandler {
     private static final class Journal extends SnapshotJournal<Long> {
-        private final java.lang.ref.WeakReference<EnergyInterfaceBlockEntity> port;
+        private final java.lang.ref.WeakReference<EnergyStore> port;
 
-        private Journal(EnergyInterfaceBlockEntity port) {
+        private Journal(EnergyStore port) {
             this.port = new java.lang.ref.WeakReference<>(port);
         }
 
@@ -28,7 +28,7 @@ record EnergyPort(EnergyInterfaceBlockEntity port) implements EnergyHandler {
     }
 
     /** One journal per block, so that all its sides take part in a transaction once. */
-    private static final Map<EnergyInterfaceBlockEntity, Journal> JOURNALS = new WeakHashMap<>();
+    private static final Map<EnergyStore, Journal> JOURNALS = new WeakHashMap<>();
 
     @Override
     public long getAmountAsLong() {
@@ -37,7 +37,7 @@ record EnergyPort(EnergyInterfaceBlockEntity port) implements EnergyHandler {
 
     @Override
     public long getCapacityAsLong() {
-        return EnergyInterfaceBlockEntity.CAPACITY;
+        return port.capacity();
     }
 
     @Override

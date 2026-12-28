@@ -17,6 +17,8 @@
   "block.astrafabrica.deepslate_trinium_ore": "Deepslate Trinium Ore",
   "item.astrafabrica.raw_ferrite": "Raw Ferrite",
   "item.astrafabrica.raw_trinium": "Raw Trinium",
+  "block.astrafabrica.alloy_press": "Alloy Press",
+  "astrafabrica.machine.energy": "%s / %s FE",
   "block.astrafabrica.energy_interface": "Energy Interface",
   "block.astrafabrica.creative_energy_source": "Creative Energy Source",
   "astrafabrica.air.cold": "It is freezing",

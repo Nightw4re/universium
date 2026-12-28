@@ -1,5 +1,13 @@
 package com.universium.astrafabrica;
 
+import com.universium.astrafabrica.machine.MachineBlockEntity;
+import com.universium.astrafabrica.machine.MachineKind;
+import com.universium.astrafabrica.machine.MachineMenu;
+import com.universium.astrafabrica.machine.MachineRecipe;
+import net.minecraft.world.item.crafting.RecipeBookCategory;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.RecipeType;
+import java.util.EnumMap;
 import com.universium.astrafabrica.motion.ControllerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.block.Block;
@@ -55,6 +63,15 @@ public final class Content {
 
     /** Items that used to be of Astra Navis and are no blocks, by the path of their old id. */
     public static final Map<String, String> ITEMS_FROM_NAVIS = Map.of("assembly_drill", "assembly_drill");
+
+    public static final Map<MachineKind, Supplier<BlockEntityType<MachineBlockEntity>>> machines =
+            new EnumMap<>(MachineKind.class);
+    public static final Map<MachineKind, Supplier<MenuType<MachineMenu>>> machineMenus = new EnumMap<>(MachineKind.class);
+    public static final Map<MachineKind, Supplier<RecipeType<MachineRecipe>>> machineRecipes =
+            new EnumMap<>(MachineKind.class);
+    public static final Map<MachineKind, Supplier<RecipeSerializer<MachineRecipe>>> machineSerializers =
+            new EnumMap<>(MachineKind.class);
+    public static Supplier<RecipeBookCategory> machineCategory;
 
     private Content() {
     }

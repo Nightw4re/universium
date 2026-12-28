@@ -17,6 +17,8 @@
   "block.astrafabrica.deepslate_trinium_ore": "Hlubinná triniová ruda",
   "item.astrafabrica.raw_ferrite": "Surový ferit",
   "item.astrafabrica.raw_trinium": "Surové trinium",
+  "block.astrafabrica.alloy_press": "Slitinový lis",
+  "astrafabrica.machine.energy": "%s / %s FE",
   "block.astrafabrica.energy_interface": "Energetický vstup",
   "block.astrafabrica.creative_energy_source": "Kreativní zdroj energie",
   "astrafabrica.air.cold": "Mrzne",

@@ -1,5 +1,8 @@
 package com.universium.astrafabrica.neoforge.client;
 
+import com.universium.astrafabrica.client.MachineScreen;
+import com.universium.astrafabrica.machine.MachineKind;
+import com.universium.astrafabrica.machine.MachineMenu;
 import com.universium.astrafabrica.turret.Bullet;
 import net.minecraft.world.entity.EntityType;
 import com.universium.astrafabrica.client.BulletRenderer;
@@ -41,6 +44,10 @@ final class ControllerRendering {
                 Content.id("device")), DeviceScreen::new);
         screens.registerScreen(DeferredHolder.<MenuType<?>, MenuType<ShieldMenu>>create(Registries.MENU,
                 Content.id("shield")), ShieldScreen::new);
+        for (MachineKind kind : MachineKind.values()) {
+            screens.registerScreen(DeferredHolder.<MenuType<?>, MenuType<MachineMenu>>create(Registries.MENU,
+                    Content.id(kind.block)), MachineScreen::new);
+        }
         screens.register(modBus);
     }
 }

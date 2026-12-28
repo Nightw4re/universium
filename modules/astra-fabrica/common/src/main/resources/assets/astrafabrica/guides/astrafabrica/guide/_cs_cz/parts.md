@@ -4,6 +4,7 @@ navigation:
   icon: astrafabrica:control_chip
   position: 5
 item_ids:
+  - astrafabrica:alloy_press
   - astrafabrica:ferrite_ore
   - astrafabrica:deepslate_ferrite_ore
   - astrafabrica:raw_ferrite
@@ -78,7 +79,9 @@ Energetický štít, energetické rozhraní a vrtačka.
 
 Oba štíty.
 
-<RecipeFor id="astrafabrica:field_lens" />
+<ItemImage id="astrafabrica:field_lens" scale="2" />
+
+Vyrábí se ve slitinovém lisu z: 2 písek + 1 sklo → 2.
 
 ## Řídicí servo
 
@@ -110,17 +113,27 @@ Z nich se skládá generátor kyslíku, tlakový štít, vrtačka a věci z Astr
 
 <RecipeFor id="astrafabrica:blank_data_card" />
 
-<RecipeFor id="astrafabrica:ferrite_ingot" />
+<ItemImage id="astrafabrica:ferrite_ingot" scale="2" />
 
-<RecipeFor id="astrafabrica:prism_chip" />
+Vyrábí se ve slitinovém lisu z: 1 surový ferit + 1 železný ingot → 2.
 
-<RecipeFor id="astrafabrica:reinforced_frame" />
+<ItemImage id="astrafabrica:prism_chip" scale="2" />
 
-<RecipeFor id="astrafabrica:trinium_ingot" />
+Vyrábí se ve slitinovém lisu z: 1 křemen + 1 logická deska → 2.
+
+<ItemImage id="astrafabrica:reinforced_frame" scale="2" />
+
+Vyrábí se ve slitinovém lisu z: 2 konstrukční plát + 2 feritový ingot + 1 obsidián → 1.
+
+<ItemImage id="astrafabrica:trinium_ingot" scale="2" />
+
+Vyrábí se ve slitinovém lisu z: 1 surové trinium + 1 feritový ingot → 1.
 
 <RecipeFor id="astrafabrica:trinium_plate" />
 
-<RecipeFor id="astrafabrica:sealed_gasket" />
+<ItemImage id="astrafabrica:sealed_gasket" scale="2" />
+
+Vyrábí se ve slitinovém lisu z: 1 slimeball + 1 kůže → 4.
 
 <RecipeFor id="astrafabrica:pressure_vessel" />
 
@@ -133,3 +146,14 @@ Z nich se skládá generátor kyslíku, tlakový štít, vrtačka a věci z Astr
 <RecipeFor id="astrafabrica:oxygen_membrane" />
 
 <RecipeFor id="astrafabrica:crystal_oscillator" />
+
+## Slitinový lis
+
+<Row>
+  <BlockImage id="astrafabrica:alloy_press" scale="4" />
+</Row>
+
+Slitinový lis vyrábí to, co chce teplo a tlak. Vlož suroviny a dodej energii: z energetického vstupu nebo tepelného
+dynama vedle něj, nebo kabelem. Rozpracovaná dávka si drží, co vzala, a bez energie čeká.
+
+<RecipeFor id="astrafabrica:alloy_press" />

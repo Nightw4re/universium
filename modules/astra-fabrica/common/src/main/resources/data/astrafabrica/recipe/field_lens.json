@@ -1,13 +1,21 @@
 {
-  "type": "minecraft:crafting_shapeless",
-  "category": "misc",
-  "ingredients": [
-    "minecraft:sand",
-    "minecraft:sand",
-    "minecraft:glass"
+  "type": "astrafabrica:pressing",
+  "items": [
+    {
+      "item": "minecraft:sand",
+      "count": 2
+    },
+    {
+      "item": "minecraft:glass",
+      "count": 1
+    }
   ],
-  "result": {
-    "id": "astrafabrica:field_lens",
-    "count": 2
-  }
+  "results": [
+    {
+      "id": "astrafabrica:field_lens",
+      "count": 2
+    }
+  ],
+  "power": 40,
+  "time": 60
 }

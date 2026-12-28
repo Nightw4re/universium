@@ -1,15 +1,25 @@
 {
-  "type": "minecraft:crafting_shapeless",
-  "category": "misc",
-  "ingredients": [
-    "astrafabrica:structural_plate",
-    "astrafabrica:structural_plate",
-    "astrafabrica:ferrite_ingot",
-    "astrafabrica:ferrite_ingot",
-    "minecraft:obsidian"
+  "type": "astrafabrica:pressing",
+  "items": [
+    {
+      "item": "astrafabrica:structural_plate",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:ferrite_ingot",
+      "count": 2
+    },
+    {
+      "item": "minecraft:obsidian",
+      "count": 1
+    }
   ],
-  "result": {
-    "id": "astrafabrica:reinforced_frame",
-    "count": 1
-  }
+  "results": [
+    {
+      "id": "astrafabrica:reinforced_frame",
+      "count": 1
+    }
+  ],
+  "power": 60,
+  "time": 80
 }

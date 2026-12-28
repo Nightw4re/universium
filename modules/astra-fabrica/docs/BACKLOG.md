@@ -2,6 +2,22 @@
 
 Handed over on 2026-12-26, when the module was split off Astra Navis (commit 93ef558 on `feat/astra-navis`).
 
+## Version 1.1.0-alpha.1: in progress
+
+The whole assignment 0.2, on branch `feat/astra-fabrica-1.1`, one commit a milestone, each tested on all six targets.
+
+- [x] 1. Machine base and the Alloy Press: a batch keeps what it took and what it makes, outputs are reserved at the
+  start, energy from a cable, an Energy Interface or a source beside the machine. Recipe type `astrafabrica:pressing`:
+  `items` (`item`, `count`), `results`, `power` (FE a tick), `time` (ticks). The parts p08-p12 and p15 are pressed.
+- [ ] 2. Fluids, buckets, the tank, the reservoir block b36 and the Fluid Processor b08 (p19 waits for it)
+- [ ] 3. Molecular Fabricator b10 and technology cards
+- [ ] 4. All recipes of the assignment's table
+- [ ] 5. Scanner b07, archive b12, repeater b35
+- [ ] 6. Research Laboratory b11
+- [ ] 7. Suits
+- [ ] 8. Stellar generator b32
+- [ ] 9. Sides, providers, the query of player properties, optional AE2
+
 ## State
 
 - Blocks: energy interface, creative energy source, oxygen generator, containment shield; air and cold rules. All but
