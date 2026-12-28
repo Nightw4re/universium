@@ -71,7 +71,7 @@ public final class ShipAim {
         }
         BlockState state = hit.blocks().get(at);
         boolean turret = state.getBlock() instanceof ControllerBlock && player.getMainHandItem().isEmpty();
-        if (state.getBlock() instanceof HelmBlock || !turret && !Aboard.opens(state)) {
+        if (state.getBlock() instanceof HelmBlock || !turret && !Aboard.used(state)) {
             return false;
         }
         // Held down, the button asks again every tick until the window is there.

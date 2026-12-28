@@ -125,6 +125,10 @@ public class ShipEntity extends Entity {
 
     /** Takes one message of the blocks, on a client. */
     public void receive(ShipBlocks piece) {
+        if (piece.from() == -2) {
+            change(piece.parts());
+            return;
+        }
         if (piece.from() < 0) {
             Set<BlockPos> gone = piece.parts().stream().map(ShipBlocks.Part::at).collect(Collectors.toSet());
             parts(parts.stream().filter(part -> !gone.contains(part.at())).toList());
@@ -141,6 +145,13 @@ public class ShipEntity extends Entity {
             parts(arriving);
             arriving.clear();
         }
+    }
+
+    /** Puts other blocks where some of the ship are. */
+    void change(List<ShipBlocks.Part> changed) {
+        Map<BlockPos, ShipBlocks.Part> now = changed.stream()
+                .collect(Collectors.toMap(ShipBlocks.Part::at, part -> part));
+        parts(parts.stream().map(part -> now.getOrDefault(part.at(), part)).toList());
     }
 
     /** The turning between the last tick and this one, for drawing on a client. */

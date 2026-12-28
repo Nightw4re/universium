@@ -1,39 +1,47 @@
 package com.universium.astranavis.ship;
 
-import com.universium.astrafabrica.block.AmmoStoreBlock;
+import com.universium.astranavis.block.HelmBlock;
+import java.lang.reflect.Method;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.level.block.AbstractFurnaceBlock;
-import net.minecraft.world.level.block.BarrelBlock;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.BrewingStandBlock;
-import net.minecraft.world.level.block.ChestBlock;
-import net.minecraft.world.level.block.CrafterBlock;
-import net.minecraft.world.level.block.CraftingTableBlock;
-import net.minecraft.world.level.block.DispenserBlock;
-import net.minecraft.world.level.block.EnderChestBlock;
-import net.minecraft.world.level.block.HopperBlock;
-import net.minecraft.world.level.block.ShulkerBoxBlock;
+import net.minecraft.world.level.block.RespawnAnchorBlock;
+import net.minecraft.world.level.block.SignBlock;
+import net.minecraft.world.level.block.TntBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** The blocks of a flying ship that can be opened, and a window of one that is open. */
+/** The blocks of a flying ship that can be used, and a window of one that is open. */
 public final class Aboard {
     private Aboard() {
     }
 
+    /** Whether the class of a block answers to being used, found once for each class. */
+    private static final ClassValue<Boolean> ANSWERS = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            for (Class<?> one = type; one != Block.class && one != null; one = one.getSuperclass()) {
+                for (Method method : one.getDeclaredMethods()) {
+                    if (method.getName().equals("useWithoutItem") || method.getName().equals("useItemOn")) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+    };
+
     /**
-     * Whether a use of this block of a flying ship opens a window. Only blocks whose use changes nothing that is seen:
-     * the ship is drawn from what its blocks were.
+     * Whether a block of a flying ship can be used: any that answers to it where it stands in the world, but for those
+     * that would act on the shipyard itself. A bed or an anchor would take whoever uses it there, a sign would open an
+     * editor the client cannot fill, and lit TNT would go off among the ships. The helm is used another way.
      */
-    public static boolean opens(BlockState state) {
+    public static boolean used(BlockState state) {
         Block block = state.getBlock();
-        return block instanceof AmmoStoreBlock || block instanceof ChestBlock || block instanceof BarrelBlock
-                || block instanceof ShulkerBoxBlock || block instanceof EnderChestBlock
-                || block instanceof AbstractFurnaceBlock || block instanceof CraftingTableBlock
-                || block instanceof DispenserBlock || block instanceof HopperBlock
-                || block instanceof BrewingStandBlock || block instanceof CrafterBlock;
+        return ANSWERS.get(block.getClass()) && !(block instanceof BedBlock || block instanceof RespawnAnchorBlock
+                || block instanceof SignBlock || block instanceof TntBlock || block instanceof HelmBlock);
     }
 
     /**

@@ -24,7 +24,8 @@ You can stand and walk on the ship while it flies. Other creatures fall through 
 If you leave the game while aboard, you come back to the same place on the ship, wherever it is by then. If the ship is
 gone, you appear where you would respawn.
 
-What is in chests and on signs travels with the ship. Containers cannot be opened while it flies.
+What is in chests and on signs travels with the ship. Blocks aboard work while it flies: containers
+and machines open, and doors, levers and buttons move. Beds and signs do not.
 
 ## Autopilot
 

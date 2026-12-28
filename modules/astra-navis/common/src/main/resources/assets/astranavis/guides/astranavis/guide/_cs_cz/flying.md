@@ -24,7 +24,8 @@ Po letící lodi můžeš chodit. Ostatní tvorové jí propadnou.
 Když se odpojíš na lodi, vrátíš se na stejné místo, ať je loď kdekoli. Když už loď neexistuje, objevíš se na svém
 spawnu.
 
-Obsah truhel a nápisy cestují s lodí. Za letu truhly otevřít nejde.
+Obsah truhel a nápisy cestují s lodí. Bloky na palubě za letu fungují: truhly a stroje se
+otevírají a dveře, páčky a tlačítka se hýbou. Postele a cedule ne.
 
 ## Autopilot
 

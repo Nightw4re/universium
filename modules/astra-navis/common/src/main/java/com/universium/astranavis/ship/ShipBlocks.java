@@ -24,6 +24,11 @@ public record ShipBlocks(int entity, int from, int total, List<Part> parts) impl
         return new ShipBlocks(entity, -1, 0, parts);
     }
 
+    /** Tells that blocks of a ship are now other ones, like a door that was opened. */
+    public static ShipBlocks changed(int entity, List<Part> parts) {
+        return new ShipBlocks(entity, -2, 0, parts);
+    }
+
     public static List<ShipBlocks> pieces(int entity, List<Part> parts) {
         List<ShipBlocks> pieces = new ArrayList<>();
         for (int from = 0; from < parts.size(); from += PIECE) {
