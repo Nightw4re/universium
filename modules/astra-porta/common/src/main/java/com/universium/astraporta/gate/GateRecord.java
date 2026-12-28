@@ -176,7 +176,9 @@ public final class GateRecord {
      * had later.
      */
     public void recharge(long now) {
-        if (count(Upgrade.ZERO_POINT) == 0 || state != State.PLACED) {
+        // Turned off counts as not there: the time it is off is not to be had later.
+        if (count(Upgrade.ZERO_POINT) == 0 || state != State.PLACED
+                || AstraPorta.settings().zeroPointPerSecond() == 0) {
             if (chargedAt >= 0) {
                 chargedAt = -1;
                 changed();
