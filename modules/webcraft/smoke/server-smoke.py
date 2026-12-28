@@ -238,6 +238,18 @@ def main():
             status, body = request(base, path, token)
             check("GET " + path, status < 500, f"{status} {body[:120]!r}")
 
+        status, body = request(base, "/api/v1/internal/mod-attributions", token)
+        report = json.loads(body) if status == 200 else {}
+        report = report.get("data", report)
+        attributed = {mod["modId"]: mod for mod in report.get("mods", [])}
+        loaders = [name for name, mod in attributed.items() if mod["kind"] == "loader"]
+        check("one mod loader is attributed", len(loaders) == 1 and "java" not in attributed, str(loaders))
+        unreadable = [a["id"] for a in report.get("artifacts", [])
+                      if any(issue["code"] == "unreadable_artifact" for issue in a.get("issues", []))]
+        check("every mod file can be read", not unreadable, str(unreadable[:5]))
+        license_of = attributed.get("webcraft_core", {}).get("metadata", {}).get("license", {})
+        check("WebCraft declares its license", license_of.get("declared") == "MIT", str(license_of)[:160])
+
         status, body = request(base, "/api/v1/internal/players/all", token)
         check("saved player is listed", b"SmokePlayer" in body, f"{body[:160]!r}")
         for route in ("loadout", "inventory"):

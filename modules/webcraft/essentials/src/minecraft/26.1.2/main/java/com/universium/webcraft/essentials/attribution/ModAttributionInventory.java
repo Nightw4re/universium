@@ -96,7 +96,7 @@ final class ModAttributionInventory {
             boolean assetNotice = notices.stream().anyMatch(doc -> id.equals(doc.modId()) && doc.scope().equals("assets"));
             String kind = switch (id) {
                 case "minecraft" -> "minecraft";
-                case "neoforge" -> "loader";
+                case "neoforge", "fabricloader", "forge" -> "loader";
                 default -> parent == null ? "mod" : "bundled_mod";
             };
             mods.add(new Mod(id, member.getDisplayName(), member.getVersion().toString(), kind, artifactId, IDENTITY,

@@ -170,7 +170,6 @@ project(":webcraft-core") {
         ["runtime", "wasm"].each {
             include(implementation("com.dylibso.chicory:${it}:${chicory}") { transitive = false })
         }
-        include(implementation("io.netty:netty-codec-http:4.1.97.Final") { transitive = false })
         include(implementation("org.apache.maven:maven-artifact:3.9.9") { transitive = false })
         include "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${target.configPort}"
     }

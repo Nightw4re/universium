@@ -15,7 +15,7 @@ final class LoaderJei {
     static JsonObject fluid(ITypedIngredient<?> ingredient, MachineRecipeMaterials materials) {
         var fluid = ingredient.getIngredient(FabricTypes.FLUID_STACK).filter(stack -> stack.getAmount() > 0);
         return fluid.map(stack -> {
-            var variant = FluidVariant.of(stack.getFluidVariant().getFluid());
+            var variant = stack.getFluidVariant();
             long millibuckets = stack.getAmount() / (FluidConstants.BUCKET / 1000);
             return materials.fluid(variant.getFluid(), FluidVariantAttributes.getName(variant), millibuckets,
                     model -> FluidVariantRendering.getColor(variant) | 0xff000000);

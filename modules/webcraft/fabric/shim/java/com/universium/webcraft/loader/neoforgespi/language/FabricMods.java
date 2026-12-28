@@ -22,6 +22,8 @@ public final class FabricMods {
         var files = new LinkedHashMap<String, IModFile>();
         var mods = new ArrayList<IModInfo>();
         for (var mod : FabricLoader.getInstance().getAllMods()) {
+            // "java" stands for the Java runtime, whose directory is not an artifact of the instance.
+            if (mod.getMetadata().getId().equals("java")) continue;
             mods.add(info(mod, file(mod, files)));
         }
         return List.copyOf(mods);
