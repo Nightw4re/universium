@@ -1,0 +1,85 @@
+// The ship physics and rules are written in Rust (rust/src/ship), which the Horizon mod compiles too. For Java they
+// are built as WebAssembly and translated into ordinary classes with Chicory, so one jar runs on every system.
+// Chicory's runtime goes into the mod under a package of its own: it behaves alike on every loader and meets no other
+// mod's copy.
+buildscript {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+    }
+    dependencies {
+        classpath "com.gradleup.shadow:shadow-gradle-plugin:9.6.1"
+    }
+}
+
+def module = buildscript.sourceFile.parentFile
+def crate = new File(module, "wasm")
+def made = layout.buildDirectory.dir("rules")
+def chicory = "1.7.5"
+
+repositories {
+    mavenCentral()
+}
+def generator = configurations.create("rulesGenerator")
+def runtime = configurations.create("rulesRuntime")
+dependencies {
+    rulesGenerator "com.dylibso.chicory:build-time-compiler:${chicory}"
+    rulesRuntime "com.dylibso.chicory:runtime:${chicory}"
+}
+
+def compileWasm = tasks.register("compileRulesWasm", Exec) {
+    commandLine "cargo", "build", "--release", "--target", "wasm32-unknown-unknown",
+            "--manifest-path", new File(crate, "Cargo.toml")
+}
+
+def generate = tasks.register("generateRules", Exec) {
+    dependsOn compileWasm
+    def wasm = new File(crate, "target/wasm32-unknown-unknown/release/astranavis_rules.wasm")
+    def source = new File(crate, "Generate.java")
+    inputs.files(wasm, source)
+    inputs.files(generator)
+    outputs.dir(made.map { it.dir("generated") })
+    def java = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+    doFirst {
+        delete made.map { it.dir("generated") }
+        commandLine java.get().executablePath.asFile, "-cp", generator.asPath, source,
+                wasm, made.get().dir("generated").asFile
+    }
+}
+
+def compile = tasks.register("compileRules", JavaCompile) {
+    dependsOn generate
+    source made.map { it.dir("generated/java") }
+    classpath = runtime + files(made.map { it.dir("generated/classes") })
+    destinationDirectory = made.map { it.dir("compiled") }
+    options.release = 21
+}
+
+def shadedJar = tasks.register("shadeRules", com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar) {
+    dependsOn compile
+    from(made.map { it.dir("generated/classes") })
+    from(compile.flatMap { it.destinationDirectory })
+    configurations = [runtime]
+    relocate "com.dylibso.chicory", "com.universium.astranavis.shadow.chicory"
+    exclude "module-info.class", "META-INF/**"
+    archiveFileName = "rules.jar"
+    destinationDirectory = made
+}
+
+def classes = tasks.register("unpackRules", Sync) {
+    from(shadedJar.map { zipTree(it.archiveFile) })
+    into made.map { it.dir("classes") }
+    exclude "META-INF/**"
+}
+
+// Part of the mod's own output: the development runs load exactly what the jar holds.
+sourceSets.main.output.dir(made.map { it.dir("classes") }, builtBy: classes)
+dependencies {
+    compileOnly files(made.map { it.dir("classes") }).builtBy(classes)
+}
+
+tasks.named("processResources", ProcessResources).configure {
+    from(new File(crate, "LICENSE-chicory.txt")) {
+        into "META-INF/licenses"
+    }
+}

@@ -1,30 +1,41 @@
-//! The C interface Java calls. Every call takes a world made by `an_world_new`; a world is used by one
-//! thread at a time. A panic never crosses into Java: the call then answers with its failure value.
+//! The WebAssembly interface Java calls: the physics in `rust/src/ship`, which the Horizon mod compiles too. Every call
+//! takes a world made by `an_world_new`. Arrays go through the room `an_arrays` gives. A panic is a trap, after which
+//! Java uses the module no more.
 
 #[allow(dead_code)]
 #[path = "../../rust/src/ship/mod.rs"]
 mod ship;
 
-use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::cell::RefCell;
 
 use ship::{Environment, Event, Facing, Input, Kind, Module, Pose6, World, fill};
 
-/// Changes whenever a function or the layout of an array changes.
-const VERSION: u32 = 5;
 /// The numbers of one event: type, module, position, direction and ship.
 const EVENT: usize = 9;
 /// The numbers of a pose: position, rotation (x, y, z, w), velocity and spin.
 const POSE: usize = 13;
 
-fn guard<T>(failed: T, call: impl FnOnce() -> T) -> T {
-    catch_unwind(AssertUnwindSafe(call)).unwrap_or(failed)
+thread_local! {
+    static ARRAYS: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
+    static FOUND: RefCell<Vec<i32>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Room for `length` numbers, for the arrays of a call. It stays in place until this is asked for more.
+#[unsafe(no_mangle)]
+pub extern "C" fn an_arrays(length: u32) -> *mut f64 {
+    ARRAYS.with_borrow_mut(|arrays| {
+        if arrays.len() < length as usize {
+            arrays.resize(length as usize, 0.0);
+        }
+        arrays.as_mut_ptr()
+    })
 }
 
 /// # Safety
 /// `world` is null or came from `an_world_new` and was not freed.
 unsafe fn with<T: Copy>(world: *mut World, failed: T, call: impl FnOnce(&mut World) -> T) -> T {
     match unsafe { world.as_mut() } {
-        Some(world) => guard(failed, || call(world)),
+        Some(world) => call(world),
         None => failed,
     }
 }
@@ -39,13 +50,8 @@ fn pose(v: &[f64]) -> Pose6 {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn an_version() -> u32 {
-    VERSION
-}
-
-#[unsafe(no_mangle)]
 pub extern "C" fn an_world_new(gravity: f64, drag: f64) -> *mut World {
-    guard(std::ptr::null_mut(), || Box::into_raw(Box::new(World::new(Environment { gravity, drag }))))
+    Box::into_raw(Box::new(World::new(Environment { gravity, drag })))
 }
 
 /// # Safety
@@ -53,7 +59,7 @@ pub extern "C" fn an_world_new(gravity: f64, drag: f64) -> *mut World {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn an_world_free(world: *mut World) {
     if !world.is_null() {
-        guard((), || drop(unsafe { Box::from_raw(world) }));
+        drop(unsafe { Box::from_raw(world) });
     }
 }
 
@@ -363,32 +369,34 @@ pub unsafe extern "C" fn an_ship_load(world: *mut World, id: u32, bytes: *const 
     unsafe { with(world, 0, |w| u32::from(w.load(id, bytes))) }
 }
 
-/// What the caller says about a cell: not 0 to take it. It must not unwind.
-type Takes = extern "C" fn(i32, i32, i32) -> u32;
-
-/// Writes the cells, three numbers each, and returns how many there are; -1 for none.
-///
-/// # Safety
-/// `out` has room for `capacity` cells.
-unsafe fn cells(found: Option<Vec<[i32; 3]>>, out: *mut i32, capacity: usize) -> i64 {
-    let Some(found) = found else { return -1 };
-    if out.is_null() || found.len() > capacity {
-        return -1;
-    }
-    let out = unsafe { std::slice::from_raw_parts_mut(out, capacity * 3) };
-    for (slot, cell) in out.chunks_exact_mut(3).zip(&found) {
-        slot.copy_from_slice(cell);
-    }
-    found.len() as i64
+#[cfg(target_arch = "wasm32")]
+#[link(wasm_import_module = "astranavis")]
+unsafe extern "C" {
+    /// What Java says about a cell: not 0 to take it.
+    fn takes(x: i32, y: i32, z: i32) -> u32;
 }
 
-/// The blocks that make up a ship from `x y z` on, at most `capacity`; -1 when there are none or more.
-///
-/// # Safety
-/// `out` has room for `capacity` cells.
+/// Off WebAssembly there is nobody to ask: the crate builds there only for its tests.
+#[cfg(not(target_arch = "wasm32"))]
+unsafe fn takes(_x: i32, _y: i32, _z: i32) -> u32 {
+    0
+}
+
+/// Finds the blocks that make up a ship from `x y z` on and returns how many there are, at most `capacity`; -1 when
+/// there are none or more. `an_found` then gives them.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn an_fill_connected(x: i32, y: i32, z: i32, takes: Takes, out: *mut i32, capacity: usize) -> i64 {
-    let found = guard(None, || fill::connected([x, y, z], capacity, |[x, y, z]| takes(x, y, z) != 0));
-    unsafe { cells(found, out, capacity) }
+pub extern "C" fn an_fill_connected(x: i32, y: i32, z: i32, capacity: u32) -> i32 {
+    let found = fill::connected([x, y, z], capacity as usize, |[x, y, z]| unsafe { takes(x, y, z) } != 0);
+    let Some(found) = found else { return -1 };
+    FOUND.with_borrow_mut(|cells| {
+        cells.clear();
+        cells.extend(found.iter().flatten());
+    });
+    found.len() as i32
 }
 
+/// The cells of the last fill, three numbers each.
+#[unsafe(no_mangle)]
+pub extern "C" fn an_found() -> *const i32 {
+    FOUND.with_borrow(|cells| cells.as_ptr())
+}

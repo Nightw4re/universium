@@ -8,7 +8,7 @@
 | 2026-12-24 | Java 26.3 and 26.4.1, and Rust. | Owner. |
 | 2026-12-24 | NeoForge, Fabric and Forge; mod id `astranavis`; MIT license; Horizon for Rust. | Follows Astra Porta; the owner can change it. |
 | 2026-12-24 | An own ship layer on Rapier, with Eureka as the model for ship modules. | Owner chose option B of [Prior work](PRIOR-WORK.md). |
-| 2026-12-24 | The rules are written once in Rust and Java calls them as a native library. | Provisional; both build the same source, so the rules are not written twice. Each build has its own `Cargo.lock`, and the jar will need a library per operating system. |
+| 2026-12-24 | The rules are written once in Rust and Java calls them as a native library. | Replaced on 2026-12-28; the rules are still written once. |
 | 2026-12-24 | Power and lift modules beside helm, engine, shield, weapon and travel drive; the helm levels the ship. | Provisional; the named modules need power, and a ship needs something to hold its weight. |
 | 2026-12-24 | Oxygen is part of the mod, with no dependency on a space mod. | Owner. |
 | 2026-12-24 | Two ways to hold air: a generator fills a sealed room up to a limit, a containment shield holds a bubble without walls and takes more power. | Provisional. |
@@ -40,11 +40,11 @@
 | 2026-12-25 | Turning takes engines on both sides; one engine drives ahead and astern. Take-off speed 14 blocks a second, middle 0.6 block. | Provisional. |
 | 2026-12-26 | The mod's own space dimension is removed: space belongs to Astra Mundis, which calls `ShipApi`. Without that mod there is no space. | Owner. |
 | 2026-12-26 | Without weight, upright engines only push the way asked, so a ship keeps its speed. | Follows the Astra Mundis assignment. |
+| 2026-12-28 | Java runs the Rust as WebAssembly translated into classes by Chicory, as Astra Fabrica does. | One jar for every system, as the user asked. Measured on a ship of 97,000 blocks, warmed up: a tick of the physics about 3 ms against 0.1 ms native, a rebuild about 0.4 s against 0.1 s; a ship of 1,300 blocks costs about as much a tick. A panic is a trap, after which the physics of that game answers nothing more. |
 
 ## Open questions
 
-1. **Which operating systems get the Java library, and how is it shipped?** Only built and tried on Windows.
-2. **Can Horizon carry the chosen design?** The physics runs: on a headless `fe2aeab` server a ship of three blocks fell
+1. **Can Horizon carry the chosen design?** The physics runs: on a headless `fe2aeab` server a ship of three blocks fell
    and came to rest. Drawing a moving ship and standing on it have not been tried.
-3. **Where are planets?** In Astra Mundis. What should the travel drive do now, or should it go?
-4. **Any link to Astra Porta?** For example ships passing through gates.
+2. **Where are planets?** In Astra Mundis. What should the travel drive do now, or should it go?
+3. **Any link to Astra Porta?** For example ships passing through gates.

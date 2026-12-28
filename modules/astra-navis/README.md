@@ -41,8 +41,8 @@ with what players see change.
 | Minecraft 26.3 and 26.4.1, Forge | `forge/` |
 | Horizon (Rust) | `rust/` |
 
-`rust/src/ship/` holds the physics and module rules for every platform: the Horizon mod compiles it, and `native/`
-builds the same files into a library that `core/` calls from Java. `common/` is for the Minecraft code every mod
+`rust/src/ship/` holds the physics and module rules for every platform: the Horizon mod compiles it, and `wasm/`
+builds the same files into WebAssembly that `core/` calls from Java. `common/` is for the Minecraft code every mod
 loader shares. The mod id is `astranavis` everywhere.
 
 ## Build
@@ -60,8 +60,10 @@ modules\astra-navis\forge\gradlew.bat -p modules/astra-navis/forge build
 The Fabric build needs Gradle itself to run on Java 25: point `JAVA_HOME` at a JDK 25 before it. NeoForge and Forge
 need JDK 25 only as a toolchain.
 
-Cargo has to be installed: every build compiles the physics library in `native/` and packs it into the jar for the
-system it is built on. So far only Windows on x86-64 has been built and tried.
+Building needs Cargo and its WebAssembly target (`rustup target add wasm32-unknown-unknown`). The physics is built
+from `wasm/` and translated into Java classes with Chicory, so one jar runs on every system. So far it has only been
+tried on Windows on x86-64. A tick of a flying ship costs a few milliseconds that way, far more than as a native
+library.
 
 Each jar is in `<loader>/build/mc<version>/libs/`. Where an API differs between the versions, put the file under
 `src/minecraft/<version>/` beside `src/main/`; only the selected folder is compiled.

@@ -20,7 +20,7 @@ class ShipWorldTest {
     @BeforeAll
     static void load() {
         // The same way the game does it: from the resources, which the build fills.
-        library = ShipWorld.Library.bundled();
+        library = ShipWorld.Library.load();
     }
 
     private static ShipWorld space() {
