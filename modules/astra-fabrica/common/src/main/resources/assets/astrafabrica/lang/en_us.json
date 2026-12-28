@@ -309,5 +309,6 @@
   "astrafabrica.machine.status.no_power": "No energy",
   "astrafabrica.machine.status.no_card": "Needs card %s",
   "astrafabrica.machine.status.no_card_other": "Needs a card",
-  "astrafabrica.machine.status.no_room": "No room for the result"
+  "astrafabrica.machine.status.no_room": "No room for the result",
+  "block.astrafabrica.data_scanner": "Data Scanner"
 }

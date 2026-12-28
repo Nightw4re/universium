@@ -54,11 +54,12 @@ public record MachineRecipe(MachineKind kind, List<Amount> items, List<FluidAmou
         ).apply(fields, FluidResult::new));
     }
 
-    /** So many of one ingredient. */
-    public record Amount(Ingredient item, int count) {
+    /** So many of one ingredient; what is kept has to lie there and is not used up, as the template of a scan. */
+    public record Amount(Ingredient item, int count, boolean keep) {
         static final Codec<Amount> CODEC = RecordCodecBuilder.create(fields -> fields.group(
                 Ingredient.CODEC.fieldOf("item").forGetter(Amount::item),
-                Codec.intRange(1, 64).optionalFieldOf("count", 1).forGetter(Amount::count)
+                Codec.intRange(1, 64).optionalFieldOf("count", 1).forGetter(Amount::count),
+                Codec.BOOL.optionalFieldOf("keep", false).forGetter(Amount::keep)
         ).apply(fields, Amount::new));
     }
 
@@ -111,6 +112,29 @@ public record MachineRecipe(MachineKind kind, List<Amount> items, List<FluidAmou
             if (!found) {
                 return null;
             }
+        }
+        return taken;
+    }
+
+    /** As {@link #takes}, with nothing taken from the places of what is kept. */
+    public int @Nullable [] uses(List<ItemStack> places) {
+        int[] taken = takes(places);
+        if (taken == null) {
+            return null;
+        }
+        int[] kept = new int[places.size()];
+        for (Amount amount : items) {
+            int missing = amount.keep() ? amount.count() : 0;
+            for (int i = 0; i < places.size() && missing > 0; i++) {
+                if (amount.item().test(places.get(i))) {
+                    int some = Math.min(missing, taken[i] - kept[i]);
+                    kept[i] += Math.max(some, 0);
+                    missing -= Math.max(some, 0);
+                }
+            }
+        }
+        for (int i = 0; i < taken.length; i++) {
+            taken[i] -= kept[i];
         }
         return taken;
     }

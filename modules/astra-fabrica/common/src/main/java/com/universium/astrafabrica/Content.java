@@ -85,6 +85,8 @@ public final class Content {
     public static Supplier<Item> technologyCard;
     public static Supplier<DataComponentType<Identifier>> technology;
 
+    public static Supplier<Item> blankCard;
+
     private Content() {
     }
 

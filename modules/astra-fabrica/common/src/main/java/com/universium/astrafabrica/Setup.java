@@ -181,10 +181,12 @@ public final class Setup {
         for (Source source : Source.values()) {
             source(source);
         }
+        Content.blankCard = registrar.add(Registries.ITEM, "blank_data_card",
+                key -> new Item(new Item.Properties().setId(key)));
+        listed.add(Content.blankCard);
         // What the machines are put together from.
         for (String part : List.of("conductive_wire", "structural_plate", "control_chip",
                 "machine_casing", "copper_coil", "power_cell", "field_lens", "servo_motor", "gun_barrel",
-                "blank_data_card",
                 "ferrite_ingot",
                 "prism_chip",
                 "reinforced_frame",

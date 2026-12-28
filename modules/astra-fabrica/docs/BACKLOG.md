@@ -25,7 +25,9 @@ The whole assignment 0.2, on branch `feat/astra-fabrica-1.1`, one commit a miles
   p21, p27, p29, p32, p33, p39, p40, p43, p45, p47, p50-p54, p56, p59 are made from the table of the assignment.
   Item ports on Forge added for the machines, the dynamo and the ammunition store (1.0.0 had none for the last two).
   Cards cannot be got in survival until steps 4 and 5.
-- [ ] 4. Scanner b07: copying a card, card D from a spyglass
+- [x] 4. Data Scanner b07: a template that stays and a blank card. A card gives a copy (125 FE, 40 ticks); a spyglass
+  gives card D (60 FE, 100 ticks), and other documents and blocks are recipes `astrafabrica:scanning` in data
+  (`keep` marks the template). Fabrica ships no scannable blocks yet.
 - [ ] 5. Research Laboratory b11 (a field's Caelium gets another input of Fabrica's, so it works without Astra Navis)
 - [ ] 6. The existing table recipes move to the machines of the assignment
 - [ ] 7. Archive b12 and repeater b35

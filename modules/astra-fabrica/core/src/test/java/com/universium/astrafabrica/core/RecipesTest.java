@@ -90,6 +90,8 @@ class RecipesTest {
             Map.entry("superconductor", new Recipe(4, Map.of("astrafabrica:trinium_plate", 1, "astrafabrica:conductive_wire", 1, "astrafabrica:cryogel", 250))),
             Map.entry("fusion_injector", new Recipe(2, Map.of("astrafabrica:iridium_contact", 1, "astrafabrica:comet_cell", 1, "astrafabrica:superconductor", 1, "astrafabrica:ion_nozzle", 1))),
             Map.entry("molecular_fabricator", new Recipe(1, Map.of("astrafabrica:reinforced_frame", 2, "astrafabrica:prism_chip", 2, "astrafabrica:field_lens", 1, "astrafabrica:power_cell", 1, "astrafabrica:copper_coil", 1, "minecraft:diamond", 1))),
+            Map.entry("data_scanner", new Recipe(1, Map.of("astrafabrica:machine_casing", 1, "astrafabrica:control_chip", 1,
+                    "astrafabrica:copper_coil", 1, "minecraft:glass", 1, "minecraft:book", 1))),
             Map.entry("assembly_drill", new Recipe(1, Map.of("astrafabrica:reinforced_frame", 1, "astrafabrica:servo_motor", 1, "astrafabrica:power_cell", 1, "astrafabrica:prism_chip", 1))));
 
     @Test
@@ -141,10 +143,17 @@ class RecipesTest {
                 inputs.put(key.group(2), (int) cells.chars().filter(cell -> cell == mark).count());
             }
         } else if (text.contains("\"astrafabrica:pressing\"") || text.contains("\"astrafabrica:processing\"")
-                || text.contains("\"astrafabrica:fabricating\"")) {
+                || text.contains("\"astrafabrica:fabricating\"")
+                || text.contains("\"astrafabrica:scanning\"")) {
             Matcher amount = Pattern.compile("\"item\"\\s*:\\s*\"([a-z0-9_.:]+)\"\\s*,\\s*\"count\"\\s*:\\s*(\\d+)").matcher(text);
             while (amount.find()) {
                 inputs.merge(amount.group(1), Integer.parseInt(amount.group(2)), Integer::sum);
+            }
+            if (text.contains("\"astrafabrica:scanning\"")) {
+                Matcher one = Pattern.compile("\"item\"\\s*:\\s*\"([a-z0-9_.:]+)\"").matcher(text);
+                while (one.find()) {
+                    inputs.putIfAbsent(one.group(1), 1);
+                }
             }
             // A fluid has to be made too, unless the game has it.
             Matcher fluid = Pattern.compile("\"fluid\"\\s*:\\s*\"([a-z0-9_.:]+)\"\\s*,\\s*\"amount\"\\s*:\\s*(\\d+)").matcher(

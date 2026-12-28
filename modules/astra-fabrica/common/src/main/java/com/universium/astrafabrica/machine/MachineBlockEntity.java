@@ -173,8 +173,11 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
         status = Status.IDLE;
         missing = null;
         List<ItemStack> places = items.subList(0, kind.inputs);
+        if (kind == MachineKind.SCANNER && copy(places)) {
+            return;
+        }
         for (MachineRecipe recipe : recipes(level.getServer().getRecipeManager(), kind)) {
-            int[] takes = recipe.takes(places);
+            int[] takes = recipe.uses(places);
             int[] drains = takes == null ? null : recipe.drains(tanks);
             if (drains == null) {
                 continue;
@@ -213,6 +216,40 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
             setChanged();
             return;
         }
+    }
+
+    /** What the assignment gives a copy of a card: 125 FE a tick for 40 ticks. */
+    private static final int COPY_POWER = 125;
+    private static final int COPY_TIME = 40;
+
+    /** A card as the template and a blank one make a second card like it; the first stays. */
+    private boolean copy(List<ItemStack> places) {
+        Identifier key = null;
+        int blank = -1;
+        for (int i = 0; i < places.size(); i++) {
+            Identifier found = TechnologyCard.keyOf(places.get(i));
+            if (found != null) {
+                key = found;
+            } else if (places.get(i).is(Content.blankCard.get())) {
+                blank = i;
+            }
+        }
+        if (key == null || blank < 0) {
+            return false;
+        }
+        List<ItemStack> results = List.of(TechnologyCard.of(key));
+        if (!fits(results)) {
+            status = Status.NO_ROOM;
+            return true;
+        }
+        taken.add(places.get(blank).split(1));
+        making.addAll(results);
+        power = COPY_POWER;
+        time = COPY_TIME;
+        left = time;
+        status = Status.WORKING;
+        setChanged();
+        return true;
     }
 
     /** The recipes of each kind, looked for once: a reload of data makes a new manager. */

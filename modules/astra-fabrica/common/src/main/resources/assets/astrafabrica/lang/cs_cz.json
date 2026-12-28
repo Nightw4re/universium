@@ -309,5 +309,6 @@
   "astrafabrica.machine.status.no_power": "Chybí energie",
   "astrafabrica.machine.status.no_card": "Chybí karta %s",
   "astrafabrica.machine.status.no_card_other": "Chybí karta",
-  "astrafabrica.machine.status.no_room": "Výsledek se nevejde"
+  "astrafabrica.machine.status.no_room": "Výsledek se nevejde",
+  "block.astrafabrica.data_scanner": "Datový skener"
 }

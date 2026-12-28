@@ -214,6 +214,7 @@ public final class AstraFabricaGameTests {
         BODIES.put("a_processor_makes_fluids_from_fluids", AstraFabricaGameTests::processing);
         BODIES.put("a_mined_reservoir_keeps_its_fluid", AstraFabricaGameTests::reservoir);
         BODIES.put("the_fabricator_needs_the_card_only_to_start", AstraFabricaGameTests::fabricating);
+        BODIES.put("a_scanner_writes_a_card_and_keeps_the_template", AstraFabricaGameTests::scanning);
         BODIES.put("the_ores_grow_and_drop_their_raw_metal", AstraFabricaGameTests::ores);
         BODIES.put("the_sources_grow_and_give_their_material", AstraFabricaGameTests::sources);
         BODIES.put("a_picked_bulb_gives_again_later", AstraFabricaGameTests::regrowing);
@@ -1519,6 +1520,40 @@ public final class AstraFabricaGameTests {
                     check(helper, tagged.result().isPresent()
                             && tagged.result().get().fluids().get(0).test(Fluids.WATER)
                             && !tagged.result().get().fluids().get(0).test(Fluids.LAVA), "a tag of fluids: " + tagged);
+                })
+                .thenSucceed();
+    }
+
+    private static void scanning(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(0, 130, 0));
+        level.setBlockAndUpdate(at, module("data_scanner", Direction.UP));
+        MachineBlockEntity scanner = (MachineBlockEntity) level.getBlockEntity(at);
+        scanner.setItem(0, new ItemStack(Items.SPYGLASS));
+        scanner.setItem(1, stack("astrafabrica:blank_data_card").copyWithCount(3));
+        level.setBlockAndUpdate(at.east(), module("creative_energy_source", Direction.UP));
+        helper.startSequence()
+                .thenWaitUntil(() -> check(helper, !scanner.getItem(2).isEmpty(), "card D"))
+                .thenExecute(() -> {
+                    check(helper, Technology.D.key().equals(TechnologyCard.keyOf(scanner.getItem(2))),
+                            "of a spyglass: " + scanner.getItem(2));
+                    check(helper, scanner.getItem(0).is(Items.SPYGLASS), "the template stays");
+                })
+                .thenIdle(45)
+                .thenExecute(() -> {
+                    check(helper, scanner.status() == MachineBlockEntity.Status.NO_ROOM
+                            && scanner.getItem(1).getCount() == 2, "a full output takes no card: " + scanner.status());
+                    // The card as the template of a copy, of a technology of another mod.
+                    scanner.setItem(2, ItemStack.EMPTY);
+                    scanner.setItem(0, TechnologyCard.of(Identifier.fromNamespaceAndPath("somebody", "else")));
+                })
+                .thenWaitUntil(() -> check(helper, !scanner.getItem(2).isEmpty(), "a copy"))
+                .thenExecute(() -> {
+                    check(helper, TechnologyCard.keyOf(scanner.getItem(2)).equals(TechnologyCard.keyOf(scanner.getItem(0))),
+                            "of the same key: " + scanner.getItem(2));
+                    level.removeBlock(at.east(), false);
+                    level.removeBlock(at, false);
+                    level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(2)).forEach(ItemEntity::discard);
                 })
                 .thenSucceed();
     }

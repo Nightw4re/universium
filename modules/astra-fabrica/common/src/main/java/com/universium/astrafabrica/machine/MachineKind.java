@@ -7,7 +7,9 @@ public enum MachineKind {
     /** b08 of the assignment. */
     PROCESSOR("fluid_processor", "processing", 3, 1, 2, 1, 0, 100_000),
     /** b10 of the assignment: the machine that needs cards. */
-    FABRICATOR("molecular_fabricator", "fabricating", 9, 4, 2, 0, 8, 8_000_000);
+    FABRICATOR("molecular_fabricator", "fabricating", 9, 4, 2, 0, 8, 8_000_000),
+    /** b07 of the assignment: a template that stays, a blank card that is written. */
+    SCANNER("data_scanner", "scanning", 2, 1, 0, 0, 0, 100_000);
 
     public final String block;
     /** The name of the recipe type. */
