@@ -2,12 +2,15 @@ package com.universium.additum;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.logging.LogUtils;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -17,6 +20,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntitySpawnRequest;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -37,7 +41,22 @@ final class MobRenderer extends EntityRenderer<AdditumMob, MobRenderer.State> {
         ItemStackRenderState item;
         float yaw;
         float scale;
+        /** The .glb model of a companion or model look. */
+        String mesh;
+        int scene;
+        float turn;
+        float size;
+        boolean hurt;
     }
+
+    /** The animation of one creature with a .glb model. */
+    private static final class Puppet {
+        Map<String, int[]> clips;
+        PetAnimator animator;
+        int tick;
+    }
+
+    private final Map<AdditumMob, Puppet> puppets = new WeakHashMap<>();
 
     private record Stand(String look, boolean baby, Entity entity) {}
 
@@ -46,6 +65,8 @@ final class MobRenderer extends EntityRenderer<AdditumMob, MobRenderer.State> {
     /** How often a creature was drawn, and how often its look could not be; read by the client smoke test. */
     static int drawn;
     static int failures;
+    /** The .glb models that have been drawn; read by the client smoke test. */
+    static final Set<String> meshes = new HashSet<>();
 
     MobRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -61,6 +82,7 @@ final class MobRenderer extends EntityRenderer<AdditumMob, MobRenderer.State> {
         super.extractRenderState(mob, state, partial);
         state.inner = null;
         state.item = null;
+        state.mesh = null;
         String look = mob.look();
         state.scale = mob.getScale();
         state.yaw = mob.getPreciseBodyRotation(partial);
@@ -74,6 +96,8 @@ final class MobRenderer extends EntityRenderer<AdditumMob, MobRenderer.State> {
             state.item = new ItemStackRenderState();
             Minecraft.getInstance().getItemModelResolver().updateForTopItem(state.item, new ItemStack(item),
                     ItemDisplayContext.NONE, Minecraft.getInstance().level, null, 0);
+        } else if (look.startsWith("companion:") || look.startsWith("model:")) {
+            model(mob, state, look);
         } else if (look.startsWith("entity:")) {
             Entity stand = stand(mob, look);
             if (stand == null) return;
@@ -84,6 +108,11 @@ final class MobRenderer extends EntityRenderer<AdditumMob, MobRenderer.State> {
                 inner.shadowRadius = 0;
                 inner.shadowPieces.clear();
                 inner.nameTag = null;
+                // The stand-in never ticks, so a swing of the arm is taken from the creature itself.
+                if (inner instanceof ArmedEntityRenderState armed) {
+                    armed.currentSwing = mob.getCurrentSwing();
+                    armed.swingAnimation = mob.getSwingAnimation(partial);
+                }
                 state.inner = inner;
             } catch (Throwable e) {
                 failures++;
@@ -91,6 +120,37 @@ final class MobRenderer extends EntityRenderer<AdditumMob, MobRenderer.State> {
                 stands.put(mob, new Stand(look, mob.shownAsBaby(), null));
             }
         }
+    }
+
+    /** A .glb model, walking in step with the creature and settling down while it stands. */
+    private void model(AdditumMob mob, State state, String look) {
+        Definitions.Body body = Definitions.client().bodies.get(look);
+        // Still loading, or MCglTF is missing.
+        if (body == null || !Gltf.ready(body.mesh())) return;
+        state.mesh = body.mesh();
+        state.turn = body.yaw();
+        state.size = body.scale();
+        state.hurt = mob.hurtTime > 0 || mob.deathTime > 0;
+        state.scene = 0;
+        var clips = body.clips();
+        if (clips == null) return;
+        Puppet puppet = puppets.computeIfAbsent(mob, key -> new Puppet());
+        if (puppet.clips != clips) {
+            puppet.clips = clips;
+            puppet.animator = new PetAnimator(body.animations(), clips);
+            puppet.tick = mob.tickCount;
+        }
+        float step = (float) Math.hypot(mob.getX() - mob.xo, mob.getZ() - mob.zo);
+        boolean moving = step > 0.005f;
+        // The creature does not wait for it to stand up, so it is up at once rather than sliding.
+        if (moving && puppet.animator.down()) puppet.animator = new PetAnimator(body.animations(), clips);
+        // Out of sight it is not drawn; a few ticks are enough to catch up.
+        puppet.tick = Math.max(puppet.tick, mob.tickCount - 5);
+        for (; puppet.tick < mob.tickCount; puppet.tick++) {
+            // A larger creature takes longer strides.
+            puppet.animator.tick(moving, step / Math.max(0.1f, state.scale));
+        }
+        state.scene = puppet.animator.scene();
     }
 
     private Entity stand(AdditumMob mob, String look) {
@@ -143,6 +203,10 @@ final class MobRenderer extends EntityRenderer<AdditumMob, MobRenderer.State> {
             var scale = living.getAttribute(Attributes.SCALE);
             if (scale != null) scale.setBaseValue(mob.getScale());
             if (ticked) living.walkAnimation.update(mob.walkAnimation.speed(), 1, 1);
+            for (EquipmentSlot slot : EquipmentSlot.values()) {
+                ItemStack worn = mob.getItemBySlot(slot);
+                if (!ItemStack.matches(living.getItemBySlot(slot), worn)) living.setItemSlot(slot, worn.copy());
+            }
         }
         if (stand instanceof Mob other) other.setAggressive(mob.isAggressive());
     }
@@ -158,8 +222,18 @@ final class MobRenderer extends EntityRenderer<AdditumMob, MobRenderer.State> {
             pose.translate(0, 0.5f, 0);
             state.item.submit(pose, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
             pose.popPose();
+        } else if (state.mesh != null) {
+            meshes.add(state.mesh);
+            pose.pushPose();
+            // glTF models look towards +Z, as a mob with yaw 0 does.
+            pose.mulPose(new org.joml.Matrix4f().rotationY((float) Math.toRadians(state.turn - state.yaw)));
+            float size = state.scale * state.size;
+            pose.scale(size, size, size);
+            Gltf.submit(state.mesh, state.scene, pose, collector, state.lightCoords,
+                    OverlayTexture.pack(OverlayTexture.u(0), OverlayTexture.v(state.hurt)));
+            pose.popPose();
         }
-        if (state.inner != null || state.item != null) drawn++;
+        if (state.inner != null || state.item != null || state.mesh != null) drawn++;
         super.submit(state, pose, collector, camera);
     }
 }

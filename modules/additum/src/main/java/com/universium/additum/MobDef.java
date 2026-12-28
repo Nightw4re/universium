@@ -1,6 +1,8 @@
 package com.universium.additum;
 
+import com.google.gson.Gson;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,14 +40,67 @@ public final class MobDef {
     public boolean fire_immune;
     /** Absent: only spawn eggs and /summon bring it into the world. */
     public Natural natural;
+    /** What it holds and wears, by slot: mainhand, offhand, head, chest, legs, feet. It never drops it. */
+    public Map<String, Stack> equipment = new LinkedHashMap<>();
+    /** Only in what a client is told: the looks of later phases whose models it has to have. */
+    public List<Look> more = new ArrayList<>();
 
     public static final class Look {
         /** The entity whose appearance and size it has. */
         public String entity;
         /** Or a block or item. */
         public String block;
+        /** Or the .glb model and animations of an Additum companion, by its id. */
+        public String companion;
+        /** Or a .glb model of its own, from config/additum/models. */
+        public String model;
+        /** Of "model": the animations inside it, as for a companion. */
+        public Companion.Animations animations;
+        /** Of "model": degrees added to the facing, for one that does not look towards +Z. */
+        public float yaw;
+        /** Of "model": optional parts, a material variant and mirrored sides, as for a companion. */
+        public List<String> wear = new ArrayList<>();
+        public String variant;
+        public List<String> mirror = new ArrayList<>();
         public boolean baby;
         public float scale = 1;
+
+        /** What a client is told to draw. */
+        String shown() {
+            if (entity != null) return "entity:" + entity;
+            if (block != null) return "block:" + block;
+            return companion != null ? "companion:" + companion : "model:" + mesh();
+        }
+
+        /** The name of the baked "model"; looks that differ only in size share it. */
+        String mesh() {
+            String baked = new Gson().toJson(new Object[] {model, yaw, animations, wear, variant, mirror});
+            return "mob_" + Mirror.hash(baked.getBytes(StandardCharsets.UTF_8)).substring(0, 16);
+        }
+
+        /** The "model" as a following pet, which is what bakes and checks it. */
+        Companion body() {
+            Companion body = new Companion();
+            body.id = mesh();
+            body.type = "follow";
+            body.model = model;
+            body.animations = animations;
+            body.yaw = yaw;
+            body.wear = wear;
+            body.variant = variant;
+            body.mirror = mirror;
+            return body;
+        }
+    }
+
+    /** Every look this creature can have. */
+    List<Look> looks() {
+        List<Look> all = new ArrayList<>(List.of(look));
+        phases.forEach(phase -> {
+            if (phase.look != null) all.add(phase.look);
+        });
+        all.addAll(more);
+        return all;
     }
 
     public static final class Ai {
@@ -115,6 +170,8 @@ public final class MobDef {
         public Map<String, Double> attributes = new LinkedHashMap<>();
         public Ai ai;
         public List<Ability> abilities;
+        /** Replaces the whole of what it holds and wears; absent: as before. */
+        public Map<String, Stack> equipment;
         /** Seconds it cannot be hurt while changing. */
         public float invulnerable;
         /** Shown to players near it. */
@@ -167,6 +224,7 @@ public final class MobDef {
             "armor", new double[] {0, 30},
             "follow_range", new double[] {0, 128},
             "knockback_resistance", new double[] {0, 1});
+    static final List<String> SLOTS = List.of("mainhand", "offhand", "head", "chest", "legs", "feet");
     private static final List<String> COLORS =
             List.of("white", "pink", "blue", "red", "green", "yellow", "purple");
 
@@ -205,6 +263,18 @@ public final class MobDef {
         return abilities;
     }
 
+    Map<String, Stack> equipmentIn(int phase) {
+        for (int i = phase; i > 0; i--) {
+            if (phases.get(i - 1).equipment != null) return phases.get(i - 1).equipment;
+        }
+        return equipment;
+    }
+
+    /** Whether the file ever says what it holds; if not, its slots are left alone. */
+    boolean equips() {
+        return !equipment.isEmpty() || phases.stream().anyMatch(phase -> phase.equipment != null);
+    }
+
     /** The mob's attributes with those of every phase reached laid over them. */
     Map<String, Double> attributesIn(int phase) {
         Map<String, Double> values = new LinkedHashMap<>(attributes);
@@ -220,9 +290,12 @@ public final class MobDef {
                     && entry.getValue().length() <= 128, id + ": name " + entry.getKey());
         }
         validate(look, "look");
+        Guard.require(more != null && more.size() <= 16, id + ": at most 16 more looks");
+        for (Look other : more) validate(other, "more looks");
         validate(attributes, "attributes");
         if (ai != null) validate(ai, "ai");
         validate(abilities, "abilities");
+        validateEquipment(equipment, "equipment");
         Guard.require(phases != null && phases.size() <= 16, id + ": at most 16 phases");
         float before = 1;
         for (Phase phase : phases) {
@@ -233,6 +306,7 @@ public final class MobDef {
             validate(phase.attributes, "phase attributes");
             if (phase.ai != null) validate(phase.ai, "phase ai");
             if (phase.abilities != null) validate(phase.abilities, "phase abilities");
+            if (phase.equipment != null) validateEquipment(phase.equipment, "phase equipment");
             Guard.range(phase.invulnerable, 0, 60, id + ": phase invulnerable");
             Guard.require(phase.message == null || phase.message.length() <= 256, id + ": phase message");
             Guard.require(phase.sound == null || Definitions.identifier(phase.sound), id + ": phase sound");
@@ -268,10 +342,24 @@ public final class MobDef {
     }
 
     private void validate(Look shown, String where) throws IOException {
-        Guard.require(shown != null && (shown.entity == null) != (shown.block == null),
-                id + ": " + where + " names an \"entity\" or a \"block\"");
-        Guard.require(Definitions.identifier(shown.entity != null ? shown.entity : shown.block), id + ": " + where);
+        Guard.require(shown != null && (shown.entity != null ? 1 : 0) + (shown.block != null ? 1 : 0)
+                        + (shown.companion != null ? 1 : 0) + (shown.model != null ? 1 : 0) == 1,
+                id + ": " + where + " names an \"entity\", a \"block\", a \"companion\" or a \"model\"");
         Guard.range(shown.scale, 0.0625f, 16, id + ": " + where + ".scale");
+        if (shown.model != null) {
+            try {
+                shown.body().validate();
+            } catch (IOException e) {
+                throw new IOException(id + ": " + where + ": " + e.getMessage().replace(shown.mesh() + ": ", ""), e);
+            }
+            return;
+        }
+        Guard.require(shown.animations == null && shown.yaw == 0 && shown.variant == null
+                        && (shown.wear == null || shown.wear.isEmpty())
+                        && (shown.mirror == null || shown.mirror.isEmpty()),
+                id + ": " + where + ": \"animations\", \"yaw\", \"wear\", \"variant\" and \"mirror\" need a \"model\"");
+        Guard.require(shown.companion != null ? shown.companion.matches("[a-z0-9_]{1,64}")
+                : Definitions.identifier(shown.entity != null ? shown.entity : shown.block), id + ": " + where);
     }
 
     private void validate(Map<String, Double> values, String where) throws IOException {
@@ -326,9 +414,17 @@ public final class MobDef {
         }
     }
 
+    private void validateEquipment(Map<String, Stack> worn, String where) throws IOException {
+        Guard.require(worn != null, id + ": " + where);
+        for (var entry : worn.entrySet()) {
+            Guard.require(SLOTS.contains(entry.getKey()), id + ": " + where + " knows " + SLOTS + ", not " + entry.getKey());
+            validate(entry.getValue(), where + "." + entry.getKey());
+        }
+    }
+
     private void validate(Stack stack, String where) throws IOException {
         Guard.require(stack != null && (stack.item != null || stack.definition != null),
-                id + ": a trade needs \"" + where + "\" with an \"item\" or a \"definition\"");
+                id + ": \"" + where + "\" needs an \"item\" or a \"definition\"");
         Guard.require(stack.item == null || Definitions.identifier(stack.item), id + ": " + where + ".item");
         Guard.range(stack.count, 1, 99, id + ": " + where + ".count");
     }

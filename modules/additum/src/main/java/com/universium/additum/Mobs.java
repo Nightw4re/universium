@@ -58,6 +58,9 @@ final class Mobs {
         event.put(HOSTILE.get(), AdditumMob.attributes().build());
     }
 
+    /** Width and height of a creature with a .glb model whose size is not known, before its scale. */
+    static final float COMPANION_SIZE = 0.65f;
+
     /** A new one of the given definition, or null if there is no such mob. */
     static AdditumMob spawn(ServerLevel level, String id, Vec3 at, EntitySpawnReason reason) {
         MobDef def = Definitions.local().mobs.get(id);
@@ -118,8 +121,15 @@ final class Mobs {
     }
 
     private static EntityDimensions size(MobDef def) {
-        EntityDimensions size = def.look.entity == null ? EntityDimensions.scalable(1, 1)
-                : BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(def.look.entity)).getDimensions();
+        EntityDimensions size;
+        if (def.look.companion != null || def.look.model != null) {
+            Definitions.Body body = Definitions.local().bodies.get(def.look.shown());
+            size = body == null ? EntityDimensions.scalable(COMPANION_SIZE, COMPANION_SIZE)
+                    : EntityDimensions.scalable(body.width(), body.height());
+        } else {
+            size = def.look.entity == null ? EntityDimensions.scalable(1, 1)
+                    : BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(def.look.entity)).getDimensions();
+        }
         return size.scale(def.look.scale);
     }
 
@@ -154,7 +164,11 @@ final class Mobs {
             looks(def, def.look);
             minds(def, def.ai);
             abilities(def, def.abilities);
+            def.equipment.values().forEach(stack -> thing(def, stack.item, stack.definition));
             for (MobDef.Phase phase : def.phases) {
+                if (phase.equipment != null) {
+                    phase.equipment.values().forEach(stack -> thing(def, stack.item, stack.definition));
+                }
                 if (phase.look != null) looks(def, phase.look);
                 minds(def, phase.ai);
                 if (phase.abilities != null) abilities(def, phase.abilities);
@@ -178,7 +192,13 @@ final class Mobs {
 
     private static void looks(MobDef def, MobDef.Look look) {
         if (look.entity != null) entity(def, look.entity);
-        else {
+        // A model of its own was read and baked with the definitions.
+        else if (look.model != null) return;
+        else if (look.companion != null) {
+            known(def, Definitions.local().companions.stream()
+                    .anyMatch(c -> c.id.equals(look.companion) && c.model != null),
+                    "companion with a model " + look.companion);
+        } else {
             Identifier id = Identifier.parse(look.block);
             known(def, BuiltInRegistries.BLOCK.containsKey(id) || BuiltInRegistries.ITEM.containsKey(id),
                     "block " + look.block);

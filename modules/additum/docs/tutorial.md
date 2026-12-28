@@ -336,3 +336,7 @@ Save this as `config/additum/entities/farmer_joe.json` on the server and restart
 Then `/give @p additum:mob_egg[additum:definition="farmer_joe"]`, place it and right click him. Make him an enemy with
 `"hostile": true` and remove `ai`. All fields are in the [README](../README.md#creatures-mobs-and-bosses), and
 `examples/config/entities/` shows a boss with phases.
+
+To give a creature a model of your own, put `goblin.glb` into `config/additum/models/` and use
+`"look": {"model": "goblin.glb"}`. If the model has animations, name them:
+`"animations": {"idle": "Idle", "walk": "Walk"}`. Change its size with `"scale"`.

@@ -18,6 +18,8 @@ tasks.named("jar", Jar).configure {
     }
 }
 
+apply from: "../../gradle/single-build.gradle"
+
 repositories {
     mavenCentral()
 }

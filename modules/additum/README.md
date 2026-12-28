@@ -52,8 +52,8 @@ an entity or block of the game. The shipped pets and orbs use `"place": {"keys":
 ## Creatures (mobs and bosses)
 
 `config/additum/entities/<name>.json` makes a creature: friendly or hostile, with its own behaviour, trades, abilities
-and phases. Nothing ships by default. Three to copy are in `examples/config/entities/`: a trader, a hostile brute and a
-boss with three phases. Get one with its spawn egg (creative tab, or
+and phases. Nothing ships by default. Four to copy are in `examples/config/entities/`: a trader, a hostile brute, a
+boss with three phases and a wild capybara, which needs a companion `kapybara` with its model. Get one with its spawn egg (creative tab, or
 `/give @p additum:mob_egg[additum:definition="storm_warden"]`) or with
 `/summon additum:hostile_mob ~ ~ ~ {definition:"storm_warden"}` (`additum:mob` for a friendly one).
 The files stay on the server: players are told only what a creature looks like.
@@ -62,17 +62,27 @@ The files stay on the server: players are told only what a creature looks like.
 |---|---|---|
 | `id`, `name` | definition name and names by language | required, the id |
 | `hostile` | a monster: gone on peaceful, golems attack it | `false` |
-| `look` | `entity` or `block` of the game or of another mod, `scale`, `baby` | required |
+| `look` | one of `entity` or `block` (of the game or of another mod), `model` (a `.glb` of its own, see below) or `companion` (the model and animations of an Additum companion); `scale`, `baby` (only for an `entity`) | required |
 | `attributes` | `max_health` (up to 1024), `movement_speed`, `attack_damage`, `attack_knockback`, `armor`, `follow_range`, `knockback_resistance` | a villager-sized mob |
 | `ai` | see below | a hostile one hunts players, a friendly one wanders |
 | `abilities` | `area`, `shoot`, `dash`, `effect`, `summon`, `heal`; used on its target every `every` seconds within `range` | none |
-| `phases` | each starts at `below` (part of full health) and may change `look`, `attributes`, `ai`, `abilities`, and have `invulnerable` seconds, a `message` and a `sound` | none |
+| `phases` | each starts at `below` (part of full health) and may change `look`, `attributes`, `ai`, `abilities`, `equipment`, and have `invulnerable` seconds, a `message` and a `sound` | none |
+| `equipment` | what it holds and wears: `mainhand`, `offhand`, `head`, `chest`, `legs`, `feet`, each as `{"item" or "definition"}`. It never drops them; a phase with `equipment` replaces them all. A held weapon or worn armor adds to `attributes`, as for any mob of the game. Drawn only on an `entity` look that can hold or wear | nothing |
 | `trades`, `restock` | `buy`, `buy2`, `sell` as `{"item" or "definition", "count"}`, `uses`, `xp`; seconds to restock | none, 1200 |
 | `drops`, `xp` | `item` or `definition`, `min`, `max`, `chance` | none, 5 |
 | `boss_bar` | its colour | no bar |
 | `reset_after` | seconds without a target before it heals, returns home and starts over | 0, never |
 | `persistent`, `fire_immune` | | `true`, `false` |
 | `natural` | appears by itself near players: `biomes`, `chance` per player every 10 s, `max_nearby`, `dark` | only eggs and commands |
+
+A `model` is a file in `config/additum/models/`, sent to players like any other. It may have `animations` (the names
+of `idle`, `walk`, `extra` and `rest` inside it, as for a following companion), `yaw` in degrees for a model that does
+not look towards +Z, and `wear`, `variant` and `mirror`. It is as large as the file says times `scale`, and so is what
+can be hit (from 0.2 to 8 blocks, before `scale`). Without MCglTF it is not drawn.
+
+```json
+"look": {"model": "capybara.glb", "scale": 0.6, "animations": {"idle": "Blink", "walk": "Walk"}}
+```
 
 `ai`: `attack` (`none`, `melee`, `ranged`), `targets` and `flee` (`"players"`, `"monsters"` for targets, or entity ids),
 `retaliate`, `alert_allies`, `follows` (an item), `wander` (0 stays put), `stay_within` (blocks around where it first
@@ -82,8 +92,8 @@ whole; in a phase it replaces the one before.
 Editing a file changes the creatures already in the world after a restart. Removing a file leaves them standing,
 inert, until the file returns. A wrong id of an item, entity or effect stops the server with its name.
 
-Not yet: models from `.glb` files for creatures, the swing of an attacking arm, dialogue; see the
-[roadmap](docs/roadmap.md).
+Not yet: attack animations of a `.glb` model or of a look that does not swing an arm (such as an iron golem's),
+dialogue; see the [roadmap](docs/roadmap.md).
 
 ## Build and test
 

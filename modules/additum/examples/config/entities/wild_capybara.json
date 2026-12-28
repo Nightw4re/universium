@@ -1,0 +1,16 @@
+{
+  "id": "wild_capybara",
+  "name": {"en_us": "Capybara", "cs_cz": "Kapybara"},
+  "look": {"companion": "kapybara", "scale": 1.4},
+  "attributes": {"max_health": 12, "movement_speed": 0.2},
+  "ai": {"panic": true, "wander": 0.8, "retaliate": false},
+  "xp": 2,
+  "persistent": false,
+  "natural": {
+    "biomes": ["minecraft:plains", "minecraft:sunflower_plains", "minecraft:meadow", "minecraft:forest",
+      "minecraft:river", "minecraft:swamp", "minecraft:mangrove_swamp", "minecraft:jungle",
+      "minecraft:sparse_jungle"],
+    "chance": 0.2,
+    "max_nearby": 4
+  }
+}

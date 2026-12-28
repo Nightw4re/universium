@@ -2,6 +2,7 @@ package com.universium.additum;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
@@ -17,7 +18,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.BossEvent;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
@@ -25,6 +28,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
@@ -61,6 +65,8 @@ import net.minecraft.world.item.trading.Merchant;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
@@ -71,11 +77,16 @@ import java.util.Optional;
  * else comes from the server's files, so editing a file changes the creatures already in the world.
  */
 public class AdditumMob extends PathfinderMob implements RangedAttackMob, Merchant {
-    /** What a client draws: "entity:<id>" or "block:<id>"; empty until the definition is applied. */
+    /** What a client draws, as {@link MobDef.Look#shown}; empty until the definition is applied. */
     private static final EntityDataAccessor<String> LOOK =
             SynchedEntityData.defineId(AdditumMob.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Boolean> BABY =
             SynchedEntityData.defineId(AdditumMob.class, EntityDataSerializers.BOOLEAN);
+    /** Of a look that is a .glb model, whose size a client may not know yet when it needs it. */
+    private static final EntityDataAccessor<Float> WIDTH =
+            SynchedEntityData.defineId(AdditumMob.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> HEIGHT =
+            SynchedEntityData.defineId(AdditumMob.class, EntityDataSerializers.FLOAT);
     /** So that a client knows a right click is the mob's, and does not use what is in hand. */
     private static final EntityDataAccessor<Boolean> TRADES =
             SynchedEntityData.defineId(AdditumMob.class, EntityDataSerializers.BOOLEAN);
@@ -83,6 +94,8 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
     private String definition = "";
     private boolean applied;
     private boolean fresh = true;
+    /** Brought by a command as the friendly kind of a hostile file, or the other way round. */
+    private boolean wrongKind;
     private int phase;
     private int shielded;
     private int calm;
@@ -141,7 +154,34 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
     public void onAddedToLevel() {
         super.onAddedToLevel();
         MobDef def = level().isClientSide() ? null : def();
-        if (def != null && !applied) apply(def);
+        if (def != null && !applied) {
+            // One that was saved keeps the kind it has.
+            wrongKind = fresh && def.hostile != this instanceof Hostile;
+            apply(def);
+        }
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        // Not on being added: the world is no place to add another from there.
+        if (wrongKind && isAlive() && level() instanceof ServerLevel server) changeKind(server);
+    }
+
+    /** The type of an entity cannot change, so one of the right type takes its place. */
+    private void changeKind(ServerLevel level) {
+        wrongKind = false;
+        MobDef def = def();
+        if (def == null) return;
+        var saved = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+        saveWithoutId(saved);
+        discard();
+        if (def.hostile && level.getDifficulty() == Difficulty.PEACEFUL) return;
+        AdditumMob other = (def.hostile ? Mobs.HOSTILE.get() : Mobs.FRIENDLY.get())
+                .create(level, EntitySpawnReason.CONVERSION);
+        if (other == null) return;
+        other.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved.buildResult()));
+        level.addFreshEntity(other);
     }
 
     @Override
@@ -149,13 +189,17 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
         super.defineSynchedData(builder);
         builder.define(LOOK, "");
         builder.define(BABY, false);
+        builder.define(WIDTH, Mobs.COMPANION_SIZE);
+        builder.define(HEIGHT, Mobs.COMPANION_SIZE);
         builder.define(TRADES, false);
     }
 
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         super.onSyncedDataUpdated(accessor);
-        if (LOOK.equals(accessor) || BABY.equals(accessor)) refreshDimensions();
+        if (LOOK.equals(accessor) || BABY.equals(accessor) || WIDTH.equals(accessor) || HEIGHT.equals(accessor)) {
+            refreshDimensions();
+        }
     }
 
     /** As large as what it looks like; the scale attribute is applied on top by the game. */
@@ -172,6 +216,9 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
             }
         } else if (look.startsWith("block:")) {
             return EntityDimensions.scalable(1, 1);
+        } else if (look.startsWith("companion:") || look.startsWith("model:")) {
+            return EntityDimensions.scalable(Definitions.Body.side(entityData.get(WIDTH)),
+                    Definitions.Body.side(entityData.get(HEIGHT)));
         }
         return super.getDefaultDimensions(pose);
     }
@@ -181,7 +228,11 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
         applied = true;
         if (home == null) home = blockPosition();
         MobDef.Look look = def.lookIn(phase);
-        entityData.set(LOOK, look.entity != null ? "entity:" + look.entity : "block:" + look.block);
+        String shown = look.shown();
+        Definitions.Body body = Definitions.local().bodies.get(shown);
+        entityData.set(WIDTH, body == null ? Mobs.COMPANION_SIZE : body.width());
+        entityData.set(HEIGHT, body == null ? Mobs.COMPANION_SIZE : body.height());
+        entityData.set(LOOK, shown);
         entityData.set(BABY, look.baby);
         entityData.set(TRADES, !def.trades.isEmpty());
         var values = def.attributesIn(phase);
@@ -194,6 +245,7 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
         set(Attributes.KNOCKBACK_RESISTANCE, values.getOrDefault("knockback_resistance", 0.0));
         set(Attributes.SCALE, look.scale);
         refreshDimensions();
+        if (def.equips() && level() instanceof ServerLevel server) equip(server, def.equipmentIn(phase));
         if (fresh) {
             setHealth(getMaxHealth());
             fresh = false;
@@ -210,6 +262,16 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
         }
     }
 
+    private void equip(ServerLevel level, Map<String, MobDef.Stack> worn) {
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            if (!MobDef.SLOTS.contains(slot.getName())) continue;
+            MobDef.Stack wanted = worn.get(slot.getName());
+            setItemSlot(slot, wanted == null ? ItemStack.EMPTY
+                    : Mobs.stack(level, wanted.item, wanted.definition, wanted.count));
+            setDropChance(slot, 0);
+        }
+    }
+
     private void set(net.minecraft.core.Holder<Attribute> attribute, double value) {
         AttributeInstance instance = getAttribute(attribute);
         if (instance != null) instance.setBaseValue(value);
@@ -220,6 +282,8 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
         goalSelector.removeAllGoals(goal -> true);
         targetSelector.removeAllGoals(goal -> true);
         setTarget(null);
+        // A bow raised in the phase before is lowered.
+        setAggressive(false);
         if (ai.stay_within > 0) setHomeTo(home, ai.stay_within);
         else clearHome();
 
@@ -287,6 +351,8 @@ public class AdditumMob extends PathfinderMob implements RangedAttackMob, Mercha
         if (def == null) return;
         if (!applied) apply(def);
         if (shielded > 0) shielded--;
+        // The game's ranged goal does not say it is aiming; without this a bow is held but never raised.
+        if (mind.attack.equals("ranged")) setAggressive(getTarget() != null);
         advance(level, def);
         calm(def);
         if (customer != null) {

@@ -51,6 +51,8 @@ public final class MobGameTests {
         TESTS.put("a_mob_without_its_file_is_kept", MobGameTests::orphan);
         TESTS.put("a_hit_trader_still_trades_and_rewards", MobGameTests::hitTrader);
         TESTS.put("natural_places_have_a_floor", MobGameTests::floors);
+        TESTS.put("a_summoned_mob_is_of_the_kind_of_its_file", MobGameTests::summonedKind);
+        TESTS.put("a_mob_holds_what_its_file_says_and_keeps_it", MobGameTests::equipment);
     }
 
     public MobGameTests(IEventBus modBus) {
@@ -103,13 +105,7 @@ public final class MobGameTests {
 
     private static AdditumMob spawn(GameTestHelper helper, String id, int x, int z) {
         define();
-        // The test area is tiny; what stands beside it must still tick.
-        for (int dx = -16; dx <= 16; dx += 16) {
-            for (int dz = -16; dz <= 16; dz += 16) {
-                BlockPos near = helper.absolutePos(new BlockPos(x + dx, 0, z + dz));
-                helper.getLevel().setChunkForced(near.getX() >> 4, near.getZ() >> 4, true);
-            }
-        }
+        keepTicking(helper, x, z);
         for (int dx = -3; dx <= 3; dx++) {
             for (int dz = -3; dz <= 3; dz++) helper.setBlock(new BlockPos(x + dx, 0, z + dz), Blocks.STONE);
         }
@@ -117,6 +113,16 @@ public final class MobGameTests {
         AdditumMob mob = Mobs.spawn(helper.getLevel(), id, at, EntitySpawnReason.COMMAND);
         helper.assertTrue(mob != null, id + " did not spawn");
         return mob;
+    }
+
+    /** The test area is tiny; what stands beside it must still tick. */
+    private static void keepTicking(GameTestHelper helper, int x, int z) {
+        for (int dx = -16; dx <= 16; dx += 16) {
+            for (int dz = -16; dz <= 16; dz += 16) {
+                BlockPos near = helper.absolutePos(new BlockPos(x + dx, 0, z + dz));
+                helper.getLevel().setChunkForced(near.getX() >> 4, near.getZ() >> 4, true);
+            }
+        }
     }
 
     private static void examples(GameTestHelper helper) {
@@ -202,13 +208,17 @@ public final class MobGameTests {
         AdditumMob boss = spawn(helper, "storm_warden", 2, 2);
         var level = helper.getLevel();
         Definitions.local().mobs.get("storm_warden").reset_after = 1;
-        helper.runAfterDelay(10, () -> boss.hurtServer(level, level.damageSources().generic(), 120));
-        helper.runAfterDelay(80, () -> {
-            helper.assertTrue(boss.phase() == 0 && boss.getHealth() == 300,
-                    "phase " + boss.phase() + " health " + boss.getHealth());
-            boss.discard();
-            helper.succeed();
-        });
+        // Its first ticks may come late, so each step waits for them.
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(boss.tickCount > 2, "not ticking"))
+                .thenExecute(() -> {
+                    boss.hurtServer(level, level.damageSources().generic(), 120);
+                    helper.assertTrue(boss.getHealth() == 180, "health " + boss.getHealth());
+                })
+                .thenWaitUntil(() -> helper.assertTrue(boss.phase() == 0 && boss.getHealth() == 300,
+                        "phase " + boss.phase() + " health " + boss.getHealth()))
+                .thenExecute(boss::discard)
+                .thenSucceed();
     }
 
     private static void summons(GameTestHelper helper) {
@@ -218,13 +228,17 @@ public final class MobGameTests {
         pig.setNoAi(true);
         pig.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
         pig.setHealth(1000);
-        helper.runAfterDelay(100, () -> {
-            int count = helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.monster.Silverfish.class,
-                    caller.getBoundingBox().inflate(16)).size();
-            helper.assertTrue(count == 4, "summoned " + count);
-            caller.discard();
-            helper.succeed();
-        });
+        java.util.function.IntSupplier count = () -> helper.getLevel()
+                .getEntitiesOfClass(net.minecraft.world.entity.monster.Silverfish.class,
+                        caller.getBoundingBox().inflate(16)).size();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(count.getAsInt() >= 4, "summoned " + count.getAsInt()))
+                // Longer than it takes to call again.
+                .thenExecuteAfter(40, () -> {
+                    helper.assertTrue(count.getAsInt() == 4, "summoned " + count.getAsInt());
+                    caller.discard();
+                })
+                .thenSucceed();
     }
 
     private static void drops(GameTestHelper helper) {
@@ -262,6 +276,64 @@ public final class MobGameTests {
             farmer.discard();
             helper.succeed();
         });
+    }
+
+    private static void equipment(GameTestHelper helper) {
+        AdditumMob boss = spawn(helper, "storm_warden", 2, 2);
+        var level = helper.getLevel();
+        var pig = helper.spawn(EntityTypes.PIG, new BlockPos(4, 1, 2));
+        pig.setNoAi(true);
+        pig.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+        pig.setHealth(1000);
+        helper.startSequence()
+                .thenExecuteAfter(10, () -> {
+                    helper.assertTrue(boss.getMainHandItem().is(Items.BOW), "holds " + boss.getMainHandItem());
+                    boss.setTarget(pig);
+                })
+                // Only once it ticks does it raise the bow.
+                .thenWaitUntil(() -> helper.assertTrue(boss.isAggressive(), "aims the bow"))
+                .thenExecute(() -> boss.hurtServer(level, level.damageSources().generic(), 250))
+                .thenExecuteAfter(7, () -> {
+                    helper.assertTrue(boss.getMainHandItem().is(Items.STONE_SWORD), "holds " + boss.getMainHandItem());
+                    // What it holds adds to what the file gives it.
+                    double damage = boss.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+                    helper.assertTrue(damage > 12, "attack damage " + damage);
+                    boss.hurtServer(level, level.damageSources().genericKill(), Float.MAX_VALUE);
+                })
+                .thenExecuteAfter(10, () -> {
+                    helper.assertTrue(level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                            boss.getBoundingBox().inflate(8), item -> item.getItem().is(Items.STONE_SWORD)).isEmpty(),
+                            "its sword is not dropped");
+                    pig.discard();
+                    boss.discard();
+                })
+                .thenSucceed();
+    }
+
+    private static void summonedKind(GameTestHelper helper) {
+        define();
+        keepTicking(helper, 2, 2);
+        for (int x = 0; x <= 4; x++) {
+            for (int z = 0; z <= 4; z++) helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+        }
+        var level = helper.getLevel();
+        // As /summon does: the command names the type, the data names the file.
+        AdditumMob wrong = Mobs.FRIENDLY.get().create(level, EntitySpawnReason.COMMAND);
+        wrong.define("grave_brute");
+        Vec3 at = helper.absoluteVec(new Vec3(2.5, 1, 2.5));
+        wrong.snapTo(at.x, at.y, at.z, 0, 0);
+        level.addFreshEntity(wrong);
+        var id = wrong.getUUID();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(level.getEntity(id) instanceof AdditumMob.Hostile,
+                        "still " + level.getEntity(id)))
+                .thenExecute(() -> {
+                    AdditumMob right = (AdditumMob) level.getEntity(id);
+                    helper.assertTrue(wrong.isRemoved() && right.definition().equals("grave_brute"), "replaced");
+                    helper.assertTrue(right.getHealth() == 40, "health " + right.getHealth());
+                    right.discard();
+                })
+                .thenSucceed();
     }
 
     private static void floors(GameTestHelper helper) {
