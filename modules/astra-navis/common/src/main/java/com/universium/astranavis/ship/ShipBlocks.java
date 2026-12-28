@@ -34,10 +34,15 @@ public record ShipBlocks(int entity, int from, int total, List<Part> parts) impl
     }
 
     /** A block where it is from the helm, turned as it is with the front of the ship to the south. */
-    public record Part(BlockPos at, BlockState state) {
+    public record Part(BlockPos at, BlockState state, BlockState look) {
         private static final StreamCodec<RegistryFriendlyByteBuf, Part> CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC, Part::at, ByteBufCodecs.idMapper(Block::stateById, Block::getId), Part::state,
-                Part::new);
+                ByteBufCodecs.idMapper(Block::stateById, Block::getId), Part::look, Part::new);
+
+        /** A block that looks like itself. */
+        public Part(BlockPos at, BlockState state) {
+            this(at, state, state);
+        }
     }
 
     public static final Type<ShipBlocks> TYPE = new Type<>(Content.id("ship_blocks"));

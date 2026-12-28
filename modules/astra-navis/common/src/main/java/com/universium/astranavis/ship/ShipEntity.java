@@ -1,5 +1,6 @@
 package com.universium.astranavis.ship;
 
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.decoration.Cushion;
 import net.minecraft.world.item.Items;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -60,6 +61,11 @@ public class ShipEntity extends Entity {
     /** Counts the blows the shields have taken. */
     private static final EntityDataAccessor<Integer> HITS =
             SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.INT);
+    /**
+     * The turrets somebody is at, as "stand gunner controller-xyz pivot-xyz rest cells-xyz...;" for each, in the grid.
+     */
+    private static final EntityDataAccessor<String> TURRETS =
+            SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.STRING);
     /** Where the pilot sits, from the middle of the floor of the helm: behind it. */
     private static final Vector3f SEAT = new Vector3f(0.0F, 0.0F, -1.0F);
 
@@ -280,6 +286,18 @@ public class ShipEntity extends Entity {
         entityData.set(SEATS, places);
     }
 
+    public String turretData() {
+        return entityData.get(TURRETS);
+    }
+
+    public List<Turret> turrets() {
+        return Turret.read(turretData());
+    }
+
+    void turrets(List<Turret> turrets) {
+        entityData.set(TURRETS, Turret.write(turrets));
+    }
+
     /** Where in the grid an entity riding this is, or null when it is not a cushion. */
     private Vec3 seatOf(Entity passenger) {
         for (String one : entityData.get(SEATS).split(";")) {
@@ -298,7 +316,8 @@ public class ShipEntity extends Entity {
 
     @Override
     protected boolean canAddPassenger(Entity passenger) {
-        return passenger instanceof Cushion || passenger instanceof Player && pilot() == null;
+        return passenger instanceof Cushion || passenger instanceof ArmorStand
+                || passenger instanceof Player && pilot() == null;
     }
 
     @Override
@@ -306,6 +325,7 @@ public class ShipEntity extends Entity {
         builder.define(ROTATION, new Quaternionf());
         builder.define(SHIP, 0);
         builder.define(SEATS, "");
+        builder.define(TURRETS, "");
         builder.define(THRUST, 0);
         builder.define(GUNS, "");
         builder.define(SHIELD, 0.0F);
@@ -375,6 +395,20 @@ public class ShipEntity extends Entity {
             if (local != null) {
                 Vec3 to = toWorld(local, position(), turning());
                 move.accept(passenger, to.x, to.y, to.z);
+            }
+            return;
+        }
+        if (passenger instanceof ArmorStand) {
+            for (Turret turret : turrets()) {
+                if (turret.stand() == passenger.getId()) {
+                    Entity gunner = level().getEntity(turret.gunner());
+                    if (gunner != null) {
+                        Vec3 to = toWorld(turret.seat(turret.look(gunner.getViewVector(1.0F), turning())),
+                                position(), turning());
+                        move.accept(passenger, to.x, to.y, to.z);
+                    }
+                    break;
+                }
             }
             return;
         }

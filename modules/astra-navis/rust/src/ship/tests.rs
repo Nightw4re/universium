@@ -734,3 +734,16 @@ fn energy_from_outside_fills_the_store_and_no_further() {
     assert_eq!(world.charge(1, 1.0), 0.0);
     assert_eq!(world.charge(7, 1.0), 0.0);
 }
+
+#[test]
+fn energy_is_drawn_whole_or_not_at_all() {
+    let mut world = World::new(EARTH);
+    assert!(!world.draw(1, 1.0));
+    world.add_ship(1, [0.0; 3]);
+    world.set_block(1, [0, 0, 0], 1.0);
+    world.fit(1, Module::new(1, Kind::Power { output: 0.0, storage: 50.0 }, [0, 0, 0], Facing::Up));
+    world.charge(1, 30.0);
+    assert!(!world.draw(1, 31.0));
+    assert!(world.draw(1, 30.0));
+    assert!(!world.draw(1, 1.0));
+}

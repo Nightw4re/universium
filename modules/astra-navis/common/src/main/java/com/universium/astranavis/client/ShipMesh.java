@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.block.BlockColors;
 import net.minecraft.client.color.block.BlockTintSource;
@@ -51,14 +52,21 @@ final class ShipMesh {
     private static final Direction[] SIDES = Direction.values();
 
     final List<ShipBlocks.Part> of;
+    /** The turrets somebody is at when this was made: their blocks are not in it, as they turn. */
+    final String turrets;
     final List<Section> sections;
     /** Blocks that no face of a block model draws, such as chests. */
     final List<ShipBlocks.Part> others = new ArrayList<>();
     /** How far from the helm the furthest block is. */
     final double reach;
 
-    ShipMesh(List<ShipBlocks.Part> parts, Map<BlockPos, BlockState> blocks) {
+    ShipMesh(List<ShipBlocks.Part> parts, String turrets, Set<BlockPos> turning) {
         this.of = parts;
+        this.turrets = turrets;
+        // By what each block looks like, which also says what hides what.
+        Map<BlockPos, BlockState> blocks = new HashMap<>(parts.size() * 2);
+        parts.stream().filter(part -> !turning.contains(part.at()))
+                .forEach(part -> blocks.put(part.at(), part.look()));
         BlockStateModelSet models = Minecraft.getInstance().getModelManager().getBlockStateModelSet();
         BlockColors colors = Minecraft.getInstance().getBlockColors();
         Map<BlockState, List<BlockStateModelPart>> known = new HashMap<>();
@@ -66,7 +74,10 @@ final class ShipMesh {
         double furthest = 1;
         for (ShipBlocks.Part part : parts) {
             BlockPos at = part.at();
-            BlockState state = part.state();
+            if (turning.contains(at)) {
+                continue;
+            }
+            BlockState state = part.look();
             furthest = Math.max(furthest, at.distSqr(BlockPos.ZERO));
             List<BlockStateModelPart> model = known.computeIfAbsent(state, block -> {
                 List<BlockStateModelPart> made = new ArrayList<>();
