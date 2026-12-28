@@ -1,5 +1,7 @@
 package com.universium.astrafabrica;
 
+import com.universium.astrafabrica.research.ResearchField;
+import com.universium.astrafabrica.research.ResearchState;
 import com.universium.astrafabrica.fluid.FluidKind;
 import com.universium.astrafabrica.fluid.ReservoirBlockEntity;
 import com.universium.astrafabrica.fluid.ReservoirContents;
@@ -86,6 +88,10 @@ public final class Content {
     public static Supplier<DataComponentType<Identifier>> technology;
 
     public static Supplier<Item> blankCard;
+
+    public static Supplier<RecipeType<ResearchField>> researchRecipes;
+    public static Supplier<RecipeSerializer<ResearchField>> researchSerializer;
+    public static Supplier<DataComponentType<ResearchState>> research;
 
     private Content() {
     }

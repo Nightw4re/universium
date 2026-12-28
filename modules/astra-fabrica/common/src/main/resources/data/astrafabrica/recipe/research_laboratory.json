@@ -1,0 +1,38 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:reinforced_frame",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:field_lens",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:prism_chip",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:copper_coil",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:power_cell",
+      "count": 1
+    },
+    {
+      "item": "minecraft:book",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "id": "astrafabrica:research_laboratory",
+      "count": 1
+    }
+  ],
+  "card": "astrafabrica:d",
+  "power": 80,
+  "time": 200
+}

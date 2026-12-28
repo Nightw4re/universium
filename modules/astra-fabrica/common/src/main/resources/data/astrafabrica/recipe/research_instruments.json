@@ -1,0 +1,24 @@
+{
+  "type": "astrafabrica:research",
+  "samples": [
+    {
+      "item": "astrafabrica:field_lens",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:prism_chip",
+      "count": 1
+    }
+  ],
+  "cards": [
+    {
+      "technology": "astrafabrica:c"
+    },
+    {
+      "technology": "astrafabrica:d"
+    }
+  ],
+  "chance": 0.55,
+  "power": 60,
+  "time": 6000
+}

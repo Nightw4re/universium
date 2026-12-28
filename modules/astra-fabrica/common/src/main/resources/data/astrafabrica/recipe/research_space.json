@@ -1,0 +1,24 @@
+{
+  "type": "astrafabrica:research",
+  "samples": [
+    {
+      "item": "astrafabrica:resonium",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:spatial_plate",
+      "count": 1
+    }
+  ],
+  "cards": [
+    {
+      "technology": "astrafabrica:k"
+    },
+    {
+      "technology": "astrafabrica:l"
+    }
+  ],
+  "chance": 0.35,
+  "power": 240,
+  "time": 18000
+}

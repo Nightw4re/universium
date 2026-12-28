@@ -243,7 +243,41 @@ public final class FabricClientSmoke implements ClientModInitializer {
                         "the fabricator lies on its sheet");
                 var window = ((MachineScreen) minecraft.gui.screen()).getMenu();
                 check(window.missingCard() == Technology.A, "it says which card it waits for: " + window.status());
-                // Not closed from here: a close on its way would shut the window opened next.
+                onServer(minecraft, level -> {
+                    var player = level.getServer().getPlayerList().getPlayers().getFirst();
+                    var pos = player.blockPosition().north(2).above(2);
+                    level.removeBlockEntity(pos);
+                    level.setBlockAndUpdate(pos, BuiltInRegistries.BLOCK.getValue(Content.id("data_scanner"))
+                            .defaultBlockState());
+                    player.openMenu(((MachineBlockEntity) level.getBlockEntity(pos)).menus());
+                });
+                next(20);
+            }
+            case 12 -> {
+                check(minecraft.gui.screen() instanceof MachineScreen screen && screen.framed(),
+                        "the scanner lies on its sheet");
+                onServer(minecraft, level -> {
+                    var player = level.getServer().getPlayerList().getPlayers().getFirst();
+                    var pos = player.blockPosition().north(2).above(2);
+                    level.removeBlockEntity(pos);
+                    level.setBlockAndUpdate(pos, BuiltInRegistries.BLOCK.getValue(Content.id("research_laboratory"))
+                            .defaultBlockState());
+                    player.openMenu(((MachineBlockEntity) level.getBlockEntity(pos)).menus());
+                });
+                next(20);
+            }
+            case 13 -> {
+                var window = ((MachineScreen) minecraft.gui.screen()).getMenu();
+                minecraft.gameMode.handleInventoryButtonClick(window.containerId, 1);
+                next(20);
+            }
+            case 14 -> {
+                check(minecraft.gui.screen() instanceof MachineScreen screen && screen.framed(),
+                        "the laboratory lies on its sheet");
+                var window = ((MachineScreen) minecraft.gui.screen()).getMenu();
+                check(window.chance() > 0 && !window.shown(0).isEmpty() && !window.shown(1).isEmpty(),
+                        "it tells what an attempt takes: " + window.shown(0) + " " + window.chance());
+                minecraft.gui.screen().onClose();
                 finish(minecraft, "PASSED");
             }
             default -> {

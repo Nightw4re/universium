@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.client;
 
+import com.universium.astrafabrica.machine.MachineKind;
+import net.minecraft.client.gui.components.Button;
 import com.universium.astrafabrica.machine.MachineLayout;
 import com.universium.astrafabrica.tech.TechnologyCard;
 import java.util.Locale;
@@ -23,7 +25,6 @@ public class MachineScreen extends OpenSheet<MachineMenu> {
     private static final int BAR_X = 96;
     private static final int TEXT_X = 38;
     private static final int BAR_WIDTH = 34;
-    private static final int TANK_Y = 18;
     private static final int TANK_WIDTH = 12;
     private static final int TANK_HEIGHT = 52;
 
@@ -40,7 +41,7 @@ public class MachineScreen extends OpenSheet<MachineMenu> {
         int y = topPos + menu.layout.outputY() + 5;
         Panel.well(graphics, x, y, BAR_WIDTH, 7);
         if (menu.time() > 0) {
-            int full = (BAR_WIDTH - 2) * menu.done() / menu.time();
+            int full = (int) ((long) (BAR_WIDTH - 2) * menu.done() / menu.time());
             graphics.fill(x + 1, y + 1, x + 1 + full, y + 6, 0xFF3C9A5F);
         }
         for (int i = 0; i < menu.kind.fluidInputs; i++) {
@@ -51,6 +52,18 @@ public class MachineScreen extends OpenSheet<MachineMenu> {
         }
         line(graphics, energy(menu.stored()), MachineLayout.INPUT_X, menu.layout.textY());
         line(graphics, status(), MachineLayout.TANK_X, menu.layout.textY() + 12);
+        if (menu.kind == MachineKind.LABORATORY) {
+            line(graphics, menu.shown(0).isEmpty() ? Component.translatable("astrafabrica.research.none")
+                    : menu.shown(0).getHoverName(), 44, MachineLayout.NAME_Y + 4);
+            if (!menu.shown(0).isEmpty()) {
+                line(graphics, odds(menu.chance(), menu.needsPower(), menu.needsTime()), MachineLayout.TANK_X,
+                        menu.layout.textY() + 24);
+            }
+        }
+    }
+
+    private Component odds(int chance, int power, int ticks) {
+        return Component.translatable("astrafabrica.research.odds", chance, (long) power * ticks, ticks / 1200);
     }
 
     private Component energy(long stored) {
@@ -71,7 +84,7 @@ public class MachineScreen extends OpenSheet<MachineMenu> {
 
     private void tank(GuiGraphicsExtractor graphics, Tanks.Held held, int at) {
         int x = leftPos + at;
-        int y = topPos + TANK_Y;
+        int y = topPos + menu.layout.tankY();
         Panel.well(graphics, x, y, TANK_WIDTH, TANK_HEIGHT);
         if (!held.isEmpty()) {
             int full = Math.max(1, (TANK_HEIGHT - 2) * held.amount() / MachineBlockEntity.TANK);
@@ -93,6 +106,7 @@ public class MachineScreen extends OpenSheet<MachineMenu> {
         return leftPos >= 0 && topPos >= 0 && leftPos + imageWidth <= width && topPos + imageHeight <= height
                 && MachineLayout.INPUT_X + font.width(energy(menu.kind.energy)) <= imageWidth
                 && MachineLayout.TANK_X + font.width(status()) <= imageWidth
+                && MachineLayout.TANK_X + font.width(odds(menu.chance(), menu.needsPower(), menu.needsTime())) <= imageWidth
                 && menu.slots.stream().allMatch(one -> menu.slots.stream().allMatch(other -> one == other
                         || Math.abs(one.x - other.x) >= 18 || Math.abs(one.y - other.y) >= 18))
                 && menu.slots.stream().allMatch(slot -> slot.x > 0 && slot.y > 0 && slot.x + 17 < imageWidth
@@ -109,10 +123,18 @@ public class MachineScreen extends OpenSheet<MachineMenu> {
         for (int i = 0; i < menu.kind.fluidInputs + menu.kind.fluidOutputs; i++) {
             int in = i - menu.kind.fluidInputs;
             int x = in < 0 ? MachineLayout.TANK_X + i * (TANK_WIDTH + 2) : MachineLayout.OUT_TANK_X - in * (TANK_WIDTH + 2);
-            abouts.add(addRenderableWidget(new StringWidget(leftPos + x, topPos + TANK_Y, TANK_WIDTH, TANK_HEIGHT,
+            abouts.add(addRenderableWidget(new StringWidget(leftPos + x, topPos + menu.layout.tankY(), TANK_WIDTH, TANK_HEIGHT,
                     Component.empty(), font)));
         }
         about();
+        if (menu.kind == MachineKind.LABORATORY) {
+            for (int step = 0; step < 2; step++) {
+                int button = step;
+                addRenderableWidget(Button.builder(Component.literal(step == 0 ? "<" : ">"),
+                                pressed -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, button))
+                        .bounds(leftPos + (step == 0 ? 8 : 154), topPos + MachineLayout.NAME_Y + 1, 14, 14).build());
+            }
+        }
     }
 
     @Override

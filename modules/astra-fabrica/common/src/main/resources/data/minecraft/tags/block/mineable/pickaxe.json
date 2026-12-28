@@ -29,6 +29,7 @@
     "astrafabrica:fluid_processor",
     "astrafabrica:fluid_reservoir",
     "astrafabrica:molecular_fabricator",
-    "astrafabrica:data_scanner"
+    "astrafabrica:data_scanner",
+    "astrafabrica:research_laboratory"
   ]
 }

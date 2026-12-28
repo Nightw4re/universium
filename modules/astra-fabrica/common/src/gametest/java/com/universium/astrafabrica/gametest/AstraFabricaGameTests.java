@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.gametest;
 
+import com.universium.astrafabrica.research.ResearchBlockEntity;
 import com.universium.astrafabrica.tech.Technology;
 import com.universium.astrafabrica.tech.TechnologyCard;
 import com.universium.astrafabrica.machine.MachineRecipe;
@@ -215,6 +216,7 @@ public final class AstraFabricaGameTests {
         BODIES.put("a_mined_reservoir_keeps_its_fluid", AstraFabricaGameTests::reservoir);
         BODIES.put("the_fabricator_needs_the_card_only_to_start", AstraFabricaGameTests::fabricating);
         BODIES.put("a_scanner_writes_a_card_and_keeps_the_template", AstraFabricaGameTests::scanning);
+        BODIES.put("an_experiment_is_drawn_once_and_kept", AstraFabricaGameTests::research);
         BODIES.put("the_ores_grow_and_drop_their_raw_metal", AstraFabricaGameTests::ores);
         BODIES.put("the_sources_grow_and_give_their_material", AstraFabricaGameTests::sources);
         BODIES.put("a_picked_bulb_gives_again_later", AstraFabricaGameTests::regrowing);
@@ -1556,6 +1558,101 @@ public final class AstraFabricaGameTests {
                     level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(2)).forEach(ItemEntity::discard);
                 })
                 .thenSucceed();
+    }
+
+    private static void research(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(0, 150, 0));
+        level.setBlockAndUpdate(at, module("research_laboratory", Direction.UP));
+        ResearchBlockEntity lab = (ResearchBlockEntity) level.getBlockEntity(at);
+        for (ItemStack stack : new ItemStack[]{stack("astrafabrica:lab_sample").copyWithCount(8),
+                stack("astrafabrica:blank_data_card").copyWithCount(8),
+                stack("astrafabrica:ferrite_ingot").copyWithCount(16),
+                stack("astrafabrica:prism_quartz").copyWithCount(8)}) {
+            lab.setItem(lab.isEmpty() ? 0 : (int) IntStream.range(0, 6).filter(i -> !lab.getItem(i).isEmpty()).count(),
+                    stack);
+        }
+        lab.rolls = () -> 0.99;
+        check(helper, lab.status() == MachineBlockEntity.Status.IDLE, "quiet before the first look");
+        lab.choose(Content.id("research_service"));
+        level.setBlockAndUpdate(at.east(), module("creative_energy_source", Direction.UP));
+        helper.startSequence()
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    check(helper, lab.time() == 4800 && lab.getItem(0).getCount() == 7
+                            && lab.getItem(2).getCount() == 14, "one attempt takes its inputs: " + lab.status());
+                    // Without energy it waits.
+                    level.removeBlock(at.east(), false);
+                    lab.store(0);
+                })
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    int done = lab.done();
+                    lab.choose(1);
+                    check(helper, Content.id("research_service").equals(lab.field()), "the field is locked");
+                    check(helper, lab.status() == MachineBlockEntity.Status.NO_POWER, "paused: " + lab.status());
+                    // Mined, it takes the attempt along and drops no samples of it.
+                    level.destroyBlock(at, true);
+                    var dropped = level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(3));
+                    ItemStack item = dropped.stream().map(ItemEntity::getItem)
+                            .filter(one -> one.is(stack("astrafabrica:research_laboratory").getItem())).findFirst()
+                            .orElse(ItemStack.EMPTY);
+                    check(helper, item.get(Content.research.get()) != null, "the item remembers");
+                    int samples = dropped.stream().map(ItemEntity::getItem)
+                            .filter(one -> one.is(stack("astrafabrica:lab_sample").getItem()))
+                            .mapToInt(ItemStack::getCount).sum();
+                    check(helper, samples == 7, "only what lay in it drops: " + samples);
+                    dropped.forEach(ItemEntity::discard);
+                    level.setBlockAndUpdate(at, module("research_laboratory", Direction.UP));
+                    ResearchBlockEntity placed = (ResearchBlockEntity) level.getBlockEntity(at);
+                    placed.applyComponentsFromItemStack(item);
+                    check(helper, placed.time() == 4800 && placed.done() == done, "goes on: " + placed.done());
+                    // Three failures, a reload and then a certain fourth.
+                    ResearchBlockEntity now = placed;
+                    now.rolls = () -> 0.99;
+                    now.setItem(0, stack("astrafabrica:lab_sample").copyWithCount(8));
+                    now.setItem(1, stack("astrafabrica:blank_data_card").copyWithCount(8));
+                    now.setItem(2, stack("astrafabrica:ferrite_ingot").copyWithCount(16));
+                    now.setItem(3, stack("astrafabrica:prism_quartz").copyWithCount(8));
+                })
+                .thenExecute(() -> {
+                    ResearchBlockEntity now = (ResearchBlockEntity) level.getBlockEntity(at);
+                    for (int attempt = 0; attempt < 3; attempt++) {
+                        runOut(helper, level, at);
+                        now = (ResearchBlockEntity) level.getBlockEntity(at);
+                        check(helper, now.getItem(6).is(Content.blankCard.get()), "a failure returns the card: "
+                                + now.getItem(6) + " " + now.status());
+                        check(helper, now.failures() == attempt + 1, "and is counted: " + now.failures());
+                        now.setItem(6, ItemStack.EMPTY);
+                    }
+                    CompoundTag saved = now.saveWithFullMetadata(level.registryAccess());
+                    var loaded = (ResearchBlockEntity) BlockEntity.loadStatic(at, now.getBlockState(), saved,
+                            level.registryAccess());
+                    level.setBlockEntity(loaded);
+                    loaded.rolls = () -> 0.99;
+                    runOut(helper, level, at);
+                    check(helper, Technology.B.key().equals(TechnologyCard.keyOf(loaded.getItem(6)))
+                            || Technology.A.key().equals(TechnologyCard.keyOf(loaded.getItem(6))),
+                            "the fourth succeeds: " + loaded.getItem(6));
+                    check(helper, loaded.failures() == 0 && loaded.found(TechnologyCard.keyOf(loaded.getItem(6))),
+                            "and counts anew");
+                    level.removeBlock(at.east(), false);
+                    level.removeBlock(at, false);
+                    level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(3)).forEach(ItemEntity::discard);
+                })
+                .thenSucceed();
+    }
+
+    /** Lets a laboratory beside a source start and work its attempt to the end at once. */
+    private static void runOut(GameTestHelper helper, ServerLevel level, BlockPos at) {
+        level.setBlockAndUpdate(at.east(), module("creative_energy_source", Direction.UP));
+        MachineBlockEntity machine = (MachineBlockEntity) level.getBlockEntity(at);
+        machine.setChanged();
+        int ticks = 0;
+        do {
+            machine.tick();
+        } while (machine.time() > 0 && ++ticks < 40_000);
+        check(helper, machine.time() == 0, "ran out: " + machine.status() + " " + machine.done());
     }
 
     private static ItemStack stack(String id) {

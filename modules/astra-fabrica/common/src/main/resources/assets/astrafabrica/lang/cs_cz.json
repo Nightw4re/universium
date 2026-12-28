@@ -310,5 +310,19 @@
   "astrafabrica.machine.status.no_card": "Chybí karta %s",
   "astrafabrica.machine.status.no_card_other": "Chybí karta",
   "astrafabrica.machine.status.no_room": "Výsledek se nevejde",
-  "block.astrafabrica.data_scanner": "Datový skener"
+  "block.astrafabrica.data_scanner": "Datový skener",
+  "block.astrafabrica.research_laboratory": "Výzkumná laboratoř",
+  "research.astrafabrica.service": "Servis",
+  "research.astrafabrica.instruments": "Přístroje",
+  "research.astrafabrica.materials": "Materiály",
+  "research.astrafabrica.environment": "Prostředí",
+  "research.astrafabrica.control": "Řízení",
+  "research.astrafabrica.space": "Prostor",
+  "research.astrafabrica.flight": "Let",
+  "research.astrafabrica.field": "Pole",
+  "astrafabrica.machine.status.no_field": "Vyber obor",
+  "astrafabrica.machine.status.all_known": "V oboru už není co objevit",
+  "astrafabrica.machine.status.no_samples": "Čeká na vzorky",
+  "astrafabrica.research.none": "Bez oboru",
+  "astrafabrica.research.odds": "%s %% · %s FE · %s min"
 }

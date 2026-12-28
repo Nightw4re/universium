@@ -49,9 +49,9 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
     /** What each tank of a machine holds: eight buckets. */
     public static final int TANK = 8 * Tanks.BUCKET;
 
-    private final MachineKind kind;
+    protected final MachineKind kind;
     /** The inputs, then the outputs. */
-    private final NonNullList<ItemStack> items;
+    protected final NonNullList<ItemStack> items;
     /** Kept apart from the rest, where no pipe or hopper reaches. */
     private final SimpleContainer cards;
     private final Tanks tanks;
@@ -60,10 +60,10 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
     private long energy;
     /** What the batch under way took and what it makes; both empty when there is none. */
     private final List<ItemStack> taken = new ArrayList<>();
-    private final List<ItemStack> making = new ArrayList<>();
-    private int power;
-    private int time;
-    private int left;
+    protected final List<ItemStack> making = new ArrayList<>();
+    protected int power;
+    protected int time;
+    protected int left;
     private boolean changed = true;
 
     public MachineBlockEntity(MachineKind kind, BlockPos pos, BlockState state) {
@@ -100,10 +100,10 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
 
     /** What a machine waits for, or nothing while it works. */
     public enum Status {
-        IDLE, WORKING, NO_POWER, NO_CARD, NO_ROOM
+        IDLE, WORKING, NO_POWER, NO_CARD, NO_ROOM, NO_FIELD, ALL_KNOWN, NO_SAMPLES
     }
 
-    private Status status = Status.IDLE;
+    protected Status status = Status.IDLE;
     /** The key of the card a recipe lies ready for, while the status says so. */
     private @Nullable Identifier missing;
 
@@ -139,7 +139,8 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
                 Component.translatable("block.astrafabrica." + kind.block));
     }
 
-    void tick() {
+    /** One tick of work, which the block gives it. */
+    public void tick() {
         ServerLevel level = (ServerLevel) this.level;
         if (time == 0 && (changed || level.getGameTime() % AGAIN == 0)) {
             changed = false;
@@ -169,7 +170,7 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
         super.setChanged();
     }
 
-    private void start(ServerLevel level) {
+    protected void start(ServerLevel level) {
         status = Status.IDLE;
         missing = null;
         List<ItemStack> places = items.subList(0, kind.inputs);
@@ -303,7 +304,7 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
         return stack.isEmpty();
     }
 
-    private void finish() {
+    protected void finish() {
         List<ItemStack> outputs = items.subList(kind.inputs, items.size());
         // Only the machine fills its outputs, so what fitted at the start fits still.
         making.forEach(result -> put(outputs, result));

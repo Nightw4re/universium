@@ -1,5 +1,17 @@
 package com.universium.astrafabrica.machine;
 
+import com.universium.astrafabrica.research.ResearchBlockEntity;
+import com.universium.astrafabrica.research.ResearchField;
+import com.universium.astrafabrica.core.Research;
+import com.universium.astrafabrica.fluid.ReservoirBlock;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import com.universium.astrafabrica.tech.Technology;
 import com.universium.astrafabrica.tech.TechnologyCard;
 import com.universium.astrafabrica.fluid.Tanks;
@@ -19,16 +31,23 @@ import org.jspecify.annotations.Nullable;
 
 /** The window of a machine: its inputs, its outputs, its energy and how far the batch is. */
 public class MachineMenu extends AbstractContainerMenu {
-    private static final int TANKS = 4;
-    private static final int STATUS = TANKS + 2 * 2;
-    private static final int MISSING = STATUS + 1;
     private static final int STORED = 0;
     private static final int DONE = 2;
-    private static final int TIME = 3;
+    private static final int TIME = 4;
+    private static final int TANKS = 6;
+    private static final int STATUS = TANKS + 2 * 2;
+    private static final int MISSING = STATUS + 1;
+    private static final int CHANCE = MISSING + 1;
+    private static final int NEEDS_POWER = CHANCE + 1;
+    private static final int NEEDS_TIME = NEEDS_POWER + 1;
+    private static final int DATA = NEEDS_TIME + 2;
+    /** The laboratory shows its field, what an attempt takes and what it can give. */
+    private static final int SHOWN = 1 + MachineLayout.NEEDS + MachineLayout.CARDS_SHOWN;
 
     private final Container container;
     private final @Nullable MachineBlockEntity machine;
-    private final ContainerData data = new SimpleContainerData(MISSING + 1);
+    private final ContainerData data = new SimpleContainerData(DATA);
+    private final SimpleContainer shown;
     public final MachineKind kind;
     public final MachineLayout layout;
 
@@ -71,6 +90,16 @@ public class MachineMenu extends AbstractContainerMenu {
             addSlot(new MachineSlot(cards, i, MachineLayout.CARDS_X + i * 18, layout.cardsY(),
                     stack -> TechnologyCard.keyOf(stack) != null));
         }
+        shown = new SimpleContainer(kind == MachineKind.LABORATORY ? SHOWN : 0);
+        if (shown.getContainerSize() > 0) {
+            addSlot(new ShownSlot(shown, 0, 24, MachineLayout.NAME_Y));
+            for (int i = 0; i < MachineLayout.NEEDS; i++) {
+                addSlot(new ShownSlot(shown, 1 + i, 8 + i * 18, MachineLayout.NEEDS_Y));
+            }
+            for (int i = 0; i < MachineLayout.CARDS_SHOWN; i++) {
+                addSlot(new ShownSlot(shown, 1 + MachineLayout.NEEDS + i, 118 + i * 18, MachineLayout.NEEDS_Y));
+            }
+        }
         addStandardInventorySlots(inventory, 8, layout.inventoryY());
         addDataSlots(data);
     }
@@ -80,11 +109,80 @@ public class MachineMenu extends AbstractContainerMenu {
     }
 
     public int done() {
-        return data.get(DONE);
+        return (int) Wide.join(data.get(DONE), data.get(DONE + 1));
     }
 
     public int time() {
-        return data.get(TIME);
+        return (int) Wide.join(data.get(TIME), data.get(TIME + 1));
+    }
+
+    /** What the laboratory shows in a place of its own: nought for the field, then what it takes, then the cards. */
+    public ItemStack shown(int place) {
+        return shown.getItem(place);
+    }
+
+    /** Percent of success of the next attempt; 100 once it is guaranteed. */
+    public int chance() {
+        return data.get(CHANCE);
+    }
+
+    public int needsPower() {
+        return data.get(NEEDS_POWER);
+    }
+
+    public int needsTime() {
+        return (int) Wide.join(data.get(NEEDS_TIME), data.get(NEEDS_TIME + 1));
+    }
+
+    /** Buttons of the laboratory: nought the field before, one the next. */
+    @Override
+    public boolean clickMenuButton(Player player, int button) {
+        if (machine instanceof ResearchBlockEntity laboratory && button >= 0 && button <= 1) {
+            laboratory.choose(button == 0 ? -1 : 1);
+            return true;
+        }
+        return false;
+    }
+
+    private void show(ResearchBlockEntity laboratory) {
+        ResearchField field = laboratory.chosen();
+        List<ItemStack> places = new ArrayList<>(Collections.nCopies(SHOWN, ItemStack.EMPTY));
+        if (field != null) {
+            Identifier id = laboratory.field();
+            places.set(0, named(Items.BOOK, Component.translatableWithFallback("research." + id.getNamespace() + "."
+                    + id.getPath().replaceFirst("^research_", ""), id.toString())));
+            List<ItemStack> needs = new ArrayList<>();
+            needs.add(new ItemStack(BuiltInRegistries.ITEM.getValue(Content.id("lab_sample"))));
+            needs.add(new ItemStack(Content.blankCard.get()));
+            field.samples().forEach(sample -> sample.item().items().findFirst()
+                    .ifPresent(item -> needs.add(new ItemStack(item.value(), sample.count()))));
+            field.fluid().ifPresent(fluid -> fluid.fluid().stream().findFirst().ifPresent(one -> needs.add(named(
+                    Items.BUCKET, Component.translatable("astrafabrica.machine.tank",
+                            ReservoirBlock.name(one.value()), fluid.amount())))));
+            for (int i = 0; i < Math.min(needs.size(), MachineLayout.NEEDS); i++) {
+                places.set(1 + i, needs.get(i));
+            }
+            List<Identifier> cards = laboratory.possible();
+            for (int i = 0; i < Math.min(cards.size(), MachineLayout.CARDS_SHOWN); i++) {
+                places.set(1 + MachineLayout.NEEDS + i, TechnologyCard.of(cards.get(i)));
+            }
+        }
+        for (int i = 0; i < SHOWN; i++) {
+            if (!ItemStack.matches(shown.getItem(i), places.get(i))) {
+                shown.setItem(i, places.get(i));
+            }
+        }
+        data.set(CHANCE, field == null ? 0 : laboratory.failures() >= Research.GUARANTEE ? 100
+                : Math.round(field.chance() * 100));
+        data.set(NEEDS_POWER, field == null ? 0 : field.power());
+        data.set(NEEDS_TIME, Wide.low(field == null ? 0 : field.time()));
+        data.set(NEEDS_TIME + 1, Wide.high(field == null ? 0 : field.time()));
+    }
+
+    private static ItemStack named(Item item, Component name) {
+        ItemStack stack = new ItemStack(item);
+        stack.set(DataComponents.ITEM_NAME, name);
+        return stack;
     }
 
     public MachineBlockEntity.Status status() {
@@ -106,8 +204,13 @@ public class MachineMenu extends AbstractContainerMenu {
         if (machine != null) {
             data.set(STORED, Wide.low(machine.stored()));
             data.set(STORED + 1, Wide.high(machine.stored()));
-            data.set(DONE, machine.done());
-            data.set(TIME, machine.time());
+            data.set(DONE, Wide.low(machine.done()));
+            data.set(DONE + 1, Wide.high(machine.done()));
+            data.set(TIME, Wide.low(machine.time()));
+            data.set(TIME + 1, Wide.high(machine.time()));
+            if (machine instanceof ResearchBlockEntity laboratory) {
+                show(laboratory);
+            }
             data.set(STATUS, machine.status().ordinal());
             var card = machine.missingCard() == null ? null : Technology.of(machine.missingCard());
             data.set(MISSING, card == null ? -1 : card.ordinal());
@@ -133,11 +236,14 @@ public class MachineMenu extends AbstractContainerMenu {
         }
         ItemStack stack = slot.getItem();
         ItemStack before = stack.copy();
+        if (slot instanceof ShownSlot) {
+            return ItemStack.EMPTY;
+        }
         int places = kind.inputs + kind.outputs;
         int own = places + kind.cards;
         boolean moved;
         if (index < own) {
-            moved = moveItemStackTo(stack, own, slots.size(), true);
+            moved = moveItemStackTo(stack, own + shown.getContainerSize(), slots.size(), true);
         } else if (kind.cards > 0 && TechnologyCard.keyOf(stack) != null) {
             moved = moveItemStackTo(stack, places, own, false);
         } else {

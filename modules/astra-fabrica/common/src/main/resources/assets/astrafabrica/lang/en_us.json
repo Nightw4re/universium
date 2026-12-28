@@ -310,5 +310,19 @@
   "astrafabrica.machine.status.no_card": "Needs card %s",
   "astrafabrica.machine.status.no_card_other": "Needs a card",
   "astrafabrica.machine.status.no_room": "No room for the result",
-  "block.astrafabrica.data_scanner": "Data Scanner"
+  "block.astrafabrica.data_scanner": "Data Scanner",
+  "block.astrafabrica.research_laboratory": "Research Laboratory",
+  "research.astrafabrica.service": "Service",
+  "research.astrafabrica.instruments": "Instruments",
+  "research.astrafabrica.materials": "Materials",
+  "research.astrafabrica.environment": "Environment",
+  "research.astrafabrica.control": "Control",
+  "research.astrafabrica.space": "Space",
+  "research.astrafabrica.flight": "Flight",
+  "research.astrafabrica.field": "Fields",
+  "astrafabrica.machine.status.no_field": "Choose a field",
+  "astrafabrica.machine.status.all_known": "Nothing left to find here",
+  "astrafabrica.machine.status.no_samples": "Waiting for samples",
+  "astrafabrica.research.none": "No field",
+  "astrafabrica.research.odds": "%s %% · %s FE · %s min"
 }

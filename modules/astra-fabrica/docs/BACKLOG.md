@@ -28,7 +28,12 @@ The whole assignment 0.2, on branch `feat/astra-fabrica-1.1`, one commit a miles
 - [x] 4. Data Scanner b07: a template that stays and a blank card. A card gives a copy (125 FE, 40 ticks); a spyglass
   gives card D (60 FE, 100 ticks), and other documents and blocks are recipes `astrafabrica:scanning` in data
   (`keep` marks the template). Fabrica ships no scannable blocks yet.
-- [ ] 5. Research Laboratory b11 (a field's Caelium gets another input of Fabrica's, so it works without Astra Navis)
+- [x] 5. Research Laboratory b11. A field is data (`astrafabrica:research`: `samples`, optional `fluid`, `cards` with
+  `weight`, `chance`, `power`, `time`); the lab adds the lab sample and the blank card. The result is drawn at the start
+  and kept, also by the mined block; after three failures in a field the fourth attempt is certain; only cards that a
+  loaded recipe asks for and this lab has not found are given. Eight fields: Flight takes asterium instead of Navis's
+  Caelium (override `data/astrafabrica/recipe/research_flight.json`). Orbital physics (Q, R) and Megastructures (S, T)
+  take only Navis's materials and are left to it. Not done: the optional prototype mode; the archive's knowledge (7).
 - [ ] 6. The existing table recipes move to the machines of the assignment
 - [ ] 7. Archive b12 and repeater b35
 - [ ] 8. Suits

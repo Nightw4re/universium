@@ -29,7 +29,7 @@ public class MachineBlock extends FacingBlock implements EntityBlock {
 
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-        return new MachineBlockEntity(kind, pos, state);
+        return kind.create(pos, state);
     }
 
     @Override

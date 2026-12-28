@@ -36,7 +36,7 @@ public record MachineRecipe(MachineKind kind, List<Amount> items, List<FluidAmou
                             Optional<Identifier> card, int power, int time) implements Recipe<MachineInput> {
     /** So much of one fluid, or of any of a tag, in thousandths of a bucket. */
     public record FluidAmount(HolderSet<Fluid> fluid, int amount) {
-        static final Codec<FluidAmount> CODEC = RecordCodecBuilder.create(fields -> fields.group(
+        public static final Codec<FluidAmount> CODEC = RecordCodecBuilder.create(fields -> fields.group(
                 HolderSetCodec.create(Registries.FLUID, BuiltInRegistries.FLUID.holderByNameCodec(), false).fieldOf("fluid").forGetter(FluidAmount::fluid),
                 Codec.intRange(1, 8000).fieldOf("amount").forGetter(FluidAmount::amount)
         ).apply(fields, FluidAmount::new));
@@ -56,7 +56,7 @@ public record MachineRecipe(MachineKind kind, List<Amount> items, List<FluidAmou
 
     /** So many of one ingredient; what is kept has to lie there and is not used up, as the template of a scan. */
     public record Amount(Ingredient item, int count, boolean keep) {
-        static final Codec<Amount> CODEC = RecordCodecBuilder.create(fields -> fields.group(
+        public static final Codec<Amount> CODEC = RecordCodecBuilder.create(fields -> fields.group(
                 Ingredient.CODEC.fieldOf("item").forGetter(Amount::item),
                 Codec.intRange(1, 64).optionalFieldOf("count", 1).forGetter(Amount::count),
                 Codec.BOOL.optionalFieldOf("keep", false).forGetter(Amount::keep)
@@ -99,6 +99,11 @@ public record MachineRecipe(MachineKind kind, List<Amount> items, List<FluidAmou
      * How much to take from each filled tank for one batch, or null when what they hold is not enough.
      */
     public int @Nullable [] drains(Tanks tanks) {
+        return drains(fluids, tanks);
+    }
+
+    /** As {@link #drains(Tanks)}, for any amounts of fluids. */
+    public static int @Nullable [] drains(List<FluidAmount> fluids, Tanks tanks) {
         int[] taken = new int[tanks.inputs()];
         for (FluidAmount amount : fluids) {
             boolean found = false;
@@ -144,6 +149,11 @@ public record MachineRecipe(MachineKind kind, List<Amount> items, List<FluidAmou
      * hold the same thing, and one place is not counted for two ingredients.
      */
     public int @Nullable [] takes(List<ItemStack> places) {
+        return takes(items, places);
+    }
+
+    /** As {@link #takes(List)}, for any amounts of items. */
+    public static int @Nullable [] takes(List<Amount> items, List<ItemStack> places) {
         int[] taken = new int[places.size()];
         for (Amount amount : items) {
             int missing = amount.count();

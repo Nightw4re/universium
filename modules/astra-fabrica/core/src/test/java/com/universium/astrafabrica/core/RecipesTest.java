@@ -92,6 +92,9 @@ class RecipesTest {
             Map.entry("molecular_fabricator", new Recipe(1, Map.of("astrafabrica:reinforced_frame", 2, "astrafabrica:prism_chip", 2, "astrafabrica:field_lens", 1, "astrafabrica:power_cell", 1, "astrafabrica:copper_coil", 1, "minecraft:diamond", 1))),
             Map.entry("data_scanner", new Recipe(1, Map.of("astrafabrica:machine_casing", 1, "astrafabrica:control_chip", 1,
                     "astrafabrica:copper_coil", 1, "minecraft:glass", 1, "minecraft:book", 1))),
+            Map.entry("research_laboratory", new Recipe(1, Map.of("astrafabrica:reinforced_frame", 2,
+                    "astrafabrica:field_lens", 2, "astrafabrica:prism_chip", 2, "astrafabrica:copper_coil", 2,
+                    "astrafabrica:power_cell", 1, "minecraft:book", 1))),
             Map.entry("assembly_drill", new Recipe(1, Map.of("astrafabrica:reinforced_frame", 1, "astrafabrica:servo_motor", 1, "astrafabrica:power_cell", 1, "astrafabrica:prism_chip", 1))));
 
     @Test
@@ -106,6 +109,10 @@ class RecipesTest {
         Map<String, Recipe> all = new TreeMap<>();
         try (Stream<Path> files = Files.list(RECIPES)) {
             for (Path file : files.toList()) {
+                // A field of research makes nothing that another recipe takes.
+                if (Files.readString(file).contains("\"astrafabrica:research\"")) {
+                    continue;
+                }
                 all.put("astrafabrica:" + file.getFileName().toString().replace(".json", ""), read(file));
             }
         }

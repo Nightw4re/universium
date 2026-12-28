@@ -1,5 +1,7 @@
 package com.universium.astrafabrica;
 
+import com.universium.astrafabrica.research.ResearchField;
+import com.universium.astrafabrica.research.ResearchState;
 import com.universium.astrafabrica.tech.TechnologyCard;
 import net.minecraft.resources.Identifier;
 import com.universium.astrafabrica.fluid.FluidKind;
@@ -136,11 +138,27 @@ public final class Setup {
     private void machine(MachineKind kind) {
         Supplier<Block> block = block(kind.block, properties -> new MachineBlock(kind, properties));
         Content.machines.put(kind, registrar.add(Registries.BLOCK_ENTITY_TYPE, kind.block,
-                key -> new BlockEntityType<>((pos, state) -> new MachineBlockEntity(kind, pos, state),
+                key -> new BlockEntityType<>(kind::create,
                         Set.of(block.get()))));
         Content.machineMenus.put(kind, registrar.add(Registries.MENU, kind.block,
                 key -> new MenuType<>((id, inventory) -> new MachineMenu(kind, id, inventory),
                         FeatureFlags.DEFAULT_FLAGS)));
+        if (kind == MachineKind.LABORATORY) {
+            // Its recipes are fields of research, of a class of their own.
+            Content.researchRecipes = registrar.add(Registries.RECIPE_TYPE, kind.recipes,
+                    key -> new RecipeType<ResearchField>() {
+                        @Override
+                        public String toString() {
+                            return key.identifier().toString();
+                        }
+                    });
+            Content.researchSerializer = registrar.add(Registries.RECIPE_SERIALIZER, kind.recipes,
+                    key -> ResearchField.serializer());
+            Content.research = registrar.add(Registries.DATA_COMPONENT_TYPE, "research",
+                    key -> DataComponentType.<ResearchState>builder().persistent(ResearchState.CODEC)
+                            .networkSynchronized(ResearchState.STREAM_CODEC).build());
+            return;
+        }
         Content.machineRecipes.put(kind, registrar.add(Registries.RECIPE_TYPE, kind.recipes,
                 key -> new RecipeType<MachineRecipe>() {
                     @Override

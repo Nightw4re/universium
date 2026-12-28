@@ -14,6 +14,7 @@
     "astrafabrica:motion_controller",
     "astrafabrica:fluid_processor",
     "astrafabrica:molecular_fabricator",
-    "astrafabrica:data_scanner"
+    "astrafabrica:data_scanner",
+    "astrafabrica:research_laboratory"
   ]
 }

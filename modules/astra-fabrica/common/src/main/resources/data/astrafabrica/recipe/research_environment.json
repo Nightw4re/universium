@@ -1,0 +1,24 @@
+{
+  "type": "astrafabrica:research",
+  "samples": [
+    {
+      "item": "astrafabrica:pressure_pearl",
+      "count": 1
+    }
+  ],
+  "fluid": {
+    "fluid": "astrafabrica:thermal_flux",
+    "amount": 250
+  },
+  "cards": [
+    {
+      "technology": "astrafabrica:g"
+    },
+    {
+      "technology": "astrafabrica:h"
+    }
+  ],
+  "chance": 0.45,
+  "power": 120,
+  "time": 12000
+}
