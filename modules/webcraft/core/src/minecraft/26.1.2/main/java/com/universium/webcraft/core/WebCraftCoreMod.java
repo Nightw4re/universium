@@ -97,7 +97,7 @@ public final class WebCraftCoreMod {
         instanceReady = false;
         try {
             InstanceConfigMigration.load(instance, FMLPaths.CONFIGDIR.get(),
-                    server.getWorldPath(LevelResource.ROOT).resolve("serverconfig"));
+                    ServerCompat.worldConfigDirs(server.getWorldPath(LevelResource.ROOT)));
             instanceReady = true;
         } catch (IOException | RuntimeException exception) {
             LOGGER.error("Could not load WebCraft instance settings; the API listener will remain closed", exception);

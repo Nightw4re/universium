@@ -47,6 +47,6 @@ final class ClientCompat {
 
     /** A sprite pixel in the order the exporter's tinting and PNG writing take. */
     static int spritePixel(TextureAtlasSprite sprite, int frame, int x, int y) {
-        return sprite.getPixelRGBA(frame, x, y);
+        return net.minecraft.util.ARGB.toABGR(sprite.getPixelRGBA(frame, x, y));
     }
 }

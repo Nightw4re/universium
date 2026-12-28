@@ -10,6 +10,7 @@ The directory's world, mods and config are replaced. Accept the Minecraft EULA t
 
 import argparse
 import base64
+import gzip
 import json
 import os
 import queue
@@ -89,6 +90,22 @@ class Server:
             return None
 
 
+def saved_player():
+    """A minimal player save: two stacks, so item reading and serialization run without a game client."""
+    def tag(kind, name, value):
+        return bytes([kind]) + struct.pack(">H", len(name)) + name.encode() + value
+
+    def stack(slot, item, count):
+        return (tag(1, "Slot", bytes([slot]))
+                + tag(8, "id", struct.pack(">H", len(item)) + item.encode())
+                + tag(3, "count", struct.pack(">i", count)) + b"\0")
+
+    items = [stack(8, "minecraft:diamond_sword", 1), stack(35, "minecraft:diamond", 3)]
+    return gzip.compress(b"\x0a\0\0" + tag(3, "DataVersion", struct.pack(">i", 3955))
+                         + tag(3, "SelectedItemSlot", struct.pack(">i", 8))
+                         + tag(9, "Inventory", b"\x0a" + struct.pack(">i", len(items)) + b"".join(items)) + b"\0")
+
+
 def request(base, path, token=None, body=None):
     data = None if body is None else json.dumps(body).encode()
     headers = {} if token is None else {"Authorization": "Bearer " + token}
@@ -157,8 +174,16 @@ def main():
         "playerHistoryEnabled = true", "onlinePlayersEnabled = true", "playerRosterEnabled = true",
         "playerPrivacyEnabled = true", "modAttributionsEnabled = true", "advancementsEnabled = true"]
     server_config.write_text("\n".join(settings) + "\n", encoding="ascii")
+    viewer = uuid.uuid4()
     (server_dir / "config/webcraft-instance.toml").write_text(
-        f'port = {api_port}\nviewerUuid = "{uuid.uuid4()}"\nserverName = "Smoke"\n', encoding="ascii")
+        f'port = {api_port}\nviewerUuid = "{viewer}"\nserverName = "Smoke"\n', encoding="ascii")
+    (server_dir / "config/webcraft-equipment.toml").write_text("allowOfflineEquipment = true\n", encoding="ascii")
+    # Where player data lives changed in 26.1; write both layouts.
+    for folder in ("world/playerdata", "world/players/data"):
+        (server_dir / folder).mkdir(parents=True)
+        (server_dir / folder / f"{viewer}.dat").write_bytes(saved_player())
+    (server_dir / "usercache.json").write_text(json.dumps(
+        [{"name": "SmokePlayer", "uuid": str(viewer), "expiresOn": "2099-01-01 00:00:00 +0000"}]), encoding="ascii")
 
     for feed in ("info", "status"):
         (server_dir / f"config/webcraft-server-{feed}.toml").write_text("enabled = true\n", encoding="ascii")
@@ -208,6 +233,12 @@ def main():
         for path in routes:
             status, body = request(base, path, token)
             check("GET " + path, status < 500, f"{status} {body[:120]!r}")
+
+        status, body = request(base, "/api/v1/internal/players/all", token)
+        check("saved player is listed", b"SmokePlayer" in body, f"{body[:160]!r}")
+        for route in ("loadout", "inventory"):
+            status, body = request(base, "/api/v1/modules/webcraft_equipment/equipment/" + route, token)
+            check("saved " + route, status == 200 and b"minecraft:diamond" in body, f"{status} {body[:160]!r}")
 
         status, body = request(base, "/api/v1/internal/account-links/redeem", token,
                                {"code": "A" * 16, "attemptId": str(uuid.uuid4())})

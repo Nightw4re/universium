@@ -10,4 +10,7 @@ public final class ServerCompat {
     public static ModConfig.Type serverConfig() {
         return ModConfig.Type.SERVER;
     }
+
+    /** The world folder whose files override the global server configuration. */
+    public static final String WORLD_CONFIG_FOLDER = "serverconfig";
 }

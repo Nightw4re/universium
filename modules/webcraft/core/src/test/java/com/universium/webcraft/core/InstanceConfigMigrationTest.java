@@ -120,4 +120,16 @@ final class InstanceConfigMigrationTest {
         assertFalse(config.contains("unknown"));
         assertTrue(config.contains("publishMotd"));
     }
+
+    @Test
+    void appliesLaterWorldFoldersOverEarlierOnes(@TempDir Path root) throws Exception {
+        var older = Files.createDirectories(root.resolve("world/serverconfig"));
+        var newer = Files.createDirectories(root.resolve("world/syncedconfig"));
+        Files.writeString(older.resolve(InstanceSettings.FILE_NAME), "port = 9001\nserverName = 'Older'\n");
+        Files.writeString(newer.resolve(InstanceSettings.FILE_NAME), "port = 9002\n");
+        var settings = new InstanceSettings();
+        InstanceConfigMigration.load(settings, root.resolve("config"), older, newer);
+        assertEquals(9002, settings.value(settings.port));
+        assertEquals("Older", settings.value(settings.serverName));
+    }
 }
