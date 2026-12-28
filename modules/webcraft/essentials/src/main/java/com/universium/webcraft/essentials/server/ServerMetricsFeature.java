@@ -1,5 +1,6 @@
 package com.universium.webcraft.essentials.server;
 
+import com.universium.webcraft.core.platform.ServerCompat;
 import com.mojang.logging.LogUtils;
 import com.universium.webcraft.api.RegisterWebCraftFeedsEvent;
 import com.universium.webcraft.api.WebCraftLegacySpec;
@@ -40,8 +41,8 @@ public final class ServerMetricsFeature {
     private IdleRefresh idleRefresh;
 
     public ServerMetricsFeature(IEventBus modBus, IEventBus events, ModContainer container) {
-        container.registerConfig(ModConfig.Type.SERVER, infoSpec, ServerInfoSettings.FILE_NAME);
-        container.registerConfig(ModConfig.Type.SERVER, new WebCraftLegacySpec(statusSettings.spec,
+        container.registerConfig(ServerCompat.serverConfig(), infoSpec, ServerInfoSettings.FILE_NAME);
+        container.registerConfig(ServerCompat.serverConfig(), new WebCraftLegacySpec(statusSettings.spec,
                 Map.of("exposure", "serverStatusExposure", "loopbackOnly", "serverStatusLoopbackOnly")),
                 ServerStatusSettings.FILE_NAME);
         modBus.addListener(this::onConfigLoaded);

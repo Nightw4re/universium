@@ -100,7 +100,7 @@ final class CatalogItemDataExport {
                 var keys = new JsonArray();
                 var label = new StringJoiner(" + ");
                 for (int keyCode : alternative.keys()) {
-                    var key = InputConstants.Type.KEYSYM.getOrCreate(keyCode);
+                    var key = Keys.key(keyCode);
                     keys.add(key.getName());
                     label.add(key.getDisplayName().getString());
                 }

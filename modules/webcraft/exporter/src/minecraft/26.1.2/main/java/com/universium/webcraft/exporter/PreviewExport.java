@@ -237,7 +237,7 @@ final class PreviewExport implements AutoCloseable {
         }
         var connection = minecraft.getConnection();
         return CompletableFuture.completedFuture(connection == null ? List.of()
-                : advancementIcons(connection.getAdvancements().getTree().nodes()));
+                : advancementIcons(ClientCompat.advancements(connection.getAdvancements())));
     }
 
     static List<AdvancementIcon> advancementIcons(Collection<AdvancementNode> nodes) {
@@ -245,9 +245,9 @@ final class PreviewExport implements AutoCloseable {
         for (var node : nodes) {
             var holder = node.holder();
             var display = holder.value().display().orElse(null);
-            if (display != null && !display.isHidden()
+            if (display != null && !ClientCompat.hidden(display)
                     && !holder.id().getPath().startsWith("recipes/")) {
-                icons.add(new AdvancementIcon(holder.id(), display.getIcon().create()));
+                icons.add(new AdvancementIcon(holder.id(), ClientCompat.icon(display)));
             }
         }
         return List.copyOf(icons);

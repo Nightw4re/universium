@@ -34,6 +34,8 @@ sourceSets {
         java.srcDir(archiveSources)
         java.srcDir(encoderSources)
         resources.srcDirs(rootProject.webcraftSources(exporter, "main", "resources"))
+        rootProject.webcraftOverrides(java, exporter, "main", "java")
+        rootProject.webcraftOverrides(resources, exporter, "main", "resources")
         resources.srcDir(encoderResources)
     }
     test {

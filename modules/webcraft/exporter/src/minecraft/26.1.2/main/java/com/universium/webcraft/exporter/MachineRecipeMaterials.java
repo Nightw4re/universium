@@ -142,7 +142,7 @@ final class MachineRecipeMaterials {
         var pixels = new int[width * height];
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
-                pixels[y * width + x] = tint(sprite.getPixelRGBA(frame, x, y), tint);
+                pixels[y * width + x] = tint(ClientCompat.spritePixel(sprite, frame, x, y), tint);
             }
         }
         return new PngPixels(width, height, pixels);

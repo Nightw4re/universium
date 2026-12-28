@@ -58,7 +58,7 @@ final class AutomaticPreviewExport {
             return;
         }
         try {
-            if (!worldRequested && client.getOverlay() == null && client.screen instanceof TitleScreen title) {
+            if (!worldRequested && !ClientCompat.loading(client) && ClientCompat.screen(client) instanceof TitleScreen title) {
                 worldRequested = true;
                 openWorld(client, title);
             }
@@ -73,7 +73,7 @@ final class AutomaticPreviewExport {
                 var screen = new PreviewExportScreen(settings, success -> stop(client,
                         success ? "WebCraft automatic export completed" : "WebCraft automatic export did not complete"));
                 LOGGER.info("Starting WebCraft automatic catalog export");
-                client.setScreen(screen);
+                ClientCompat.open(client, screen);
                 String boostOverride = System.getProperty("webcraft.export.backgroundBoost");
                 boolean boost = boostOverride == null ? settings.experimentalBackgroundBoost()
                         : Boolean.parseBoolean(boostOverride);
@@ -90,7 +90,7 @@ final class AutomaticPreviewExport {
     private static void openWorld(Minecraft client, TitleScreen title) {
         var flows = client.createWorldOpenFlows();
         if (Files.isRegularFile(client.getLevelSource().getBaseDir().resolve(WORLD).resolve(LevelResource.LEVEL_DATA_FILE.id()))) {
-            flows.openWorld(WORLD, () -> client.setScreen(title));
+            flows.openWorld(WORLD, () -> ClientCompat.open(client, title));
             return;
         }
         var settings = new LevelSettings(WORLD, GameType.CREATIVE,
@@ -105,7 +105,7 @@ final class AutomaticPreviewExport {
         stopping = true;
         LOGGER.info(message);
         try {
-            if (client.screen instanceof PreviewExportScreen screen) screen.cancelAutomatic();
+            if (ClientCompat.screen(client) instanceof PreviewExportScreen screen) screen.cancelAutomatic();
         } finally {
             client.stop();
         }

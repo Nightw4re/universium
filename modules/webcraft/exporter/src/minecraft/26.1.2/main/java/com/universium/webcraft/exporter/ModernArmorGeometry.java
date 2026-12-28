@@ -81,6 +81,8 @@ final class ModernArmorGeometry {
     }
 
     private static final class MeshVertices implements VertexConsumer {
+        // Added by 26.4; unused by armor meshes. Without @Override so that older versions compile it too.
+        public VertexConsumer setUv3(float u, float v) { return this; }
         private final JsonArray data = new JsonArray();
 
         @Override public VertexConsumer addVertex(float x, float y, float z) {

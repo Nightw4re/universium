@@ -18,10 +18,12 @@ dependencies {
     implementation core
     def webpDecoder = "org.glavo:webp:0.2.0"
     jarJar(implementation(webpDecoder))
-    compileOnly("dev.ftb.mods:ftb-quests-neoforge:${target.ftbQuests}") { transitive = false }
-    compileOnly("dev.ftb.mods:ftb-teams-neoforge:${target.ftbTeams}") { transitive = false }
-    compileOnly("dev.ftb.mods:ftb-library-neoforge:${target.ftbLibrary}") { transitive = false }
-    if (target.modern) {
+    if (target.ftbQuests) {
+        compileOnly("dev.ftb.mods:ftb-quests-neoforge:${target.ftbQuests}") { transitive = false }
+        compileOnly("dev.ftb.mods:ftb-teams-neoforge:${target.ftbTeams}") { transitive = false }
+        compileOnly("dev.ftb.mods:ftb-library-neoforge:${target.ftbLibrary}") { transitive = false }
+    }
+    if (target.modern && target.ftbQuests) {
         // The target FTB Library supplies this dependency at runtime.
         compileOnly "de.marhali:json5-java:3.0.0"
     }
@@ -30,6 +32,11 @@ dependencies {
 ext.wasmCore = [module: projectDir, library: "webcraft_essentials_rules",
                 classes: "com.universium.webcraft.essentials.wasm.Rules", shadow: "com.universium.webcraft.essentials.shadow"]
 apply from: rootProject.file("gradle/wasm-core.gradle")
+
+// Quests read FTB Quests; a target without it leaves them out.
+if (!target.ftbQuests) {
+    sourceSets.configureEach { java.exclude("com/universium/webcraft/quests/**") }
+}
 
 testing {
     suites {

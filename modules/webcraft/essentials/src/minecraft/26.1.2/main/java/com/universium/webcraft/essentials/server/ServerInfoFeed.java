@@ -1,5 +1,6 @@
 package com.universium.webcraft.essentials.server;
 
+import com.universium.webcraft.essentials.EssentialsCompat;
 import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
 import net.minecraft.network.protocol.status.ServerStatus;
@@ -87,7 +88,7 @@ final class ServerInfoFeed {
         }
         if (fields.worldTime()) {
             fieldsJson.addProperty("worldTimeTicks", Math.floorMod(server.overworld().dimensionType().defaultClock()
-                            .map(server.overworld().clockManager()::getTotalTicks).orElse(0L), TICKS_PER_DAY));
+                            .map(clock -> EssentialsCompat.clockTicks(server.overworld(), clock)).orElse(0L), TICKS_PER_DAY));
         }
         if (performance != null) {
             var sample = performance.sample(now);

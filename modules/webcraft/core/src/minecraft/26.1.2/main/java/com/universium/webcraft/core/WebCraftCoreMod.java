@@ -1,5 +1,6 @@
 package com.universium.webcraft.core;
 
+import com.universium.webcraft.core.platform.ServerCompat;
 import com.mojang.logging.LogUtils;
 import com.universium.webcraft.api.RegisterWebCraftModulesEvent;
 import com.universium.webcraft.api.RegisterWebCraftFeedsEvent;
@@ -18,7 +19,6 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModLoader;
 import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
@@ -51,7 +51,7 @@ public final class WebCraftCoreMod {
     private WebCraftHttpServer listener;
 
     public WebCraftCoreMod(IEventBus modBus, ModContainer container) {
-        container.registerConfig(ModConfig.Type.SERVER,
+        container.registerConfig(ServerCompat.serverConfig(),
                 new WebCraftLegacySpec(settings.spec, InstanceConfigMigration.SERVER), ServerSettings.FILE_NAME);
         modBus.addListener(this::onCommonSetup);
         NeoForge.EVENT_BUS.addListener(this::onAboutToStart);
@@ -110,7 +110,7 @@ public final class WebCraftCoreMod {
 
     private void registerCommands(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("webcraft")
-                .then(Commands.literal("reload").requires(Commands.hasPermission(Commands.LEVEL_OWNERS))
+                .then(Commands.literal("reload").requires(ServerCompat.owners())
                         .executes(context -> reload(context.getSource()))));
     }
 

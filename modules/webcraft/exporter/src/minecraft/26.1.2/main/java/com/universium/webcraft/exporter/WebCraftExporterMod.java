@@ -39,7 +39,7 @@ public final class WebCraftExporterMod {
     }
 
     private void exportFrame(RenderFrameEvent.Pre event) {
-        if (Minecraft.getInstance().screen instanceof PreviewExportScreen screen) {
+        if (ClientCompat.screen(Minecraft.getInstance()) instanceof PreviewExportScreen screen) {
             screen.exportFrame();
         }
     }
@@ -63,7 +63,7 @@ public final class WebCraftExporterMod {
         openRequested = false;
         var minecraft = Minecraft.getInstance();
         if (minecraft.level != null && minecraft.player != null) {
-            minecraft.setScreen(new PreviewExportScreen(settings));
+            ClientCompat.open(minecraft, new PreviewExportScreen(settings));
         }
     }
 }

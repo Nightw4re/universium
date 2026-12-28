@@ -7,14 +7,12 @@ import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.resources.model.EquipmentClientInfo;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.data.AtlasIds;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.ItemTags;
@@ -265,19 +263,15 @@ final class ModernArmorDesign {
             materialIndex = 0;
             patternIndex++;
         }
-        var spriteId = new ArmorTrim(material, pattern).layerAssetId(profile.type().trimAssetPrefix(), profile.asset());
-        var sprite = minecraft.getAtlasManager().getAtlasOrThrow(AtlasIds.ARMOR_TRIMS).getSprite(spriteId);
-        var contents = sprite.contents();
-        if (MissingTextureAtlasSprite.getLocation().equals(contents.name())) return;
-        int width = contents.width();
-        int height = contents.height();
+        var image = TrimTextures.read(minecraft, new ArmorTrim(material, pattern), profile.type(), profile.asset());
+        if (image == null) return;
+        int width = image.width();
+        int height = image.height();
         if (width <= 0 || height <= 0 || width > 1024 || height > 1024) return;
         var pixels = new int[width * height];
-        for (int y = 0; y < height; y++) {
-            for (int x = 0; x < width; x++) {
-                int argb = sprite.getPixelRGBA(0, x, y);
-                pixels[y * width + x] = (argb & 0xff00ff00) | ((argb & 0xff) << 16) | ((argb >>> 16) & 0xff);
-            }
+        for (int index = 0; index < pixels.length; index++) {
+            int argb = image.argb()[index];
+            pixels[index] = (argb & 0xff00ff00) | ((argb & 0xff) << 16) | ((argb >>> 16) & 0xff);
         }
         var png = new PngPixels(width, height, pixels);
         var row = new JsonObject();

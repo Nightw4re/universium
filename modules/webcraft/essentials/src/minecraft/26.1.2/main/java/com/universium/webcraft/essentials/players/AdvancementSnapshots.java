@@ -1,5 +1,6 @@
 package com.universium.webcraft.essentials.players;
 
+import com.universium.webcraft.essentials.EssentialsCompat;
 import com.universium.webcraft.essentials.players.mixin.PlayerAdvancementsAccessor;
 import net.minecraft.advancements.AdvancementNode;
 import net.minecraft.advancements.AdvancementProgress;
@@ -83,12 +84,12 @@ final class AdvancementSnapshots {
             if (!isVisible(node) || display == null) continue;
             var parent = node.parent();
             while (parent != null && !isVisible(parent)) parent = parent.parent();
-            entries.add(new Entry(holder.id(), display.getTitle().getString(), display.getDescription().getString(),
-                    display.getType().getSerializedName(), holder.value().requirements(),
+            entries.add(new Entry(holder.id(), EssentialsCompat.title(display).getString(), EssentialsCompat.description(display).getString(),
+                    EssentialsCompat.frame(display), holder.value().requirements(),
                     node.root().holder().id(), node.root().holder().value().display()
-                            .map(root -> root.getTitle().getString()).orElse(""),
-                    display.getIcon().item().unwrapKey().map(key -> key.identifier()).orElse(null),
-                    display.getX(), display.getY(), parent == null ? null : parent.holder().id()));
+                            .map(root -> EssentialsCompat.title(root).getString()).orElse(""),
+                    EssentialsCompat.iconId(display),
+                    EssentialsCompat.x(node, display), EssentialsCompat.y(node, display), parent == null ? null : parent.holder().id()));
         }
         entries.sort(Comparator.comparing(entry -> entry.id().toString()));
         return List.copyOf(entries);
@@ -97,7 +98,7 @@ final class AdvancementSnapshots {
     private static boolean isVisible(AdvancementNode node) {
         var holder = node.holder();
         return !holder.id().getPath().startsWith("recipes/")
-                && holder.value().display().map(display -> !display.isHidden()).orElse(false);
+                && holder.value().display().map(display -> !EssentialsCompat.hidden(display)).orElse(false);
     }
 
     record Entry(Identifier id, String title, String description, String frame, AdvancementRequirements requirements,
