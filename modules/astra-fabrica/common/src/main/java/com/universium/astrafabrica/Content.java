@@ -100,6 +100,9 @@ public final class Content {
     public static Supplier<BlockEntityType<RepeaterBlockEntity>> repeater;
     public static Supplier<MenuType<ArchiveMenu>> archiveMenu;
 
+    public static Supplier<DataComponentType<Integer>> suitAir;
+    public static Supplier<DataComponentType<Integer>> suitEnergy;
+
     private Content() {
     }
 

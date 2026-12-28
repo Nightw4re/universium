@@ -1,5 +1,13 @@
 package com.universium.astrafabrica;
 
+import com.universium.astrafabrica.core.Suit;
+import com.universium.astrafabrica.suit.SuitItem;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.equipment.Equippable;
+import net.minecraft.world.item.equipment.EquipmentAsset;
+import net.minecraft.world.item.equipment.EquipmentAssets;
+import net.minecraft.resources.ResourceKey;
+import com.mojang.serialization.Codec;
 import com.universium.astrafabrica.archive.ArchiveBlock;
 import com.universium.astrafabrica.archive.ArchiveBlockEntity;
 import com.universium.astrafabrica.archive.ArchiveMenu;
@@ -139,6 +147,12 @@ public final class Setup {
         }
     }
 
+    private void suit(String name, Suit suit, EquipmentSlot slot) {
+        ResourceKey<EquipmentAsset> looks = ResourceKey.create(EquipmentAssets.ROOT_ID, Content.id(name));
+        listed.add(registrar.add(Registries.ITEM, name, key -> new SuitItem(new Item.Properties().setId(key).stacksTo(1)
+                .component(DataComponents.EQUIPPABLE, Equippable.builder(slot).setAsset(looks).build()), suit)));
+    }
+
     /** A machine that works recipes: its block, what it keeps, its window and its kind of recipe. */
     private void machine(MachineKind kind) {
         Supplier<Block> block = block(kind.block, properties -> new MachineBlock(kind, properties));
@@ -221,7 +235,7 @@ public final class Setup {
                 "navigation_processor",
                 "field_coil",
                 "oxygen_membrane",
-                "crystal_oscillator", "raw_ferrite", "raw_trinium", "asterium_ingot", "thermal_cell", "shielding_plate", "spatial_plate", "resonance_matrix", "power_relay", "ion_nozzle", "targeting_lens", "storm_capacitor", "comet_cell", "iridium_contact", "reactor_bus", "survey_beacon", "reactor_heart", "orbital_cpu", "precision_actuator", "containment_ring", "archive_crystal", "lab_sample", "superconductor", "fusion_injector")) {
+                "crystal_oscillator", "raw_ferrite", "raw_trinium", "asterium_ingot", "hull_seal", "thermal_cell", "shielding_plate", "spatial_plate", "resonance_matrix", "power_relay", "ion_nozzle", "targeting_lens", "storm_capacitor", "comet_cell", "iridium_contact", "reactor_bus", "survey_beacon", "reactor_heart", "orbital_cpu", "precision_actuator", "containment_ring", "archive_crystal", "lab_sample", "superconductor", "fusion_injector")) {
             listed.add(registrar.add(Registries.ITEM, part, key -> new Item(new Item.Properties().setId(key))));
         }
         Supplier<Block> oxygen = block("oxygen_generator", AirBlock::new);
@@ -238,6 +252,17 @@ public final class Setup {
         Content.reservoirContents = registrar.add(Registries.DATA_COMPONENT_TYPE, "reservoir_contents",
                 key -> DataComponentType.<ReservoirContents>builder().persistent(ReservoirContents.CODEC)
                         .networkSynchronized(ByteBufCodecs.fromCodecWithRegistries(ReservoirContents.CODEC)).build());
+        Content.suitAir = registrar.add(Registries.DATA_COMPONENT_TYPE, "suit_air",
+                key -> DataComponentType.<Integer>builder().persistent(Codec.INT)
+                        .networkSynchronized(ByteBufCodecs.VAR_INT).build());
+        Content.suitEnergy = registrar.add(Registries.DATA_COMPONENT_TYPE, "suit_energy",
+                key -> DataComponentType.<Integer>builder().persistent(Codec.INT)
+                        .networkSynchronized(ByteBufCodecs.VAR_INT).build());
+        suit("portable_respirator", Suit.RESPIRATOR, EquipmentSlot.HEAD);
+        suit("thermal_mantle", Suit.THERMAL_MANTLE, EquipmentSlot.CHEST);
+        suit("shielded_suit", Suit.SHIELDED, EquipmentSlot.CHEST);
+        suit("flight_suit", Suit.FLIGHT, EquipmentSlot.CHEST);
+        suit("expedition_suit", Suit.EXPEDITION, EquipmentSlot.CHEST);
         Supplier<Block> archive = block("blueprint_archive", ArchiveBlock::new);
         Content.archive = registrar.add(Registries.BLOCK_ENTITY_TYPE, "blueprint_archive",
                 key -> new BlockEntityType<>(ArchiveBlockEntity::new, Set.of(archive.get())));

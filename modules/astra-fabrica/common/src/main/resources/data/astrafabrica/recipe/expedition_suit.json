@@ -1,0 +1,30 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:flight_suit",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:shielded_suit",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:hull_seal",
+      "count": 4
+    },
+    {
+      "item": "astrafabrica:oxygen_membrane",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "id": "astrafabrica:expedition_suit",
+      "count": 1
+    }
+  ],
+  "card": "astrafabrica:h",
+  "power": 240,
+  "time": 200
+}

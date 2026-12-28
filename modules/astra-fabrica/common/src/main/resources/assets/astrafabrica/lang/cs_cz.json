@@ -330,5 +330,12 @@
   "astrafabrica.archive.sharing.private": "Slouží: vlastník",
   "astrafabrica.archive.sharing.team": "Slouží: tým",
   "astrafabrica.archive.sharing.public": "Slouží: všichni",
-  "astrafabrica.archive.locked": "Tento archiv s tebou není sdílený"
+  "astrafabrica.archive.locked": "Tento archiv s tebou není sdílený",
+  "item.astrafabrica.portable_respirator": "Přenosný respirátor",
+  "item.astrafabrica.thermal_mantle": "Termočlánkový plášť",
+  "item.astrafabrica.shielded_suit": "Stíněný oblek",
+  "item.astrafabrica.flight_suit": "Neutěsněný letový oblek",
+  "item.astrafabrica.expedition_suit": "Expediční oblek",
+  "item.astrafabrica.hull_seal": "Těsnění trupu",
+  "astrafabrica.suit.charged": "Nabito: %s z %s FE"
 }

@@ -330,5 +330,12 @@
   "astrafabrica.archive.sharing.private": "Serves: owner",
   "astrafabrica.archive.sharing.team": "Serves: team",
   "astrafabrica.archive.sharing.public": "Serves: everyone",
-  "astrafabrica.archive.locked": "This archive is not shared with you"
+  "astrafabrica.archive.locked": "This archive is not shared with you",
+  "item.astrafabrica.portable_respirator": "Portable Respirator",
+  "item.astrafabrica.thermal_mantle": "Thermal Mantle",
+  "item.astrafabrica.shielded_suit": "Shielded Suit",
+  "item.astrafabrica.flight_suit": "Unsealed Flight Suit",
+  "item.astrafabrica.expedition_suit": "Expedition Suit",
+  "item.astrafabrica.hull_seal": "Hull Seal",
+  "astrafabrica.suit.charged": "Charged: %s of %s FE"
 }

@@ -13,13 +13,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * What {@code config/astrafabrica.json} says about dimensions and biomes: whether there is air and whether it is cold
- * enough to freeze. What it does not say stays open, a field at a time. A missing file is written with the defaults.
+ * What {@code config/astrafabrica.json} says about dimensions and biomes: whether there is air, whether it is cold
+ * enough to freeze, and whether it is a vacuum, which only a sealed suit stands. What it does not say stays open, a field at a time. A missing file is written with the defaults.
  */
 final class Climate {
     /** Either of the two may be unsaid. */
-    record Says(Boolean air, Boolean cold) {
-        static final Says NOTHING = new Says(null, null);
+    record Says(Boolean air, Boolean cold, Boolean vacuum) {
+        static final Says NOTHING = new Says(null, null, null);
     }
 
     private static final Logger LOG = LoggerFactory.getLogger("astrafabrica");
@@ -97,7 +97,7 @@ final class Climate {
         if (root.has(name)) {
             root.getAsJsonObject(name).entrySet().forEach(entry -> {
                 JsonObject says = entry.getValue().getAsJsonObject();
-                found.put(entry.getKey(), new Says(flag(says, "air"), flag(says, "cold")));
+                found.put(entry.getKey(), new Says(flag(says, "air"), flag(says, "cold"), flag(says, "vacuum")));
             });
         }
         return found;

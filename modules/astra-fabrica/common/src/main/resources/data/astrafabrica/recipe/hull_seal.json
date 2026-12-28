@@ -1,0 +1,28 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:sealed_gasket",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:oxygen_membrane",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "astrafabrica:dielectric_resin",
+      "amount": 250
+    }
+  ],
+  "results": [
+    {
+      "id": "astrafabrica:hull_seal",
+      "count": 8
+    }
+  ],
+  "card": "astrafabrica:h",
+  "power": 120,
+  "time": 80
+}

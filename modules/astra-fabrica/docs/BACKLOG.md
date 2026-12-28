@@ -40,7 +40,11 @@ The whole assignment 0.2, on branch `feat/astra-fabrica-1.1`, one commit a miles
   Machines and laboratories within 32 blocks, carried on by repeaters, have its cards; loaded chunks of one dimension.
   Machines placed before 1.1 have no owner and are served by public and unowned archives only. Others can still mine a
   private archive and get the cards: protection of the block is not done.
-- [ ] 8. Suits
+- [x] 8. Portable Respirator, Thermal Mantle, Shielded Suit, Unsealed Flight Suit, Expedition Suit (b13-15, b37, b38)
+  and Hull Seal p48. A vacuum (`"vacuum": true` in the settings, or `vacuum` beside `dimensions` in an airless list)
+  stops respirator and shielded suit. Energy is put back by sneak-using the suit on an Energy Interface or the creative
+  source. Open: the assignment also names fog for the expedition suit, which nothing defines yet; no energy capability
+  of the suits for other mods' chargers; how they look on a player was not seen in a game.
 - [ ] 9. Stellar generator b32
 - [ ] 10. Sides, providers, the query of player properties, optional AE2; a test through the real item and fluid
   ports of each loader (Fabric: 80 droplets move none, 100 move 81, an abort changes nothing)

@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.air;
 
+import com.universium.astrafabrica.suit.Suits;
 import org.jspecify.annotations.Nullable;
 import com.google.gson.JsonParser;
 import com.universium.astrafabrica.block.AirBlock;
@@ -60,6 +61,7 @@ public final class Breathing {
     private final Map<UUID, Integer> frost = new HashMap<>();
     private final Climate climate = new Climate();
     private final Set<String> airless = new HashSet<>();
+    private final Set<String> vacuum = new HashSet<>();
     private Holders holders = new Holders(Map.of(), Set.of());
     private long read = Long.MIN_VALUE;
 
@@ -125,11 +127,15 @@ public final class Breathing {
         reread();
         holders = Holders.read(server);
         airless.clear();
+        vacuum.clear();
         server.getResourceManager().listResources("airless", id -> id.getPath().endsWith(".json"))
                 .forEach((file, resource) -> {
                     try (Reader reader = resource.openAsReader()) {
-                        JsonParser.parseReader(reader).getAsJsonObject().getAsJsonArray("dimensions")
-                                .forEach(entry -> airless.add(entry.getAsString()));
+                        var list = JsonParser.parseReader(reader).getAsJsonObject();
+                        list.getAsJsonArray("dimensions").forEach(entry -> airless.add(entry.getAsString()));
+                        if (list.has("vacuum")) {
+                            list.getAsJsonArray("vacuum").forEach(entry -> vacuum.add(entry.getAsString()));
+                        }
                     } catch (IOException | RuntimeException e) {
                         throw new IllegalStateException("Wrong list of airless dimensions " + file, e);
                     }
@@ -195,6 +201,17 @@ public final class Breathing {
             air = climate.dimension(dimension).air();
         }
         return air == null ? airless.contains(dimension) : !air;
+    }
+
+    /** Whether the place without air is a vacuum too. */
+    public boolean vacuum(ServerLevel level, BlockPos pos) {
+        refresh();
+        String dimension = level.dimension().identifier().toString();
+        Boolean says = climate.biome(biome(level, pos)).vacuum();
+        if (says == null) {
+            says = climate.dimension(dimension).vacuum();
+        }
+        return says == null ? vacuum.contains(dimension) : says;
     }
 
     /** Whether the place itself is cold enough to freeze. */
@@ -366,15 +383,28 @@ public final class Breathing {
             entity.setAirSupply(entity.getMaxAirSupply());
         }
         BlockPos at = BlockPos.containing(eye);
-        boolean airless = airless(level, at);
+        boolean vacuum = vacuum(level, at);
+        boolean airless = vacuum || airless(level, at);
         boolean cold = cold(level, at);
         if ((!airless && !cold) || room(level, eye) || bubble(level, eye)) {
-            // The game itself fills the lungs again and thaws.
+            // The game itself fills the lungs again and thaws; what is worn fills too.
+            Suits.refill(entity);
             breath.remove(entity.getUUID());
             frost.remove(entity.getUUID());
             return;
         }
         UUID id = entity.getUUID();
+        if (!airless) {
+            Suits.refill(entity);
+        }
+        // What is worn comes first: it keeps the lungs full and the frost off as long as it lasts.
+        if (airless && Suits.breathe(entity, vacuum)) {
+            airless = false;
+            entity.setAirSupply(entity.getMaxAirSupply());
+        }
+        if (cold && Suits.warm(entity)) {
+            cold = false;
+        }
         if (airless) {
             int left = breath.getOrDefault(id, entity.getAirSupply()) - 1;
             if (left <= -20) {

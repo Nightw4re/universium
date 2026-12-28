@@ -1,5 +1,8 @@
 package com.universium.astrafabrica.gametest;
 
+import com.universium.astrafabrica.suit.SuitItem;
+import com.universium.astrafabrica.suit.Suits;
+import net.minecraft.world.entity.EquipmentSlot;
 import com.universium.astrafabrica.archive.ArchiveBlockEntity;
 import com.universium.astrafabrica.archive.Owner;
 import com.universium.astrafabrica.archive.Sharing;
@@ -221,6 +224,7 @@ public final class AstraFabricaGameTests {
         BODIES.put("a_scanner_writes_a_card_and_keeps_the_template", AstraFabricaGameTests::scanning);
         BODIES.put("an_experiment_is_drawn_once_and_kept", AstraFabricaGameTests::research);
         BODIES.put("an_archive_serves_machines_through_repeaters", AstraFabricaGameTests::archive);
+        BODIES.put("suits_give_air_and_warmth", AstraFabricaGameTests::suits);
         BODIES.put("the_ores_grow_and_drop_their_raw_metal", AstraFabricaGameTests::ores);
         BODIES.put("the_sources_grow_and_give_their_material", AstraFabricaGameTests::sources);
         BODIES.put("a_picked_bulb_gives_again_later", AstraFabricaGameTests::regrowing);
@@ -1703,6 +1707,34 @@ public final class AstraFabricaGameTests {
                 "a broken archive drops its cards");
         dropped.forEach(ItemEntity::discard);
         level.removeBlock(at, false);
+        helper.succeed();
+    }
+
+    private static void suits(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos floor = helper.absolutePos(new BlockPos(0, 190, 0));
+        level.setBlockAndUpdate(floor, Blocks.STONE.defaultBlockState());
+        Pig pig = pig(level, floor.getX() + 0.5, floor.getY() + 1, floor.getZ() + 0.5);
+        ItemStack mask = stack("astrafabrica:portable_respirator");
+        ItemStack expedition = stack("astrafabrica:expedition_suit");
+        SuitItem respirator = (SuitItem) mask.getItem();
+        SuitItem suit = (SuitItem) expedition.getItem();
+        check(helper, respirator.air(mask) == 12_000 && !mask.isBarVisible(), "new and full");
+        pig.setItemSlot(EquipmentSlot.HEAD, mask);
+        check(helper, Suits.breathe(pig, false) && respirator.air(mask) == 11_999, "a tick of air");
+        check(helper, !Suits.breathe(pig, true), "not in a vacuum");
+        check(helper, !Suits.warm(pig), "a mask keeps nothing warm");
+        pig.setItemSlot(EquipmentSlot.CHEST, expedition);
+        check(helper, Suits.breathe(pig, true) && suit.air(expedition) == 35_999, "the sealed suit does");
+        check(helper, respirator.air(mask) == 11_999, "one piece at a time");
+        check(helper, Suits.warm(pig) && suit.energy(expedition) == 359_990, "warmth takes energy");
+        check(helper, expedition.isBarVisible() || expedition.getBarWidth() == 13, "and the bar tells");
+        Suits.refill(pig);
+        check(helper, suit.air(expedition) == 36_000 && respirator.air(mask) == 12_000, "good air fills both");
+        expedition.set(Content.suitEnergy.get(), 0);
+        check(helper, !Suits.warm(pig), "empty, it warms no more");
+        pig.discard();
+        level.removeBlock(floor, false);
         helper.succeed();
     }
 

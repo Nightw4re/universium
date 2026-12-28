@@ -1,0 +1,26 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "minecraft:leather",
+      "count": 3
+    },
+    {
+      "item": "astrafabrica:thermal_cell",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:structural_plate",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "id": "astrafabrica:thermal_mantle",
+      "count": 1
+    }
+  ],
+  "card": "astrafabrica:a",
+  "power": 80,
+  "time": 120
+}

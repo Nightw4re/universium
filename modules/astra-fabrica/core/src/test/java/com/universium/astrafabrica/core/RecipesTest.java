@@ -97,6 +97,12 @@ class RecipesTest {
                     "astrafabrica:power_cell", 1, "minecraft:book", 1))),
             Map.entry("blueprint_archive", new Recipe(1, Map.of("astrafabrica:reinforced_frame", 1, "astrafabrica:archive_crystal", 2, "astrafabrica:power_cell", 1, "astrafabrica:control_chip", 1))),
             Map.entry("archive_repeater", new Recipe(1, Map.of("astrafabrica:archive_crystal", 1, "astrafabrica:copper_coil", 1, "astrafabrica:power_cell", 1, "minecraft:ender_pearl", 1))),
+            Map.entry("portable_respirator", new Recipe(1, Map.of("astrafabrica:pressure_vessel", 1, "astrafabrica:sealed_gasket", 2, "astrafabrica:copper_coil", 1, "astrafabrica:power_cell", 1))),
+            Map.entry("thermal_mantle", new Recipe(1, Map.of("minecraft:leather", 3, "astrafabrica:thermal_cell", 2, "astrafabrica:structural_plate", 1))),
+            Map.entry("shielded_suit", new Recipe(1, Map.of("astrafabrica:thermal_mantle", 1, "astrafabrica:shielding_plate", 4, "astrafabrica:sealed_gasket", 1, "astrafabrica:portable_respirator", 1))),
+            Map.entry("flight_suit", new Recipe(1, Map.of("astrafabrica:trinium_plate", 4, "astrafabrica:pressure_vessel", 1, "astrafabrica:sealed_gasket", 2, "minecraft:leather", 4))),
+            Map.entry("expedition_suit", new Recipe(1, Map.of("astrafabrica:flight_suit", 1, "astrafabrica:shielded_suit", 1, "astrafabrica:hull_seal", 4, "astrafabrica:oxygen_membrane", 1))),
+            Map.entry("hull_seal", new Recipe(8, Map.of("astrafabrica:sealed_gasket", 2, "astrafabrica:oxygen_membrane", 1, "astrafabrica:dielectric_resin", 250))),
             Map.entry("assembly_drill", new Recipe(1, Map.of("astrafabrica:reinforced_frame", 1, "astrafabrica:servo_motor", 1, "astrafabrica:power_cell", 1, "astrafabrica:prism_chip", 1))));
 
     @Test
