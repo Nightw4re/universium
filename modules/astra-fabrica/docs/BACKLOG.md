@@ -13,7 +13,7 @@ Handed over on 2026-12-26, when the module was split off Astra Navis (commit 93e
 
 ## Version 1.0.0 and assignment 0.2
 
-1.0.0 brings what was already in the mod in line with [zadani-0.2](zadani-0.2/zadani.md); new things wait for later
+1.0.0 brings what was already in the mod in line with assignment 0.2 (`zadani-0.2`, not in the repository); new things wait for later
 versions. The ids stay. `machine_casing` is p05, `power_cell` p07, `control_chip` p03 (Logic Board), `field_lens` p09
 (Precision Lens), `servo_motor` p30 (Control Servo); `energy_interface` b06, `oxygen_generator` b16,
 `containment_shield` b17, `assembly_drill` b19. New for their recipes: p01, p02 and p06.
