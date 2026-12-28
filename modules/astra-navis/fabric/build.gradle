@@ -95,7 +95,10 @@ tasks.configureEach {
 }
 
 // The blocks that work without ships are a mod of their own, which this one needs. Build it first.
-def fabrica = new File(module, "../astra-fabrica/fabric/build/mc${minecraftVersion}/libs/astra-fabrica-${version}-fabric-${minecraftVersion}.jar")
+// Fabrica has a version of its own.
+def fabricaProperties = new Properties()
+new File(module, "../astra-fabrica/gradle.properties").withInputStream { fabricaProperties.load(it) }
+def fabrica = new File(module, "../astra-fabrica/fabric/build/mc${minecraftVersion}/libs/astra-fabrica-${fabricaProperties.modVersion}-fabric-${minecraftVersion}.jar")
 if (!fabrica.exists()) {
     logger.warn("Missing ${fabrica}: build modules/astra-fabrica for this loader and version first.")
 }
