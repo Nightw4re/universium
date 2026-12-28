@@ -1,4 +1,4 @@
-package com.universium.webcraft.fabric.mixin;
+package com.universium.webcraft.loader.mixin;
 
 import net.minecraft.core.HolderSet;
 import net.minecraft.world.item.Item;

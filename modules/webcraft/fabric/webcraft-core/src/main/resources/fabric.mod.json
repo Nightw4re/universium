@@ -12,6 +12,6 @@
     "client": ["com.universium.webcraft.exporter.WebCraftExporterMod"],
     "jei_mod_plugin": ["com.universium.webcraft.exporter.JeiMachineRecipePlugin"]
   },
-  "mixins": ["webcraft_fabric.mixins.json", "webcraft_exporter.mixins.json"],
+  "mixins": ["webcraft_loader.mixins.json", "webcraft_exporter.mixins.json"],
   "depends": {"minecraft": "26.4.1", "fabricloader": ">=0.20.1", "fabric-api": "*", "forgeconfigapiport": ">=26.4.4", "java": ">=25"}
 }

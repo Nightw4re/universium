@@ -1,6 +1,6 @@
 {
   "required": true,
-  "package": "com.universium.webcraft.fabric.mixin",
+  "package": "com.universium.webcraft.loader.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": ["KeyMappingAccessor", "IngredientAccessor", "SpriteContentsAccessor", "ExportFrameMixin", "CaptureScreenMixin"],
   "injectors": {

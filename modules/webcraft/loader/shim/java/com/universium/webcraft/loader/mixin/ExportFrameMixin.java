@@ -1,4 +1,4 @@
-package com.universium.webcraft.fabric.mixin;
+package com.universium.webcraft.loader.mixin;
 
 import com.universium.webcraft.exporter.WebCraftExporterMod;
 import net.minecraft.client.renderer.GameRenderer;

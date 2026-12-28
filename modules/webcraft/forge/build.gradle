@@ -1,0 +1,141 @@
+plugins {
+    id "net.minecraftforge.gradle" version "[7.0.17,8)" apply false
+}
+
+def webcraft = projectDir.parentFile
+def repository = webcraft.parentFile.parentFile
+def minecraftVersion = providers.gradleProperty("minecraftVersion").orElse("26.4.1").get()
+def targets = ["26.4.1": [forge: "68.0.2", configPort: "26.4.4", base: "26.1.2"]]
+if (!targets.containsKey(minecraftVersion)) {
+    throw new GradleException("Unsupported Minecraft target: ${minecraftVersion}. Select ${targets.keySet().join(' or ')}.")
+}
+def target = targets[minecraftVersion]
+ext.webcraft = webcraft
+ext.minecraftVersion = minecraftVersion
+ext.targetBase = target.base
+ext.chicory = "1.7.5"
+
+// NeoForge packages that WebCraft names are replaced by its own thin layer over Forge (loader/shim). The settings
+// classes keep their names, because Forge Config API Port ships ModConfigSpec and IConfigSpec under them.
+ext.adapt = { String line ->
+    line.replace("net.neoforged.fml.config.ModConfig;", "net.minecraftforge.fml.config.ModConfig;")
+            .replaceAll(/net\.neoforged\.(?!neoforge\.common\.ModConfigSpec|fml\.config\.IConfigSpec)/,
+                    "com.universium.webcraft.loader.")
+}
+
+subprojects {
+    apply plugin: "java"
+    apply plugin: "net.minecraftforge.gradle"
+
+    def module = new File(webcraft, name == "webcraft-core" ? "core" : "essentials")
+    def shared = new Properties()
+    new File(module, "gradle.properties").withInputStream { shared.load(it) }
+    group = "com.universium"
+    version = shared.getProperty("modVersion")
+    layout.buildDirectory.set(layout.projectDirectory.dir("build/mc${minecraftVersion}"))
+    java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+    repositories {
+        minecraft.mavenizer(it)
+        maven fg.forgeMaven
+        maven fg.minecraftLibsMaven
+        mavenCentral()
+        maven {
+            url = "https://raw.githubusercontent.com/Fuzss/modresources/main/maven/"
+            content { includeGroup "fuzs.forgeconfigapiport" }
+        }
+        maven {
+            url = "https://maven.blamejared.com"
+            content { includeGroup "mezz.jei" }
+        }
+    }
+
+    // Libraries that travel inside the mod's JAR, as "group:artifact:version".
+    configurations.create("nested") {
+        canBeConsumed = false
+        transitive = false
+    }
+
+    apply from: new File(webcraft, "loader/sources.gradle")
+    sourceSets.main.resources.srcDirs = ["src/main/resources"] + layers("resources").reverse()
+    if (name == "webcraft-core") sourceSets.main.resources.srcDir(new File(webcraft, "loader/resources"))
+
+    dependencies {
+        implementation minecraft.dependency("net.minecraftforge:forge:${minecraftVersion}-${target.forge}")
+        annotationProcessor "net.minecraftforge:eventbus-validator:7.0.6"
+        implementation "fuzs.forgeconfigapiport:forgeconfigapiport-forge:${target.configPort}"
+    }
+
+    // Forge reads nested libraries from META-INF/jarjar with this list beside them.
+    def nestedLibraries = tasks.register("nestedLibraries") {
+        def libraries = configurations.nested
+        def output = layout.buildDirectory.dir("generated/jarjar")
+        inputs.files(libraries)
+        outputs.dir(output)
+        doLast {
+            def folder = new File(output.get().asFile, "META-INF/jarjar")
+            project.delete(folder)
+            folder.mkdirs()
+            def jars = libraries.resolvedConfiguration.resolvedArtifacts.sort { it.name }.collect { artifact ->
+                def id = artifact.moduleVersion.id
+                new File(folder, artifact.file.name).bytes = artifact.file.bytes
+                [identifier: [group: id.group, artifact: id.name],
+                 version: [range: "[${id.version},)".toString(), artifactVersion: id.version],
+                 path: "META-INF/jarjar/${artifact.file.name}".toString(), isObfuscated: false]
+            }
+            new File(folder, "metadata.json").text = groovy.json.JsonOutput.toJson([jars: jars])
+        }
+    }
+
+    tasks.named("processResources", ProcessResources).configure {
+        exclude "META-INF/neoforge.mods.toml", "META-INF/accesstransformer.cfg"
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        def metadata = [mod_version: project.version.toString()]
+        inputs.properties(metadata)
+        filesMatching("META-INF/mods.toml") { expand(metadata) }
+        // Forge's Mixin does not know the Java 25 level by name; the mixins need nothing from it.
+        inputs.property("mixinLevel", "JAVA_21 0.8")
+        filesMatching("*.mixins.json") {
+            filter { it.replace('"JAVA_25"', '"JAVA_21"').replace('"required": true,', '"required": true, "minVersion": "0.8",') }
+        }
+    }
+
+    base.archivesName = name == "webcraft-core" ? "webcraft" : "webcraft-essentials"
+    tasks.named("jar", Jar).configure {
+        archiveClassifier = "forge-${minecraftVersion}"
+        from(nestedLibraries)
+        from(new File(repository, "licenses/WebCraft-MIT.txt")) { into "META-INF" }
+        manifest.attributes(MixinConfigs: project.name == "webcraft-core"
+                ? "webcraft_loader.mixins.json,webcraft_exporter.mixins.json" : "webcraft_essentials.mixins.json")
+    }
+    tasks.withType(JavaCompile).configureEach { options.encoding = "UTF-8" }
+    apply from: new File(repository, "gradle/single-build.gradle")
+}
+
+project(":webcraft-core") {
+    apply from: new File(webcraft, "loader/client-exporter.gradle")
+
+    dependencies {
+        compileOnly "mezz.jei:jei-${minecraftVersion}-common-api:32.5.0.18"
+        nested "fuzs.forgeconfigapiport:forgeconfigapiport-forge:${target.configPort}"
+        ["runtime", "wasm"].each {
+            implementation("com.dylibso.chicory:${it}:${rootProject.ext.chicory}") { transitive = false }
+            nested "com.dylibso.chicory:${it}:${rootProject.ext.chicory}"
+        }
+    }
+    ext.wasmCore = [module: new File(webcraft, "core"), library: "webcraft_core_rules",
+                    classes: "com.universium.webcraft.core.wasm.Rules", shadow: "com.universium.webcraft.core.shadow"]
+    apply from: new File(repository, "gradle/wasm-core.gradle")
+}
+
+project(":webcraft-essentials") {
+    evaluationDependsOn(":webcraft-core")
+    dependencies {
+        implementation project(":webcraft-core")
+        implementation("org.glavo:webp:0.2.0") { transitive = false }
+        nested "org.glavo:webp:0.2.0"
+    }
+    ext.wasmCore = [module: new File(webcraft, "essentials"), library: "webcraft_essentials_rules",
+                    classes: "com.universium.webcraft.essentials.wasm.Rules", shadow: "com.universium.webcraft.essentials.shadow"]
+    apply from: new File(repository, "gradle/wasm-core.gradle")
+}

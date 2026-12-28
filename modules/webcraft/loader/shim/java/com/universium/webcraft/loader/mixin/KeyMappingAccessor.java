@@ -1,4 +1,4 @@
-package com.universium.webcraft.fabric.mixin;
+package com.universium.webcraft.loader.mixin;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;

@@ -1,6 +1,6 @@
 package com.universium.webcraft.exporter;
 
-import com.universium.webcraft.fabric.mixin.SpriteContentsAccessor;
+import com.universium.webcraft.loader.mixin.SpriteContentsAccessor;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 
 /** Reading a stitched sprite from the image it was stitched from. */

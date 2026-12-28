@@ -1,7 +1,7 @@
 package com.universium.webcraft.exporter;
 
 import com.mojang.datafixers.util.Either;
-import com.universium.webcraft.fabric.mixin.IngredientAccessor;
+import com.universium.webcraft.loader.mixin.IngredientAccessor;
 import net.fabricmc.fabric.api.recipe.v1.ingredient.FabricIngredient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;

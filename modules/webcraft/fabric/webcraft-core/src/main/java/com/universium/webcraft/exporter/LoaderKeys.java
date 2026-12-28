@@ -1,7 +1,7 @@
 package com.universium.webcraft.exporter;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.universium.webcraft.fabric.mixin.KeyMappingAccessor;
+import com.universium.webcraft.loader.mixin.KeyMappingAccessor;
 import net.minecraft.client.KeyMapping;
 
 /** Fabric has no key conflict contexts or modifiers. */

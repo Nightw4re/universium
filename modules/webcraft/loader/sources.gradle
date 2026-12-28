@@ -27,6 +27,7 @@ def sources = tasks.register("loaderSources", Sync) {
     }
     // Gradle copies specs with a configuration block in order, so this one needs a block to come last.
     if (project.name == "webcraft-core") from(new File(webcraft, "loader/shim/java")) { include "**/*.java" }
+    if (project.name == "webcraft-core") from(new File(webcraft, "loader/client/java")) { include "**/*.java" }
     from("src/main/java") { include "**/*.java" }
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
     // FTB publishes no build for this Minecraft version yet.

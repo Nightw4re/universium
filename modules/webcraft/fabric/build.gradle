@@ -57,6 +57,7 @@ subprojects {
 
     apply from: new File(webcraft, "loader/sources.gradle")
     sourceSets.main.resources.srcDirs = ["src/main/resources"] + layers("resources").reverse()
+    if (name == "webcraft-core") sourceSets.main.resources.srcDir(new File(webcraft, "loader/resources"))
 
     dependencies {
         minecraft "com.mojang:minecraft:${minecraftVersion}"
