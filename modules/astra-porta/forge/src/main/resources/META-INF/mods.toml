@@ -28,7 +28,7 @@ description="Astra Porta."
 [[dependencies.astraporta]]
     modId="astrafabrica"
     mandatory=true
-    versionRange="[1.0.0-beta.1,)"
+    versionRange="[1.0.0,)"
     ordering="AFTER"
     side="BOTH"
 ${test_mods}

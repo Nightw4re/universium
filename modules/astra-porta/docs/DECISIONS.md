@@ -271,7 +271,7 @@ charged storage (§8.5).
 ## Release 1.0.0, 2026-12-28
 
 - 1.0.0 holds what the mod already does. From assignment 0.2 it takes the recipes of the Frame, the Node and the
-  Console, which use Astra Fabrica's Logic Board and Power Cell, so Fabrica 1.0.0-beta.1 or newer is required.
+  Console, which use Astra Fabrica's Logic Board and Power Cell, so Fabrica 1.0.0 or newer is required.
 - The Portal Core keeps its recipe: the new one needs a fabricator, research cards and materials that neither mod has.
 - The Horizon mod takes only the new Frame recipe, as it has no Astra Fabrica.
 - No stand-in textures: the key card, the four writings and all the gate blocks were redrawn; the console has its
