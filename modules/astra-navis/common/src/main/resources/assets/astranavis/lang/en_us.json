@@ -106,5 +106,21 @@
   "astranavis.drill.removed": "Took %s blocks out.",
   "astranavis.drill.unloaded": "Part of the box is not loaded.",
   "astranavis.ship.not_joined": "Nothing is joined to the helm: mark the ship with the Assembly Drill.",
-  "astranavis.ship.moving": "A part of the ship is still moving"
+  "astranavis.ship.moving": "A part of the ship is still moving",
+  "astranavis.upgrade.thrust": "Thrust: %s",
+  "astranavis.upgrade.hover": "Standing upright: %s",
+  "astranavis.upgrade.torque": "Turning strength: %s",
+  "astranavis.upgrade.force": "Braking force: %s",
+  "astranavis.upgrade.mass": "Carries ships up to %s",
+  "astranavis.upgrade.speed": "Top speed in space: %s b/s",
+  "astranavis.upgrade.power": "Power: %s/s",
+  "astranavis.upgrade.strength": "Strength",
+  "astranavis.upgrade.efficiency": "Efficiency",
+  "item.astranavis.strength_card_1": "Strength card I",
+  "item.astranavis.strength_card_2": "Strength card II",
+  "item.astranavis.strength_card_3": "Strength card III",
+  "item.astranavis.strength_card_4": "Strength card IV",
+  "item.astranavis.efficiency_card_1": "Efficiency card I",
+  "item.astranavis.efficiency_card_2": "Efficiency card II",
+  "item.astranavis.efficiency_card_3": "Efficiency card III"
 }

@@ -11,6 +11,11 @@ public sealed interface ModuleKind {
 
     double[] parameters();
 
+    /** The same module taking {@code share} of the power; itself when the kind takes none. */
+    default ModuleKind thrifty(double share) {
+        return this;
+    }
+
     /**
      * A module from its data: the name of the kind and its numbers by name. Refuses an unknown kind, a missing or an
      * unknown number and a negative one, so that a mistake in a data file is told and not guessed at.
@@ -49,6 +54,11 @@ public sealed interface ModuleKind {
     }
 
     record Gyroscope(double torque, double power) implements ModuleKind {
+        @Override
+        public ModuleKind thrifty(double share) {
+            return new Gyroscope(torque, power * share);
+        }
+
         public int code() {
             return 9;
         }
@@ -59,6 +69,11 @@ public sealed interface ModuleKind {
     }
 
     record Stabiliser(double force, double power) implements ModuleKind {
+        @Override
+        public ModuleKind thrifty(double share) {
+            return new Stabiliser(force, power * share);
+        }
+
         public int code() {
             return 10;
         }
@@ -110,6 +125,11 @@ public sealed interface ModuleKind {
 
     /** Pushes along the line it faces. Standing upright it holds a ship up, with {@code hover} instead of thrust. */
     record Engine(double thrust, double ramp, double power, double hover, double hoverPower) implements ModuleKind {
+        @Override
+        public ModuleKind thrifty(double share) {
+            return new Engine(thrust, ramp, power * share, hover, hoverPower * share);
+        }
+
         /** What it is when it stands upright. */
         Engine upright() {
             return new Engine(hover, ramp, hoverPower, hover, hoverPower);
@@ -145,6 +165,11 @@ public sealed interface ModuleKind {
     }
 
     record Drive(double charge, double cooldown, double power, double maxMass) implements ModuleKind {
+        @Override
+        public ModuleKind thrifty(double share) {
+            return new Drive(charge, cooldown, power * share, maxMass);
+        }
+
         public int code() {
             return 6;
         }

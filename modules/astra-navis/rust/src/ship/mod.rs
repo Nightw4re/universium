@@ -159,6 +159,8 @@ struct Ship {
     hull: Option<ColliderHandle>,
     /// Mass, centre and inertia of the blocks, in the ship's frame.
     mass: MassProperties,
+    /// The most it flies, in blocks a second. The game sets it; it is not saved.
+    top: f64,
 }
 
 pub struct World {
@@ -211,7 +213,8 @@ impl World {
                 .ccd_enabled(true)
                 .can_sleep(false),
         );
-        self.ships.insert(id, Ship { cargo, body, hull: None, mass: MassProperties::default() });
+        let mass = MassProperties::default();
+        self.ships.insert(id, Ship { cargo, body, hull: None, mass, top: MAX_SPEED });
         self.set_pose(id, pose);
         self.rebuild(id);
         true
@@ -262,10 +265,25 @@ impl World {
         }
     }
 
-    /// Fits a module, replacing one with the same id in that ship.
-    pub fn fit(&mut self, id: u32, module: Module) {
+    /// Fits a module, replacing one with the same id in that ship. Another variant of the same kind, as after an
+    /// upgrade, goes on where the one before was.
+    pub fn fit(&mut self, id: u32, mut module: Module) {
         if let Some(ship) = self.ships.get_mut(&id) {
-            ship.cargo.modules.insert(module.id, (module, Memory::default()));
+            let memory = match ship.cargo.modules.get(&module.id) {
+                Some((old, memory)) if std::mem::discriminant(&old.kind) == std::mem::discriminant(&module.kind) => {
+                    module.enabled = old.enabled;
+                    *memory
+                }
+                _ => Memory::default(),
+            };
+            ship.cargo.modules.insert(module.id, (module, memory));
+        }
+    }
+
+    /// Sets the most a ship flies, in blocks a second.
+    pub fn set_top_speed(&mut self, id: u32, top: f64) {
+        if let Some(ship) = self.ships.get_mut(&id) {
+            ship.top = if top.is_finite() { top.clamp(1.0, 500.0) } else { MAX_SPEED };
         }
     }
 
@@ -546,7 +564,7 @@ impl World {
                 continue;
             }
             let body = &mut self.physics.bodies[ship.body];
-            steer(&mut ship.cargo, &ship.mass, body, self.environment, |event| events.push((id, event)));
+            steer(&mut ship.cargo, &ship.mass, ship.top, body, self.environment, |event| events.push((id, event)));
             fastest = fastest.max(body.linvel().length());
             moving.push((id, ship.body, body.linvel()));
         }
@@ -561,8 +579,9 @@ impl World {
             if lost.length() >= IMPACT {
                 events.push((id, Event::Impact { speed: lost.length(), direction: lost.normalize().into() }));
             }
-            if body.linvel().length() > MAX_SPEED {
-                body.set_linvel(body.linvel().normalize() * MAX_SPEED, true);
+            let top = self.ships.get(&id).map_or(MAX_SPEED, |ship| ship.top);
+            if body.linvel().length() > top {
+                body.set_linvel(body.linvel().normalize() * top, true);
             }
         }
         // A ship without blocks has no shape to move: it stays where it is.
@@ -633,6 +652,7 @@ fn lines(cargo: &Cargo, blocks: &MassProperties) -> Lines {
 fn steer(
     cargo: &mut Cargo,
     blocks: &MassProperties,
+    top: f64,
     body: &mut RigidBody,
     environment: Environment,
     mut happened: impl FnMut(Event),
@@ -698,7 +718,7 @@ fn steer(
     // What holding the weight and climbing as asked takes.
     // A full order goes as fast as the strength to spare allows, a part of one at that share of the plain rate.
     let order = if piloted { axis(input.vertical) } else { 0.0 };
-    let rated = ((upright.strength / mass - environment.gravity) * 2.0).clamp(CLIMB, MAX_CLIMB);
+    let rated = ((upright.strength / mass - environment.gravity) * 2.0).clamp(CLIMB, MAX_CLIMB.max(top * 0.8));
     let climb = order * if order.abs() >= 1.0 { rated } else { CLIMB };
     let correction = ((climb - speed_up) * 2.0).clamp(-MAX_ACCELERATION, MAX_ACCELERATION);
     let weightless = environment.gravity <= 0.0;

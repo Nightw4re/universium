@@ -25,7 +25,7 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  * The side of a block is numbered down, up, north, south, west, east, as Minecraft numbers its directions.
  */
 public final class ShipWorld implements AutoCloseable {
-    private static final int VERSION = 4;
+    private static final int VERSION = 5;
     private static final int EVENT = 9;
 
     /** What the pilot asks for, each from -1 to 1. It holds until it is changed. */
@@ -110,6 +110,7 @@ public final class ShipWorld implements AutoCloseable {
         private final MethodHandle removeBlock;
         private final MethodHandle fit;
         private final MethodHandle setEnabled;
+        private final MethodHandle setTopSpeed;
         private final MethodHandle rebuild;
         private final MethodHandle setInput;
         private final MethodHandle setPose;
@@ -144,6 +145,7 @@ public final class ShipWorld implements AutoCloseable {
             removeBlock = handle(symbols, "an_ship_remove_block", FunctionDescriptor.ofVoid(ADDRESS, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT));
             fit = handle(symbols, "an_ship_fit", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT,
                     JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS, JAVA_LONG));
+            setTopSpeed = handle(symbols, "an_ship_set_top_speed", FunctionDescriptor.ofVoid(ADDRESS, JAVA_INT, JAVA_DOUBLE));
             setEnabled = handle(symbols, "an_ship_set_enabled", FunctionDescriptor.ofVoid(ADDRESS, JAVA_INT, JAVA_INT, JAVA_INT));
             rebuild = handle(symbols, "an_ship_rebuild", FunctionDescriptor.ofVoid(ADDRESS, JAVA_INT));
             setInput = handle(symbols, "an_ship_set_input", FunctionDescriptor.ofVoid(ADDRESS, JAVA_INT, JAVA_DOUBLE, JAVA_DOUBLE, JAVA_DOUBLE,
@@ -291,6 +293,11 @@ public final class ShipWorld implements AutoCloseable {
 
     public void setEnabled(int ship, int module, boolean enabled) {
         call(library.setEnabled, world(), ship, module, enabled ? 1 : 0);
+    }
+
+    /** Lets a ship fly up to {@code top} blocks a second; it has to be told again after a ship is loaded. */
+    public void setTopSpeed(int ship, double top) {
+        call(library.setTopSpeed, world(), ship, top);
     }
 
     public void rebuild(int ship) {

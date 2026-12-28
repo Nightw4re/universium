@@ -107,4 +107,4 @@ In a large ship the centre of mass is not where it looks. Put upright engines al
 - A <ItemLink id="astranavis:gyroscope" /> helps the ship stay level, and helps it turn if its engines can turn it.
 - A <ItemLink id="astranavis:stabiliser" /> brakes drift nobody ordered.
 
-A bigger ship is slower to answer and takes more power. Use heavy blocks for large ships.
+A bigger ship is slower to answer and takes more power. For large ships put [strength cards](upgrades.md) into the modules.

@@ -107,4 +107,4 @@ U velké lodi není těžiště tam, kde bys čekal. Rozlož svislé motory po c
 - <ItemLink id="astranavis:gyroscope" /> pomáhá držet loď rovně a pomáhá zatáčet, pokud to motory umožňují.
 - <ItemLink id="astranavis:stabiliser" /> brzdí posun, který nikdo nepovelil.
 
-Větší loď reaguje pomaleji a bere víc energie. Na velké lodě použij těžké bloky.
+Větší loď reaguje pomaleji a bere víc energie. Na velké lodě dej do modulů [karty síly](upgrades.md).

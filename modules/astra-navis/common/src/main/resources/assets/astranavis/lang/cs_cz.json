@@ -106,5 +106,21 @@
   "astranavis.drill.removed": "Odebráno bloků: %s.",
   "astranavis.drill.unloaded": "Část kvádru není načtená.",
   "astranavis.ship.not_joined": "Ke kormidlu není nic připojeno: označ loď montážní vrtačkou.",
-  "astranavis.ship.moving": "Některá část lodi se ještě hýbe"
+  "astranavis.ship.moving": "Některá část lodi se ještě hýbe",
+  "astranavis.upgrade.thrust": "Tah: %s",
+  "astranavis.upgrade.hover": "Nastojato: %s",
+  "astranavis.upgrade.torque": "Síla otáčení: %s",
+  "astranavis.upgrade.force": "Brzdná síla: %s",
+  "astranavis.upgrade.mass": "Přenese loď do %s",
+  "astranavis.upgrade.speed": "Nejvíc ve vesmíru: %s b/s",
+  "astranavis.upgrade.power": "Příkon: %s/s",
+  "astranavis.upgrade.strength": "Síla",
+  "astranavis.upgrade.efficiency": "Úspornost",
+  "item.astranavis.strength_card_1": "Karta síly I",
+  "item.astranavis.strength_card_2": "Karta síly II",
+  "item.astranavis.strength_card_3": "Karta síly III",
+  "item.astranavis.strength_card_4": "Karta síly IV",
+  "item.astranavis.efficiency_card_1": "Karta úspornosti I",
+  "item.astranavis.efficiency_card_2": "Karta úspornosti II",
+  "item.astranavis.efficiency_card_3": "Karta úspornosti III"
 }

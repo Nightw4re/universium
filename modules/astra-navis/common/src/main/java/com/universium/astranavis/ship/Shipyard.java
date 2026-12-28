@@ -25,6 +25,8 @@ import com.universium.astranavis.Content;
 import com.universium.astrafabrica.block.AirBlock;
 import com.universium.astrafabrica.block.CannonBlock;
 import com.universium.astranavis.block.HelmBlock;
+import com.universium.astranavis.block.HeavyBlock;
+import com.universium.astranavis.block.UpgradeBlock;
 import com.universium.astranavis.block.ModuleBlock;
 import com.universium.astranavis.core.ModuleKind;
 import com.universium.astranavis.core.ShipWorld;
@@ -227,6 +229,7 @@ public final class Shipyard {
 
     private Shipyard(MinecraftServer server) {
         this.server = server;
+        this.speeds = new SpeedLimits.File(server.getServerDirectory().resolve("config/astranavis-server.json"));
         this.records = server.overworld().getDataStorage().computeIfAbsent(ShipRecords.TYPE);
         rehome();
     }
@@ -657,6 +660,14 @@ public final class Shipyard {
                 return Result.refused("moving");
             }
         }
+        // A heavy module of an earlier version goes aboard as what it is now.
+        for (ShipWorld.Cell cell : found) {
+            BlockPos at = new BlockPos(cell.x(), cell.y(), cell.z());
+            BlockState there = level.getBlockState(at);
+            if (there.getBlock() instanceof HeavyBlock) {
+                level.setBlock(at, Upgrades.upgraded(there), Block.UPDATE_CLIENTS);
+            }
+        }
         Direction front = helmState.getValue(ModuleBlock.FACING);
         // Within the ship the front is south; this is the turn from the ship to the world.
         Rotation out = turn(front);
@@ -705,7 +716,7 @@ public final class Shipyard {
             BlockPos at = cells.get(i);
             BlockState state = moves.get(i).state();
             space.world.setBlock(id, at.getX(), at.getY(), at.getZ(), 1.0);
-            ModuleKind kind = modules.get(BuiltInRegistries.BLOCK.getKey(state.getBlock()));
+            ModuleKind kind = Upgrades.kind(modules, state);
             if (kind != null) {
                 Direction facing = state.hasProperty(ModuleBlock.FACING) ? state.getValue(ModuleBlock.FACING)
                         : Direction.UP;
@@ -1220,6 +1231,9 @@ public final class Shipyard {
                 || state.getOptionalValue(BlockStateProperties.BED_PART).filter(value -> value == BedPart.HEAD)
                 .isPresent();
         ItemStack block = half ? ItemStack.EMPTY : new ItemStack(state.getBlock());
+        if (state.getBlock() instanceof UpgradeBlock) {
+            UpgradeBlock.cards(state).forEach(card -> drop(level, at, card));
+        }
         if (kept instanceof Container container && !(kept instanceof ShulkerBoxBlockEntity)) {
             for (int slot = 0; slot < container.getContainerSize(); slot++) {
                 drop(level, at, container.getItem(slot).copy());
@@ -1410,6 +1424,12 @@ public final class Shipyard {
         // Read from the shipyard, so that they are right after a restart too.
         ServerLevel shipyard = server.getLevel(Content.SHIPYARD);
         BlockPos plot = plot(ship.id);
+        for (BlockPos cell : ship.cells) {
+            BlockState there = shipyard.getBlockState(plot.offset(cell));
+            if (there.getBlock() instanceof HeavyBlock) {
+                shipyard.setBlock(plot.offset(cell), Upgrades.upgraded(there), Block.UPDATE_CLIENTS);
+            }
+        }
         entity.parts(ship.cells.stream()
                 .map(cell -> part(shipyard, cell, plot.offset(cell)))
                 .toList());
@@ -1418,9 +1438,7 @@ public final class Shipyard {
         history.remove(ship.id);
         place(entity, state.pose());
         level.addFreshEntity(entity);
-        // What redstone has on or off does so from the start, not only after a use.
-        ship.fitted.stream().filter(entity.blocks()::containsKey)
-                .forEach(at -> listen(ship, shipyard, at, entity.blocks().get(at)));
+        tune(ship, entity);
         cushions.board(entity, ship);
         listGuns(ship, entity);
         return entity;
@@ -1636,7 +1654,11 @@ public final class Shipyard {
             }
         }
         if (!changed.isEmpty()) {
+            boolean refit = changed.stream().anyMatch(one -> one.state().getBlock() instanceof UpgradeBlock);
             entity.change(changed);
+            if (refit) {
+                tune(ship, entity);
+            }
             ShipBlocks told = ShipBlocks.changed(entity.getId(), changed);
             for (ServerPlayer player : ((ServerLevel) entity.level()).players()) {
                 network.accept(player, told);
@@ -1707,6 +1729,8 @@ public final class Shipyard {
         return Math.floorDiv((int) Math.floor(x) + PLOT / 2, PLOT);
     }
 
+    private final SpeedLimits.File speeds;
+
     /** The numbers of the modules, for open windows; read again once a second. */
     private Map<Identifier, ModuleKind> modules;
 
@@ -1727,7 +1751,7 @@ public final class Shipyard {
         if (modules == null || ticks % 20 == 0) {
             modules = ModuleData.read(server);
         }
-        ModuleKind kind = modules.get(BuiltInRegistries.BLOCK.getKey(state.getBlock()));
+        ModuleKind kind = Upgrades.kind(modules, state);
         ShieldBlock.State works = module > 0 && world.powered(id, module)
                 ? ShieldBlock.State.WORKING : ShieldBlock.State.NO_POWER;
         long blocks = 0;
@@ -1779,6 +1803,40 @@ public final class Shipyard {
         // Nobody is left out: whoever used the block did not hear it from their own game.
         ((ServerLevel) entity.level()).playSeededSound(null, at.x, at.y, at.z, sound, source, volume, pitch, seed);
         return true;
+    }
+
+    /**
+     * Tells the physics what the modules of a ship are now: with their cards, on or off as redstone has them, and how
+     * fast the best of its engines may take it where it is.
+     */
+    private void tune(ShipRecords.Ship ship, ShipEntity entity) {
+        ServerLevel shipyard = server.getLevel(Content.SHIPYARD);
+        ShipWorld world = space(ship.dimension).world;
+        var modules = ModuleData.cached(server);
+        int best = 0;
+        for (int i = 0; i < ship.fitted.size(); i++) {
+            BlockPos at = ship.fitted.get(i);
+            BlockState state = entity.blocks().get(at);
+            ModuleKind kind = state == null ? null : Upgrades.kind(modules, state);
+            if (kind == null) {
+                continue;
+            }
+            Direction facing = state.hasProperty(ModuleBlock.FACING) ? state.getValue(ModuleBlock.FACING)
+                    : Direction.UP;
+            world.fit(ship.id, i + 1, kind, at.getX(), at.getY(), at.getZ(), facing.get3DDataValue());
+            if (kind instanceof ModuleKind.Engine) {
+                best = Math.max(best, Upgrades.strength(state));
+            }
+            listen(ship, shipyard, at, state);
+        }
+        speeds.look();
+        world.setTopSpeed(ship.id, speeds.limits().limit(ship.dimension.identifier().toString(),
+                Content.weightless(ship.dimension), best));
+    }
+
+    /** The most an engine with a card of a tier takes a ship to in space, as the window of an engine says it. */
+    public double spaceSpeed(int tier) {
+        return speeds.limits().limit("astramundis:space", true, tier);
     }
 
     /** Switches the module of a block that listens to redstone, as the block and its wires now say. */
@@ -2039,6 +2097,8 @@ public final class Shipyard {
         world.rebuild(id);
         ship.cells = ship.cells.stream().filter(cell -> !gone.contains(cell)).toList();
         entity.parts(entity.parts().stream().filter(part -> !gone.contains(part.at())).toList());
+        // The best engine may be among what is gone.
+        tune(ship, entity);
         holders.put(id, holders(ship, entity.parts()));
         inlets.put(id, inlets(id, entity.parts()));
         keep(ship, world);
@@ -2421,6 +2481,10 @@ public final class Shipyard {
         }
         if (ticks % 5 == 0) {
             watch();
+        }
+        // A changed file of speeds takes hold in flight.
+        if (ticks % 100 == 0 && speeds.look()) {
+            awake.forEach((id, entity) -> tune(record(id), entity));
         }
         wake();
         List<Integer> travelling = new ArrayList<>();

@@ -1,5 +1,9 @@
 package com.universium.astranavis.gametest;
 
+import com.universium.astranavis.ship.SpeedLimits;
+import com.universium.astranavis.menu.UpgradeMenu;
+import com.universium.astranavis.item.UpgradeCard;
+import com.universium.astranavis.block.UpgradeBlock;
 import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import com.universium.astrafabrica.motion.ControllerBlock;
@@ -134,6 +138,8 @@ public final class AstraNavisGameTests {
         BODIES.put("a_burning_shot_at_the_helm_leaves_the_wreck", AstraNavisGameTests::burntHelm);
         BODIES.put("a_chest_aboard_opens_until_it_is_knocked_off", AstraNavisGameTests::opened);
         BODIES.put("doors_levers_and_machines_aboard_work", AstraNavisGameTests::usedAboard);
+        BODIES.put("cards_change_what_a_module_does", AstraNavisGameTests::upgraded);
+        BODIES.put("speed_limits_go_by_dimension_group_and_tier", AstraNavisGameTests::limited);
         BODIES.put("the_autopilot_holds_and_lands", AstraNavisGameTests::autopilot);
         BODIES.put("a_pilot_stops_the_ship", AstraNavisGameTests::stops);
         BODIES.put("braking_stops_a_turning_ship_in_space", AstraNavisGameTests::stopsInSpace);
@@ -1047,7 +1053,7 @@ public final class AstraNavisGameTests {
                 .thenExecute(() -> {
                     ShipEntity ship = yard.entity(made.ship());
                     player.snapTo(ship.getX(), ship.getY() + 2, ship.getZ());
-                    check(helper, !yard.open(player, ship.getId(), new BlockPos(0, -1, 0)), "planks open nothing");
+                    check(helper, !yard.open(player, ship.getId(), new BlockPos(1, -1, 0)), "planks open nothing");
                     check(helper, yard.open(player, ship.getId(), chest), "the chest opens");
                     check(helper, player.containerMenu.getSlot(0).getItem().getCount() == 3, "with what is in it");
                 })
@@ -1161,6 +1167,80 @@ public final class AstraNavisGameTests {
                     yard.hit(made.ship(), BlockPos.ZERO);
                 })
                 .thenSucceed();
+    }
+
+    private static void upgraded(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 120, 0)), Direction.SOUTH);
+        BlockPos engine = new BlockPos(1, 0, 0);
+        BlockPos old = new BlockPos(-1, 0, 0);
+        level.setBlockAndUpdate(helm.offset(engine), module("engine", Direction.UP));
+        // As an earlier version left it: placed now it would turn into the plain one at once.
+        level.setBlock(helm.offset(old), module("heavy_engine", Direction.UP),
+                Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ON_PLACE);
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = assemble(yard, level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        float[] before = new float[1];
+        helper.startSequence()
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    ShipEntity ship = yard.entity(made.ship());
+                    BlockState converted = ship.blocks().get(old);
+                    check(helper, converted.is(module("engine", Direction.UP).getBlock())
+                            && converted.getValue(UpgradeBlock.STRENGTH) == 3, "the heavy one is a plain one with a card: "
+                            + converted);
+                    before[0] = yard.status(made.ship()).upright();
+                    player.snapTo(ship.getX(), ship.getY() + 1, ship.getZ());
+                    player.setItemInHand(InteractionHand.MAIN_HAND,
+                            UpgradeCard.stack(UpgradeCard.Kind.STRENGTH, 4));
+                    check(helper, yard.open(player, ship.getId(), engine), "the card goes in");
+                    check(helper, player.getMainHandItem().isEmpty(), "and is used up");
+                })
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    ShipEntity ship = yard.entity(made.ship());
+                    float after = yard.status(made.ship()).upright();
+                    check(helper, after > before[0] + 10_000, "the engine lifts more: " + before[0] + " " + after);
+                    check(helper, yard.open(player, ship.getId(), engine)
+                            && player.containerMenu instanceof UpgradeMenu, "an empty hand opens it");
+                    UpgradeMenu menu = (UpgradeMenu) player.containerMenu;
+                    check(helper, menu.getSlot(0).getItem().getItem() instanceof UpgradeCard card && card.tier() == 4,
+                            "the card shows");
+                    player.containerMenu.quickMoveStack(player, 0);
+                    player.containerMenu.broadcastChanges();
+                    check(helper, player.getInventory().countItem(
+                            UpgradeCard.stack(UpgradeCard.Kind.STRENGTH, 4).getItem()) == 1, "and comes back");
+                })
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    ShipEntity ship = yard.entity(made.ship());
+                    check(helper, ship.blocks().get(engine).getValue(UpgradeBlock.STRENGTH) == 0, "gone from the block");
+                    yard.hit(made.ship(), old);
+                    check(helper, !level.getEntitiesOfClass(ItemEntity.class, ship.getBoundingBox().inflate(8),
+                            item -> item.getItem().getItem() instanceof UpgradeCard).isEmpty(),
+                            "a module shot off drops its card");
+                    player.discard();
+                    yard.hit(made.ship(), BlockPos.ZERO);
+                })
+                .thenSucceed();
+    }
+
+    private static void limited(GameTestHelper helper) {
+        SpeedLimits standard = SpeedLimits.standard();
+        check(helper, standard.limit("minecraft:overworld", false, 4) == 50, "a planet");
+        check(helper, standard.limit("astramundis:space", true, 0) == 50
+                && standard.limit("astramundis:space", true, 4) == 150, "space goes by the tier");
+        SpeedLimits set = SpeedLimits.parse("""
+                {"groups": {"planets": ["minecraft:overworld", "astramundis:mars"]},
+                 "top_speed": {"default": 40, "planets": 80, "astramundis:mars": [20, 30], "weightless": 200}}""");
+        check(helper, set.limit("minecraft:overworld", false, 2) == 80, "by the group");
+        check(helper, set.limit("astramundis:mars", false, 4) == 30, "a dimension before its group");
+        check(helper, set.limit("minecraft:the_end", false, 0) == 40, "else the default");
+        check(helper, set.limit("astramundis:space", true, 1) == 200, "and weightless ones");
+        helper.succeed();
     }
 
     private static void walled(GameTestHelper helper) {
