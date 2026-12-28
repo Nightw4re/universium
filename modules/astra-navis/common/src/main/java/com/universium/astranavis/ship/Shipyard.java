@@ -560,7 +560,7 @@ public final class Shipyard {
     private static List<ShipWorld.Cell> joined(ServerLevel level, BlockPos helm, boolean[] unloaded) {
         Marks marks = Marks.of(level);
         List<ShipWorld.Cell> found = connected(level, helm, unloaded, pos -> pos.equals(helm)
-                || marks.has(pos) && AssemblyDrill.joins(level.getBlockState(pos)));
+                || marks.has(pos) && AssemblyDrill.joins(level, pos));
         Set<BlockPos> all = found.stream().map(cell -> new BlockPos(cell.x(), cell.y(), cell.z()))
                 .collect(Collectors.toCollection(LinkedHashSet::new));
         for (BlockPos pos : List.copyOf(all)) {

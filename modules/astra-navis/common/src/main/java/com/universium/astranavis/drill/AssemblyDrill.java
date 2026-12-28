@@ -1,5 +1,10 @@
 package com.universium.astranavis.drill;
 
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.tags.TagKey;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.core.registries.Registries;
 import com.universium.astrafabrica.api.Outlines;
 import com.universium.astrafabrica.drill.Drill;
 import com.universium.astrafabrica.motion.Selection;
@@ -16,7 +21,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
@@ -57,16 +61,30 @@ public final class AssemblyDrill implements Drill.Joining {
         for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
             if (out) {
                 marks.remove(pos);
-            } else if (joins(level.getBlockState(pos))) {
+            } else if (joins(level, pos)) {
                 marks.add(pos);
             }
         }
         return Math.abs(marks.size() - before);
     }
 
-    /** Whether a block can be a part of a ship at all. */
-    public static boolean joins(BlockState state) {
-        return !state.isAir() && !state.is(Blocks.BEDROCK);
+    /** Shared with Astra Fabrica: blocks of other mods that ask not to be moved. */
+    private static final TagKey<Block> IMMOVABLE = TagKey.create(Registries.BLOCK,
+            com.universium.astrafabrica.Content.id("immovable"));
+
+    /**
+     * Whether a block can be a part of a ship at all. What cannot be broken stays, or a ship would carry players past
+     * the barriers of a world, such as the roof of the Nether.
+     */
+    public static boolean joins(BlockGetter level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        // Parts of a machine on its way are unbreakable too: they are taken, so that the assembly refuses as a whole.
+        if (state.is(com.universium.astrafabrica.Content.movingPart.get())
+                || state.is(com.universium.astrafabrica.Content.folded.get())) {
+            return true;
+        }
+        return !state.isAir() && state.getDestroySpeed(level, pos) >= 0 && !state.is(BlockTags.WITHER_IMMUNE)
+                && !state.is(IMMOVABLE);
     }
 
     /**

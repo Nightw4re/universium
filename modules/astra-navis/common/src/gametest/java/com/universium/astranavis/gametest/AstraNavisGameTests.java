@@ -1298,6 +1298,13 @@ public final class AstraNavisGameTests {
         check(helper, set.limit("astramundis:mars", false, 4) == 30, "a dimension before its group");
         check(helper, set.limit("minecraft:the_end", false, 0) == 40, "else the default");
         check(helper, set.limit("astramundis:space", true, 1) == 200, "and weightless ones");
+        BlockPos at = new BlockPos(1, 2, 1);
+        for (Block barrier : new Block[] {Blocks.BEDROCK, Blocks.REINFORCED_DEEPSLATE, Blocks.END_PORTAL_FRAME}) {
+            helper.setBlock(at, barrier);
+            check(helper, !AssemblyDrill.joins(helper.getLevel(), helper.absolutePos(at)), "stays: " + barrier);
+        }
+        helper.setBlock(at, Blocks.OBSIDIAN);
+        check(helper, AssemblyDrill.joins(helper.getLevel(), helper.absolutePos(at)), "obsidian is only hard");
         helper.succeed();
     }
 
