@@ -1,6 +1,7 @@
 package com.universium.astrafabrica.fabric;
 
 import com.universium.astrafabrica.client.Disguises;
+import com.universium.astrafabrica.client.Reveal;
 import com.universium.astrafabrica.camo.Camouflage;
 import net.minecraft.world.item.ItemStack;
 import com.universium.astrafabrica.turret.Shots;
@@ -26,6 +27,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
@@ -102,6 +104,8 @@ public final class FabricClientSmoke implements ClientModInitializer {
                     level.setBlockAndUpdate(at, BuiltInRegistries.BLOCK.getValue(Content.id("motion_controller")).defaultBlockState());
                     // Disguised from the start: all that the controller draws has to show still.
                     Camouflage.set(level, at, Blocks.BOOKSHELF.defaultBlockState());
+                    level.getServer().getPlayerList().getPlayers().getFirst()
+                            .setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Content.drill.get()));
                     ControllerBlockEntity controller = (ControllerBlockEntity) level.getBlockEntity(at);
                     BlockPos stone = at.offset(1, 0, 0);
                     level.setBlockAndUpdate(stone, Blocks.STONE.defaultBlockState());
@@ -113,6 +117,7 @@ public final class FabricClientSmoke implements ClientModInitializer {
             }
             case 2 -> {
                 check(Disguises.built > 0, "the chunk is built with the borrowed look");
+                check(Reveal.drawn > 0, "the drill shows the disguised block as itself");
                 drawn = ControllerRenderer.drawn;
                 onServer(minecraft, level -> {
                     String no = Motion.move(level, (ControllerBlockEntity) level.getBlockEntity(at));

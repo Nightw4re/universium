@@ -19,6 +19,8 @@
   "item.astrafabrica.assembly_drill": "Assembly Drill",
   "astrafabrica.drill.corner": "First corner set; use the opposite one (sneak to remove the box).",
   "astrafabrica.drill.cancelled": "Corner forgotten.",
+  "astrafabrica.drill.originals_shown": "Disguised blocks show their own looks",
+  "astrafabrica.drill.originals_hidden": "Disguised blocks show only their disguise",
   "astrafabrica.drill.too_big": "The box is too big: at most %s places.",
   "block.astrafabrica.motion_controller": "Motion Controller",
   "astrafabrica.motion.chosen": "Controller chosen: use blocks to add them, sneak for where they hide, sneak in the air for boxes",

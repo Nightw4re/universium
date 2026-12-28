@@ -63,6 +63,7 @@ import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import com.universium.astrafabrica.drill.Drill;
+import net.minecraft.world.entity.player.Player;
 import com.universium.astrafabrica.motion.ControllerBlockEntity;
 import com.universium.astrafabrica.motion.Movable;
 import com.universium.astrafabrica.motion.Selection;
@@ -139,6 +140,7 @@ public final class AstraFabricaGameTests {
         BODIES.put("cards_raise_what_a_shield_takes_in", AstraFabricaGameTests::cards);
         BODIES.put("a_shield_can_keep_entities_out", AstraFabricaGameTests::kept);
         BODIES.put("the_drill_runs_on_energy", AstraFabricaGameTests::drillEnergy);
+        BODIES.put("the_drill_shows_what_is_disguised", AstraFabricaGameTests::drillReveals);
         BODIES.put("a_bullet_hurts_as_its_metal_says", AstraFabricaGameTests::bullets);
         BODIES.put("a_turret_shoots_where_it_is_looked", AstraFabricaGameTests::turret);
         BODIES.put("a_movement_cut_by_a_crash_is_repaired", AstraFabricaGameTests::repaired);
@@ -1187,6 +1189,45 @@ public final class AstraFabricaGameTests {
                 + " left " + source.stored());
         use(player, controller);
         check(helper, Drill.stored(drill) == 9_900 && Selection.chosen(player), "a use costs: " + Drill.stored(drill));
+        helper.succeed();
+    }
+
+    private static void drillReveals(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack drill = new ItemStack(Content.drill.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, drill);
+        check(helper, Drill.reveals(drill), "a new drill shows the own looks");
+        player.setShiftKeyDown(true);
+        drill.getItem().use(level, player, InteractionHand.MAIN_HAND);
+        check(helper, !Drill.reveals(drill), "sneaking in the air hides them");
+        Drill.store(drill, 500);
+        check(helper, !Drill.reveals(drill), "which energy does not change");
+        drill.getItem().use(level, player, InteractionHand.MAIN_HAND);
+        check(helper, Drill.reveals(drill) && Drill.stored(drill) == 500, "and shows them again, for nothing");
+
+        // With a corner set, sneaking in the air only forgets it.
+        Drill.Joining before = Drill.joining;
+        Drill.joining = new Drill.Joining() {
+            @Override
+            public boolean leaves(Player one, BlockPos pos, boolean cornerSet) {
+                return false;
+            }
+
+            @Override
+            public void box(ServerLevel in, ServerPlayer one, BlockPos from, BlockPos to, boolean out) {
+            }
+        };
+        try {
+            player.setShiftKeyDown(false);
+            drill.getItem().use(level, player, InteractionHand.MAIN_HAND);
+            check(helper, Drill.corner(player) != null, "a corner is set");
+            player.setShiftKeyDown(true);
+            drill.getItem().use(level, player, InteractionHand.MAIN_HAND);
+            check(helper, Drill.corner(player) == null && Drill.reveals(drill), "and forgotten, nothing more");
+        } finally {
+            Drill.joining = before;
+        }
         helper.succeed();
     }
 

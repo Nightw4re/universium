@@ -1,6 +1,7 @@
 package com.universium.astrafabrica.gametest;
 
 import com.universium.astrafabrica.client.Disguises;
+import com.universium.astrafabrica.client.Reveal;
 import com.universium.astrafabrica.camo.Camouflage;
 import com.universium.astrafabrica.turret.Shots;
 import com.universium.astrafabrica.screen.DeviceMenu;
@@ -116,6 +117,8 @@ public final class NeoForgeClientSmoke {
                             .defaultBlockState());
                     // Disguised from the start: all that the controller draws has to show still.
                     Camouflage.set(level, at, Blocks.BOOKSHELF.defaultBlockState());
+                    level.getServer().getPlayerList().getPlayers().getFirst()
+                            .setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Content.drill.get()));
                     ControllerBlockEntity controller = (ControllerBlockEntity) level.getBlockEntity(at);
                     for (int i = 0; i < GROUP.size(); i++) {
                         BlockPos pos = at.offset(i - 4, 0, 0);
@@ -159,6 +162,7 @@ public final class NeoForgeClientSmoke {
             }
             case 2 -> {
                 check(Disguises.built > 0, "the chunk is built with the borrowed look");
+                check(Reveal.drawn > 0, "the drill shows the disguised block as itself");
                 drawn = ControllerRenderer.drawn;
                 check(drawn == 0, "nothing is drawn of a group at rest");
                 onServer(minecraft, level -> {

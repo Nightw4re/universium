@@ -19,6 +19,8 @@
   "item.astrafabrica.assembly_drill": "Montážní vrtačka",
   "astrafabrica.drill.corner": "První roh je určený; klikni na protilehlý (s plížením kvádr odebereš).",
   "astrafabrica.drill.cancelled": "Roh zapomenut.",
+  "astrafabrica.drill.originals_shown": "Maskované bloky ukazují i svůj původní vzhled",
+  "astrafabrica.drill.originals_hidden": "Maskované bloky ukazují jen maskování",
   "astrafabrica.drill.too_big": "Kvádr je moc velký: nejvýš %s míst.",
   "block.astrafabrica.motion_controller": "Řídicí blok pohybu",
   "astrafabrica.motion.chosen": "Řídicí blok vybrán: klikáním přidáváš bloky, se Shiftem místo pro schování, Shift do vzduchu přepne na oblasti",
