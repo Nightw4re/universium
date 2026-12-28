@@ -3,7 +3,9 @@ package com.universium.astrafabrica.fabric;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import com.universium.astrafabrica.camo.Camouflage;
+import com.universium.astrafabrica.api.Outlines;
 import com.universium.astrafabrica.camo.CamoLooks;
+import com.universium.astrafabrica.outline.ShownOutline;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import com.universium.astrafabrica.shield.ShieldBlock;
 import com.universium.astrafabrica.motion.Claims;
@@ -81,6 +83,12 @@ public final class AstraFabricaFabric implements ModInitializer {
         // Spells have nothing flying that a shield could meet: they are met as they would hurt.
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((victim, source, amount) -> !ShieldBlock.wards(victim, source));
         PayloadTypeRegistry.clientboundPlay().register(CamoLooks.TYPE, CamoLooks.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(ShownOutline.TYPE, ShownOutline.CODEC);
+        Outlines.network((player, message) -> {
+            if (ServerPlayNetworking.canSend(player, ShownOutline.TYPE)) {
+                ServerPlayNetworking.send(player, message);
+            }
+        });
         Camouflage.network((player, message) -> {
             if (!ServerPlayNetworking.canSend(player, CamoLooks.TYPE)) {
                 return false;

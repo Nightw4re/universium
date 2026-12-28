@@ -3,7 +3,9 @@ package com.universium.astrafabrica.neoforge;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import com.universium.astrafabrica.camo.Camouflage;
+import com.universium.astrafabrica.api.Outlines;
 import com.universium.astrafabrica.camo.CamoLooks;
+import com.universium.astrafabrica.outline.ShownOutline;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import com.universium.astrafabrica.shield.ShieldBlock;
 import com.universium.astrafabrica.motion.Claims;
@@ -60,7 +62,13 @@ public final class AstraFabricaNeoForge {
             }
         });
         modBus.addListener(RegisterPayloadHandlersEvent.class, event -> event.registrar("1").optional()
-                .playToClient(CamoLooks.TYPE, CamoLooks.CODEC));
+                .playToClient(CamoLooks.TYPE, CamoLooks.CODEC)
+                .playToClient(ShownOutline.TYPE, ShownOutline.CODEC));
+        Outlines.network((player, message) -> {
+            if (player.connection.hasChannel(ShownOutline.TYPE)) {
+                PacketDistributor.sendToPlayer(player, message);
+            }
+        });
         Camouflage.network((player, message) -> {
             if (!player.connection.hasChannel(CamoLooks.TYPE)) {
                 return false;
