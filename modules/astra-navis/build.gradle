@@ -18,6 +18,9 @@ ext.astraNavisSources = { File module, String scope, String kind ->
     [new File(module, "src/${scope}/${kind}"), new File(module, "src/minecraft/${minecraftVersion}/${scope}/${kind}")]
 }
 
+// Its own folder: a clean of this project leaves alone what else is under build/.
+layout.buildDirectory.set(layout.projectDirectory.dir("build/root"))
+
 allprojects {
     group = "com.universium"
     version = property("modVersion")
@@ -42,6 +45,8 @@ subprojects {
         java.setSrcDirs(rootProject.astraNavisSources(projectDir, name, "java"))
         resources.setSrcDirs(rootProject.astraNavisSources(projectDir, name, "resources"))
     }
+
+    apply from: rootProject.file("../../gradle/single-build.gradle")
 
     tasks.withType(Test).configureEach {
         useJUnitPlatform()

@@ -48,7 +48,7 @@ sourceSets {
 minecraft {
     runs {
         configureEach {
-            workingDir = layout.projectDirectory.dir("run")
+            workingDir = new File(module, "run/forge")
             args "--mixin.config=astranavis.mixins.json"
         }
         register("client") {
@@ -86,6 +86,7 @@ dependencies {
 }
 
 apply from: new File(module, "rules.gradle")
+apply from: new File(module, "../../gradle/single-build.gradle")
 
 base {
     archivesName = "astra-navis"
@@ -98,10 +99,12 @@ tasks.register("runClientSmoke") {
 
 tasks.matching { it.name == "runGameTestServer" }.configureEach {
     // A world left from an earlier run would keep its ships.
-    doFirst { delete layout.projectDirectory.dir("run/world") }
+    doFirst { delete new File(module, "run/forge/world") }
 }
 
 tasks.named("jar", Jar).configure {
+    // A build with the tests in it is no build to keep.
+    enabled = !withTests
     manifest {
         attributes "MixinConfigs": "astranavis.mixins.json"
     }

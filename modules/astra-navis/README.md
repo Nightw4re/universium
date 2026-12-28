@@ -52,7 +52,7 @@ Fabrica for the same loader and version first, the same way: Navis takes its jar
 Fabrica apart, as a test run puts its output in another folder.
 
 ```powershell
-.\gradlew.bat -p modules/astra-navis build
+.\gradlew.bat -p modules/astra-navis :core:test :neoforge:build
 modules\astra-navis\fabric\gradlew.bat -p modules/astra-navis/fabric build
 modules\astra-navis\forge\gradlew.bat -p modules/astra-navis/forge build
 ```
@@ -65,7 +65,11 @@ from `wasm/` and translated into Java classes with Chicory, so one jar runs on e
 tried on Windows on x86-64. A tick of a flying ship costs a few milliseconds that way, far more than as a native
 library.
 
-Each jar is in `<loader>/build/mc<version>/libs/`. Where an API differs between the versions, put the file under
+Each jar is in `<loader>/build/mc<version>/libs/`, one for each loader and version: a successful build deletes the ones
+before it ([single-build.gradle](../../gradle/single-build.gradle)). What cargo builds for Java is in `build/cargo/`,
+and the worlds of development and test runs are in `run/<loader>/`. Nothing of the mod goes to `.local-artifacts/`.
+`cargo test --manifest-path modules/astra-navis/wasm/Cargo.toml --target-dir modules/astra-navis/build/cargo` runs the
+tests of the rules. Where an API differs between the versions, put the file under
 `src/minecraft/<version>/` beside `src/main/`; only the selected folder is compiled.
 
 ## Horizon (Rust)
@@ -78,19 +82,18 @@ Each jar is in `<loader>/build/mc<version>/libs/`. Where an API differs between 
 | 26.3 | `c666da0ce8ba97d5542e9d321d40f9df10455e29` | `4b21053b491513f3991272cca1898e39889de06c` |
 
 For another build change `game`, `horizon` and `mixins` together. The tool is shared by the mods of the repository;
-install it from the same commit, once, from the repository root. One install serves one Horizon commit, so the mods
+install it from the same commit, once, into cargo's own folder. One install serves one Horizon commit, so the mods
 that share it have to keep the same pin.
 
 ```powershell
-cargo install --locked --git https://github.com/horizon-rust/horizon --rev <horizon> --root .local-artifacts/tools/horizon cargo-horizon-mod
+cargo install --locked --git https://github.com/horizon-rust/horizon --rev <horizon> cargo-horizon-mod
 ```
 
 Then in `modules/astra-navis/rust/`:
 
 ```powershell
-$tool = "$(git rev-parse --show-toplevel)/.local-artifacts/tools/horizon/bin/cargo-horizon-mod.exe"
-& $tool horizon-mod check   # fetches and verifies the SDK into .horizon/sdk/
-& $tool horizon-mod build
+cargo horizon-mod check   # fetches and verifies the SDK into .horizon/sdk/
+cargo horizon-mod build
 cargo test
 ```
 

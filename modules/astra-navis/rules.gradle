@@ -15,6 +15,8 @@ buildscript {
 def module = buildscript.sourceFile.parentFile
 def crate = new File(module, "wasm")
 def made = layout.buildDirectory.dir("rules")
+// One for every loader and version: the module is the same in all of them.
+def cargoTarget = new File(module, "build/cargo")
 def chicory = "1.7.5"
 
 repositories {
@@ -29,12 +31,12 @@ dependencies {
 
 def compileWasm = tasks.register("compileRulesWasm", Exec) {
     commandLine "cargo", "build", "--release", "--target", "wasm32-unknown-unknown",
-            "--manifest-path", new File(crate, "Cargo.toml")
+            "--manifest-path", new File(crate, "Cargo.toml"), "--target-dir", cargoTarget
 }
 
 def generate = tasks.register("generateRules", Exec) {
     dependsOn compileWasm
-    def wasm = new File(crate, "target/wasm32-unknown-unknown/release/astranavis_rules.wasm")
+    def wasm = new File(cargoTarget, "wasm32-unknown-unknown/release/astranavis_rules.wasm")
     def source = new File(crate, "Generate.java")
     inputs.files(wasm, source)
     inputs.files(generator)
