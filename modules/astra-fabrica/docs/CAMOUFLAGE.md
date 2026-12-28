@@ -10,6 +10,7 @@ blocks to the tag (`data/astrafabrica/tags/block/camouflage.json`, `"replace": f
   disguised block's block entity rendered.
 - API: `api/Camouflages` (`look`, `set`, `rule` to veto a change).
 
-Limits: shape, light and mining stay the real block's. Motion controllers refuse to move a disguised block. Sodium and
+Limits: shape, light and mining stay the real block's. A motion controller refuses a movement that would carry a disguised block away from its
+place; turrets and spinning groups, which move none, take them. Sodium and
 other replacements of the chunk mesher are not handled. Flying Astra Navis ships draw their own blocks, so Navis has
 to carry looks itself.

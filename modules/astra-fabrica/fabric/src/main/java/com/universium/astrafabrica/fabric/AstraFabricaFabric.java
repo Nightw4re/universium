@@ -82,9 +82,11 @@ public final class AstraFabricaFabric implements ModInitializer {
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((victim, source, amount) -> !ShieldBlock.wards(victim, source));
         PayloadTypeRegistry.clientboundPlay().register(CamoLooks.TYPE, CamoLooks.CODEC);
         Camouflage.network((player, message) -> {
-            if (ServerPlayNetworking.canSend(player, CamoLooks.TYPE)) {
-                ServerPlayNetworking.send(player, message);
+            if (!ServerPlayNetworking.canSend(player, CamoLooks.TYPE)) {
+                return false;
             }
+            ServerPlayNetworking.send(player, message);
+            return true;
         });
         ServerTickEvents.END_SERVER_TICK.register(Camouflage::tick);
         ServerLifecycleEvents.SERVER_STOPPED.register(Camouflage::stopped);

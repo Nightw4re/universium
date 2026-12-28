@@ -23,9 +23,11 @@ final class Network {
                 .consumerMainThread((payload, context) -> Disguises.receive(payload))
                 .add();
         Camouflage.network((player, message) -> {
-            if (CHANNEL.isRemotePresent(player.connection.getConnection())) {
-                CHANNEL.send(message, PacketDistributor.PLAYER.with(player));
+            if (!CHANNEL.isRemotePresent(player.connection.getConnection())) {
+                return false;
             }
+            CHANNEL.send(message, PacketDistributor.PLAYER.with(player));
+            return true;
         });
     }
 }
