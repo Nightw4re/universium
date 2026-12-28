@@ -8,7 +8,8 @@ mod ship;
 
 use std::cell::RefCell;
 
-use ship::{Environment, Event, Facing, Input, Kind, Module, Pose6, World, fill};
+use ship::pilot::{self, Pilot};
+use ship::{Environment, Event, Facing, Input, Kind, Module, Pose6, World, around, fill};
 
 /// The numbers of one event: type, module, position, direction and ship.
 const EVENT: usize = 9;
@@ -367,6 +368,102 @@ pub unsafe extern "C" fn an_ship_load(world: *mut World, id: u32, bytes: *const 
     }
     let bytes = unsafe { std::slice::from_raw_parts(bytes, length) };
     unsafe { with(world, 0, |w| u32::from(w.load(id, bytes))) }
+}
+
+/// # Safety
+/// As `with`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_ship_brake(world: *mut World, id: u32, most: f64) -> u32 {
+    unsafe { with(world, 0, |w| u32::from(w.brake(id, most))) }
+}
+
+/// The numbers a tick of a pilot reads: the pilot itself, the pose, the box around the ship, then which way it faces,
+/// what it can take off its speed each second, the air under it and how near something lies ahead.
+const FLIGHT: usize = pilot::NUMBERS + POSE + 6 + 4;
+
+/// Writes a new pilot: `kind` is one of the modes, `values` a pose for holding and a place for coming.
+///
+/// # Safety
+/// `values` points to `POSE` numbers and has room for `pilot::NUMBERS`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_pilot_new(kind: u32, values: *mut f64, heading: f64) {
+    let values = unsafe { std::slice::from_raw_parts_mut(values, POSE) };
+    let new = match kind {
+        pilot::HOLD => Pilot::hold(&pose(values), heading),
+        pilot::COME => Pilot::come([values[0], values[1], values[2]], heading),
+        _ => Pilot::stop(),
+    };
+    values[..pilot::NUMBERS].copy_from_slice(&new.numbers());
+}
+
+/// The pilot, pose, box and two more numbers of a flight.
+unsafe fn flight<'a>(values: *mut f64) -> (&'a mut [f64], Pilot, Pose6, pilot::Around, [f64; 4]) {
+    let values = unsafe { std::slice::from_raw_parts_mut(values, FLIGHT) };
+    let (own, rest) = values.split_at_mut(pilot::NUMBERS);
+    let pilot = Pilot::from_numbers((&*own).try_into().expect("the numbers of a pilot"));
+    let around = &rest[POSE..];
+    let around = ([around[0], around[1], around[2]], [around[3], around[4], around[5]]);
+    let more = [rest[POSE + 6], rest[POSE + 7], rest[POSE + 8], rest[POSE + 9]];
+    (own, pilot, pose(rest), around, more)
+}
+
+/// # Safety
+/// `values` points to `FLIGHT` numbers.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_pilot_far(values: *mut f64) -> f64 {
+    let (_, _, pose, around, [facing, brakes, ..]) = unsafe { flight(values) };
+    Pilot::far(&pose, &around, facing, brakes)
+}
+
+/// Whether these keys take the ship from the pilot.
+///
+/// # Safety
+/// `values` points to `pilot::NUMBERS` numbers.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_pilot_taken(values: *mut f64, forward: f64, turn: f64, vertical: f64) -> u32 {
+    let values = unsafe { std::slice::from_raw_parts_mut(values, pilot::NUMBERS) };
+    let mut pilot = Pilot::from_numbers((&*values).try_into().expect("the numbers of a pilot"));
+    let taken = pilot.taken_over(&Input { forward, turn, vertical, ..Input::default() });
+    values.copy_from_slice(&pilot.numbers());
+    taken.into()
+}
+
+/// Writes the pilot as it is after this tick and, after the numbers it read, its orders: forward, up and turn.
+/// Returns 0 when it is done.
+///
+/// # Safety
+/// `values` points to `FLIGHT` numbers and has room for 3 more.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_pilot_steer(values: *mut f64) -> u32 {
+    let (own, mut pilot, pose, around, [facing, brakes, below, near]) = unsafe { flight(values) };
+    let orders = pilot.steer(&pose, &around, facing, brakes, below, near);
+    own.copy_from_slice(&pilot.numbers());
+    let Some(orders) = orders else { return 0 };
+    let out = unsafe { std::slice::from_raw_parts_mut(values.add(FLIGHT), 3) };
+    out.copy_from_slice(&[orders.forward, orders.vertical, orders.turn]);
+    1
+}
+
+/// Takes `count` cells of three numbers each from the start of the arrays and returns how many points their outside
+/// has; `an_found` then gives them.
+#[unsafe(no_mangle)]
+pub extern "C" fn an_outside(count: u32) -> u32 {
+    let cells: Vec<[i32; 3]> = ARRAYS.with_borrow(|arrays| {
+        arrays[..count as usize * 3].chunks_exact(3).map(|c| [c[0] as i32, c[1] as i32, c[2] as i32]).collect()
+    });
+    let points = around::outside(&cells);
+    FOUND.with_borrow_mut(|found| {
+        found.clear();
+        found.extend(points.iter().flatten());
+    });
+    points.len() as u32
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn an_crossed(
+    lx: f64, ly: f64, lz: f64, nx: f64, ny: f64, nz: f64, mx: f64, my: f64, mz: f64, radius: f64, ways: u32,
+) -> u32 {
+    around::crossed([lx, ly, lz], [nx, ny, nz], [mx, my, mz], radius, ways & 1 != 0, ways & 2 != 0).into()
 }
 
 #[cfg(target_arch = "wasm32")]

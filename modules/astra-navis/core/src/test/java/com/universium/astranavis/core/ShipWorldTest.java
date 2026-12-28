@@ -38,6 +38,20 @@ class ShipWorldTest {
     }
 
     @Test
+    void theRulesOfPilotAndShieldCross() {
+        ShipWorld.Pose pose = new ShipWorld.Pose(0, 101, 0, 0, 0, 0, 1, 0, 0, 8, 0, 0, 0);
+        ShipWorld.Bounds box = new ShipWorld.Bounds(-2, 100, -2, 2, 103, 2);
+        double[] pilot = library.holding(pose, 0);
+        ShipWorld.Input orders = library.steer(pilot, pose, box, 0, 5, 50, 4);
+        assertEquals(-1, orders.forward(), 1e-9);
+        assertEquals(1, orders.vertical(), 1e-9);
+        assertFalse(library.takenOver(pilot, ShipWorld.Input.NONE));
+        assertTrue(library.takenOver(pilot, new ShipWorld.Input(1, 0, 0, 0, false, false)));
+        assertEquals(8, library.outside(List.of(new ShipWorld.Cell(-3, 0, 7))).size());
+        assertTrue(library.crossed(new double[]{6, 0, 0}, new double[]{3, 0, 0}, new double[3], 5, true, false));
+    }
+
+    @Test
     void thrustMovesTheShip() {
         try (ShipWorld world = space()) {
             world.fit(7, 3, new ModuleKind.Engine(90, 100, 10, 500, 10), 0, 0, -1, SOUTH);

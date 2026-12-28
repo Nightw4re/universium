@@ -183,8 +183,8 @@ public final class Shipyard {
     private final ShipTurrets turrets = new ShipTurrets(guns);
     /** The ships of this game, in one memory: they move between its dimensions. */
     private final ShipWorld.Library physics = ShipWorld.Library.load();
-    private final ShieldWalls walls = new ShieldWalls();
-    private final ShipHold hold = new ShipHold();
+    private final ShieldWalls walls = new ShieldWalls(physics);
+    private final ShipHold hold = new ShipHold(physics);
     /** The window of a block of a ship that each player has open. */
     private final Map<UUID, Aboard.Open> opened = new HashMap<>();
     /** By ship, where a block of it was used lately. */
@@ -1945,7 +1945,7 @@ public final class Shipyard {
         if (!awake.containsKey(id)) {
             return "off";
         }
-        autos.put(id, Autopilot.stop());
+        autos.put(id, Autopilot.stop(physics));
         return "stop";
     }
 
@@ -1954,18 +1954,7 @@ public final class Shipyard {
      * engines cannot.
      */
     private boolean brake(int id, ShipWorld world) {
-        ShipWorld.Report report = world.report(id);
-        double strength = report.drive() + report.lift();
-        if (report.energy() <= 0 || strength <= 0) {
-            return false;
-        }
-        ShipWorld.Pose pose = world.state(id).pose();
-        double speed = Math.sqrt(pose.vx() * pose.vx() + pose.vy() * pose.vy() + pose.vz() * pose.vz());
-        double taken = Math.clamp(strength / Math.max(1, report.mass()), 5, BRAKES) / 20;
-        double scale = speed <= taken ? 0 : (speed - taken) / speed;
-        world.setPose(id, new ShipWorld.Pose(pose.x(), pose.y(), pose.z(), pose.qx(), pose.qy(), pose.qz(), pose.qw(),
-                pose.vx() * scale, pose.vy() * scale, pose.vz() * scale, pose.spinX(), pose.spinY(), pose.spinZ()));
-        return true;
+        return world.brake(id, BRAKES);
     }
 
     /** Puts who assembled a ship down as the one who may call it. */
@@ -1993,7 +1982,7 @@ public final class Shipyard {
         }
         Autopilot now = autos.get(id);
         if (now == null) {
-            autos.put(id, Autopilot.hold(space(record(id).dimension).world.state(id).pose(),
+            autos.put(id, Autopilot.hold(physics, space(record(id).dimension).world.state(id).pose(),
                     Hull.yaw(entity.turning())));
             return "hold";
         }
@@ -2025,7 +2014,7 @@ public final class Shipyard {
         autos.entrySet().removeIf(other -> other.getValue().mode != Autopilot.Mode.HOLD
                 && record(other.getKey()) != null && player.getUUID().equals(record(other.getKey()).owner)
                 && (awake.get(other.getKey()) == null || awake.get(other.getKey()).pilot() == null));
-        autos.put(id, Autopilot.come(player.position(), entity == null ? 0 : Hull.yaw(entity.turning())));
+        autos.put(id, Autopilot.come(physics, player.position(), entity == null ? 0 : Hull.yaw(entity.turning())));
         return "coming";
     }
 

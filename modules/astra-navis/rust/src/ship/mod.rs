@@ -2,8 +2,10 @@
 //! side gives a world its ships, solid ground and orders, and takes back where the ships are and what
 //! happened. One unit is one block. Compiled into the Horizon mod and into the library Java loads.
 
+pub mod around;
 pub mod fill;
 pub mod modules;
+pub mod pilot;
 mod save;
 #[cfg(test)]
 mod tests;
@@ -238,6 +240,21 @@ impl World {
         }
         let Some(cargo) = self.take(id) else { return false };
         other.insert(id, cargo, pose)
+    }
+
+    /// Takes speed off a ship for one tick, as the strength of its engines allows: at least 5 blocks a second each
+    /// second and at most `most`. False when it has no power or no engine to do it with.
+    pub fn brake(&mut self, id: u32, most: f64) -> bool {
+        let (Some(report), Some(state)) = (self.report(id), self.state(id)) else { return false };
+        let strength = report.drive + report.lift;
+        if report.energy <= 0.0 || strength <= 0.0 {
+            return false;
+        }
+        let speed = state.pose.velocity.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let taken = (strength / report.mass.max(1.0)).clamp(5.0, most) / 20.0;
+        let scale = if speed <= taken { 0.0 } else { (speed - taken) / speed };
+        self.set_pose(id, Pose6 { velocity: state.pose.velocity.map(|v| v * scale), ..state.pose });
+        true
     }
 
     /// Puts a ship somewhere else in this world.
