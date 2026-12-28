@@ -16,6 +16,8 @@ jobs:
             java: "21"
           - minecraft: "26.1.2"
             java: "25"
+          - minecraft: "26.4.1"
+            java: "25"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v4
@@ -50,3 +52,23 @@ jobs:
 
       - name: Run frontend tests
         run: node --test modules/webcraft/frontend/test/*.test.mjs
+
+  loaders:
+    strategy:
+      fail-fast: false
+      matrix:
+        loader: [fabric, forge]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Add the WebAssembly target of the rules
+        run: rustup target add wasm32-unknown-unknown
+
+      - name: Build WebCraft for ${{ matrix.loader }}
+        working-directory: modules/webcraft/${{ matrix.loader }}
+        run: sh ./gradlew build
