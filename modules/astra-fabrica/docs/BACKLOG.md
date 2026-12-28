@@ -51,9 +51,12 @@ The whole assignment 0.2, on branch `feat/astra-fabrica-1.1`, one commit a miles
 - [x] 10. Sides of the machines (sneak-click with an empty hand: in and out, in, out, closed), recipe lock, products
   pushed out through output faces, `api/PlayerProperties` with rules in `data/*/property_rules/*.json`, tests through
   the item and fluid ports of each loader.
-- [ ] 11. Open from the assignment: the optional AE2 adapter (AE2 has NeoForge alphas for 26.3 and 26.4.1; pattern
-  providers already reach the ordinary ports), prototype mode of the laboratory, fog for the expedition suit (nothing
-  defines it), the Energy Interface giving out by side as `vyzkum.md` b05/b06 says.
+- [x] 11. Energy Interface by side (input as it starts, output up to 8 192 FE/t, closed). Optional AE2 adapter on
+  NeoForge (`Ae2.java`): a pattern provider hands a whole batch over at once or nothing. Tested with AE2 26.3.3-alpha
+  and 26.4.1-alpha in the run (`-Pae2`); not tried with a real pattern provider and network in a game.
+- [ ] 12. Left open from the assignment: the optional prototype mode of the laboratory (of the three products of the
+  only listed field, `flight`, two are Astra Navis items), fog for the expedition suit and who protects from heat and
+  contamination (`atlas.md`; nothing defines them).
 
 ## State
 

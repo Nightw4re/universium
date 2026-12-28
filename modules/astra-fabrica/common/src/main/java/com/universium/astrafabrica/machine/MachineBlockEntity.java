@@ -1,6 +1,7 @@
 package com.universium.astrafabrica.machine;
 
 import net.minecraft.world.level.material.Fluid;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import com.universium.astrafabrica.archive.ArchiveNetwork;
 import com.universium.astrafabrica.archive.Owner;
@@ -475,6 +476,46 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
         }
         return !tanks.held(tank).isEmpty() || IntStream.range(0, tanks.inputs())
                 .noneMatch(other -> other != tank && tanks.held(other).fluid() == fluid);
+    }
+
+    /**
+     * Takes a whole batch at once or nothing of it, as an autocrafter of another mod hands it over: only an empty,
+     * idle machine, through a face that lets things in, and only what a recipe can start from.
+     */
+    public boolean deliver(Direction side, List<ItemStack> things, List<Tanks.Held> fluids) {
+        if (!(level instanceof ServerLevel server) || time != 0 || !face(side).in()
+                || items.subList(0, kind.inputs).stream().anyMatch(stack -> !stack.isEmpty())) {
+            return false;
+        }
+        List<ItemStack> places = new ArrayList<>(Collections.nCopies(kind.inputs, ItemStack.EMPTY));
+        if (!things.stream().allMatch(thing -> put(places, thing.copy()))) {
+            return false;
+        }
+        List<Tanks.Held> before = tanks.snapshot();
+        for (Tanks.Held fluid : fluids) {
+            int left = fluid.amount();
+            for (int i = 0; i < tanks.inputs() && left > 0; i++) {
+                if (wants(i, fluid.fluid())) {
+                    left -= tanks.insert(i, fluid.fluid(), left, false);
+                }
+            }
+            if (left > 0) {
+                tanks.restore(before);
+                return false;
+            }
+        }
+        boolean starts = recipes(server.getServer().getRecipeManager(), kind).entrySet().stream()
+                .anyMatch(entry -> (locked == null || locked.equals(entry.getKey()))
+                        && entry.getValue().uses(places) != null && entry.getValue().drains(tanks) != null);
+        if (!starts) {
+            tanks.restore(before);
+            return false;
+        }
+        for (int i = 0; i < places.size(); i++) {
+            items.set(i, places.get(i));
+        }
+        setChanged();
+        return true;
     }
 
     @Override

@@ -1839,6 +1839,16 @@ public final class AstraFabricaGameTests {
         chemical.face(side, Face.OFF);
         check(helper, pipe.fill(level, processor, side, brine, 1000 * units, true) == 0
                 && pipe.drain(level, processor, side, brine, 1000 * units) == 0, "a closed face for fluids too");
+        chemical.face(side, Face.BOTH);
+        chemical.tanks().set(0, Tanks.Held.NOTHING);
+        var brineBatch = List.of(new Tanks.Held(brine, 1000));
+        check(helper, !chemical.deliver(side, List.of(stack("astrafabrica:resonium")), brineBatch)
+                && chemical.isEmpty() && chemical.tanks().held(0).isEmpty(), "half a batch is not taken");
+        check(helper, chemical.deliver(side, List.of(stack("astrafabrica:resonium").copyWithCount(2)), brineBatch)
+                && chemical.getItem(0).getCount() == 2 && chemical.tanks().held(0).amount() == 1000, "a whole one is");
+        check(helper, !chemical.deliver(side, List.of(stack("astrafabrica:resonium").copyWithCount(2)), brineBatch),
+                "and no second on top of it");
+        chemical.clearContent();
         level.removeBlock(processor, false);
 
         BlockPos dynamo = at.above(6);

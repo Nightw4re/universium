@@ -23,6 +23,25 @@ def gametest = sourceSets.create("gametest") {
     runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
 }
 
+// Applied Energistics 2 is compiled against and not shipped; -Pae2 puts it into the runs as well.
+def ae2 = target.minecraft == "26.3" ? [ae2: "26.3.3-alpha", guideme: "26.3.7-alpha"]
+        : [ae2: "26.4.1-alpha", guideme: "26.4.3-alpha"]
+repositories {
+    exclusiveContent {
+        forRepository {
+            maven { url = "https://api.modrinth.com/maven" }
+        }
+        filter { includeGroup "maven.modrinth" }
+    }
+}
+dependencies {
+    compileOnly "maven.modrinth:ae2:${ae2.ae2}"
+    if (project.hasProperty("ae2")) {
+        runtimeOnly "maven.modrinth:ae2:${ae2.ae2}"
+        runtimeOnly "maven.modrinth:guideme:${ae2.guideme}"
+    }
+}
+
 base {
     archivesName = "astra-fabrica"
 }

@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.neoforge;
 
+import net.neoforged.fml.ModList;
 import com.universium.astrafabrica.machine.MachineBlockEntity;
 import com.universium.astrafabrica.api.PlayerProperties;
 import com.universium.astrafabrica.Product;
@@ -66,6 +67,9 @@ public final class AstraFabricaNeoForge {
                 event.setCanceled(true);
             }
         });
+        if (ModList.get().isLoaded("ae2")) {
+            modBus.addListener(RegisterCapabilitiesEvent.class, Ae2::register);
+        }
         CreativeSourceBlock.feed = (level, pos, side, most) -> {
             var energy = level.getCapability(Capabilities.Energy.BLOCK, pos, side);
             if (energy != null) {

@@ -124,6 +124,9 @@ public final class NeoForgeGameTests {
                 event.setCanceled(true);
             }
         });
+        if (net.neoforged.fml.ModList.get().isLoaded("ae2")) {
+            AstraFabricaGameTests.bodies().put("a_pattern_provider_hands_over_a_batch", Ae2Check::run);
+        }
         AstraFabricaGameTests.bodies().forEach((name, body) -> functions.register(name, () -> body));
         functions.register(modBus);
         modBus.addListener(RegisterGameTestsEvent.class, event -> AstraFabricaGameTests.instances(
