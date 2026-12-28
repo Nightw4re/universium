@@ -81,7 +81,7 @@ Oba štíty.
 
 <ItemImage id="astrafabrica:field_lens" scale="2" />
 
-Vyrábí se ve slitinovém lisu z: 2 písek + 1 sklo → 2.
+Vyrábí se ve slitinovém lisu z: 2 Křemičitý písek + 1 Sklo → 2.
 
 ## Řídicí servo
 
@@ -119,7 +119,7 @@ Vyrábí se ve slitinovém lisu z: 1 surový ferit + 1 železný ingot → 2.
 
 <ItemImage id="astrafabrica:prism_chip" scale="2" />
 
-Vyrábí se ve slitinovém lisu z: 1 křemen + 1 logická deska → 2.
+Vyrábí se ve slitinovém lisu z: 1 Hranolový křemen + 1 Logická deska → 2.
 
 <ItemImage id="astrafabrica:reinforced_frame" scale="2" />
 
@@ -133,7 +133,7 @@ Vyrábí se ve slitinovém lisu z: 1 surové trinium + 1 feritový ingot → 1.
 
 <ItemImage id="astrafabrica:sealed_gasket" scale="2" />
 
-Vyrábí se ve slitinovém lisu z: 1 slimeball + 1 kůže → 4.
+Vyrábí se ve slitinovém lisu z: 1 Hrudka pryskyřice + 1 Kůže → 4.
 
 **Tlaková nádoba** (fabrikátor, karta A): 2 × Triniový plát, 1 × Glass, 1 × Těsnění → 2.
 

@@ -11,7 +11,7 @@ import net.minecraftforge.energy.IEnergyStorage;
 import net.minecraftforge.event.AttachCapabilitiesEvent;
 import org.jspecify.annotations.Nullable;
 
-/** What a cable holds: energy only goes in. Forge can ask what would happen without doing it. */
+/** What a cable holds: energy goes into a user and out of a generator. Forge can ask without doing it. */
 record EnergyPort(EnergyStore port) implements IEnergyStorage {
     static void register() {
         AttachCapabilitiesEvent.BlockEntities.BUS.addListener(EnergyPort::attach);
@@ -33,6 +33,9 @@ record EnergyPort(EnergyStore port) implements IEnergyStorage {
 
     @Override
     public int receiveEnergy(int amount, boolean simulate) {
+        if (port.isSource()) {
+            return 0;
+        }
         if (simulate) {
             return (int) Math.clamp(amount, 0, port.capacity() - port.stored());
         }
@@ -41,7 +44,10 @@ record EnergyPort(EnergyStore port) implements IEnergyStorage {
 
     @Override
     public int extractEnergy(int amount, boolean simulate) {
-        return 0;
+        if (!port.isSource()) {
+            return 0;
+        }
+        return (int) (simulate ? Math.clamp(amount, 0, port.stored()) : port.draw(amount));
     }
 
     @Override
@@ -56,11 +62,11 @@ record EnergyPort(EnergyStore port) implements IEnergyStorage {
 
     @Override
     public boolean canExtract() {
-        return false;
+        return port.isSource();
     }
 
     @Override
     public boolean canReceive() {
-        return true;
+        return !port.isSource();
     }
 }

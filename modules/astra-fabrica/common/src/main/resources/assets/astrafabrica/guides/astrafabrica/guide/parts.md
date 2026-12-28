@@ -81,7 +81,7 @@ Both shields.
 
 <ItemImage id="astrafabrica:field_lens" scale="2" />
 
-Made in the Alloy Press from: 2 Sand + 1 Glass → 2.
+Made in the Alloy Press from: 2 Silica Sand + 1 Glass → 2.
 
 ## Control Servo
 
@@ -119,7 +119,7 @@ Made in the Alloy Press from: 1 Raw Ferrite + 1 Iron Ingot → 2.
 
 <ItemImage id="astrafabrica:prism_chip" scale="2" />
 
-Made in the Alloy Press from: 1 Quartz + 1 Logic Board → 2.
+Made in the Alloy Press from: 1 Prism Quartz + 1 Logic Board → 2.
 
 <ItemImage id="astrafabrica:reinforced_frame" scale="2" />
 
@@ -133,7 +133,7 @@ Made in the Alloy Press from: 1 Raw Trinium + 1 Ferrite Ingot → 1.
 
 <ItemImage id="astrafabrica:sealed_gasket" scale="2" />
 
-Made in the Alloy Press from: 1 Slimeball + 1 Leather → 4.
+Made in the Alloy Press from: 1 Resin Glob + 1 Leather → 4.
 
 **Pressure Vessel** (fabricator, card A): 2 × Trinium Plate, 1 × Glass, 1 × Sealed Gasket → 2.
 

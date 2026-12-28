@@ -45,6 +45,12 @@ public final class AstraFabricaNeoForge {
         };
         modBus.addListener(RegisterCapabilitiesEvent.class, event -> event.registerBlockEntity(Capabilities.Energy.BLOCK,
                 Content.energyInterface.get(), (port, side) -> new EnergyPort(port)));
+        modBus.addListener(RegisterCapabilitiesEvent.class, event -> {
+            event.registerBlockEntity(Capabilities.Energy.BLOCK, Content.dynamo.get(),
+                    (store, side) -> new EnergyPort(store));
+            event.registerBlockEntity(Capabilities.Energy.BLOCK, Content.stellarGenerator.get(),
+                    (store, side) -> new EnergyPort(store));
+        });
         modBus.addListener(RegisterCapabilitiesEvent.class, event -> Content.machines.values().forEach(machine -> {
             event.registerBlockEntity(Capabilities.Energy.BLOCK, machine.get(), (store, side) -> new EnergyPort(store));
             event.registerBlockEntity(Capabilities.Item.BLOCK, machine.get(),

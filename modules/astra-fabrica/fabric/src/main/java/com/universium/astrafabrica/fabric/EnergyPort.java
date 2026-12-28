@@ -8,7 +8,7 @@ import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.fabricmc.fabric.api.transfer.v1.transaction.base.SnapshotParticipant;
 import team.reborn.energy.api.EnergyStorage;
 
-/** What a cable holds: energy only goes in, and an aborted transaction leaves nothing behind. */
+/** What a cable holds: energy goes into a user and out of a generator, and an abort leaves nothing behind. */
 record EnergyPort(EnergyStore port) implements EnergyStorage {
     private static final class Journal extends SnapshotParticipant<Long> {
         private final java.lang.ref.WeakReference<EnergyStore> port;
@@ -35,22 +35,36 @@ record EnergyPort(EnergyStore port) implements EnergyStorage {
         EnergyStorage.SIDED.registerForBlockEntity((port, side) -> new EnergyPort(port), Content.energyInterface.get());
         Content.machines.values().forEach(machine ->
                 EnergyStorage.SIDED.registerForBlockEntity((store, side) -> new EnergyPort(store), machine.get()));
+        EnergyStorage.SIDED.registerForBlockEntity((store, side) -> new EnergyPort(store), Content.dynamo.get());
+        EnergyStorage.SIDED.registerForBlockEntity((store, side) -> new EnergyPort(store), Content.stellarGenerator.get());
     }
 
     @Override
     public long insert(long amount, TransactionContext transaction) {
+        if (port.isSource()) {
+            return 0;
+        }
         JOURNALS.computeIfAbsent(port, Journal::new).updateSnapshots(transaction);
         return port.insert(amount);
     }
 
     @Override
+    public boolean supportsInsertion() {
+        return !port.isSource();
+    }
+
+    @Override
     public boolean supportsExtraction() {
-        return false;
+        return port.isSource();
     }
 
     @Override
     public long extract(long amount, TransactionContext transaction) {
-        return 0;
+        if (!port.isSource()) {
+            return 0;
+        }
+        JOURNALS.computeIfAbsent(port, Journal::new).updateSnapshots(transaction);
+        return port.draw(amount);
     }
 
     @Override

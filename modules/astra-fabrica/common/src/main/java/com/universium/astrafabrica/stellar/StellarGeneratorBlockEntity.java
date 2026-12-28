@@ -1,5 +1,10 @@
 package com.universium.astrafabrica.stellar;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.WeakHashMap;
+import net.minecraft.world.item.crafting.RecipeManager;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.block.EnergyInterfaceBlockEntity;
 import com.universium.astrafabrica.fluid.FluidStore;
@@ -41,6 +46,11 @@ public class StellarGeneratorBlockEntity extends EnergyInterfaceBlockEntity impl
         return burning;
     }
 
+    @Override
+    public boolean isSource() {
+        return true;
+    }
+
     void tick() {
         if (burning == 0) {
             light();
@@ -53,14 +63,22 @@ public class StellarGeneratorBlockEntity extends EnergyInterfaceBlockEntity impl
         give();
     }
 
+    /** A datapack reload brings a new manager, so what was kept for the old one goes with it. */
+    private static final Map<RecipeManager, List<StellarFuel>> FUELS = new WeakHashMap<>();
+
+    private static List<StellarFuel> fuels(RecipeManager manager) {
+        return FUELS.computeIfAbsent(manager, key -> key.getRecipes().stream()
+                .map(holder -> holder.value() instanceof StellarFuel one ? one : null)
+                .filter(Objects::nonNull).toList());
+    }
+
     private void light() {
         Tanks.Held held = tanks.held(0);
         if (held.isEmpty()) {
             return;
         }
-        var fuel = ((ServerLevel) level).getServer().getRecipeManager().getRecipes().stream()
-                .map(holder -> holder.value() instanceof StellarFuel one ? one : null)
-                .filter(one -> one != null && one.fluid().test(held.fluid()) && held.amount() >= one.fluid().amount())
+        var fuel = fuels(((ServerLevel) level).getServer().getRecipeManager()).stream()
+                .filter(one -> one.fluid().test(held.fluid()) && held.amount() >= one.fluid().amount())
                 .findFirst().orElse(null);
         if (fuel == null || stored() + fuel.power() > BUFFER) {
             return;

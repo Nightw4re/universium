@@ -41,6 +41,11 @@ public class ThermalDynamoBlockEntity extends EnergyInterfaceBlockEntity impleme
         super(Content.dynamo.get(), pos, state);
     }
 
+    @Override
+    public boolean isSource() {
+        return true;
+    }
+
     void tick() {
         if (burning == 0 && stored() + RATE <= CAPACITY) {
             light();

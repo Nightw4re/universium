@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.forge;
 
+import java.util.EnumMap;
+import java.util.Map;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.block.AmmoStoreBlockEntity;
 import com.universium.astrafabrica.block.ThermalDynamoBlockEntity;
@@ -36,17 +38,26 @@ final class ItemPort {
             return;
         }
         Container container = (Container) block;
-        LazyOptional<IItemHandler> whole = LazyOptional.of(() -> new InvWrapper(container));
+        // One per face and one for no face, made once: a pipe keeps what it was given and must learn when it goes.
+        Map<Direction, LazyOptional<IItemHandler>> faces = new EnumMap<>(Direction.class);
+        if (container instanceof WorldlyContainer sided) {
+            for (Direction side : Direction.values()) {
+                faces.put(side, LazyOptional.of(() -> new SidedInvWrapper(sided, side)));
+            }
+        }
+        // Without a face a sided block is met as from above, so that what it was given cannot be drawn back out.
+        LazyOptional<IItemHandler> whole = LazyOptional.of(() -> container instanceof WorldlyContainer sided
+                ? new SidedInvWrapper(sided, Direction.UP) : new InvWrapper(container));
         event.addCapability(Content.id("items"), new ICapabilityProvider() {
             @Override
             public <T> LazyOptional<T> getCapability(Capability<T> capability, @Nullable Direction side) {
                 if (capability != ForgeCapabilities.ITEM_HANDLER) {
                     return LazyOptional.empty();
                 }
-                return container instanceof WorldlyContainer sided && side != null
-                        ? LazyOptional.of(() -> (IItemHandler) new SidedInvWrapper(sided, side)).cast() : whole.cast();
+                return (side == null ? whole : faces.getOrDefault(side, whole)).cast();
             }
         });
         event.addListener(whole::invalidate);
+        faces.values().forEach(face -> event.addListener(face::invalidate));
     }
 }
