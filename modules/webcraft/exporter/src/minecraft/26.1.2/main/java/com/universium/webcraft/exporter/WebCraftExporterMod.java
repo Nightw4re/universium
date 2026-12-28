@@ -21,13 +21,13 @@ public final class WebCraftExporterMod {
 
     public WebCraftExporterMod(ModContainer container) {
         container.registerConfig(ModConfig.Type.CLIENT, settings.spec, ExportSettings.FILE_NAME);
-        NeoForge.EVENT_BUS.addListener(this::registerCommands);
-        NeoForge.EVENT_BUS.addListener(this::openExportScreen);
-        NeoForge.EVENT_BUS.addListener(this::exportFrame);
+        NeoForge.EVENT_BUS.addListener(RegisterClientCommandsEvent.class, this::registerCommands);
+        NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, this::openExportScreen);
+        NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Pre.class, this::exportFrame);
         if (Boolean.getBoolean("webcraft.automaticExport")) {
             var run = new AutomaticPreviewExport(settings);
-            NeoForge.EVENT_BUS.addListener(run::tick);
-            NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, this::protectAutomaticCapture);
+            NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, run::tick);
+            NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, ScreenEvent.Opening.class, this::protectAutomaticCapture);
         }
     }
 

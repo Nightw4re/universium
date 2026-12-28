@@ -25,8 +25,8 @@ public final class WebCraftEquipmentMod {
                 .define("allowOfflineEquipment", false);
         container.registerConfig(ServerCompat.serverConfig(), builder.build(), "webcraft-equipment.toml");
         equipment = new EquipmentRoute(previews, allowOffline::get);
-        modBus.addListener(this::registerModules);
-        NeoForge.EVENT_BUS.addListener((WebCraftReloadEvent event) -> previews.reload());
+        modBus.addListener(RegisterWebCraftModulesEvent.class, this::registerModules);
+        NeoForge.EVENT_BUS.addListener(WebCraftReloadEvent.class, event -> previews.reload());
     }
 
     private void registerModules(RegisterWebCraftModulesEvent event) {

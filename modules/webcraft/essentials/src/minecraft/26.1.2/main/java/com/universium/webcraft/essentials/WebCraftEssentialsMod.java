@@ -29,8 +29,8 @@ public final class WebCraftEssentialsMod {
         new AccountLinkFeature(NeoForge.EVENT_BUS);
         new ServerMetricsFeature(modBus, NeoForge.EVENT_BUS, container);
         EssentialsCompat.registerQuests(modBus);
-        NeoForge.EVENT_BUS.addListener(this::registerFeeds);
-        NeoForge.EVENT_BUS.addListener(this::resetAttribution);
+        NeoForge.EVENT_BUS.addListener(RegisterWebCraftFeedsEvent.class, this::registerFeeds);
+        NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, this::resetAttribution);
     }
 
     private void registerFeeds(RegisterWebCraftFeedsEvent event) {

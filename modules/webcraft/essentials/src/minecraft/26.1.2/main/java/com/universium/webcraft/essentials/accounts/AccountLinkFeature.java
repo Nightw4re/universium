@@ -17,11 +17,11 @@ public final class AccountLinkFeature {
     private AccountLinks pending;
 
     public AccountLinkFeature(IEventBus events) {
-        events.addListener(this::registerFeed);
-        events.addListener(this::opened);
-        events.addListener(this::registerCommands);
-        events.addListener(this::reload);
-        events.addListener(this::stop);
+        events.addListener(RegisterWebCraftFeedsEvent.class, this::registerFeed);
+        events.addListener(WebCraftListenerOpenedEvent.class, this::opened);
+        events.addListener(RegisterCommandsEvent.class, this::registerCommands);
+        events.addListener(WebCraftReloadEvent.class, this::reload);
+        events.addListener(ServerStoppingEvent.class, this::stop);
     }
 
     private void registerFeed(RegisterWebCraftFeedsEvent event) {

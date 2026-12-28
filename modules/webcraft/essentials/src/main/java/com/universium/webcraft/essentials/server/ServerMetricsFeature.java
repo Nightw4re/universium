@@ -45,14 +45,14 @@ public final class ServerMetricsFeature {
         container.registerConfig(ServerCompat.serverConfig(), new WebCraftLegacySpec(statusSettings.spec,
                 Map.of("exposure", "serverStatusExposure", "loopbackOnly", "serverStatusLoopbackOnly")),
                 ServerStatusSettings.FILE_NAME);
-        modBus.addListener(this::onConfigLoaded);
-        events.addListener(this::registerFeeds);
-        events.addListener(this::aboutToStart);
-        events.addListener(this::started);
-        events.addListener(this::tick);
-        events.addListener(this::reload);
-        events.addListener(this::stopping);
-        events.addListener(this::stopped);
+        modBus.addListener(ModConfigEvent.Loading.class, this::onConfigLoaded);
+        events.addListener(RegisterWebCraftFeedsEvent.class, this::registerFeeds);
+        events.addListener(ServerAboutToStartEvent.class, this::aboutToStart);
+        events.addListener(ServerStartedEvent.class, this::started);
+        events.addListener(ServerTickEvent.Post.class, this::tick);
+        events.addListener(WebCraftReloadEvent.class, this::reload);
+        events.addListener(ServerStoppingEvent.class, this::stopping);
+        events.addListener(ServerStoppedEvent.class, this::stopped);
     }
 
     private void registerFeeds(RegisterWebCraftFeedsEvent event) {

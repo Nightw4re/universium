@@ -53,12 +53,12 @@ public final class WebCraftCoreMod {
     public WebCraftCoreMod(IEventBus modBus, ModContainer container) {
         container.registerConfig(ServerCompat.serverConfig(),
                 new WebCraftLegacySpec(settings.spec, InstanceConfigMigration.SERVER), ServerSettings.FILE_NAME);
-        modBus.addListener(this::onCommonSetup);
-        NeoForge.EVENT_BUS.addListener(this::onAboutToStart);
-        NeoForge.EVENT_BUS.addListener(this::onStarted);
-        NeoForge.EVENT_BUS.addListener(this::onStopping);
-        NeoForge.EVENT_BUS.addListener(this::onStopped);
-        NeoForge.EVENT_BUS.addListener(this::registerCommands);
+        modBus.addListener(FMLCommonSetupEvent.class, this::onCommonSetup);
+        NeoForge.EVENT_BUS.addListener(ServerAboutToStartEvent.class, this::onAboutToStart);
+        NeoForge.EVENT_BUS.addListener(ServerStartedEvent.class, this::onStarted);
+        NeoForge.EVENT_BUS.addListener(ServerStoppingEvent.class, this::onStopping);
+        NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, this::onStopped);
+        NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class, this::registerCommands);
     }
 
     private void onCommonSetup(FMLCommonSetupEvent event) {
