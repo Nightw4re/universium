@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.fabric.client;
 
+import com.universium.astrafabrica.client.MachineScreens;
 import com.universium.astrafabrica.client.MachineScreen;
 import com.universium.astrafabrica.machine.MachineKind;
 import com.universium.astrafabrica.machine.MachineMenu;
@@ -42,7 +43,7 @@ final class ControllerRendering {
                 Content.id("shield"), (MenuScreens.ScreenConstructor<ShieldMenu, ShieldScreen>) ShieldScreen::new);
         for (MachineKind kind : MachineKind.values()) {
             Registry.register((Registry<MenuScreens.ScreenConstructor<?, ?>>) BuiltInClientRegistries.MENU_SCREEN,
-                    Content.id(kind.block), (MenuScreens.ScreenConstructor<MachineMenu, MachineScreen>) MachineScreen::new);
+                    Content.id(kind.block), MachineScreens.maker());
         }
     }
 }

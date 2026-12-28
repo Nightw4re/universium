@@ -68,6 +68,17 @@ public class MachineScreen extends OpenSheet<MachineMenu> {
         return fluid == Fluids.WATER ? 0xFF3F76E4 : fluid == Fluids.LAVA ? 0xFFE25A12 : 0xFF8890B0;
     }
 
+    /** Whether the window is on the screen, its slots and tanks on the window and its energy line within it. */
+    public boolean framed() {
+        Component energy = Component.translatable("astrafabrica.machine.energy", menu.kind.energy, menu.kind.energy);
+        return leftPos >= 0 && topPos >= 0 && leftPos + imageWidth <= width && topPos + imageHeight <= height
+                && MachineMenu.INPUT_X + font.width(energy) <= imageWidth
+                && menu.slots.stream().allMatch(slot -> slot.x > 0 && slot.y > 0 && slot.x + 17 < imageWidth
+                        && slot.y + 17 < imageHeight)
+                && abouts.stream().allMatch(tank -> tank.getX() > leftPos
+                        && tank.getX() + tank.getWidth() < leftPos + imageWidth);
+    }
+
     /** Over each tank lies an empty line of text, for the game to tell what is in it. */
     @Override
     protected void init() {
