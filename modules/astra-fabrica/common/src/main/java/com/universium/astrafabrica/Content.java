@@ -1,5 +1,10 @@
 package com.universium.astrafabrica;
 
+import com.universium.astrafabrica.fluid.FluidKind;
+import com.universium.astrafabrica.fluid.ReservoirBlockEntity;
+import com.universium.astrafabrica.fluid.ReservoirContents;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.world.level.material.Fluid;
 import com.universium.astrafabrica.machine.MachineBlockEntity;
 import com.universium.astrafabrica.machine.MachineKind;
 import com.universium.astrafabrica.machine.MachineMenu;
@@ -72,6 +77,10 @@ public final class Content {
     public static final Map<MachineKind, Supplier<RecipeSerializer<MachineRecipe>>> machineSerializers =
             new EnumMap<>(MachineKind.class);
     public static Supplier<RecipeBookCategory> machineCategory;
+
+    public static final Map<FluidKind, Supplier<Fluid>> fluids = new EnumMap<>(FluidKind.class);
+    public static Supplier<BlockEntityType<ReservoirBlockEntity>> reservoir;
+    public static Supplier<DataComponentType<ReservoirContents>> reservoirContents;
 
     private Content() {
     }

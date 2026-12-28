@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.machine;
 
+import com.universium.astrafabrica.fluid.FluidStore;
+import com.universium.astrafabrica.fluid.Tanks;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -35,13 +37,19 @@ import java.util.stream.IntStream;
  * else fills, takes the inputs once and keeps what is to come of them: a reload, a changed recipe or an emptied input
  * changes nothing about a batch under way. Without energy a batch waits where it is.
  */
-public class MachineBlockEntity extends BlockEntity implements WorldlyContainer, EnergyStore {
+public class MachineBlockEntity extends BlockEntity implements WorldlyContainer, EnergyStore, FluidStore {
     /** Ticks between two looks for a recipe while nothing has changed. */
     private static final int AGAIN = 40;
+
+    /** What each tank of a machine holds: eight buckets. */
+    public static final int TANK = 8 * Tanks.BUCKET;
 
     private final MachineKind kind;
     /** The inputs, then the outputs. */
     private final NonNullList<ItemStack> items;
+    private final Tanks tanks;
+    /** The fluid the batch under way makes; empty when it makes none. */
+    private Tanks.Held pouring = Tanks.Held.NOTHING;
     private long energy;
     /** What the batch under way took and what it makes; both empty when there is none. */
     private final List<ItemStack> taken = new ArrayList<>();
@@ -55,6 +63,7 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
         super(Content.machines.get(kind).get(), pos, state);
         this.kind = kind;
         items = NonNullList.withSize(kind.inputs + kind.outputs, ItemStack.EMPTY);
+        tanks = new Tanks(kind.fluidInputs, kind.fluidOutputs, TANK, false, this::setChanged);
     }
 
     public MachineKind kind() {
@@ -68,6 +77,11 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
 
     public int time() {
         return time;
+    }
+
+    @Override
+    public Tanks tanks() {
+        return tanks;
     }
 
     public MenuProvider menus() {
@@ -107,13 +121,22 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
         List<ItemStack> places = items.subList(0, kind.inputs);
         for (MachineRecipe recipe : recipes(level.getServer().getRecipeManager(), kind)) {
             int[] takes = recipe.takes(places);
-            if (takes == null) {
+            int[] drains = takes == null ? null : recipe.drains(tanks);
+            if (drains == null) {
                 continue;
             }
             List<ItemStack> results = recipe.results().stream().map(result -> result.create()).toList();
-            if (!fits(results)) {
+            Tanks.Held fluid = recipe.fluidResult().map(made -> new Tanks.Held(made.fluid(), made.amount()))
+                    .orElse(Tanks.Held.NOTHING);
+            if (!fits(results) || !room(fluid)) {
                 continue;
             }
+            for (int i = 0; i < drains.length; i++) {
+                if (drains[i] > 0) {
+                    tanks.take(i, tanks.held(i).fluid(), drains[i], false);
+                }
+            }
+            pouring = fluid;
             for (int i = 0; i < takes.length; i++) {
                 if (takes[i] > 0) {
                     taken.add(places.get(i).split(takes[i]));
@@ -136,6 +159,16 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
                 .computeIfAbsent(kind, key -> manager.getRecipes().stream().map(RecipeHolder::value)
                         .filter(recipe -> recipe instanceof MachineRecipe machine && machine.kind() == key)
                         .map(MachineRecipe.class::cast).toList());
+    }
+
+    /** Whether the tank of what is made takes this much more. */
+    private boolean room(Tanks.Held fluid) {
+        if (fluid.isEmpty()) {
+            return true;
+        }
+        Tanks.Held there = tanks.held(tanks.inputs());
+        return there.isEmpty() ? fluid.amount() <= tanks.capacity()
+                : there.fluid() == fluid.fluid() && there.amount() + fluid.amount() <= tanks.capacity();
     }
 
     /** Whether all of them would go into the outputs together. */
@@ -168,6 +201,11 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
         making.forEach(result -> put(outputs, result));
         making.clear();
         taken.clear();
+        if (!pouring.isEmpty()) {
+            int out = tanks.inputs();
+            tanks.set(out, new Tanks.Held(pouring.fluid(), tanks.held(out).amount() + pouring.amount()));
+            pouring = Tanks.Held.NOTHING;
+        }
         power = 0;
         time = 0;
         left = 0;
@@ -295,6 +333,8 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
         items.clear();
         ContainerHelper.loadAllItems(input, items);
         energy = input.getLongOr("energy", 0);
+        tanks.load(input);
+        pouring = input.read("pouring", Tanks.Held.CODEC).orElse(Tanks.Held.NOTHING);
         taken.clear();
         input.read("taken", ItemStack.CODEC.listOf()).ifPresent(taken::addAll);
         making.clear();
@@ -310,9 +350,13 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
         super.saveAdditional(output);
         ContainerHelper.saveAllItems(output, items);
         output.putLong("energy", energy);
+        tanks.save(output);
         if (time > 0) {
             output.store("taken", ItemStack.CODEC.listOf(), List.copyOf(taken));
             output.store("making", ItemStack.CODEC.listOf(), List.copyOf(making));
+            if (!pouring.isEmpty()) {
+                output.store("pouring", Tanks.Held.CODEC, pouring);
+            }
             output.putInt("power", power);
             output.putInt("time", time);
             output.putInt("left", left);

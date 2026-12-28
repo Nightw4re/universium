@@ -82,6 +82,7 @@ public final class AstraFabricaFabric implements ModInitializer {
                     ResourceKey.create(Registries.PLACED_FEATURE, Content.id("source_" + source.key)));
         }
         EnergyPort.register();
+        TankPort.register();
         Claims.loader = new FabricClaims();
         CreativeSourceBlock.feed = (level, pos, side, most) -> {
             EnergyStorage energy = EnergyStorage.SIDED.find(level, pos, side);

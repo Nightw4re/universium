@@ -1,5 +1,14 @@
 package com.universium.astrafabrica;
 
+import com.universium.astrafabrica.fluid.FluidKind;
+import com.universium.astrafabrica.fluid.ReservoirBlock;
+import com.universium.astrafabrica.fluid.ReservoirBlockEntity;
+import com.universium.astrafabrica.fluid.ReservoirContents;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.material.Fluid;
 import com.universium.astrafabrica.block.RegrowingBlock;
 import com.universium.astrafabrica.machine.MachineBlock;
 import com.universium.astrafabrica.machine.MachineBlockEntity;
@@ -83,6 +92,18 @@ public final class Setup {
                 key -> new Block(BlockBehaviour.Properties.ofFullCopy(like).setId(key)));
         listed.add(registrar.add(Registries.ITEM, name,
                 key -> new BlockItem(ore.get(), new Item.Properties().setId(key).useBlockDescriptionPrefix())));
+    }
+
+    /** A fluid and its bucket. */
+    private void fluid(FluidKind kind) {
+        // The two ask for each other: the bucket is registered after the fluid and looked up when asked.
+        List<Supplier<Item>> bucket = new ArrayList<>(1);
+        Supplier<Fluid> fluid = registrar.add(Registries.FLUID, kind.id,
+                key -> registrar.fluid(kind, () -> bucket.get(0).get()));
+        Content.fluids.put(kind, fluid);
+        bucket.add(registrar.add(Registries.ITEM, kind.id + "_bucket", key -> new BucketItem(fluid.get(),
+                new Item.Properties().setId(key).craftRemainder(Items.BUCKET).stacksTo(1))));
+        listed.add(bucket.get(0));
     }
 
     /** A material found in the world: its blocks, and the item where that is not the block itself. */
@@ -173,7 +194,7 @@ public final class Setup {
                 "navigation_processor",
                 "field_coil",
                 "oxygen_membrane",
-                "crystal_oscillator", "raw_ferrite", "raw_trinium")) {
+                "crystal_oscillator", "raw_ferrite", "raw_trinium", "asterium_ingot")) {
             listed.add(registrar.add(Registries.ITEM, part, key -> new Item(new Item.Properties().setId(key))));
         }
         Supplier<Block> oxygen = block("oxygen_generator", AirBlock::new);
@@ -184,6 +205,15 @@ public final class Setup {
         Supplier<Block> port = block("energy_interface", EnergyInterfaceBlock::new);
         Content.energyInterface = registrar.add(Registries.BLOCK_ENTITY_TYPE, "energy_interface",
                 key -> new BlockEntityType<>(EnergyInterfaceBlockEntity::new, Set.of(port.get())));
+        for (FluidKind kind : FluidKind.values()) {
+            fluid(kind);
+        }
+        Content.reservoirContents = registrar.add(Registries.DATA_COMPONENT_TYPE, "reservoir_contents",
+                key -> DataComponentType.<ReservoirContents>builder().persistent(ReservoirContents.CODEC)
+                        .networkSynchronized(ByteBufCodecs.fromCodecWithRegistries(ReservoirContents.CODEC)).build());
+        Supplier<Block> reservoir = block("fluid_reservoir", properties -> new ReservoirBlock(properties.noOcclusion()));
+        Content.reservoir = registrar.add(Registries.BLOCK_ENTITY_TYPE, "fluid_reservoir",
+                key -> new BlockEntityType<>(ReservoirBlockEntity::new, Set.of(reservoir.get())));
         Content.machineCategory = registrar.add(Registries.RECIPE_BOOK_CATEGORY, "machines",
                 key -> new RecipeBookCategory());
         for (MachineKind kind : MachineKind.values()) {

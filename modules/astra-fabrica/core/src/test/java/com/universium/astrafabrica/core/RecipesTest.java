@@ -64,6 +64,11 @@ class RecipesTest {
                     "astrafabrica:power_cell", 1, "minecraft:blaze_powder", 1))),
             Map.entry("alloy_press", new Recipe(1, Map.of("astrafabrica:machine_casing", 2, "astrafabrica:copper_coil", 2,
                     "astrafabrica:power_cell", 1, "minecraft:diamond", 1))),
+            Map.entry("fluid_processor", new Recipe(1, Map.of("astrafabrica:machine_casing", 1, "astrafabrica:copper_coil", 1,
+                    "minecraft:glass", 2, "astrafabrica:control_chip", 1))),
+            Map.entry("fluid_reservoir", new Recipe(1, Map.of("minecraft:glass", 4, "astrafabrica:structural_plate", 2))),
+            Map.entry("asterium_ingot", new Recipe(2, Map.of("astrafabrica:raw_asterium", 2, "astrafabrica:trinium_ingot", 1,
+                    "astrafabrica:thermal_flux", 250))),
             Map.entry("assembly_drill", new Recipe(1, Map.of("astrafabrica:reinforced_frame", 1, "astrafabrica:servo_motor", 1, "astrafabrica:power_cell", 1, "astrafabrica:prism_chip", 1))));
 
     @Test
@@ -114,10 +119,16 @@ class RecipesTest {
                 char mark = key.group(1).charAt(0);
                 inputs.put(key.group(2), (int) cells.chars().filter(cell -> cell == mark).count());
             }
-        } else if (text.contains("\"astrafabrica:pressing\"")) {
+        } else if (text.contains("\"astrafabrica:pressing\"") || text.contains("\"astrafabrica:processing\"")) {
             Matcher amount = Pattern.compile("\"item\"\\s*:\\s*\"([a-z0-9_.:]+)\"\\s*,\\s*\"count\"\\s*:\\s*(\\d+)").matcher(text);
             while (amount.find()) {
                 inputs.merge(amount.group(1), Integer.parseInt(amount.group(2)), Integer::sum);
+            }
+            // A fluid has to be made too, unless the game has it.
+            Matcher fluid = Pattern.compile("\"fluid\"\\s*:\\s*\"([a-z0-9_.:]+)\"\\s*,\\s*\"amount\"\\s*:\\s*(\\d+)").matcher(
+                    text.split("\"fluid_result\"")[0]);
+            while (fluid.find()) {
+                inputs.merge(fluid.group(1), Integer.parseInt(fluid.group(2)), Integer::sum);
             }
         } else {
             Matcher list = Pattern.compile("\"ingredients\"\\s*:\\s*\\[(.*?)]", Pattern.DOTALL).matcher(text);

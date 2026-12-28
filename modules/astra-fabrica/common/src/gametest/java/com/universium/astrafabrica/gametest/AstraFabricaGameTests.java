@@ -1,5 +1,10 @@
 package com.universium.astrafabrica.gametest;
 
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.level.material.Fluid;
+import com.universium.astrafabrica.fluid.ReservoirBlockEntity;
+import com.universium.astrafabrica.fluid.FluidKind;
+import com.universium.astrafabrica.fluid.Tanks;
 import net.minecraft.world.level.levelgen.placement.BiomeFilter;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
@@ -200,6 +205,8 @@ public final class AstraFabricaGameTests {
         BODIES.put("a_ramp_turns_about_a_level_axis", AstraFabricaGameTests::ramp);
         BODIES.put("the_blocks_can_be_crafted", AstraFabricaGameTests::recipes);
         BODIES.put("a_press_works_one_batch_at_a_time", AstraFabricaGameTests::pressing);
+        BODIES.put("a_processor_makes_fluids_from_fluids", AstraFabricaGameTests::processing);
+        BODIES.put("a_mined_reservoir_keeps_its_fluid", AstraFabricaGameTests::reservoir);
         BODIES.put("the_ores_grow_and_drop_their_raw_metal", AstraFabricaGameTests::ores);
         BODIES.put("the_sources_grow_and_give_their_material", AstraFabricaGameTests::sources);
         BODIES.put("a_picked_bulb_gives_again_later", AstraFabricaGameTests::regrowing);
@@ -1187,7 +1194,7 @@ public final class AstraFabricaGameTests {
             Identifier id = BuiltInRegistries.ITEM.getKey(item);
             if (!id.getNamespace().equals(AstraFabrica.MOD_ID) || id.getPath().equals("creative_energy_source")
                     // Dug out of the ground, not crafted.
-                    || id.getPath().endsWith("_ore") || id.getPath().startsWith("raw_") || found(id.getPath())) {
+                    || id.getPath().endsWith("_ore") || id.getPath().startsWith("raw_") || found(id.getPath()) || id.getPath().endsWith("_bucket")) {
                 continue;
             }
             JsonObject recipe;
@@ -1381,6 +1388,74 @@ public final class AstraFabricaGameTests {
                 .thenWaitUntil(() -> check(helper, level.getBlockState(at).getValue(RegrowingBlock.RIPE), "ripe again"))
                 .thenExecute(() -> level.removeBlock(at, false))
                 .thenSucceed();
+    }
+
+    private static void processing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(0, 100, 0));
+        level.setBlockAndUpdate(at, module("fluid_processor", Direction.UP));
+        MachineBlockEntity processor = (MachineBlockEntity) level.getBlockEntity(at);
+        Tanks tanks = processor.tanks();
+        check(helper, tanks.fill(Fluids.WATER, 1500, false) == 1500, "water goes in");
+        check(helper, tanks.insert(1, Fluids.WATER, 1000, true) == 0, "one fluid fills one tank only");
+        check(helper, tanks.fill(Fluids.LAVA, 100, false) == 100 && tanks.held(1).fluid() == Fluids.LAVA,
+                "another fluid takes the other");
+        check(helper, tanks.extract(0, Fluids.WATER, 100, true) == 0, "a filled tank is not emptied from outside");
+        processor.setItem(0, stack("astrafabrica:halite").copyWithCount(5));
+        level.setBlockAndUpdate(at.east(), module("creative_energy_source", Direction.UP));
+        Fluid brine = Content.fluids.get(FluidKind.BRINE).get();
+        helper.startSequence()
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    check(helper, tanks.held(0).amount() == 500 && processor.getItem(0).getCount() == 3,
+                            "one batch is taken once: " + tanks.held(0) + processor.getItem(0));
+                    CompoundTag saved = processor.saveWithFullMetadata(level.registryAccess());
+                    var loaded = (MachineBlockEntity) BlockEntity.loadStatic(at, processor.getBlockState(), saved,
+                            level.registryAccess());
+                    check(helper, loaded.time() == 50 && loaded.tanks().held(0).amount() == 500, "kept when saved");
+                })
+                .thenWaitUntil(() -> check(helper, tanks.held(2).amount() == 1000, "made: " + tanks.held(2)))
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    check(helper, tanks.held(2).fluid() == brine, "brine: " + tanks.held(2));
+                    check(helper, processor.time() == 0, "no water for another batch");
+                    check(helper, tanks.extract(2, brine, 400, false) == 400, "what is made is taken out");
+                    tanks.set(2, new Tanks.Held(brine, 7500));
+                    tanks.fill(Fluids.WATER, 1000, false);
+                })
+                .thenIdle(45)
+                .thenExecute(() -> {
+                    check(helper, processor.time() == 0 && tanks.held(0).amount() == 1500,
+                            "no room for what would be made, so nothing is taken");
+                    level.removeBlock(at.east(), false);
+                    level.removeBlock(at, false);
+                })
+                .thenSucceed();
+    }
+
+    private static void reservoir(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(0, 100, 0));
+        level.setBlockAndUpdate(at, block("fluid_reservoir").defaultBlockState());
+        var reservoir = (ReservoirBlockEntity) level.getBlockEntity(at);
+        Fluid cryogel = Content.fluids.get(FluidKind.CRYOGEL).get();
+        check(helper, reservoir.tanks().fill(cryogel, 40_000, false) == 32_000, "holds 32 buckets");
+        reservoir.tanks().only(cryogel);
+        check(helper, reservoir.tanks().extract(0, cryogel, 2000, false) == 2000, "and gives them back");
+        var drops = Block.getDrops(level.getBlockState(at), level, at, reservoir, null, ItemStack.EMPTY);
+        check(helper, drops.size() == 1, "one reservoir: " + drops);
+        var contents = drops.get(0).get(Content.reservoirContents.get());
+        check(helper, contents != null && contents.held().amount() == 30_000 && contents.only() == cryogel,
+                "with what was in it: " + contents);
+        level.removeBlock(at, false);
+        level.setBlockAndUpdate(at, block("fluid_reservoir").defaultBlockState());
+        var placed = (ReservoirBlockEntity) level.getBlockEntity(at);
+        placed.applyComponentsFromItemStack(drops.get(0));
+        check(helper, placed.tanks().held(0).fluid() == cryogel && placed.tanks().held(0).amount() == 30_000,
+                "placed again it holds it: " + placed.tanks().held(0));
+        check(helper, placed.tanks().fill(Fluids.WATER, 10, true) == 0, "and takes nothing else");
+        level.removeBlock(at, false);
+        helper.succeed();
     }
 
     private static ItemStack stack(String id) {

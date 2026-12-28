@@ -1,5 +1,13 @@
 package com.universium.astrafabrica.machine;
 
+import com.universium.astrafabrica.fluid.Tanks;
+import com.mojang.serialization.DataResult;
+import net.minecraft.core.HolderSet;
+import net.minecraft.core.registries.codec.HolderSetCodec;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.material.Fluid;
+import java.util.Optional;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -22,8 +30,29 @@ import java.util.List;
  * A recipe of a machine: how much of what it takes, what comes of it, the energy of each tick and how many ticks. Other
  * mods give their parts such recipes in data alone, as {@code astrafabrica:pressing} and the like.
  */
-public record MachineRecipe(MachineKind kind, List<Amount> items, List<ItemStackTemplate> results, int power,
+public record MachineRecipe(MachineKind kind, List<Amount> items, List<FluidAmount> fluids,
+                            List<ItemStackTemplate> results, Optional<FluidResult> fluidResult, int power,
                             int time) implements Recipe<MachineInput> {
+    /** So much of one fluid, or of any of a tag, in thousandths of a bucket. */
+    public record FluidAmount(HolderSet<Fluid> fluid, int amount) {
+        static final Codec<FluidAmount> CODEC = RecordCodecBuilder.create(fields -> fields.group(
+                HolderSetCodec.create(Registries.FLUID, BuiltInRegistries.FLUID.holderByNameCodec(), false).fieldOf("fluid").forGetter(FluidAmount::fluid),
+                Codec.intRange(1, 8000).fieldOf("amount").forGetter(FluidAmount::amount)
+        ).apply(fields, FluidAmount::new));
+
+        public boolean test(Fluid there) {
+            return fluid.contains(there.builtInRegistryHolder());
+        }
+    }
+
+    /** The fluid a batch makes. */
+    public record FluidResult(Fluid fluid, int amount) {
+        static final Codec<FluidResult> CODEC = RecordCodecBuilder.create(fields -> fields.group(
+                BuiltInRegistries.FLUID.byNameCodec().fieldOf("fluid").forGetter(FluidResult::fluid),
+                Codec.intRange(1, 8000).fieldOf("amount").forGetter(FluidResult::amount)
+        ).apply(fields, FluidResult::new));
+    }
+
     /** So many of one ingredient. */
     public record Amount(Ingredient item, int count) {
         static final Codec<Amount> CODEC = RecordCodecBuilder.create(fields -> fields.group(
@@ -33,13 +62,52 @@ public record MachineRecipe(MachineKind kind, List<Amount> items, List<ItemStack
     }
 
     public static RecipeSerializer<MachineRecipe> serializer(MachineKind kind) {
-        MapCodec<MachineRecipe> codec = RecordCodecBuilder.mapCodec(fields -> fields.group(
-                Amount.CODEC.listOf(1, kind.inputs).fieldOf("items").forGetter(MachineRecipe::items),
-                ItemStackTemplate.CODEC.listOf(1, kind.outputs).fieldOf("results").forGetter(MachineRecipe::results),
+        MapCodec<MachineRecipe> codec = RecordCodecBuilder.<MachineRecipe>mapCodec(fields -> fields.group(
+                Amount.CODEC.listOf(0, kind.inputs).optionalFieldOf("items", List.of()).forGetter(MachineRecipe::items),
+                FluidAmount.CODEC.listOf(0, Math.max(kind.fluidInputs, 0)).optionalFieldOf("fluids", List.of())
+                        .forGetter(MachineRecipe::fluids),
+                ItemStackTemplate.CODEC.listOf(0, kind.outputs).optionalFieldOf("results", List.of())
+                        .forGetter(MachineRecipe::results),
+                FluidResult.CODEC.optionalFieldOf("fluid_result").forGetter(MachineRecipe::fluidResult),
                 Codec.intRange(0, 100_000).fieldOf("power").forGetter(MachineRecipe::power),
-                Codec.intRange(1, 72_000).fieldOf("time").forGetter(MachineRecipe::time)
-        ).apply(fields, (items, results, power, time) -> new MachineRecipe(kind, items, results, power, time)));
+                Codec.intRange(1, 32_000).fieldOf("time").forGetter(MachineRecipe::time)
+        ).apply(fields, (items, fluids, results, fluidResult, power, time) -> new MachineRecipe(kind, items, fluids,
+                results, fluidResult, power, time))).validate(recipe -> recipe.sound());
         return new RecipeSerializer<>(codec, ByteBufCodecs.fromCodecWithRegistries(codec.codec()));
+    }
+
+    private DataResult<MachineRecipe> sound() {
+        if (items.isEmpty() && fluids.isEmpty()) {
+            return DataResult.error(() -> "a recipe of a machine takes something");
+        }
+        if (results.isEmpty() && fluidResult.isEmpty()) {
+            return DataResult.error(() -> "a recipe of a machine makes something");
+        }
+        if (fluidResult.isPresent() && kind.fluidOutputs == 0) {
+            return DataResult.error(() -> "this machine has no tank for a fluid it would make");
+        }
+        return DataResult.success(this);
+    }
+
+    /**
+     * How much to take from each filled tank for one batch, or null when what they hold is not enough.
+     */
+    public int @Nullable [] drains(Tanks tanks) {
+        int[] taken = new int[tanks.inputs()];
+        for (FluidAmount amount : fluids) {
+            boolean found = false;
+            for (int i = 0; i < tanks.inputs() && !found; i++) {
+                Tanks.Held there = tanks.held(i);
+                if (!there.isEmpty() && amount.test(there.fluid()) && there.amount() - taken[i] >= amount.amount()) {
+                    taken[i] += amount.amount();
+                    found = true;
+                }
+            }
+            if (!found) {
+                return null;
+            }
+        }
+        return taken;
     }
 
     /**
@@ -72,7 +140,7 @@ public record MachineRecipe(MachineKind kind, List<Amount> items, List<ItemStack
 
     @Override
     public ItemStack assemble(MachineInput input) {
-        return results.get(0).create();
+        return results.isEmpty() ? ItemStack.EMPTY : results.get(0).create();
     }
 
     /** Not of the recipe book, which is of crafting tables and furnaces. */

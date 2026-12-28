@@ -11,6 +11,7 @@
     "astrafabrica:arrow_cannon",
     "astrafabrica:motion_receiver",
     "astrafabrica:ammunition_store",
-    "astrafabrica:motion_controller"
+    "astrafabrica:motion_controller",
+    "astrafabrica:fluid_processor"
   ]
 }

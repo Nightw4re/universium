@@ -1,0 +1,93 @@
+package com.universium.astrafabrica.forge;
+
+import com.universium.astrafabrica.Content;
+import com.universium.astrafabrica.fluid.FluidStore;
+import com.universium.astrafabrica.fluid.Tanks;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.capabilities.ICapabilityProvider;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.event.AttachCapabilitiesEvent;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.capability.IFluidHandler;
+import org.jspecify.annotations.Nullable;
+
+/** The tanks of a block as pipes and other mods see them. */
+record TankPort(FluidStore store) implements IFluidHandler {
+    static void register() {
+        AttachCapabilitiesEvent.BlockEntities.BUS.addListener(TankPort::attach);
+    }
+
+    private static void attach(AttachCapabilitiesEvent.BlockEntities event) {
+        if (!(event.getObject() instanceof FluidStore store)) {
+            return;
+        }
+        LazyOptional<IFluidHandler> handler = LazyOptional.of(() -> new TankPort(store));
+        event.addCapability(Content.id("fluid"), new ICapabilityProvider() {
+            @Override
+            public <T> LazyOptional<T> getCapability(Capability<T> capability, @Nullable Direction side) {
+                return capability == ForgeCapabilities.FLUID_HANDLER ? handler.cast() : LazyOptional.empty();
+            }
+        });
+        event.addListener(handler::invalidate);
+    }
+
+    @Override
+    public int getTanks() {
+        return store.tanks().size();
+    }
+
+    @Override
+    public FluidStack getFluidInTank(int tank) {
+        Tanks.Held held = store.tanks().held(tank);
+        return held.isEmpty() ? FluidStack.EMPTY : new FluidStack(held.fluid(), held.amount());
+    }
+
+    @Override
+    public int getTankCapacity(int tank) {
+        return store.tanks().capacity();
+    }
+
+    @Override
+    public boolean isFluidValid(int tank, FluidStack stack) {
+        return plain(stack) && store.tanks().takesIn(tank, stack.getFluid());
+    }
+
+    private static boolean plain(FluidStack stack) {
+        return !stack.isEmpty() && !stack.hasTag();
+    }
+
+    @Override
+    public int fill(FluidStack stack, FluidAction action) {
+        return plain(stack) ? store.tanks().fill(stack.getFluid(), stack.getAmount(), action.simulate()) : 0;
+    }
+
+    @Override
+    public FluidStack drain(FluidStack stack, FluidAction action) {
+        return plain(stack) ? out(stack.getFluid(), stack.getAmount(), action) : FluidStack.EMPTY;
+    }
+
+    @Override
+    public FluidStack drain(int most, FluidAction action) {
+        Tanks tanks = store.tanks();
+        for (int i = 0; i < tanks.size(); i++) {
+            if (tanks.givesOut(i) && !tanks.held(i).isEmpty()) {
+                return out(tanks.held(i).fluid(), most, action);
+            }
+        }
+        return FluidStack.EMPTY;
+    }
+
+    private FluidStack out(Fluid fluid, int most, FluidAction action) {
+        Tanks tanks = store.tanks();
+        for (int i = 0; i < tanks.size(); i++) {
+            int moved = tanks.extract(i, fluid, most, action.simulate());
+            if (moved > 0) {
+                return new FluidStack(fluid, moved);
+            }
+        }
+        return FluidStack.EMPTY;
+    }
+}

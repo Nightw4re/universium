@@ -1,5 +1,11 @@
 package com.universium.astrafabrica.forge;
 
+import java.util.EnumMap;
+import com.universium.astrafabrica.fluid.AstraFluid;
+import com.universium.astrafabrica.fluid.FluidKind;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraftforge.fluids.FluidType;
+import net.minecraftforge.registries.ForgeRegistries;
 import com.universium.astrafabrica.AstraFabrica;
 import com.universium.astrafabrica.Registrar;
 import net.minecraft.core.Registry;
@@ -34,6 +40,28 @@ final class Registration implements Registrar {
         ResourceKey<R> key = register.key(name);
         var holder = register.register(name, () -> create.apply(key));
         return holder::get;
+    }
+
+    private final Map<FluidKind, Supplier<FluidType>> types = new EnumMap<>(FluidKind.class);
+
+    /** Made before the fluids that ask for them. */
+    void fluidTypes() {
+        for (FluidKind kind : FluidKind.values()) {
+            types.put(kind, add(ForgeRegistries.Keys.FLUID_TYPES, kind.id, key -> new FluidType(
+                    FluidType.Properties.create().descriptionId("fluid.astrafabrica." + kind.id))));
+        }
+    }
+
+    /** The loader wants a kind of fluid named for every fluid that is not the game's own. */
+    @Override
+    public Fluid fluid(FluidKind kind, Supplier<Item> bucket) {
+        Supplier<FluidType> type = types.get(kind);
+        return new AstraFluid(kind, bucket) {
+            @Override
+            public FluidType getFluidType() {
+                return type.get();
+            }
+        };
     }
 
     @Override

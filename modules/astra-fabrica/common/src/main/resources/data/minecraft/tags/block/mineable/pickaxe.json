@@ -25,6 +25,8 @@
     "astrafabrica:deepslate_voltaic_crystal_cluster",
     "astrafabrica:comet_ice",
     "astrafabrica:iridium_ore",
-    "astrafabrica:deepslate_iridium_ore"
+    "astrafabrica:deepslate_iridium_ore",
+    "astrafabrica:fluid_processor",
+    "astrafabrica:fluid_reservoir"
   ]
 }

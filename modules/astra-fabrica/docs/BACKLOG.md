@@ -14,7 +14,11 @@ The whole assignment 0.2, on branch `feat/astra-fabrica-1.1`, one commit a miles
   picked by hand and give again after twenty minutes. p09, p10, p15, p17 and p28 use them in place of vanilla things;
   f03 still stands as a honey bottle until the fluids. A broken machine gives back what its batch took.
   Not seen in a game: how often each grows is checked only as far as the placement finding ground.
-- [ ] 2. Fluids, buckets, the tank, the reservoir block b36 and the Fluid Processor b08 (p19 waits for it)
+- [x] 2. Fluids f01-f05 (brine, cryogel, dielectric resin, thermal flux, resonant fluid) with buckets, the Fluid
+  Processor b08, the Fluid Reservoir b36 and p19. They do not stand in the world. Tanks count mB; Fabric moves whole mB
+  only. Recipe type `astrafabrica:processing`; both types also take `fluids` (`fluid`: id or `#tag`, `amount`) and
+  `fluid_result` (`fluid`, `amount`). A bucket by hand fills an input or takes out; a mined machine loses its fluids,
+  the reservoir keeps them. Not checked: the pipes of another mod, and how fluids look in a tank of another mod.
 - [ ] 3. Molecular Fabricator b10 and technology cards
 - [ ] 4. All recipes of the assignment's table
 - [ ] 5. Scanner b07, archive b12, repeater b35
@@ -41,8 +45,8 @@ versions. The ids stay. `machine_casing` is p05, `power_cell` p07, `control_chip
 
 Every existing thing and the parts it stands on are crafted with the inputs and counts of the assignment, at the
 crafting table for now: b05 (the thermal dynamo, the source of power in survival), p01 to p13, p15, p16, p17, p24, p26, p28, p30, p55, b06, b16, b17 and b19 (without p14). Stand-ins
-until the sources and fluids exist: s03 quartz, s04 sand, s07 slime ball, s09 ender pearl,
-s10 amethyst shard, f03 honey bottle. They are data only, so changing them later touches no saved world. Later: the
+until the fabricator: field coil and oxygen membrane take a honey bottle for f03.
+They are data only, so changing them later touches no saved world. Later: the
 workshop (F2), knowledge cards, scanner and archive (F3), laboratory (F4), automation and the property query (F5), the
 sources and fluids, suits and the generator. p49 belongs to Astra Navis.
 

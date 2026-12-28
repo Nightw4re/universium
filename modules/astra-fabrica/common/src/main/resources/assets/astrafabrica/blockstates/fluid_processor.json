@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "astrafabrica:block/fluid_processor"
+    },
+    "facing=south": {
+      "model": "astrafabrica:block/fluid_processor",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "astrafabrica:block/fluid_processor",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "astrafabrica:block/fluid_processor",
+      "y": 90
+    },
+    "facing=up": {
+      "model": "astrafabrica:block/fluid_processor",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "astrafabrica:block/fluid_processor",
+      "x": 90
+    }
+  }
+}

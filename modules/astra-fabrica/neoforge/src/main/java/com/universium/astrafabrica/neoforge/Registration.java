@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.neoforge;
 
+import com.universium.astrafabrica.fluid.FluidKind;
+import net.minecraft.world.level.material.Fluid;
 import com.universium.astrafabrica.AstraFabrica;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.Registrar;
@@ -25,6 +27,7 @@ final class Registration implements Registrar {
 
     static void register(IEventBus modBus) {
         Registration registration = new Registration();
+        registration.fluids.prepare(registration);
         Setup.register(registration);
         Content.FROM_NAVIS.forEach((old, now) -> {
             for (ResourceKey<?> kind : List.of(Registries.BLOCK, Registries.ITEM)) {
@@ -48,6 +51,14 @@ final class Registration implements Registrar {
                 key -> DeferredRegister.create(registry, AstraFabrica.MOD_ID));
         var holder = register.register(name, id -> create.apply(ResourceKey.create(registry, id)));
         return holder::get;
+    }
+
+    private final NeoFluids fluids = new NeoFluids();
+
+    /** A fluid is made differently by each version of the loader, see {@link NeoFluids}. */
+    @Override
+    public Fluid fluid(FluidKind kind, Supplier<Item> bucket) {
+        return fluids.create(kind, bucket);
     }
 
     @Override

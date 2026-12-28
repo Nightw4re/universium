@@ -1,0 +1,21 @@
+{
+  "type": "astrafabrica:processing",
+  "items": [
+    {
+      "item": "astrafabrica:resin_glob",
+      "count": 2
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "minecraft:water",
+      "amount": 500
+    }
+  ],
+  "fluid_result": {
+    "fluid": "astrafabrica:dielectric_resin",
+    "amount": 1000
+  },
+  "power": 50,
+  "time": 100
+}

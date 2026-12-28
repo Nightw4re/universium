@@ -1,5 +1,8 @@
 package com.universium.astrafabrica.machine;
 
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.item.ItemStack;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.block.FacingBlock;
 import net.minecraft.core.BlockPos;
@@ -38,6 +41,19 @@ public class MachineBlock extends FacingBlock implements EntityBlock {
         }
         return (BlockEntityTicker<T>) (BlockEntityTicker<MachineBlockEntity>)
                 (where, pos, now, machine) -> machine.tick();
+    }
+
+    @Override
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
+                                          InteractionHand hand, BlockHitResult hit) {
+        if (stack.getItem() instanceof BucketItem && player.mayBuild()
+                && level.getBlockEntity(pos) instanceof MachineBlockEntity machine) {
+            if (!level.isClientSide()) {
+                machine.tanks().bucket(player, hand);
+            }
+            return InteractionResult.SUCCESS;
+        }
+        return super.useItemOn(stack, state, level, pos, player, hand, hit);
     }
 
     @Override

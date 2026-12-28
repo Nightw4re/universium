@@ -16,6 +16,7 @@ import net.neoforged.fml.common.Mod;
 public final class AstraFabricaNeoForgeClient {
     public AstraFabricaNeoForgeClient(IEventBus modBus) {
         ControllerRendering.register(modBus);
+        FluidLooks.register(modBus);
         modBus.addListener(RegisterClientPayloadHandlersEvent.class,
                 event -> {
                     event.register(CamoLooks.TYPE, (payload, context) -> Disguises.receive(payload));

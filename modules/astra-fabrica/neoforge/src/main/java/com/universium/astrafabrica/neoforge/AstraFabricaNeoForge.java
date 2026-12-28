@@ -50,6 +50,12 @@ public final class AstraFabricaNeoForge {
             event.registerBlockEntity(Capabilities.Item.BLOCK, machine.get(),
                     (store, side) -> new WorldlyContainerWrapper(store, side));
         }));
+        modBus.addListener(RegisterCapabilitiesEvent.class, event -> {
+            Content.machines.values().forEach(machine -> event.registerBlockEntity(Capabilities.Fluid.BLOCK,
+                    machine.get(), (store, side) -> new TankPort(store)));
+            event.registerBlockEntity(Capabilities.Fluid.BLOCK, Content.reservoir.get(),
+                    (store, side) -> new TankPort(store));
+        });
         // Pipes and other mods' transporters reach the store through this; hoppers need nothing.
         modBus.addListener(RegisterCapabilitiesEvent.class, event -> event.registerBlockEntity(Capabilities.Item.BLOCK,
                 Content.ammoStore.get(), (store, side) -> VanillaContainerWrapper.of(store)));

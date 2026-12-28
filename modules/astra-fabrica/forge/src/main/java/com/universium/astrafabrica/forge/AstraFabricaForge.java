@@ -27,10 +27,12 @@ import net.minecraftforge.registries.MissingMappingsEvent;
 public final class AstraFabricaForge {
     public AstraFabricaForge(FMLJavaModLoadingContext context) {
         Registration registration = new Registration();
+        registration.fluidTypes();
         Setup.register(registration);
         registration.register(context.getModBusGroup());
         Claims.loader = new ForgeClaims();
         EnergyPort.register();
+        TankPort.register();
         if (FMLEnvironment.dist == Dist.CLIENT) {
             AstraFabricaForgeClient.register(context.getModBusGroup());
         }

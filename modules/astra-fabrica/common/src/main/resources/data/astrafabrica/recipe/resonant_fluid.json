@@ -1,0 +1,21 @@
+{
+  "type": "astrafabrica:processing",
+  "items": [
+    {
+      "item": "astrafabrica:resonium",
+      "count": 2
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "astrafabrica:brine",
+      "amount": 1000
+    }
+  ],
+  "fluid_result": {
+    "fluid": "astrafabrica:resonant_fluid",
+    "amount": 1000
+  },
+  "power": 120,
+  "time": 120
+}
