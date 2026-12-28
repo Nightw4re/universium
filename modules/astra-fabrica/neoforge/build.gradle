@@ -68,6 +68,8 @@ tasks.named("jar", Jar).configure {
     }
 }
 
+apply from: rootProject.file("native.gradle")
+
 tasks.named("processResources", ProcessResources).configure {
     def metadata = [mod_version: project.version.toString(), minecraft_version: target.minecraft,
                     neo_version: target.neoForge]

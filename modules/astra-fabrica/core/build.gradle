@@ -4,6 +4,14 @@ dependencies {
     testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
 
+apply from: rootProject.file("native.gradle")
+
+tasks.named("test", Test) {
+    jvmArgs "--enable-native-access=ALL-UNNAMED"
+    inputs.dir(rootProject.file("native/src"))
+    inputs.dir(rootProject.file("rust/src/rules"))
+}
+
 // TexturesTest reads them.
 tasks.named("test", Test) {
     inputs.dir(rootProject.file("common/src/main/resources/assets"))
