@@ -27,6 +27,10 @@ dependencies {
     }
 }
 
+ext.wasmCore = [module: projectDir, library: "webcraft_essentials_rules",
+                classes: "com.universium.webcraft.essentials.wasm.Rules", shadow: "com.universium.webcraft.essentials.shadow"]
+apply from: rootProject.file("gradle/wasm-core.gradle")
+
 testing {
     suites {
         test {

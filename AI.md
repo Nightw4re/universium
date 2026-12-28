@@ -11,6 +11,7 @@
 ## Build and verification
 
 - Use Gradle from the repository root. [settings.gradle](settings.gradle) lists the active projects, and module-local `gradle.properties` files own versioning. Keep module versions there.
+- WebCraft builds its rules from Rust: install Rust and `rustup target add wasm32-unknown-unknown`. Change a rule in the module's `rust/`, run `cargo test` there, and keep `wasm/` a thin interface.
 - Use `gradle :<project>:test` for an affected module and `gradle :<project>:build` when its artifact is affected. Use `gradle test` for broad Java verification.
 - Use `gradle runClient` or `gradle runServer` for WebCraft development. See [WebCraft](modules/webcraft/README.md) for settings. The [frontend guide](modules/webcraft/frontend/README.md) owns the preview and static bundle commands.
 - Use existing repository entrypoints for the [preview exporter](modules/webcraft/exports.md#run-a-curseforge-export-from-the-command-line) and [Graphify](docs/graphify.md).

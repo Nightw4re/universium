@@ -38,6 +38,9 @@ jobs:
           distribution: temurin
           java-version: ${{ matrix.java }}
 
+      - name: Add the WebAssembly target of the rules
+        run: rustup target add wasm32-unknown-unknown
+
       - name: Build and verify the production JAR
         shell: bash
         env:
