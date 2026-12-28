@@ -583,8 +583,11 @@ impl World {
     pub fn blast(&mut self, id: u32, at: [f64; 3], radius: f64, all: bool) -> Vec<[i32; 3]> {
         let Some(ship) = self.ships.get(&id) else { return Vec::new() };
         let square = |cell: &[i32; 3]| (0..3).map(|i| (f64::from(cell[i]) + 0.5 - at[i]).powi(2)).sum::<f64>();
+        // Only the slice of the ship the blast reaches along x is looked through.
+        let (low, high) = ((at[0] - radius).floor() as i32 - 1, (at[0] + radius).ceil() as i32);
+        let slice = ship.cargo.blocks.range([low, i32::MIN, i32::MIN]..=[high, i32::MAX, i32::MAX]);
         let mut near: Vec<(f64, [i32; 3])> =
-            ship.cargo.blocks.keys().map(|cell| (square(cell), *cell)).filter(|(far, _)| *far <= radius * radius).collect();
+            slice.map(|(cell, _)| (square(cell), *cell)).filter(|(far, _)| *far <= radius * radius).collect();
         if near.is_empty() {
             return Vec::new();
         }
@@ -611,9 +614,18 @@ impl World {
             return Vec::new();
         }
         let towards = |cell: &[i32; 3]| (0..3).map(|i| f64::from(cell[i]) * side[i]).sum::<f64>();
-        let mut cells: Vec<(f64, [i32; 3])> = ship.cargo.blocks.keys().map(|cell| (towards(cell), *cell)).collect();
-        cells.sort_by(|a, b| b.0.total_cmp(&a.0));
-        cells.into_iter().take(MOST_BROKEN.min((left / SHOT).ceil() as usize)).map(|(_, cell)| cell).collect()
+        let most = MOST_BROKEN.min((left / SHOT).ceil() as usize);
+        // One pass keeping the few furthest: a ship may have a great many blocks. Of equals the first stays.
+        let mut kept: Vec<(f64, [i32; 3])> = Vec::with_capacity(most + 1);
+        for cell in ship.cargo.blocks.keys() {
+            let far = towards(cell);
+            if kept.len() < most || kept.last().is_some_and(|&(least, _)| far > least) {
+                let place = kept.partition_point(|&(other, _)| other >= far);
+                kept.insert(place, (far, *cell));
+                kept.truncate(most);
+            }
+        }
+        kept.into_iter().map(|(_, cell)| cell).collect()
     }
 
     /// Takes off the speed of a ship what is over `top` blocks a second.
