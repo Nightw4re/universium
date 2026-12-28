@@ -1359,8 +1359,14 @@ public final class Shipyard {
             ShipRecords.Ship ship = record(id);
             ServerLevel level = server.getLevel(ship.dimension);
             var box = space(ship.dimension).world.bounds(id).orElseThrow();
-            for (int x = Mth.floor(box.minX() - AHEAD) >> 4; x <= Mth.floor(box.maxX() + AHEAD) >> 4; x++) {
-                for (int z = Mth.floor(box.minZ() - AHEAD) >> 4; z <= Mth.floor(box.maxZ() + AHEAD) >> 4; z++) {
+            // And where it will be in two seconds, so that the ground there is ready in time.
+            var pose = space(ship.dimension).world.state(id).pose();
+            double onX = pose.vx() * 2;
+            double onZ = pose.vz() * 2;
+            for (int x = Mth.floor(box.minX() + Math.min(0, onX) - AHEAD) >> 4;
+                    x <= Mth.floor(box.maxX() + Math.max(0, onX) + AHEAD) >> 4; x++) {
+                for (int z = Mth.floor(box.minZ() + Math.min(0, onZ) - AHEAD) >> 4;
+                        z <= Mth.floor(box.maxZ() + Math.max(0, onZ) + AHEAD) >> 4; z++) {
                     level.getChunkSource().addTicketWithRadius(TicketType.ENDER_PEARL, new ChunkPos(x, z), 2);
                 }
             }
@@ -1655,7 +1661,9 @@ public final class Shipyard {
             }
             return keys;
         }
-        return new ShipWorld.Input(flown.forward(), 0, flown.vertical(), flown.turn(), keys.fire(), keys.travel());
+        // Less than a full order: an autopilot climbs and sinks at the plain rate, which it is made for.
+        return new ShipWorld.Input(flown.forward(), 0, Math.clamp(flown.vertical(), -0.99, 0.99), flown.turn(),
+                keys.fire(), keys.travel());
     }
 
     /** A cannon without its ammunition aboard is not to shoot, and takes no power and no recoil for trying. */

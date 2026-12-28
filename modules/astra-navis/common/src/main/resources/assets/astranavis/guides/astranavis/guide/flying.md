@@ -59,8 +59,10 @@ free and back behind after the mouse rests. The choice is remembered.
 
 ## Speed
 
-No ship goes faster than 30 blocks a second, however strong its engines. Very strong engines on a light ship do not make it
-quicker to speed up than 15 blocks a second each second.
+No ship goes faster than 50 blocks a second, faster than an elytra with rockets. Climbing and sinking go up to 40,
+the more strength the upright engines have to spare the faster; a ship that barely lifts itself does about 5. Engines
+speed a ship up by no more than 15 blocks a second each second. Nothing slows a sinking
+ship near the ground: let go in time, or let the shields take it. Autopilots always climb and sink slowly.
 
 ## Crashing
 
