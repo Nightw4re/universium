@@ -1,10 +1,20 @@
 # Roadmap
 
+## Open points
+
+- "No room at" is also what a ship above the build height says; give it a message of its own.
+- Forge logs that `astranavis.mixins.json` lacks `minVersion`.
+- A dry "Sit" client run once stood 2 blocks off after rejoining; likely the 2 block tolerance of `bring()`, not proven.
+  The role is gone, and the game test does not check that the player stays put.
+- What [Ships](SHIPS.md) lists as not done, Horizon not connected among it.
+
+## Stages
+
 The order is a proposal.
 
 - [x] Repository skeleton for NeoForge, Fabric, Forge and Horizon
 - [x] Physics and modules outside the game, reached from Rust and from Java
-- [ ] Ship the Java library inside the jars
+- [x] One jar for every system: the rules reach Java as WebAssembly
 - [ ] Decide how a moving ship is represented
 - [ ] Assemble a ship from blocks and move it; a player can stand on it
 - [ ] Engines and steering
