@@ -139,6 +139,7 @@ public final class AstraNavisGameTests {
         BODIES.put("a_chest_aboard_opens_until_it_is_knocked_off", AstraNavisGameTests::opened);
         BODIES.put("doors_levers_and_machines_aboard_work", AstraNavisGameTests::usedAboard);
         BODIES.put("cards_change_what_a_module_does", AstraNavisGameTests::upgraded);
+        BODIES.put("a_strong_engine_is_fast_in_space", AstraNavisGameTests::fast);
         BODIES.put("speed_limits_go_by_dimension_group_and_tier", AstraNavisGameTests::limited);
         BODIES.put("the_autopilot_holds_and_lands", AstraNavisGameTests::autopilot);
         BODIES.put("a_pilot_stops_the_ship", AstraNavisGameTests::stops);
@@ -1223,7 +1224,64 @@ public final class AstraNavisGameTests {
                             item -> item.getItem().getItem() instanceof UpgradeCard).isEmpty(),
                             "a module shot off drops its card");
                     player.discard();
+                    // A ship that flew before the cards: its heavy block waits in the shipyard.
+                    BlockPos plot = new BlockPos(made.ship() * 1024, 256, 0);
+                    level.getServer().getLevel(com.universium.astranavis.Content.SHIPYARD).setBlock(plot.offset(engine),
+                            module("heavy_engine", Direction.UP), Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ON_PLACE);
+                    ship.discard();
+                })
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    BlockState now = yard.entity(made.ship()).blocks().get(engine);
+                    float after = yard.status(made.ship()).upright();
+                    check(helper, now.getValue(UpgradeBlock.STRENGTH) == 3 && after > 25_000,
+                            "it wakes as a plain one with a card: " + now + " " + after);
                     yard.hit(made.ship(), BlockPos.ZERO);
+                })
+                .thenSucceed();
+    }
+
+    /** The best card takes a ship in space far past what any goes on a planet, and it still does not pass a wall. */
+    private static void fast(GameTestHelper helper) {
+        ServerLevel space = helper.getLevel().getServer().getLevel(STAND_IN);
+        BlockPos corner = new BlockPos(5200, 120, 5200);
+        int wall = corner.getZ() + 420;
+        for (int x = (corner.getX() - 48) >> 4; x <= (corner.getX() + 48) >> 4; x++) {
+            for (int z = (corner.getZ() - 48) >> 4; z <= (wall + 64) >> 4; z++) {
+                space.setChunkForced(x, z, true);
+                space.getChunk(x, z);
+            }
+        }
+        for (int x = -40; x <= 40; x++) {
+            for (int y = -20; y <= 20; y++) {
+                space.setBlock(new BlockPos(corner.getX() + x, corner.getY() + y, wall),
+                        Blocks.OBSIDIAN.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+        }
+        BlockPos helm = build(space, corner, Direction.SOUTH);
+        space.setBlockAndUpdate(helm.offset(0, 0, -2), module("engine", Direction.SOUTH)
+                .setValue(UpgradeBlock.STRENGTH, 4));
+        space.setBlockAndUpdate(helm.offset(1, 0, -2), BuiltInRegistries.BLOCK
+                .getValue(com.universium.astrafabrica.Content.id("creative_energy_source")).defaultBlockState());
+        Shipyard yard = Shipyard.of(space.getServer());
+        Shipyard.Result made = assemble(yard, space, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        double[] top = new double[1];
+        helper.startSequence()
+                .thenExecute(() -> yard.steer(made.ship(), new ShipWorld.Input(1, 0, 0, 0, false, false)))
+                .thenExecuteFor(240, () -> {
+                    if (yard.status(made.ship()) != null) {
+                        top[0] = Math.max(top[0], yard.status(made.ship()).speed());
+                    }
+                })
+                .thenExecute(() -> {
+                    check(helper, top[0] > 80 && top[0] <= 151, "faster than on a planet: " + top[0]);
+                    ShipEntity ship = yard.entity(made.ship());
+                    check(helper, ship == null || ship.getZ() < wall + 1, "not through the wall: "
+                            + (ship == null ? 0 : ship.getZ()) + " " + wall);
+                    if (ship != null) {
+                        yard.hit(made.ship(), BlockPos.ZERO);
+                    }
                 })
                 .thenSucceed();
     }

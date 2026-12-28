@@ -30,6 +30,7 @@ public final class SpeedLimits {
               },
               "top_speed": {
                 "default": 50,
+                "planets": 50,
                 "weightless": [50, 70, 90, 120, 150]
               }
             }
@@ -62,8 +63,8 @@ public final class SpeedLimits {
                 // A shorter list goes on as it ended.
                 tiers[tier] = value.isJsonArray() ? value.getAsJsonArray()
                         .get(Math.min(tier, value.getAsJsonArray().size() - 1)).getAsDouble() : value.getAsDouble();
-                if (!(tiers[tier] >= 1 && tiers[tier] <= 500)) {
-                    throw new IllegalArgumentException("A speed is from 1 to 500: " + entry.getKey());
+                if (!(tiers[tier] >= 1 && tiers[tier] <= 200)) {
+                    throw new IllegalArgumentException("A speed is from 1 to 200: " + entry.getKey());
                 }
             }
             limits.put(entry.getKey(), tiers);

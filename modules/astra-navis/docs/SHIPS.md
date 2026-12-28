@@ -162,3 +162,9 @@ What a ship adds:
   harm a flying ship. Every hit on a very large ship makes the client find its faces anew, which stutters.
 - In the space of Astra Mundis whoever is aboard is safe; beside a ship, the air of its shields protects.
 - Only players run out of air. A door does not seal a room.
+
+## Upgrade cards
+
+The heavy blocks named above are legacy: the four modules take strength (I-IV, III being the former heavy block)
+and efficiency cards, kept in the block state. Numbers are in `ship_module/<block>/<tier>.json`; speed limits in
+`config/astranavis-server.json`.

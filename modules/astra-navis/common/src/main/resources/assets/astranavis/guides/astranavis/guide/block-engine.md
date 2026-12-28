@@ -30,13 +30,13 @@ The bow is where you looked when you placed the helm.
 
 ## Numbers
 
-| Strength card | Thrust | Standing upright | Power |
-| --- | --- | --- | --- |
-| — | 150 | 1 500 | 20 |
-| I | 1 040 | 4 070 | 73.7 |
-| II | 7 210 | 11 100 | 271 |
-| III | 50 000 | 30 000 | 1 000 |
-| IV | 150 000 | 90 000 | 2 500 |
+| Strength card | Thrust | Standing upright | Power | Carries about, blocks | Power upright |
+| --- | --- | --- | --- | --- | --- |
+| — | 150 | 1 500 | 20 | 152 | 10 |
+| I | 1 040 | 4 070 | 73.7 | 414 | 27.1 |
+| II | 7 210 | 11 100 | 271 | 1 131 | 73.7 |
+| III | 50 000 | 30 000 | 1 000 | 3 058 | 200 |
+| IV | 150 000 | 90 000 | 2 500 | 9 174 | 500 |
 
 What the card does is shown in the window, which an empty hand opens. See [Upgrade cards](upgrades.md).
 

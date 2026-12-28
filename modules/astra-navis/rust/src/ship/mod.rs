@@ -283,7 +283,7 @@ impl World {
     /// Sets the most a ship flies, in blocks a second.
     pub fn set_top_speed(&mut self, id: u32, top: f64) {
         if let Some(ship) = self.ships.get_mut(&id) {
-            ship.top = if top.is_finite() { top.clamp(1.0, 500.0) } else { MAX_SPEED };
+            ship.top = if top.is_finite() { top.clamp(1.0, 200.0) } else { MAX_SPEED };
         }
     }
 

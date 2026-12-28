@@ -230,6 +230,7 @@ public final class Shipyard {
     private Shipyard(MinecraftServer server) {
         this.server = server;
         this.speeds = new SpeedLimits.File(server.getServerDirectory().resolve("config/astranavis-server.json"));
+        speeds.look();
         this.records = server.overworld().getDataStorage().computeIfAbsent(ShipRecords.TYPE);
         rehome();
     }
@@ -1680,17 +1681,22 @@ public final class Shipyard {
             }
         });
         ServerLevel shipyard = server.getLevel(Content.SHIPYARD);
-        opened.forEach((uuid, open) -> {
-            ServerPlayer player = server.getPlayerList().getPlayer(uuid);
-            if (player != null && player.containerMenu == open.menu() && shipyard != null) {
+        for (Map.Entry<UUID, Aboard.Open> entry : List.copyOf(opened.entrySet())) {
+            Aboard.Open open = entry.getValue();
+            ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
+            boolean still = player != null && player.containerMenu == open.menu();
+            if (still && shipyard != null) {
                 keepTicking(shipyard, plot(open.ship()).offset(open.cells().getFirst()));
-                // What a window sets, like when its block works, takes hold while it is open.
-                ShipRecords.Ship ship = record(open.ship());
-                if (ship != null) {
-                    refresh(ship, open.cells().getFirst());
-                }
             }
-        });
+            // What a window sets takes hold while it is open, and once more after it was closed.
+            ShipRecords.Ship ship = record(open.ship());
+            if (ship != null) {
+                refresh(ship, open.cells().getFirst());
+            }
+            if (!still) {
+                opened.remove(entry.getKey(), open);
+            }
+        }
     }
 
     /** Whether a player reaches a block of a ship, where it is or was a moment ago, as their client shows it. */
@@ -1829,7 +1835,6 @@ public final class Shipyard {
             }
             listen(ship, shipyard, at, state);
         }
-        speeds.look();
         world.setTopSpeed(ship.id, speeds.limits().limit(ship.dimension.identifier().toString(),
                 Content.weightless(ship.dimension), best));
     }
