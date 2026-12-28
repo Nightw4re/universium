@@ -26,6 +26,8 @@ gone, you appear where you would respawn.
 
 What is in chests and on signs travels with the ship. Blocks aboard work while it flies: containers
 and machines open, and doors, levers and buttons move. Beds and signs do not.
+A machine's window shows what the ship gives it: energy and shield charge are those of the whole ship. The radius
+and cards of an energy shield change nothing aboard; the signal setting and redstone switch it as on the ground.
 
 ## Autopilot
 

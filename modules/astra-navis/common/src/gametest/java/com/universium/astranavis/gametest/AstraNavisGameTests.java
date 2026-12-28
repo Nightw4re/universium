@@ -1080,6 +1080,12 @@ public final class AstraNavisGameTests {
                 .getValue(com.universium.astrafabrica.Content.id("oxygen_generator")).defaultBlockState());
         level.setBlockAndUpdate(helm.offset(shield), BuiltInRegistries.BLOCK
                 .getValue(com.universium.astrafabrica.Content.id("energy_shield")).defaultBlockState());
+        BlockPos barrel = new BlockPos(1, 0, -1);
+        BlockPos port = new BlockPos(-1, 0, -1);
+        level.setBlockAndUpdate(helm.offset(barrel), Blocks.BARREL.defaultBlockState());
+        level.setBlockAndUpdate(helm.offset(port), BuiltInRegistries.BLOCK
+                .getValue(com.universium.astrafabrica.Content.id("energy_interface")).defaultBlockState());
+        ((EnergyInterfaceBlockEntity) level.getBlockEntity(helm.offset(port))).store(50_000);
         Shipyard yard = Shipyard.of(level.getServer());
         Shipyard.Result made = assemble(yard, level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
@@ -1088,6 +1094,19 @@ public final class AstraNavisGameTests {
                 .thenIdle(10)
                 .thenExecute(() -> {
                     ShipEntity ship = yard.entity(made.ship());
+                    player.snapTo(ship.getX(), ship.getY() + 1, ship.getZ());
+                    check(helper, yard.open(player, ship.getId(), barrel), "the barrel opens");
+                })
+                .thenIdle(12)
+                .thenExecute(() -> {
+                    ShipEntity ship = yard.entity(made.ship());
+                    check(helper, ship.blocks().get(barrel).getValue(BlockStateProperties.OPEN), "and stays open");
+                    player.closeContainer();
+                })
+                .thenIdle(12)
+                .thenExecute(() -> {
+                    ShipEntity ship = yard.entity(made.ship());
+                    check(helper, !ship.blocks().get(barrel).getValue(BlockStateProperties.OPEN), "until closed");
                     player.snapTo(ship.getX(), ship.getY() + 1, ship.getZ());
                     check(helper, yard.open(player, ship.getId(), door), "the door answers");
                     check(helper, ship.blocks().get(door).getValue(BlockStateProperties.OPEN)
@@ -1102,6 +1121,11 @@ public final class AstraNavisGameTests {
                     ShipEntity ship = yard.entity(made.ship());
                     check(helper, player.containerMenu instanceof DeviceMenu
                             && player.containerMenu.stillValid(player), "its window stays");
+                    DeviceMenu air = (DeviceMenu) player.containerMenu;
+                    check(helper, air.wide(DeviceMenu.STORED) > 0 && air.wide(DeviceMenu.USE) > 0,
+                            "it shows the energy of the ship: " + air.wide(DeviceMenu.STORED) + " "
+                                    + air.wide(DeviceMenu.USE));
+                    check(helper, air.get(DeviceMenu.STATE) != ShieldBlock.State.NO_POWER.ordinal(), "powered");
                     player.closeContainer();
                     player.snapTo(ship.getX(), ship.getY() + 1, ship.getZ());
                     check(helper, yard.open(player, ship.getId(), shield)
@@ -1111,6 +1135,11 @@ public final class AstraNavisGameTests {
                 .thenExecute(() -> {
                     check(helper, player.containerMenu instanceof ShieldMenu
                             && player.containerMenu.stillValid(player), "and stays");
+                    ShieldMenu wall = (ShieldMenu) player.containerMenu;
+                    check(helper, wall.wide(ShieldMenu.CHARGE) > 0 && wall.wide(ShieldMenu.ROOM) > 0
+                            && wall.wide(ShieldMenu.STORED) > 0, "with the charge of the ship's shields: "
+                            + wall.wide(ShieldMenu.CHARGE) + "/" + wall.wide(ShieldMenu.ROOM));
+                    check(helper, wall.get(ShieldMenu.STATE) == ShieldBlock.State.WORKING.ordinal(), "working");
                     player.discard();
                     yard.hit(made.ship(), BlockPos.ZERO);
                 })

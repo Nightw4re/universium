@@ -20,6 +20,7 @@ public final class AstraNavis {
     public static void init() {
         Drill.joining = new AssemblyDrill();
         Windows.reachable(Shipyard::reaches);
+        Windows.measured(Shipyard::reading);
         // A movement set off aboard would lose its way when the ship is set down.
         Movers.rule((level, owner, places) -> level.dimension() == Content.SHIPYARD ? "aboard" : null);
         // The air of ships is breathed and warm like any other that Astra Fabrica knows of.
