@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.forge;
 
+import java.util.EnumMap;
+import java.util.Map;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.block.EnergyStore;
 import net.minecraft.core.Direction;
@@ -12,7 +14,7 @@ import net.minecraftforge.event.AttachCapabilitiesEvent;
 import org.jspecify.annotations.Nullable;
 
 /** What a cable holds: energy goes into a user and out of a generator. Forge can ask without doing it. */
-record EnergyPort(EnergyStore port) implements IEnergyStorage {
+record EnergyPort(EnergyStore port, @Nullable Direction side) implements IEnergyStorage {
     static void register() {
         AttachCapabilitiesEvent.BlockEntities.BUS.addListener(EnergyPort::attach);
     }
@@ -21,19 +23,25 @@ record EnergyPort(EnergyStore port) implements IEnergyStorage {
         if (!(event.getObject() instanceof EnergyStore port)) {
             return;
         }
-        LazyOptional<IEnergyStorage> power = LazyOptional.of(() -> new EnergyPort(port));
+        Map<Direction, LazyOptional<IEnergyStorage>> faces = new EnumMap<>(Direction.class);
+        for (Direction face : Direction.values()) {
+            faces.put(face, LazyOptional.of(() -> new EnergyPort(port, face)));
+        }
+        LazyOptional<IEnergyStorage> power = LazyOptional.of(() -> new EnergyPort(port, null));
         event.addCapability(Content.id("energy"), new ICapabilityProvider() {
             @Override
             public <T> LazyOptional<T> getCapability(Capability<T> capability, @Nullable Direction side) {
-                return capability == ForgeCapabilities.ENERGY ? power.cast() : LazyOptional.empty();
+                return capability == ForgeCapabilities.ENERGY
+                        ? (side == null ? power : faces.get(side)).cast() : LazyOptional.empty();
             }
         });
         event.addListener(power::invalidate);
+        faces.values().forEach(one -> event.addListener(one::invalidate));
     }
 
     @Override
     public int receiveEnergy(int amount, boolean simulate) {
-        if (port.isSource()) {
+        if (!port.accepts(side)) {
             return 0;
         }
         if (simulate) {
@@ -44,7 +52,7 @@ record EnergyPort(EnergyStore port) implements IEnergyStorage {
 
     @Override
     public int extractEnergy(int amount, boolean simulate) {
-        if (!port.isSource()) {
+        if (!port.gives(side)) {
             return 0;
         }
         return (int) (simulate ? Math.clamp(amount, 0, port.stored()) : port.draw(amount));
@@ -62,11 +70,11 @@ record EnergyPort(EnergyStore port) implements IEnergyStorage {
 
     @Override
     public boolean canExtract() {
-        return port.isSource();
+        return port.gives(side);
     }
 
     @Override
     public boolean canReceive() {
-        return !port.isSource();
+        return port.accepts(side);
     }
 }

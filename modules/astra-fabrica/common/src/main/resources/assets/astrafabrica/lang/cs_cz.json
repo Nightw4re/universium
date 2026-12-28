@@ -355,5 +355,8 @@
   "astrafabrica.side.west": "západ",
   "astrafabrica.side.east": "východ",
   "astrafabrica.property.machine": "Z tohoto stroje smíte jen vybírat",
-  "astrafabrica.property.product": "K použití vám chybí potřebná vlastnost"
+  "astrafabrica.property.product": "K použití vám chybí potřebná vlastnost",
+  "astrafabrica.way.in": "dovnitř",
+  "astrafabrica.way.out": "ven, nejvýš 8192 FE/t",
+  "astrafabrica.way.off": "zavřená"
 }

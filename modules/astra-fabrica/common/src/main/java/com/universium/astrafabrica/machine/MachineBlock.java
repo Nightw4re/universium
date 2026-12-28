@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.machine;
 
+import net.minecraft.world.item.Items;
 import java.util.Locale;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -62,6 +63,12 @@ public class MachineBlock extends FacingBlock implements EntityBlock {
                                           InteractionHand hand, BlockHitResult hit) {
         if (stack.getItem() instanceof BucketItem && player.mayBuild()
                 && level.getBlockEntity(pos) instanceof MachineBlockEntity machine) {
+            if (player instanceof ServerPlayer server && !PlayerProperties.mayUseMachine(server, state.getBlock())
+                    && !stack.is(Items.BUCKET)) {
+                // Drawing fluid out stays free; pouring in does not.
+                server.sendOverlayMessage(Component.translatable("astrafabrica.property.machine"));
+                return InteractionResult.SUCCESS;
+            }
             if (!level.isClientSide()) {
                 machine.tanks().bucket(player, hand);
             }
@@ -74,7 +81,8 @@ public class MachineBlock extends FacingBlock implements EntityBlock {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
                                                BlockHitResult hit) {
         if (player instanceof ServerPlayer server && level.getBlockEntity(pos) instanceof MachineBlockEntity machine) {
-            if (player.isShiftKeyDown() && player.mayBuild()) {
+            boolean may = PlayerProperties.mayUseMachine(server, state.getBlock());
+            if (may && player.isShiftKeyDown() && player.mayBuild()) {
                 Direction side = hit.getDirection();
                 Face next = Face.values()[(machine.face(side).ordinal() + 1) % Face.values().length];
                 machine.face(side, next);
@@ -83,7 +91,7 @@ public class MachineBlock extends FacingBlock implements EntityBlock {
                         Component.translatable("astrafabrica.face." + next.name().toLowerCase(Locale.ROOT))));
                 return InteractionResult.SUCCESS;
             }
-            if (!PlayerProperties.mayUseMachine(server, state.getBlock())) {
+            if (!may) {
                 server.sendOverlayMessage(Component.translatable("astrafabrica.property.machine"));
             }
             server.openMenu(machine.menus());

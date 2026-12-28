@@ -78,7 +78,7 @@ public final class AstraFabricaForge {
                     .map(energy -> energy.receiveEnergy(offered, false)).orElse(0);
         };
         PlayerInteractEvent.RightClickBlock.BUS.addListener(event -> {
-            var result = Product.onBlock(event.getEntity(), event.getHand(), event.getPos());
+            var result = Product.onBlock(event.getEntity(), event.getHand(), event.getHitVec());
             if (result == null) {
                 result = Drill.onBlock(event.getEntity(), event.getHand(), event.getPos());
             }

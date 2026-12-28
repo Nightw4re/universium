@@ -355,5 +355,8 @@
   "astrafabrica.side.west": "West",
   "astrafabrica.side.east": "East",
   "astrafabrica.property.machine": "You may only take things out of this machine",
-  "astrafabrica.property.product": "You lack what is needed to use this"
+  "astrafabrica.property.product": "You lack what is needed to use this",
+  "astrafabrica.way.in": "input",
+  "astrafabrica.way.out": "output, up to 8192 FE/t",
+  "astrafabrica.way.off": "closed"
 }

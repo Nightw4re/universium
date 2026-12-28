@@ -78,15 +78,15 @@ public final class AstraFabricaNeoForge {
             return 0;
         };
         modBus.addListener(RegisterCapabilitiesEvent.class, event -> event.registerBlockEntity(Capabilities.Energy.BLOCK,
-                Content.energyInterface.get(), (port, side) -> new EnergyPort(port)));
+                Content.energyInterface.get(), (port, side) -> new EnergyPort(port, side)));
         modBus.addListener(RegisterCapabilitiesEvent.class, event -> {
             event.registerBlockEntity(Capabilities.Energy.BLOCK, Content.dynamo.get(),
-                    (store, side) -> new EnergyPort(store));
+                    (store, side) -> new EnergyPort(store, side));
             event.registerBlockEntity(Capabilities.Energy.BLOCK, Content.stellarGenerator.get(),
-                    (store, side) -> new EnergyPort(store));
+                    (store, side) -> new EnergyPort(store, side));
         });
         modBus.addListener(RegisterCapabilitiesEvent.class, event -> Content.machines.values().forEach(machine -> {
-            event.registerBlockEntity(Capabilities.Energy.BLOCK, machine.get(), (store, side) -> new EnergyPort(store));
+            event.registerBlockEntity(Capabilities.Energy.BLOCK, machine.get(), (store, side) -> new EnergyPort(store, side));
             event.registerBlockEntity(Capabilities.Item.BLOCK, machine.get(),
                     (store, side) -> new WorldlyContainerWrapper(store, side));
         }));
@@ -104,7 +104,7 @@ public final class AstraFabricaNeoForge {
         modBus.addListener(RegisterCapabilitiesEvent.class, event -> event.registerBlockEntity(Capabilities.Item.BLOCK,
                 Content.dynamo.get(), (dynamo, side) -> VanillaContainerWrapper.of(dynamo)));
         NeoForge.EVENT_BUS.addListener(PlayerInteractEvent.RightClickBlock.class, event -> {
-            var result = Product.onBlock(event.getEntity(), event.getHand(), event.getPos());
+            var result = Product.onBlock(event.getEntity(), event.getHand(), event.getHitVec());
             if (result == null) {
                 result = Drill.onBlock(event.getEntity(), event.getHand(), event.getPos());
             }

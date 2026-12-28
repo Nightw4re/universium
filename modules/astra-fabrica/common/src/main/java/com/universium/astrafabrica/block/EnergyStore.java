@@ -1,15 +1,24 @@
 package com.universium.astrafabrica.block;
 
+import net.minecraft.core.Direction;
+import org.jspecify.annotations.Nullable;
+
 /** A block entity cables put energy into; each loader wraps it in its own kind of port. */
 public interface EnergyStore {
     long stored();
 
     long capacity();
 
-    /** A generator: cables draw from it and put nothing in. Every other store only takes. */
-    default boolean isSource() {
+    /** Whether cables may put energy in through a side; no side when none is named. */
+    default boolean accepts(@Nullable Direction side) {
+        return true;
+    }
+
+    /** Whether cables may draw from a side. */
+    default boolean gives(@Nullable Direction side) {
         return false;
     }
+
 
     void store(long energy);
 

@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.block;
 
+import org.jspecify.annotations.Nullable;
 import com.universium.astrafabrica.Content;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -42,7 +43,12 @@ public class ThermalDynamoBlockEntity extends EnergyInterfaceBlockEntity impleme
     }
 
     @Override
-    public boolean isSource() {
+    public boolean accepts(@Nullable Direction side) {
+        return false;
+    }
+
+    @Override
+    public boolean gives(@Nullable Direction side) {
         return true;
     }
 

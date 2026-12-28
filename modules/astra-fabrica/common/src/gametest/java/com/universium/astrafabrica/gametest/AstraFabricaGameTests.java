@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.gametest;
 
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.util.ProblemReporter;
 import com.universium.astrafabrica.machine.Face;
 import com.universium.astrafabrica.api.PlayerProperties;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -231,6 +233,7 @@ public final class AstraFabricaGameTests {
         BODIES.put("an_archive_serves_machines_through_repeaters", AstraFabricaGameTests::archive);
         BODIES.put("suits_give_air_and_warmth", AstraFabricaGameTests::suits);
         BODIES.put("pipes_go_by_the_sides_and_the_lock", AstraFabricaGameTests::pipes);
+        BODIES.put("an_energy_interface_passes_by_its_sides", AstraFabricaGameTests::ways);
         BODIES.put("a_rule_asks_for_a_property", AstraFabricaGameTests::properties);
         BODIES.put("two_fabricators_work_from_one_archived_card", AstraFabricaGameTests::parallel);
         BODIES.put("a_stellar_generator_burns_a_bucket", AstraFabricaGameTests::stellar);
@@ -1803,6 +1806,7 @@ public final class AstraFabricaGameTests {
         ItemStack iron = new ItemStack(Items.IRON_INGOT, 5);
         check(helper, pipe.put(level, at, side, iron.copy(), false) == 5 && press.isEmpty(), "only asked");
         check(helper, pipe.put(level, at, side, iron.copy(), true) == 5 && press.getItem(0).getCount() == 5, "put in");
+        check(helper, pipe.put(level, at, null, iron.copy(), false) == 5, "and without naming a face");
         press.face(side, Face.OFF);
         check(helper, pipe.put(level, at, side, iron.copy(), true) == 0, "a closed face takes nothing");
         press.setItem(3, stack("astrafabrica:ferrite_ingot"));
@@ -1870,6 +1874,32 @@ public final class AstraFabricaGameTests {
                 .thenIdle(5)
                 .thenExecute(() -> {
                     check(helper, press.time() > 0, "and it starts");
+                    CompoundTag saved = press.saveWithFullMetadata(level.registryAccess());
+                    var loaded = (MachineBlockEntity) BlockEntity.loadStatic(at, press.getBlockState(), saved,
+                            level.registryAccess());
+                    check(helper, loaded.face(Direction.EAST) == Face.OUT && loaded.face(side) == Face.BOTH
+                            && loaded.locked().equals(press.locked()), "faces and the lock are kept");
+                    // A recipe that is gone stops the machine, and no other takes its place.
+                    saved.putString("locked", "somebody:gone");
+                    saved.remove("time");
+                    saved.remove("left");
+                    saved.remove("taken");
+                    saved.remove("making");
+                    level.removeBlock(at, false);
+                    level.setBlockAndUpdate(at, module("alloy_press", Direction.UP));
+                    var gone = (MachineBlockEntity) level.getBlockEntity(at);
+                    gone.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(),
+                            saved));
+                    gone.clearContent();
+                    gone.setItem(0, new ItemStack(Items.IRON_INGOT));
+                    gone.setItem(1, stack("astrafabrica:raw_ferrite"));
+                })
+                .thenIdle(45)
+                .thenExecute(() -> {
+                    var gone = (MachineBlockEntity) level.getBlockEntity(at);
+                    check(helper, gone.status() == MachineBlockEntity.Status.RECIPE_GONE && gone.time() == 0
+                            && !gone.getItem(0).isEmpty(), "the locked recipe is gone: " + gone.status());
+                    gone.clearContent();
                     level.removeBlock(at.east(), false);
                     press.clearContent();
                     level.removeBlock(at, false);
@@ -1917,6 +1947,10 @@ public final class AstraFabricaGameTests {
         check(helper, PlayerProperties.mayUseMachine(player, block("alloy_press"))
                 && PlayerProperties.mayUse(player, new ItemStack(Items.STICK)), "and who has it may");
         PlayerProperties.withdraw(gives);
+        var broken = new JsonObject();
+        broken.addProperty("use_machine", "not an object");
+        var said = PlayerProperties.take(Map.of(Content.id("property_rules/broken.json"), broken));
+        check(helper, said.size() == 1 && said.get(0).contains("broken.json"), "a broken file is named: " + said);
         PlayerProperties.take(Map.of());
         level.removeBlock(at, false);
         helper.succeed();
@@ -1955,6 +1989,35 @@ public final class AstraFabricaGameTests {
                         level.removeBlock(place, false);
                     }
                     level.removeBlock(at.above(3), false);
+                })
+                .thenSucceed();
+    }
+
+    private static void ways(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(0, 230, 0));
+        level.setBlockAndUpdate(at, module("energy_interface", Direction.UP));
+        level.setBlockAndUpdate(at.east(), module("energy_interface", Direction.UP));
+        var port = (EnergyInterfaceBlockEntity) level.getBlockEntity(at);
+        var next = (EnergyInterfaceBlockEntity) level.getBlockEntity(at.east());
+        check(helper, cable.push(level, at, Direction.EAST, 10, false) == 10
+                && cable.pull(level, at, Direction.EAST, 10) == 0, "a side takes in as it starts");
+        port.way(Direction.EAST, EnergyInterfaceBlockEntity.Way.OFF);
+        check(helper, cable.push(level, at, Direction.EAST, 10, true) == 0, "a closed one does not");
+        port.way(Direction.EAST, EnergyInterfaceBlockEntity.Way.OUT);
+        port.store(20_000);
+        check(helper, cable.push(level, at, Direction.EAST, 10, true) == 0
+                && cable.pull(level, at, Direction.EAST, 100) == 100, "an output gives");
+        CompoundTag saved = port.saveWithFullMetadata(level.registryAccess());
+        var loaded = (EnergyInterfaceBlockEntity) BlockEntity.loadStatic(at, port.getBlockState(), saved,
+                level.registryAccess());
+        check(helper, loaded.way(Direction.EAST) == EnergyInterfaceBlockEntity.Way.OUT, "kept");
+        helper.startSequence()
+                .thenWaitUntil(() -> check(helper, next.stored() == 19_900 && port.stored() == 0,
+                        "and passes on: " + next.stored()))
+                .thenExecute(() -> {
+                    level.removeBlock(at.east(), false);
+                    level.removeBlock(at, false);
                 })
                 .thenSucceed();
     }

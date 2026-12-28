@@ -73,7 +73,7 @@ record TankPort(FluidStore store, @Nullable Direction side) implements ResourceH
 
     @Override
     public int insert(int tank, FluidResource resource, int amount, TransactionContext transaction) {
-        if (!lets(true) || !plain(resource) || store.tanks().insert(tank, resource.getFluid(), amount, true) == 0) {
+        if (!lets(true) || !plain(resource) || !store.wants(tank, resource.getFluid()) || store.tanks().insert(tank, resource.getFluid(), amount, true) == 0) {
             return 0;
         }
         JOURNALS.computeIfAbsent(store, Journal::new).updateSnapshots(transaction);

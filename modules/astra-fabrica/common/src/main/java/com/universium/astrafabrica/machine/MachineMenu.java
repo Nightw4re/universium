@@ -52,8 +52,7 @@ public class MachineMenu extends AbstractContainerMenu {
     private final @Nullable MachineBlockEntity machine;
     private final ContainerData data = new SimpleContainerData(DATA);
     private final SimpleContainer shown;
-    /** False for who lacks the property the machine asks for: they may take out and put nothing in. */
-    private final boolean may;
+    private final Player user;
     public final MachineKind kind;
     public final MachineLayout layout;
 
@@ -82,12 +81,11 @@ public class MachineMenu extends AbstractContainerMenu {
         this.kind = kind;
         this.container = container;
         this.machine = machine;
-        may = machine == null || !(inventory.player instanceof ServerPlayer player)
-                || PlayerProperties.mayUseMachine(player, machine.getBlockState().getBlock());
+        user = inventory.player;
         layout = MachineLayout.of(kind);
         for (int i = 0; i < kind.inputs; i++) {
             addSlot(new MachineSlot(container, i, MachineLayout.INPUT_X + i % 3 * 18, layout.inputY() + i / 3 * 18,
-                    stack -> may));
+                    stack -> may()));
         }
         int columns = layout.outputColumns();
         for (int i = 0; i < kind.outputs; i++) {
@@ -96,7 +94,7 @@ public class MachineMenu extends AbstractContainerMenu {
         }
         for (int i = 0; i < kind.cards; i++) {
             addSlot(new MachineSlot(cards, i, MachineLayout.CARDS_X + i * 18, layout.cardsY(),
-                    stack -> may && TechnologyCard.keyOf(stack) != null));
+                    stack -> may() && TechnologyCard.keyOf(stack) != null));
         }
         shown = new SimpleContainer(kind == MachineKind.LABORATORY ? SHOWN : 0);
         if (shown.getContainerSize() > 0) {
@@ -110,6 +108,12 @@ public class MachineMenu extends AbstractContainerMenu {
         }
         addStandardInventorySlots(inventory, 8, layout.inventoryY());
         addDataSlots(data);
+    }
+
+    /** False for who lacks the property the machine asks for now: they may take out and put nothing in. */
+    private boolean may() {
+        return machine == null || !(user instanceof ServerPlayer player)
+                || PlayerProperties.mayUseMachine(player, machine.getBlockState().getBlock());
     }
 
     public long stored() {
@@ -145,7 +149,7 @@ public class MachineMenu extends AbstractContainerMenu {
     /** Buttons: nought the field before and one the next in the laboratory, two the recipe lock. */
     @Override
     public boolean clickMenuButton(Player player, int button) {
-        if (!may) {
+        if (!may()) {
             return false;
         }
         if (button == LOCK_BUTTON) {

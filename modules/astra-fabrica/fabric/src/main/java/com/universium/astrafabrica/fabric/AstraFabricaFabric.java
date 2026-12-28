@@ -145,7 +145,7 @@ public final class AstraFabricaFabric implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(Camouflage::tick);
         ServerLifecycleEvents.SERVER_STOPPED.register(Camouflage::stopped);
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
-            InteractionResult result = Product.onBlock(player, hand, hit.getBlockPos());
+            InteractionResult result = Product.onBlock(player, hand, hit);
             if (result == null) {
                 result = Drill.onBlock(player, hand, hit.getBlockPos());
             }

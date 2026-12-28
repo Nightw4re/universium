@@ -85,8 +85,13 @@ public final class PlayerProperties {
         PRODUCTS.clear();
         List<String> wrong = new ArrayList<>();
         files.forEach((file, rules) -> {
-            read(file, rules, "use_machine", MACHINES, wrong);
-            read(file, rules, "use_product", PRODUCTS, wrong);
+            for (String kind : List.of("use_machine", "use_product")) {
+                try {
+                    read(file, rules, kind, kind.equals("use_machine") ? MACHINES : PRODUCTS, wrong);
+                } catch (RuntimeException e) {
+                    wrong.add("Property rules " + file + ": " + kind + " cannot be read: " + e.getMessage());
+                }
+            }
         });
         return wrong;
     }

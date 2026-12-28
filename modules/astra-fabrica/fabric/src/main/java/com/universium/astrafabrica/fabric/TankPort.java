@@ -71,7 +71,7 @@ record TankPort(FluidStore store, int tank, @Nullable Direction side) implements
     @Override
     public long insert(FluidVariant variant, long most, TransactionContext transaction) {
         int amount = (int) Math.min(most / DROPLETS, Integer.MAX_VALUE);
-        if (!lets(true) || !plain(variant) || store.tanks().insert(tank, variant.getFluid(), amount, true) == 0) {
+        if (!lets(true) || !plain(variant) || !store.wants(tank, variant.getFluid()) || store.tanks().insert(tank, variant.getFluid(), amount, true) == 0) {
             return 0;
         }
         JOURNALS.computeIfAbsent(store, Journal::new).updateSnapshots(transaction);

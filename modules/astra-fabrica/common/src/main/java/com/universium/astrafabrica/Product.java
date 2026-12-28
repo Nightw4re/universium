@@ -2,7 +2,7 @@ package com.universium.astrafabrica;
 
 import com.universium.astrafabrica.api.PlayerProperties;
 import com.universium.astrafabrica.suit.SuitItem;
-import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -25,8 +25,24 @@ public final class Product {
         return true;
     }
 
-    public static @Nullable InteractionResult onBlock(Player player, InteractionHand hand, BlockPos pos) {
-        return player instanceof ServerPlayer server && refused(server, player.getItemInHand(hand))
-                ? InteractionResult.FAIL : null;
+    /**
+     * Keeps a refused thing from being used on a block, while the block itself still answers: a chest opens and a
+     * machine lets its products be taken.
+     */
+    public static @Nullable InteractionResult onBlock(Player player, InteractionHand hand, BlockHitResult hit) {
+        if (!(player instanceof ServerPlayer server) || player.getItemInHand(hand).isEmpty()
+                || player.getItemInHand(hand).getItem() instanceof SuitItem
+                || PlayerProperties.mayUse(server, player.getItemInHand(hand))) {
+            return null;
+        }
+        if (!player.isSecondaryUseActive()) {
+            InteractionResult block = player.level().getBlockState(hit.getBlockPos())
+                    .useWithoutItem(player.level(), player, hit);
+            if (block.consumesAction()) {
+                return block;
+            }
+        }
+        refused(server, player.getItemInHand(hand));
+        return InteractionResult.FAIL;
     }
 }

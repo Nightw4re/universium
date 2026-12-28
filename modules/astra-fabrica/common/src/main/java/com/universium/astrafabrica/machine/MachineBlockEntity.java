@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.machine;
 
+import net.minecraft.world.level.material.Fluid;
 import java.util.LinkedHashMap;
 import com.universium.astrafabrica.archive.ArchiveNetwork;
 import com.universium.astrafabrica.archive.Owner;
@@ -150,8 +151,9 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
     private @Nullable Identifier locked;
     private @Nullable Identifier last;
 
-    public Face face(Direction side) {
-        return faces[side.ordinal()] == null ? Face.BOTH : faces[side.ordinal()];
+    /** What is asked without a face is not held back by one. */
+    public Face face(@Nullable Direction side) {
+        return side == null || faces[side.ordinal()] == null ? Face.BOTH : faces[side.ordinal()];
     }
 
     public void face(Direction side, Face face) {
@@ -456,6 +458,23 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
         taken.clear();
         Containers.dropContents(level, pos, cards);
         cards.clearContent();
+    }
+
+    /** Held to a recipe, a tank takes from pipes only a fluid of that recipe, and each into one tank. */
+    @Override
+    public boolean wants(int tank, Fluid fluid) {
+        if (locked == null) {
+            return true;
+        }
+        if (!(level instanceof ServerLevel server)) {
+            return false;
+        }
+        MachineRecipe recipe = recipes(server.getServer().getRecipeManager(), kind).get(locked);
+        if (recipe == null || recipe.fluids().stream().noneMatch(amount -> amount.test(fluid))) {
+            return false;
+        }
+        return !tanks.held(tank).isEmpty() || IntStream.range(0, tanks.inputs())
+                .noneMatch(other -> other != tank && tanks.held(other).fluid() == fluid);
     }
 
     @Override

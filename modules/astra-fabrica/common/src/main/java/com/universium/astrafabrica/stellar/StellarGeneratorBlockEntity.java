@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.stellar;
 
+import net.minecraft.core.Direction;
+import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -47,7 +49,12 @@ public class StellarGeneratorBlockEntity extends EnergyInterfaceBlockEntity impl
     }
 
     @Override
-    public boolean isSource() {
+    public boolean accepts(@Nullable Direction side) {
+        return false;
+    }
+
+    @Override
+    public boolean gives(@Nullable Direction side) {
         return true;
     }
 
