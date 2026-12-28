@@ -39,7 +39,7 @@ final class DesignRoutesTest {
                     {"version":1,"textures":["%s"],"projection":{"width":24}}
                     """.formatted(armor));
             put(zip, "designs/" + packNamespace + "/armor_geometry.json", """
-                    {"version":1,"textures":[],"meshes":{"head":[0,1,2]}}
+                    {"version":1,"meshes":{"head":[0,1,2]}}
                     """);
             put(zip, "textures/" + banner + ".png", bannerPng);
             put(zip, "textures/" + armor + ".png", armorPng);
