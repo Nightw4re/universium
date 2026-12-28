@@ -1086,6 +1086,20 @@ public final class AstraNavisGameTests {
         level.setBlockAndUpdate(helm.offset(port), BuiltInRegistries.BLOCK
                 .getValue(com.universium.astrafabrica.Content.id("energy_interface")).defaultBlockState());
         ((EnergyInterfaceBlockEntity) level.getBlockEntity(helm.offset(port))).store(50_000);
+        BlockPos control = new BlockPos(-1, 0, 1);
+        BlockPos pull = new BlockPos(-1, 0, 2);
+        BlockPos part = new BlockPos(1, 0, 1);
+        level.setBlockAndUpdate(helm.offset(part), Blocks.BOOKSHELF.defaultBlockState());
+        level.setBlockAndUpdate(helm.offset(control), BuiltInRegistries.BLOCK
+                .getValue(com.universium.astrafabrica.Content.id("motion_controller")).defaultBlockState());
+        // A controller needs power beside it to move anything.
+        level.setBlockAndUpdate(helm.offset(control.east()), BuiltInRegistries.BLOCK
+                .getValue(com.universium.astrafabrica.Content.id("creative_energy_source")).defaultBlockState());
+        ControllerBlockEntity controller = (ControllerBlockEntity) level.getBlockEntity(helm.offset(control));
+        controller.group().blocks().add(controller.local(helm.offset(part)));
+        controller.moves(Direction.UP, 1);
+        level.setBlockAndUpdate(helm.offset(pull), Blocks.LEVER.defaultBlockState()
+                .setValue(BlockStateProperties.ATTACH_FACE, AttachFace.FLOOR));
         Shipyard yard = Shipyard.of(level.getServer());
         Shipyard.Result made = assemble(yard, level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
@@ -1113,6 +1127,7 @@ public final class AstraNavisGameTests {
                             && ship.blocks().get(door.above()).getValue(BlockStateProperties.OPEN), "both halves open");
                     check(helper, yard.open(player, ship.getId(), lever), "the lever answers");
                     check(helper, ship.blocks().get(lever).getValue(BlockStateProperties.POWERED), "and is down");
+                    check(helper, yard.open(player, ship.getId(), pull), "the controller is signalled");
                     check(helper, yard.open(player, ship.getId(), oxygen)
                             && player.containerMenu instanceof DeviceMenu, "the oxygen generator opens");
                 })
@@ -1126,6 +1141,8 @@ public final class AstraNavisGameTests {
                             "it shows the energy of the ship: " + air.wide(DeviceMenu.STORED) + " "
                                     + air.wide(DeviceMenu.USE));
                     check(helper, air.get(DeviceMenu.STATE) != ShieldBlock.State.NO_POWER.ordinal(), "powered");
+                    check(helper, ship.blocks().containsKey(part)
+                            && ship.blocks().get(part).is(Blocks.BOOKSHELF), "and moves nothing off the ship");
                     player.closeContainer();
                     player.snapTo(ship.getX(), ship.getY() + 1, ship.getZ());
                     check(helper, yard.open(player, ship.getId(), shield)
