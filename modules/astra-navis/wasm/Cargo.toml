@@ -1,5 +1,5 @@
 [package]
-name = "astranavis-native"
+name = "astranavis-wasm"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
@@ -7,7 +7,7 @@ description = "The ship rules of Astra Navis as a library for Java."
 publish = false
 
 [lib]
-name = "astranavis_native"
+name = "astranavis_rules"
 crate-type = ["cdylib"]
 
 [dependencies]

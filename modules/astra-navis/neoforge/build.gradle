@@ -23,7 +23,7 @@ def gametest = sourceSets.create("gametest") {
     runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
 }
 
-apply from: rootProject.file("native.gradle")
+apply from: rootProject.file("rules.gradle")
 
 // The blocks that work without ships are a mod of their own, which this one needs. Build it first.
 // Fabrica has a version of its own.
@@ -68,7 +68,6 @@ neoForge {
             if (providers.gradleProperty("schematic").present) {
                 systemProperty "astranavis.schematic", providers.gradleProperty("schematic").get()
             }
-            jvmArgument "--enable-native-access=ALL-UNNAMED"
         }
         // Joins a running server as one of the players of ServerSmoke: -Prole=Pilot -Pserver=127.0.0.1:25599
         join {
@@ -82,13 +81,11 @@ neoForge {
             }
             programArguments.addAll "--username", providers.gradleProperty("name").getOrElse(role),
                     "--quickPlayMultiplayer", providers.gradleProperty("server").getOrElse("127.0.0.1:25599")
-            jvmArgument "--enable-native-access=ALL-UNNAMED"
         }
         gameTestServer {
             type = "gameTestServer"
             sourceSet = sourceSets.gametest
             systemProperty "neoforge.enabledGameTestNamespaces", "astranavis"
-            jvmArgument "--enable-native-access=ALL-UNNAMED"
         }
     }
 }

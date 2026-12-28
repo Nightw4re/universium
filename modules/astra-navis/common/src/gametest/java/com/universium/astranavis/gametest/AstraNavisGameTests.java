@@ -1410,7 +1410,7 @@ public final class AstraNavisGameTests {
                 .thenSucceed();
     }
 
-    /** A vindicator that walks into a shield set against creatures is thrown back; one set against shots lets it by. */
+    /** A creature that walks into a shield set against creatures is thrown back; one set against shots lets it by. */
     private static void keepsOut(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 130, 0)), Direction.SOUTH);
@@ -1418,6 +1418,12 @@ public final class AstraNavisGameTests {
                 .getValue(com.universium.astrafabrica.Content.id("energy_shield")).defaultBlockState();
         level.setBlockAndUpdate(helm.offset(-1, 0, 0),
                 shield.setValue(ShieldBlock.KEEPS, ShieldBlock.Keeps.MOBS));
+        // The creature stands beside the ship, maybe over the edge of a chunk that nobody has loaded.
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) {
+                level.setChunkForced((helm.getX() >> 4) + x, (helm.getZ() >> 4) + z, true);
+            }
+        }
         Shipyard yard = Shipyard.of(level.getServer());
         Shipyard.Result made = assemble(yard, level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
@@ -1430,7 +1436,7 @@ public final class AstraNavisGameTests {
                     check(helper, ship.shield() > 0, "charged: " + ship.shield());
                     Vec3 middle = ship.toWorld(ship.middle(), ship.position(), ship.turning());
                     outside[0] = middle.add(ship.radius() + 2.5, 0, 0);
-                    one[0] = (Mob) BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.withDefaultNamespace("vindicator"))
+                    one[0] = (Mob) BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.withDefaultNamespace("cow"))
                             .create(level, EntitySpawnReason.COMMAND);
                     one[0].setNoAi(true);
                     one[0].snapTo(outside[0].x, outside[0].y, outside[0].z);
@@ -1441,7 +1447,7 @@ public final class AstraNavisGameTests {
                 .thenIdle(2)
                 .thenExecute(() -> {
                     check(helper, one[0].position().distanceTo(outside[0]) < 1, "thrown back: "
-                            + one[0].position().distanceTo(outside[0]));
+                            + one[0].position().distanceTo(outside[0]) + ", removed: " + one[0].getRemovalReason());
                     one[0].discard();
                     yard.hit(made.ship(), BlockPos.ZERO);
                 })

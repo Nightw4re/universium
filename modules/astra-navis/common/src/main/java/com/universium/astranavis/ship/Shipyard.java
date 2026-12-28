@@ -181,6 +181,8 @@ public final class Shipyard {
     private final Cushions cushions = new Cushions();
     private final Guns guns = new Guns();
     private final ShipTurrets turrets = new ShipTurrets(guns);
+    /** The ships of this game, in one memory: they move between its dimensions. */
+    private final ShipWorld.Library physics = ShipWorld.Library.load();
     private final ShieldWalls walls = new ShieldWalls();
     private final ShipHold hold = new ShipHold();
     /** The window of a block of a ship that each player has open. */
@@ -269,7 +271,7 @@ public final class Shipyard {
     }
 
     private Space space(ResourceKey<Level> dimension) {
-        return spaces.computeIfAbsent(dimension, key -> new Space(new ShipWorld(ShipWorld.Library.bundled(),
+        return spaces.computeIfAbsent(dimension, key -> new Space(new ShipWorld(physics,
                 Content.weightless(key) ? 0 : GRAVITY, Content.weightless(key) ? 0 : DRAG)));
     }
 
@@ -542,10 +544,10 @@ public final class Shipyard {
         return new BlockPos(id * PLOT, PLOT_HEIGHT, 0);
     }
 
-    private static List<ShipWorld.Cell> connected(ServerLevel level, BlockPos helm, boolean[] unloaded,
+    private List<ShipWorld.Cell> connected(ServerLevel level, BlockPos helm, boolean[] unloaded,
                                                   Predicate<BlockPos> takes) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        return ShipWorld.Library.bundled().connected(helm.getX(), helm.getY(), helm.getZ(), MOST_BLOCKS, (x, y, z) -> {
+        return physics.connected(helm.getX(), helm.getY(), helm.getZ(), MOST_BLOCKS, (x, y, z) -> {
             pos.set(x, y, z);
             if (level.isOutsideBuildHeight(pos)) {
                 return false;
@@ -562,7 +564,7 @@ public final class Shipyard {
      * The helm and the joined blocks that hang together with it, with the other halves of doors and beds. Empty when
      * there are too many.
      */
-    private static List<ShipWorld.Cell> joined(ServerLevel level, BlockPos helm, boolean[] unloaded) {
+    private List<ShipWorld.Cell> joined(ServerLevel level, BlockPos helm, boolean[] unloaded) {
         Marks marks = Marks.of(level);
         List<ShipWorld.Cell> found = connected(level, helm, unloaded, pos -> pos.equals(helm)
                 || marks.has(pos) && AssemblyDrill.joins(level, pos));
