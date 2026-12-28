@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astrafabrica:structural_plate",
+    "astrafabrica:structural_plate",
+    "astrafabrica:ferrite_ingot",
+    "astrafabrica:ferrite_ingot",
+    "minecraft:obsidian"
+  ],
+  "result": {
+    "id": "astrafabrica:reinforced_frame",
+    "count": 1
+  }
+}

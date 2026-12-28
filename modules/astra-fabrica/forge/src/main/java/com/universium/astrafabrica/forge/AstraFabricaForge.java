@@ -34,12 +34,14 @@ public final class AstraFabricaForge {
         if (FMLEnvironment.dist == Dist.CLIENT) {
             AstraFabricaForgeClient.register(context.getModBusGroup());
         }
-        CreativeSourceBlock.feed = (level, pos, side) -> {
+        CreativeSourceBlock.feed = (level, pos, side, most) -> {
             var entity = level.getBlockEntity(pos);
-            if (entity != null) {
-                entity.getCapability(ForgeCapabilities.ENERGY, side)
-                        .ifPresent(energy -> energy.receiveEnergy(Integer.MAX_VALUE, false));
+            if (entity == null) {
+                return 0;
             }
+            int offered = (int) Math.min(most, Integer.MAX_VALUE);
+            return entity.getCapability(ForgeCapabilities.ENERGY, side)
+                    .map(energy -> energy.receiveEnergy(offered, false)).orElse(0);
         };
         PlayerInteractEvent.RightClickBlock.BUS.addListener(event -> {
             var result = Drill.onBlock(event.getEntity(), event.getHand(), event.getPos());

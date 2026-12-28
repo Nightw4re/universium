@@ -2,15 +2,13 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "pattern": [
-    "CPC",
-    "CRC",
-    "CKC"
+    " L ",
+    "CMC"
   ],
   "key": {
-    "C": "minecraft:copper_ingot",
-    "P": "astrafabrica:power_cell",
-    "R": "minecraft:redstone_block",
-    "K": "astrafabrica:machine_casing"
+    "L": "astrafabrica:control_chip",
+    "C": "astrafabrica:copper_coil",
+    "M": "astrafabrica:machine_casing"
   },
   "result": {
     "id": "astrafabrica:energy_interface",

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astrafabrica:prism_chip",
+    "minecraft:quartz",
+    "minecraft:amethyst_shard"
+  ],
+  "result": {
+    "id": "astrafabrica:crystal_oscillator",
+    "count": 2
+  }
+}

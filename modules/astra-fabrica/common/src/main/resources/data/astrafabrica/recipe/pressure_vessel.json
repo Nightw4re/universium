@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astrafabrica:trinium_plate",
+    "astrafabrica:trinium_plate",
+    "minecraft:glass",
+    "astrafabrica:sealed_gasket"
+  ],
+  "result": {
+    "id": "astrafabrica:pressure_vessel",
+    "count": 2
+  }
+}

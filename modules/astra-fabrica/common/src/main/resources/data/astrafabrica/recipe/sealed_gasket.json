@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:slime_ball",
+    "minecraft:leather"
+  ],
+  "result": {
+    "id": "astrafabrica:sealed_gasket",
+    "count": 4
+  }
+}

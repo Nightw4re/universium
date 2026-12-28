@@ -7,6 +7,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.component.DataComponents;
 import java.util.List;
 import com.universium.astrafabrica.block.CreativeSourceBlock;
+import com.universium.astrafabrica.block.ThermalDynamoBlock;
 import com.universium.astrafabrica.block.EnergyInterfaceBlockEntity;
 import com.universium.astrafabrica.block.EnergyInterfaceBlock;
 import com.universium.astrafabrica.shield.Shaping;
@@ -83,7 +84,8 @@ public class Drill extends Item {
         // Used on a source with nothing under way it takes energy; full, it picks the block like any other.
         if (!player.isShiftKeyDown() && stored(drill) < CAPACITY && !Selection.chosen(one) && !Shaping.chosen(one)
                 && !CORNERS.containsKey(player.getUUID())
-                && (target instanceof EnergyInterfaceBlock || target instanceof CreativeSourceBlock)) {
+                && (target instanceof EnergyInterfaceBlock || target instanceof CreativeSourceBlock
+                || target instanceof ThermalDynamoBlock)) {
             charge(server, one, pos, drill);
             return InteractionResult.SUCCESS;
         }

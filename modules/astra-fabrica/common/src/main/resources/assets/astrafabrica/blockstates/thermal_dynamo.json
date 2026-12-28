@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "astrafabrica:block/thermal_dynamo"
+    },
+    "facing=south": {
+      "model": "astrafabrica:block/thermal_dynamo",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "astrafabrica:block/thermal_dynamo",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "astrafabrica:block/thermal_dynamo",
+      "y": 90
+    },
+    "facing=up": {
+      "model": "astrafabrica:block/thermal_dynamo",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "astrafabrica:block/thermal_dynamo",
+      "x": 90
+    }
+  }
+}

@@ -4,6 +4,28 @@ navigation:
   icon: astrafabrica:control_chip
   position: 5
 item_ids:
+  - astrafabrica:ferrite_ore
+  - astrafabrica:deepslate_ferrite_ore
+  - astrafabrica:raw_ferrite
+  - astrafabrica:trinium_ore
+  - astrafabrica:deepslate_trinium_ore
+  - astrafabrica:raw_trinium
+  - astrafabrica:blank_data_card
+  - astrafabrica:ferrite_ingot
+  - astrafabrica:prism_chip
+  - astrafabrica:reinforced_frame
+  - astrafabrica:trinium_ingot
+  - astrafabrica:trinium_plate
+  - astrafabrica:sealed_gasket
+  - astrafabrica:pressure_vessel
+  - astrafabrica:memory_matrix
+  - astrafabrica:navigation_processor
+  - astrafabrica:field_coil
+  - astrafabrica:oxygen_membrane
+  - astrafabrica:crystal_oscillator
+  - astrafabrica:conductive_wire
+  - astrafabrica:structural_plate
+  - astrafabrica:copper_coil
   - astrafabrica:machine_casing
   - astrafabrica:control_chip
   - astrafabrica:power_cell
@@ -14,7 +36,25 @@ item_ids:
 
 # Parts
 
-The machines are put together from six parts of their own.
+The machines are put together from parts of their own. The first three go into the others.
+
+## Conductive Wire
+
+Coils and logic boards.
+
+<RecipeFor id="astrafabrica:conductive_wire" />
+
+## Structural Plate
+
+Machine casings.
+
+<RecipeFor id="astrafabrica:structural_plate" />
+
+## Copper Coil
+
+Power cells and the energy interface.
+
+<RecipeFor id="astrafabrica:copper_coil" />
 
 ## Machine Casing
 
@@ -22,9 +62,9 @@ The housing of every machine block and of the drill.
 
 <RecipeFor id="astrafabrica:machine_casing" />
 
-## Control Chip
+## Logic Board
 
-Controller, both shields and the oxygen generator.
+Controller, motion receiver, energy interface, both shields, the oxygen generator and the warding card.
 
 <RecipeFor id="astrafabrica:control_chip" />
 
@@ -34,13 +74,13 @@ Energy shield, energy interface and the drill.
 
 <RecipeFor id="astrafabrica:power_cell" />
 
-## Field Lens
+## Precision Lens
 
 Both shields.
 
 <RecipeFor id="astrafabrica:field_lens" />
 
-## Servo Motor
+## Control Servo
 
 Controller, drill, oxygen generator and ammunition store.
 
@@ -51,3 +91,45 @@ Controller, drill, oxygen generator and ammunition store.
 Both cannons.
 
 <RecipeFor id="astrafabrica:gun_barrel" />
+
+## Ores
+
+Ferrite and trinium are dug out of the Overworld with a diamond pickaxe or better; trinium lies deeper. Each ore
+drops its raw metal, more with Fortune, and itself with Silk Touch. The ingots are alloys of them.
+
+<Row>
+  <BlockImage id="astrafabrica:ferrite_ore" scale="4" />
+  <BlockImage id="astrafabrica:deepslate_ferrite_ore" scale="4" />
+  <BlockImage id="astrafabrica:trinium_ore" scale="4" />
+  <BlockImage id="astrafabrica:deepslate_trinium_ore" scale="4" />
+</Row>
+
+## Advanced parts
+
+What the oxygen generator, the containment shield, the drill and Astra Navis are built from.
+
+<RecipeFor id="astrafabrica:blank_data_card" />
+
+<RecipeFor id="astrafabrica:ferrite_ingot" />
+
+<RecipeFor id="astrafabrica:prism_chip" />
+
+<RecipeFor id="astrafabrica:reinforced_frame" />
+
+<RecipeFor id="astrafabrica:trinium_ingot" />
+
+<RecipeFor id="astrafabrica:trinium_plate" />
+
+<RecipeFor id="astrafabrica:sealed_gasket" />
+
+<RecipeFor id="astrafabrica:pressure_vessel" />
+
+<RecipeFor id="astrafabrica:memory_matrix" />
+
+<RecipeFor id="astrafabrica:navigation_processor" />
+
+<RecipeFor id="astrafabrica:field_coil" />
+
+<RecipeFor id="astrafabrica:oxygen_membrane" />
+
+<RecipeFor id="astrafabrica:crystal_oscillator" />

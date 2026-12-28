@@ -6,7 +6,7 @@
       "conditions": {
         "items": [
           {
-            "items": "minecraft:redstone"
+            "items": "astrafabrica:copper_coil"
           }
         ]
       }

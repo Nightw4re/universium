@@ -18,6 +18,8 @@ import com.universium.astrafabrica.block.AmmoStoreBlock;
 import com.universium.astrafabrica.block.AmmoStoreBlockEntity;
 import com.universium.astrafabrica.block.CannonBlock;
 import com.universium.astrafabrica.block.CreativeSourceBlock;
+import com.universium.astrafabrica.block.ThermalDynamoBlock;
+import com.universium.astrafabrica.block.ThermalDynamoBlockEntity;
 import com.universium.astrafabrica.block.EnergyInterfaceBlock;
 import com.universium.astrafabrica.block.EnergyInterfaceBlockEntity;
 import java.util.ArrayList;
@@ -39,6 +41,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
 /** Everything the mod adds to the registries. */
@@ -63,6 +66,17 @@ public final class Setup {
         return block;
     }
 
+    /**
+     * Sounds and takes a tool as the ore of the game it is like. Mined with diamond as the tags say; where it grows is
+     * up to data, see the biome tags has_..._ore.
+     */
+    private void ore(String name, Block like) {
+        Supplier<Block> ore = registrar.add(Registries.BLOCK, name,
+                key -> new Block(BlockBehaviour.Properties.ofFullCopy(like).setId(key)));
+        listed.add(registrar.add(Registries.ITEM, name,
+                key -> new BlockItem(ore.get(), new Item.Properties().setId(key).useBlockDescriptionPrefix())));
+    }
+
     private Supplier<Item> bullet(String name, float damage) {
         Supplier<Item> item = registrar.add(Registries.ITEM, name,
                 key -> new BulletItem(new Item.Properties().setId(key), damage));
@@ -85,8 +99,26 @@ public final class Setup {
     }
 
     private void all() {
+        for (String metal : List.of("ferrite", "trinium")) {
+            ore(metal + "_ore", Blocks.IRON_ORE);
+            ore("deepslate_" + metal + "_ore", Blocks.DEEPSLATE_IRON_ORE);
+        }
         // What the machines are put together from.
-        for (String part : List.of("machine_casing", "control_chip", "power_cell", "field_lens", "servo_motor", "gun_barrel")) {
+        for (String part : List.of("conductive_wire", "structural_plate", "control_chip",
+                "machine_casing", "copper_coil", "power_cell", "field_lens", "servo_motor", "gun_barrel",
+                "blank_data_card",
+                "ferrite_ingot",
+                "prism_chip",
+                "reinforced_frame",
+                "trinium_ingot",
+                "trinium_plate",
+                "sealed_gasket",
+                "pressure_vessel",
+                "memory_matrix",
+                "navigation_processor",
+                "field_coil",
+                "oxygen_membrane",
+                "crystal_oscillator", "raw_ferrite", "raw_trinium")) {
             listed.add(registrar.add(Registries.ITEM, part, key -> new Item(new Item.Properties().setId(key))));
         }
         Supplier<Block> oxygen = block("oxygen_generator", AirBlock::new);
@@ -97,6 +129,9 @@ public final class Setup {
         Supplier<Block> port = block("energy_interface", EnergyInterfaceBlock::new);
         Content.energyInterface = registrar.add(Registries.BLOCK_ENTITY_TYPE, "energy_interface",
                 key -> new BlockEntityType<>(EnergyInterfaceBlockEntity::new, Set.of(port.get())));
+        Supplier<Block> generator = block("thermal_dynamo", ThermalDynamoBlock::new);
+        Content.dynamo = registrar.add(Registries.BLOCK_ENTITY_TYPE, "thermal_dynamo",
+                key -> new BlockEntityType<>(ThermalDynamoBlockEntity::new, Set.of(generator.get())));
         block("creative_energy_source", CreativeSourceBlock::new);
         block("cannon", CannonBlock::new);
         Content.arrowCannon = block("arrow_cannon", CannonBlock::new);

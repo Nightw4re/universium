@@ -1,15 +1,14 @@
 {
   "type": "minecraft:crafting_shaped",
-  "category": "equipment",
+  "category": "misc",
   "pattern": [
-    "CGC",
-    "CRC",
-    "CRC"
+    " G ",
+    "RCR"
   ],
   "key": {
-    "C": "minecraft:copper_ingot",
-    "G": "minecraft:glass",
-    "R": "minecraft:redstone"
+    "G": "minecraft:gold_ingot",
+    "R": "minecraft:redstone",
+    "C": "astrafabrica:copper_coil"
   },
   "result": {
     "id": "astrafabrica:power_cell",

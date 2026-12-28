@@ -1,5 +1,10 @@
 package com.universium.astrafabrica.fabric;
 
+import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
+import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
+import net.minecraft.tags.TagKey;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.levelgen.GenerationStep;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import com.universium.astrafabrica.camo.Camouflage;
@@ -61,16 +66,25 @@ public final class AstraFabricaFabric implements ModInitializer {
     @Override
     public void onInitialize() {
         Setup.register(new Registration());
+        // NeoForge and Forge read the same from their biome_modifier files.
+        for (String ore : new String[] {"ferrite", "trinium"}) {
+            BiomeModifications.addFeature(
+                    BiomeSelectors.tag(TagKey.create(Registries.BIOME, Content.id("has_" + ore + "_ore"))),
+                    GenerationStep.Decoration.UNDERGROUND_ORES,
+                    ResourceKey.create(Registries.PLACED_FEATURE, Content.id("ore_" + ore)));
+        }
         EnergyPort.register();
         Claims.loader = new FabricClaims();
-        CreativeSourceBlock.feed = (level, pos, side) -> {
+        CreativeSourceBlock.feed = (level, pos, side, most) -> {
             EnergyStorage energy = EnergyStorage.SIDED.find(level, pos, side);
             if (energy != null && energy.supportsInsertion()) {
                 try (Transaction transaction = Transaction.openOuter()) {
-                    energy.insert(Long.MAX_VALUE, transaction);
+                    long taken = energy.insert(most, transaction);
                     transaction.commit();
+                    return taken;
                 }
             }
+            return 0;
         };
         Content.FROM_NAVIS.forEach((old, now) -> {
             BuiltInRegistries.BLOCK.addAlias(Content.navisId(old), Content.id(now));

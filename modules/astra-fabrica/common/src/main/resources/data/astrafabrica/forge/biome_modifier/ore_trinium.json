@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#astrafabrica:has_trinium_ore",
+  "features": "astrafabrica:ore_trinium",
+  "step": "underground_ores"
+}

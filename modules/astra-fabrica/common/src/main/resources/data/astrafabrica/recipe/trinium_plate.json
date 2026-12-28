@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astrafabrica:trinium_ingot",
+    "astrafabrica:trinium_ingot",
+    "astrafabrica:structural_plate"
+  ],
+  "result": {
+    "id": "astrafabrica:trinium_plate",
+    "count": 2
+  }
+}

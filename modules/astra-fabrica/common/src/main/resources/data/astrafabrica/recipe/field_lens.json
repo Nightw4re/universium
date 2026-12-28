@@ -1,18 +1,13 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "equipment",
-  "pattern": [
-    "NAN",
-    "APA",
-    "NAN"
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:sand",
+    "minecraft:sand",
+    "minecraft:glass"
   ],
-  "key": {
-    "N": "minecraft:gold_nugget",
-    "A": "minecraft:amethyst_shard",
-    "P": "minecraft:glass_pane"
-  },
   "result": {
     "id": "astrafabrica:field_lens",
-    "count": 1
+    "count": 2
   }
 }

@@ -31,20 +31,24 @@ public final class AstraFabricaNeoForge {
     public AstraFabricaNeoForge(IEventBus modBus) {
         Registration.register(modBus);
         Claims.loader = new NeoForgeClaims();
-        CreativeSourceBlock.feed = (level, pos, side) -> {
+        CreativeSourceBlock.feed = (level, pos, side, most) -> {
             var energy = level.getCapability(Capabilities.Energy.BLOCK, pos, side);
             if (energy != null) {
                 try (Transaction transaction = Transaction.openRoot()) {
-                    energy.insert(Integer.MAX_VALUE, transaction);
+                    int taken = energy.insert((int) Math.min(most, Integer.MAX_VALUE), transaction);
                     transaction.commit();
+                    return taken;
                 }
             }
+            return 0;
         };
         modBus.addListener(RegisterCapabilitiesEvent.class, event -> event.registerBlockEntity(Capabilities.Energy.BLOCK,
                 Content.energyInterface.get(), (port, side) -> new EnergyPort(port)));
         // Pipes and other mods' transporters reach the store through this; hoppers need nothing.
         modBus.addListener(RegisterCapabilitiesEvent.class, event -> event.registerBlockEntity(Capabilities.Item.BLOCK,
                 Content.ammoStore.get(), (store, side) -> VanillaContainerWrapper.of(store)));
+        modBus.addListener(RegisterCapabilitiesEvent.class, event -> event.registerBlockEntity(Capabilities.Item.BLOCK,
+                Content.dynamo.get(), (dynamo, side) -> VanillaContainerWrapper.of(dynamo)));
         NeoForge.EVENT_BUS.addListener(PlayerInteractEvent.RightClickBlock.class, event -> {
             var result = Drill.onBlock(event.getEntity(), event.getHand(), event.getPos());
             if (result == null) {
