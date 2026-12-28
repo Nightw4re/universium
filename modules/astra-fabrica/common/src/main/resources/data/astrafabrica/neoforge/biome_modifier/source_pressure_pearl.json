@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#astrafabrica:has_pressure_pearl",
+  "features": "astrafabrica:source_pressure_pearl",
+  "step": "underground_ores"
+}

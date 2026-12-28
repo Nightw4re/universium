@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.fabric;
 
+import com.universium.astrafabrica.Source;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.minecraft.tags.TagKey;
@@ -72,6 +73,13 @@ public final class AstraFabricaFabric implements ModInitializer {
                     BiomeSelectors.tag(TagKey.create(Registries.BIOME, Content.id("has_" + ore + "_ore"))),
                     GenerationStep.Decoration.UNDERGROUND_ORES,
                     ResourceKey.create(Registries.PLACED_FEATURE, Content.id("ore_" + ore)));
+        }
+        for (Source source : Source.values()) {
+            BiomeModifications.addFeature(
+                    BiomeSelectors.tag(TagKey.create(Registries.BIOME, Content.id("has_" + source.key))),
+                    source.form == Source.Form.REGROWS ? GenerationStep.Decoration.VEGETAL_DECORATION
+                            : GenerationStep.Decoration.UNDERGROUND_ORES,
+                    ResourceKey.create(Registries.PLACED_FEATURE, Content.id("source_" + source.key)));
         }
         EnergyPort.register();
         Claims.loader = new FabricClaims();

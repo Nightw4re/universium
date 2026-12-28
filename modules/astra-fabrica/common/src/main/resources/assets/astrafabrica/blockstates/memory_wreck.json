@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "ripe=true": {
+      "model": "astrafabrica:block/memory_wreck"
+    },
+    "ripe=false": {
+      "model": "astrafabrica:block/memory_wreck_picked"
+    }
+  }
+}

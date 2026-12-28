@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    "minecraft:ender_pearl",
+    "astrafabrica:pressure_pearl",
     "astrafabrica:sealed_gasket",
     "minecraft:honey_bottle"
   ],

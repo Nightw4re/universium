@@ -27,6 +27,10 @@ class RecipesTest {
 
     /** Assignment 0.2 (docs/zadani-0.2/recepty.json), in the ids of this mod. Where it asks for a source or a fluid that does
      * not exist yet, a thing of the game stands in. */
+    /** What is mined or picked up: the two metals and the sources of the assignment. */
+    private static final Set<String> FOUND = Set.of("astrafabrica:raw_ferrite", "astrafabrica:raw_trinium",
+            "astrafabrica:halite", "astrafabrica:prism_quartz", "astrafabrica:silica_sand", "astrafabrica:cryonite", "astrafabrica:resin_glob", "astrafabrica:pyrite_flux", "astrafabrica:pressure_pearl", "astrafabrica:memory_shard", "astrafabrica:dense_galena", "astrafabrica:raw_asterium", "astrafabrica:resonium", "astrafabrica:nyx_glass", "astrafabrica:voltaic_crystal", "astrafabrica:comet_ice", "astrafabrica:iridium_nodule");
+
     private static final Map<String, Recipe> GIVEN = Map.ofEntries(
             Map.entry("conductive_wire", new Recipe(4, Map.of("minecraft:copper_ingot", 2, "minecraft:redstone", 1))),
             Map.entry("structural_plate", new Recipe(2, Map.of("minecraft:iron_ingot", 3, "minecraft:copper_ingot", 1))),
@@ -41,17 +45,17 @@ class RecipesTest {
                     "astrafabrica:control_chip", 1))),
             Map.entry("blank_data_card", new Recipe(2, Map.of("astrafabrica:control_chip", 1, "minecraft:paper", 1, "minecraft:gold_ingot", 1))),
             Map.entry("ferrite_ingot", new Recipe(2, Map.of("astrafabrica:raw_ferrite", 1, "minecraft:iron_ingot", 1))),
-            Map.entry("field_lens", new Recipe(2, Map.of("minecraft:sand", 2, "minecraft:glass", 1))),
-            Map.entry("prism_chip", new Recipe(2, Map.of("minecraft:quartz", 1, "astrafabrica:control_chip", 1))),
+            Map.entry("field_lens", new Recipe(2, Map.of("astrafabrica:silica_sand", 2, "minecraft:glass", 1))),
+            Map.entry("prism_chip", new Recipe(2, Map.of("astrafabrica:prism_quartz", 1, "astrafabrica:control_chip", 1))),
             Map.entry("reinforced_frame", new Recipe(1, Map.of("astrafabrica:structural_plate", 2, "astrafabrica:ferrite_ingot", 2, "minecraft:obsidian", 1))),
             Map.entry("trinium_ingot", new Recipe(1, Map.of("astrafabrica:raw_trinium", 1, "astrafabrica:ferrite_ingot", 1))),
             Map.entry("trinium_plate", new Recipe(2, Map.of("astrafabrica:trinium_ingot", 2, "astrafabrica:structural_plate", 1))),
-            Map.entry("sealed_gasket", new Recipe(4, Map.of("minecraft:slime_ball", 1, "minecraft:leather", 1))),
+            Map.entry("sealed_gasket", new Recipe(4, Map.of("astrafabrica:resin_glob", 1, "minecraft:leather", 1))),
             Map.entry("pressure_vessel", new Recipe(2, Map.of("astrafabrica:trinium_plate", 2, "minecraft:glass", 1, "astrafabrica:sealed_gasket", 1))),
-            Map.entry("memory_matrix", new Recipe(2, Map.of("minecraft:amethyst_shard", 2, "astrafabrica:prism_chip", 1, "astrafabrica:blank_data_card", 1))),
+            Map.entry("memory_matrix", new Recipe(2, Map.of("astrafabrica:memory_shard", 2, "astrafabrica:prism_chip", 1, "astrafabrica:blank_data_card", 1))),
             Map.entry("navigation_processor", new Recipe(1, Map.of("astrafabrica:memory_matrix", 2, "astrafabrica:prism_chip", 1, "astrafabrica:field_lens", 1))),
             Map.entry("field_coil", new Recipe(2, Map.of("astrafabrica:copper_coil", 1, "astrafabrica:trinium_plate", 1, "minecraft:honey_bottle", 1))),
-            Map.entry("oxygen_membrane", new Recipe(2, Map.of("minecraft:ender_pearl", 1, "astrafabrica:sealed_gasket", 1, "minecraft:honey_bottle", 1))),
+            Map.entry("oxygen_membrane", new Recipe(2, Map.of("astrafabrica:pressure_pearl", 1, "astrafabrica:sealed_gasket", 1, "minecraft:honey_bottle", 1))),
             Map.entry("servo_motor", new Recipe(4, Map.of("astrafabrica:ferrite_ingot", 2, "astrafabrica:copper_coil", 1, "astrafabrica:control_chip", 1))),
             Map.entry("crystal_oscillator", new Recipe(2, Map.of("astrafabrica:prism_chip", 1, "minecraft:quartz", 1, "minecraft:amethyst_shard", 1))),
             Map.entry("oxygen_generator", new Recipe(1, Map.of("astrafabrica:reinforced_frame", 1, "astrafabrica:oxygen_membrane", 2, "astrafabrica:pressure_vessel", 1, "astrafabrica:copper_coil", 2))),
@@ -83,7 +87,7 @@ class RecipesTest {
             more = false;
             for (var one : all.entrySet()) {
                 if (one.getValue().inputs().keySet().stream()
-                        .allMatch(input -> input.startsWith("minecraft:") || input.startsWith("astrafabrica:raw_")
+                        .allMatch(input -> input.startsWith("minecraft:") || FOUND.contains(input)
                         || had.contains(input))) {
                     more |= had.add(one.getKey());
                 }

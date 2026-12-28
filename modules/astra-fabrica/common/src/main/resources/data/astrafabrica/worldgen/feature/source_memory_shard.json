@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:simple_block",
+  "to_place": {
+    "id": "astrafabrica:memory_wreck",
+    "properties": {
+      "ripe": "true"
+    }
+  }
+}

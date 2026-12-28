@@ -2,7 +2,7 @@
   "type": "astrafabrica:pressing",
   "items": [
     {
-      "item": "minecraft:sand",
+      "item": "astrafabrica:silica_sand",
       "count": 2
     },
     {

@@ -9,6 +9,11 @@ The whole assignment 0.2, on branch `feat/astra-fabrica-1.1`, one commit a miles
 - [x] 1. Machine base and the Alloy Press: a batch keeps what it took and what it makes, outputs are reserved at the
   start, energy from a cable, an Energy Interface or a source beside the machine. Recipe type `astrafabrica:pressing`:
   `items` (`item`, `count`), `results`, `power` (FE a tick), `time` (ticks). The parts p08-p12 and p15 are pressed.
+- [x] F1. The sources s01, s03, s04, s06-s13, s15, s16, s22, s23 beside the two metals: blocks, items, textures and
+  where they grow (`Source`, biome tags `has_<key>`; an empty tag stops one). Resin bulbs and transmitter wrecks are
+  picked by hand and give again after twenty minutes. p09, p10, p15, p17 and p28 use them in place of vanilla things;
+  f03 still stands as a honey bottle until the fluids. A broken machine gives back what its batch took.
+  Not seen in a game: how often each grows is checked only as far as the placement finding ground.
 - [ ] 2. Fluids, buckets, the tank, the reservoir block b36 and the Fluid Processor b08 (p19 waits for it)
 - [ ] 3. Molecular Fabricator b10 and technology cards
 - [ ] 4. All recipes of the assignment's table

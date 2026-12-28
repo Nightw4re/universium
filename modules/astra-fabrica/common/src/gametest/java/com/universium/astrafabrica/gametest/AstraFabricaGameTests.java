@@ -1,5 +1,12 @@
 package com.universium.astrafabrica.gametest;
 
+import net.minecraft.world.level.levelgen.placement.BiomeFilter;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.levelgen.placement.PlacedFeature;
+import net.minecraft.tags.TagKey;
+import com.universium.astrafabrica.block.RegrowingBlock;
+import com.universium.astrafabrica.Source;
+import java.util.Arrays;
 import com.universium.astrafabrica.machine.MachineBlockEntity;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -194,6 +201,8 @@ public final class AstraFabricaGameTests {
         BODIES.put("the_blocks_can_be_crafted", AstraFabricaGameTests::recipes);
         BODIES.put("a_press_works_one_batch_at_a_time", AstraFabricaGameTests::pressing);
         BODIES.put("the_ores_grow_and_drop_their_raw_metal", AstraFabricaGameTests::ores);
+        BODIES.put("the_sources_grow_and_give_their_material", AstraFabricaGameTests::sources);
+        BODIES.put("a_picked_bulb_gives_again_later", AstraFabricaGameTests::regrowing);
         BODIES.put("what_was_of_astra_navis_is_found_under_its_old_id", AstraFabricaGameTests::oldIds);
     }
 
@@ -1178,7 +1187,7 @@ public final class AstraFabricaGameTests {
             Identifier id = BuiltInRegistries.ITEM.getKey(item);
             if (!id.getNamespace().equals(AstraFabrica.MOD_ID) || id.getPath().equals("creative_energy_source")
                     // Dug out of the ground, not crafted.
-                    || id.getPath().endsWith("_ore") || id.getPath().startsWith("raw_")) {
+                    || id.getPath().endsWith("_ore") || id.getPath().startsWith("raw_") || found(id.getPath())) {
                 continue;
             }
             JsonObject recipe;
@@ -1282,6 +1291,95 @@ public final class AstraFabricaGameTests {
                 .thenIdle(5)
                 .thenExecute(() -> check(helper, press.getItem(0).getCount() == 1 && press.time() == 0,
                         "no room for two, so nothing is taken"))
+                .thenExecute(() -> {
+                    level.removeBlock(at.east(), false);
+                    press.store(0);
+                    press.setItem(3, ItemStack.EMPTY);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    check(helper, press.time() == 60 && press.getItem(0).isEmpty(), "a second batch under way");
+                    level.removeBlock(at, false);
+                    var dropped = level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(2));
+                    check(helper, dropped.stream().anyMatch(item -> item.getItem().is(Items.IRON_INGOT)),
+                            "broken mid-batch it gives back what it took");
+                    dropped.forEach(ItemEntity::discard);
+                })
+                .thenSucceed();
+    }
+
+    /** Whether a name is of what lies in the world and so has no recipe. */
+    private static boolean found(String name) {
+        return Arrays.stream(Source.values())
+                .anyMatch(source -> source.item.equals(name) || source.blocks().contains(name));
+    }
+
+    private static void sources(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(0, 90, 0));
+        ItemStack pick = new ItemStack(Items.NETHERITE_PICKAXE);
+        for (Source source : Source.values()) {
+            var placed = level.registryAccess().lookupOrThrow(Registries.PLACED_FEATURE)
+                    .get(ResourceKey.create(Registries.PLACED_FEATURE, Content.id("source_" + source.key)));
+            check(helper, placed.isPresent(), "no feature for " + source.key);
+            var biomes = level.registryAccess().lookupOrThrow(Registries.BIOME)
+                    .get(TagKey.create(Registries.BIOME, Content.id("has_" + source.key)));
+            check(helper, biomes.isPresent() && biomes.get().size() > 0, "nowhere to grow: " + source.key);
+            var grows = ResourceKey.create(Registries.PLACED_FEATURE, Content.id("source_" + source.key));
+            check(helper, biomes.get().stream().anyMatch(biome -> biome.value().getGenerationSettings().features()
+                    .stream().anyMatch(step -> step.stream().anyMatch(one -> one.is(grows)))),
+                    "no biome was given " + source.key);
+            if (source.form == Source.Form.REGROWS) {
+                grown(helper, level, placed.get().value(), source);
+            }
+            for (String name : source.blocks()) {
+                level.setBlockAndUpdate(at, BuiltInRegistries.BLOCK.getValue(Content.id(name)).defaultBlockState());
+                var drops = Block.getDrops(level.getBlockState(at), level, at, null, null, pick);
+                check(helper, drops.size() == 1 && drops.get(0).is(stack("astrafabrica:" + source.item).getItem()),
+                        name + " drops " + drops);
+            }
+        }
+        level.removeBlock(at, false);
+        helper.succeed();
+    }
+
+    /** The placement itself finds ground for the block: a tag that names nothing would leave the world bare. */
+    private static void grown(GameTestHelper helper, ServerLevel level, PlacedFeature feature, Source source) {
+        BlockPos floor = helper.absolutePos(new BlockPos(0, 120, 0));
+        for (BlockPos pos : BlockPos.betweenClosed(floor.offset(-24, 0, -24), floor.offset(24, 0, 24))) {
+            level.setBlock(pos, Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+        }
+        Block grows = BuiltInRegistries.BLOCK.getValue(Content.id(source.block));
+        // The test world's biome is not one of the source's, so the look at the biome is left out.
+        PlacedFeature anywhere = new PlacedFeature(feature.feature(), feature.placement().stream()
+                .filter(modifier -> !(modifier instanceof BiomeFilter)).toList());
+        boolean any = false;
+        // One source of chance for all: the first numbers of seeds beside each other are nearly the same.
+        RandomSource chance = RandomSource.create(1);
+        // The first modifier lets one call in many through, so there are many calls.
+        for (int i = 0; i < 400 && !any; i++) {
+            anywhere.place(level, level.getChunkSource().getGenerator(), chance, floor);
+            any = BlockPos.betweenClosedStream(floor.offset(-24, 1, -24), floor.offset(24, 3, 24))
+                    .anyMatch(pos -> level.getBlockState(pos).is(grows));
+        }
+        for (BlockPos pos : BlockPos.betweenClosed(floor.offset(-24, 0, -24), floor.offset(24, 3, 24))) {
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+        }
+        check(helper, any, source.block + " found no ground");
+    }
+
+    private static void regrowing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(0, 90, 0));
+        level.setBlockAndUpdate(at.below(), Blocks.GRASS_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(at, BuiltInRegistries.BLOCK.getValue(Content.id("resin_bulb")).defaultBlockState()
+                .setValue(RegrowingBlock.RIPE, false));
+        check(helper, Block.getDrops(level.getBlockState(at), level, at, null, null, ItemStack.EMPTY).isEmpty(),
+                "a picked bulb broken gives nothing");
+        level.scheduleTick(at, level.getBlockState(at).getBlock(), 5);
+        helper.startSequence()
+                .thenWaitUntil(() -> check(helper, level.getBlockState(at).getValue(RegrowingBlock.RIPE), "ripe again"))
+                .thenExecute(() -> level.removeBlock(at, false))
                 .thenSucceed();
     }
 

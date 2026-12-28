@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:simple_block",
+  "to_place": {
+    "id": "astrafabrica:resin_bulb",
+    "properties": {
+      "ripe": "true"
+    }
+  }
+}

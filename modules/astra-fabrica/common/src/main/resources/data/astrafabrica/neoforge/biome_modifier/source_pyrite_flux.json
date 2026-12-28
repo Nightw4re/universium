@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#astrafabrica:has_pyrite_flux",
+  "features": "astrafabrica:source_pyrite_flux",
+  "step": "underground_ores"
+}

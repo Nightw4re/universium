@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#astrafabrica:has_silica_sand",
+  "features": "astrafabrica:source_silica_sand",
+  "step": "underground_ores"
+}

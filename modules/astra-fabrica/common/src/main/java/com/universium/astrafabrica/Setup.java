@@ -1,5 +1,6 @@
 package com.universium.astrafabrica;
 
+import com.universium.astrafabrica.block.RegrowingBlock;
 import com.universium.astrafabrica.machine.MachineBlock;
 import com.universium.astrafabrica.machine.MachineBlockEntity;
 import com.universium.astrafabrica.machine.MachineKind;
@@ -84,6 +85,30 @@ public final class Setup {
                 key -> new BlockItem(ore.get(), new Item.Properties().setId(key).useBlockDescriptionPrefix())));
     }
 
+    /** A material found in the world: its blocks, and the item where that is not the block itself. */
+    private void source(Source source) {
+        Supplier<Item> item = source.item.equals(source.block) ? null : registrar.add(Registries.ITEM, source.item,
+                key -> new Item(new Item.Properties().setId(key)));
+        for (String name : source.blocks()) {
+            switch (source.form) {
+                case VEIN, RARE, CRYSTAL -> ore(name, name.equals(source.block)
+                        ? source.item.equals(source.block) ? Blocks.PACKED_ICE : Blocks.IRON_ORE
+                        : Blocks.DEEPSLATE_IRON_ORE);
+                case POCKET -> ore(name, source == Source.SILICA_SAND ? Blocks.SAND : Blocks.CALCITE);
+                case REGROWS -> {
+                    Supplier<Block> block = registrar.add(Registries.BLOCK, name, key -> new RegrowingBlock(item,
+                            BlockBehaviour.Properties.of().setId(key).noCollision().instabreak().noOcclusion()));
+                    listed.add(registrar.add(Registries.ITEM, name,
+                            key -> new BlockItem(block.get(), new Item.Properties().setId(key)
+                                    .useBlockDescriptionPrefix())));
+                }
+            }
+        }
+        if (item != null) {
+            listed.add(item);
+        }
+    }
+
     /** A machine that works recipes: its block, what it keeps, its window and its kind of recipe. */
     private void machine(MachineKind kind) {
         Supplier<Block> block = block(kind.block, properties -> new MachineBlock(kind, properties));
@@ -129,6 +154,9 @@ public final class Setup {
         for (String metal : List.of("ferrite", "trinium")) {
             ore(metal + "_ore", Blocks.IRON_ORE);
             ore("deepslate_" + metal + "_ore", Blocks.DEEPSLATE_IRON_ORE);
+        }
+        for (Source source : Source.values()) {
+            source(source);
         }
         // What the machines are put together from.
         for (String part : List.of("conductive_wire", "structural_plate", "control_chip",

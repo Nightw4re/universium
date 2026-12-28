@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#astrafabrica:has_cryonite",
+  "features": "astrafabrica:source_cryonite",
+  "step": "underground_ores"
+}

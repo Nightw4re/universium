@@ -1,5 +1,10 @@
 package com.universium.astrafabrica.machine;
 
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.WeakHashMap;
+import net.minecraft.world.Containers;
+import net.minecraft.world.item.crafting.RecipeManager;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.block.CreativeSourceBlock;
 import com.universium.astrafabrica.block.EnergyInterfaceBlockEntity;
@@ -38,7 +43,8 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
     /** The inputs, then the outputs. */
     private final NonNullList<ItemStack> items;
     private long energy;
-    /** What the batch under way makes; empty when there is none. */
+    /** What the batch under way took and what it makes; both empty when there is none. */
+    private final List<ItemStack> taken = new ArrayList<>();
     private final List<ItemStack> making = new ArrayList<>();
     private int power;
     private int time;
@@ -71,11 +77,11 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
 
     void tick() {
         ServerLevel level = (ServerLevel) this.level;
-        if (making.isEmpty() && (changed || level.getGameTime() % AGAIN == 0)) {
+        if (time == 0 && (changed || level.getGameTime() % AGAIN == 0)) {
             changed = false;
             start(level);
         }
-        if (making.isEmpty()) {
+        if (time == 0) {
             return;
         }
         if (energy < power) {
@@ -87,16 +93,19 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
         energy -= power;
         if (--left <= 0) {
             finish();
+        } else {
+            keep();
         }
-        setChanged();
+    }
+
+    /** Has the world save the machine, without a look for recipes: only what lies in it can start a batch. */
+    private void keep() {
+        super.setChanged();
     }
 
     private void start(ServerLevel level) {
         List<ItemStack> places = items.subList(0, kind.inputs);
-        for (RecipeHolder<?> holder : level.getServer().getRecipeManager().getRecipes()) {
-            if (!(holder.value() instanceof MachineRecipe recipe) || recipe.kind() != kind) {
-                continue;
-            }
+        for (MachineRecipe recipe : recipes(level.getServer().getRecipeManager(), kind)) {
             int[] takes = recipe.takes(places);
             if (takes == null) {
                 continue;
@@ -107,7 +116,7 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
             }
             for (int i = 0; i < takes.length; i++) {
                 if (takes[i] > 0) {
-                    places.get(i).shrink(takes[i]);
+                    taken.add(places.get(i).split(takes[i]));
                 }
             }
             making.addAll(results);
@@ -117,6 +126,16 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
             setChanged();
             return;
         }
+    }
+
+    /** The recipes of each kind, looked for once: a reload of data makes a new manager. */
+    private static final Map<RecipeManager, Map<MachineKind, List<MachineRecipe>>> RECIPES = new WeakHashMap<>();
+
+    private static List<MachineRecipe> recipes(RecipeManager manager, MachineKind kind) {
+        return RECIPES.computeIfAbsent(manager, key -> new EnumMap<>(MachineKind.class))
+                .computeIfAbsent(kind, key -> manager.getRecipes().stream().map(RecipeHolder::value)
+                        .filter(recipe -> recipe instanceof MachineRecipe machine && machine.kind() == key)
+                        .map(MachineRecipe.class::cast).toList());
     }
 
     /** Whether all of them would go into the outputs together. */
@@ -148,6 +167,7 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
         // Only the machine fills its outputs, so what fitted at the start fits still.
         making.forEach(result -> put(outputs, result));
         making.clear();
+        taken.clear();
         power = 0;
         time = 0;
         left = 0;
@@ -176,6 +196,14 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
         }
     }
 
+    /** Broken mid-batch, the machine gives back what the batch took. */
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        taken.forEach(stack -> Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack));
+        taken.clear();
+    }
+
     @Override
     public long stored() {
         return energy;
@@ -189,7 +217,7 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
     @Override
     public void store(long energy) {
         this.energy = Math.clamp(energy, 0, kind.energy);
-        setChanged();
+        keep();
     }
 
     @Override
@@ -267,6 +295,8 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
         items.clear();
         ContainerHelper.loadAllItems(input, items);
         energy = input.getLongOr("energy", 0);
+        taken.clear();
+        input.read("taken", ItemStack.CODEC.listOf()).ifPresent(taken::addAll);
         making.clear();
         input.read("making", ItemStack.CODEC.listOf()).ifPresent(making::addAll);
         power = input.getIntOr("power", 0);
@@ -280,7 +310,8 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
         super.saveAdditional(output);
         ContainerHelper.saveAllItems(output, items);
         output.putLong("energy", energy);
-        if (!making.isEmpty()) {
+        if (time > 0) {
+            output.store("taken", ItemStack.CODEC.listOf(), List.copyOf(taken));
             output.store("making", ItemStack.CODEC.listOf(), List.copyOf(making));
             output.putInt("power", power);
             output.putInt("time", time);

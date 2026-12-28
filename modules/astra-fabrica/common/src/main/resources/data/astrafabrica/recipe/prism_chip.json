@@ -2,7 +2,7 @@
   "type": "astrafabrica:pressing",
   "items": [
     {
-      "item": "minecraft:quartz",
+      "item": "astrafabrica:prism_quartz",
       "count": 1
     },
     {

@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#astrafabrica:has_resonium",
+  "features": "astrafabrica:source_resonium",
+  "step": "underground_ores"
+}

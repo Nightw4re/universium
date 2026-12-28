@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#astrafabrica:has_iridium",
+  "features": "astrafabrica:source_iridium",
+  "step": "underground_ores"
+}

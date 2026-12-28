@@ -2,7 +2,7 @@
   "type": "astrafabrica:pressing",
   "items": [
     {
-      "item": "minecraft:slime_ball",
+      "item": "astrafabrica:resin_glob",
       "count": 1
     },
     {

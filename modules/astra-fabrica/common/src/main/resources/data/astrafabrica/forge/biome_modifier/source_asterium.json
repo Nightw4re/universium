@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#astrafabrica:has_asterium",
+  "features": "astrafabrica:source_asterium",
+  "step": "underground_ores"
+}

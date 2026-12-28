@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#astrafabrica:has_memory_shard",
+  "features": "astrafabrica:source_memory_shard",
+  "step": "vegetal_decoration"
+}
