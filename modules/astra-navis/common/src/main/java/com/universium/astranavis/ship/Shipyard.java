@@ -1,5 +1,8 @@
 package com.universium.astranavis.ship;
 
+import net.minecraft.world.entity.decoration.ArmorStand;
+import com.universium.astrafabrica.motion.ControllerBlock;
+import com.universium.astrafabrica.api.Camouflages;
 import com.universium.astrafabrica.motion.ControllerBlockEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.decoration.Cushion;
@@ -147,6 +150,7 @@ public final class Shipyard {
     private final Map<Integer, ShipEntity> awake = new HashMap<>();
     private final Cushions cushions = new Cushions();
     private final Guns guns = new Guns();
+    private final ShipTurrets turrets = new ShipTurrets(guns);
     private final ShieldWalls walls = new ShieldWalls();
     /** The window of a block of a ship that each player has open. */
     private final Map<UUID, Aboard.Open> opened = new HashMap<>();
@@ -301,7 +305,9 @@ public final class Shipyard {
     private void note(ServerPlayer player) {
         ShipRecords.Aboard found = null;
         if (player.isAlive() && player.getRootVehicle() instanceof ShipEntity ship) {
-            found = new ShipRecords.Aboard(player.getUUID(), ship.ship(), ship.toShip(player.position()), true);
+            // At a turret they sit on the ship, but not at its helm.
+            found = new ShipRecords.Aboard(player.getUUID(), ship.ship(), ship.toShip(player.position()),
+                    !(player.getVehicle() instanceof ArmorStand));
         } else if (player.isAlive() && !player.isSpectator() && !player.getAbilities().flying) {
             for (Map.Entry<Integer, ShipEntity> entry : awake.entrySet()) {
                 Vec3 at = entry.getValue().level() == player.level() ? standing(entry.getKey(), player) : null;
@@ -473,6 +479,13 @@ public final class Shipyard {
                 left -= port.insert(left);
             }
         }
+    }
+
+    /** A block of a ship as clients are told of it, with the look it was given. */
+    private static ShipBlocks.Part part(ServerLevel shipyard, BlockPos local, BlockPos at) {
+        BlockState state = shipyard.getBlockState(at);
+        BlockState look = Camouflages.look(shipyard, at);
+        return new ShipBlocks.Part(local, state, look == null ? state : look);
     }
 
     private static BlockPos plot(int id) {
@@ -840,6 +853,7 @@ public final class Shipyard {
     private void forget(ShipRecords.Ship ship) {
         space(ship.dimension).world.removeShip(ship.id);
         cushions.clear(ship.id);
+        turrets.release(ship.id, null);
         autos.remove(ship.id);
         ShipEntity entity = awake.remove(ship.id);
         if (entity != null) {
@@ -1292,7 +1306,7 @@ public final class Shipyard {
         ServerLevel shipyard = server.getLevel(Content.SHIPYARD);
         BlockPos plot = plot(ship.id);
         entity.parts(ship.cells.stream()
-                .map(cell -> new ShipBlocks.Part(cell, shipyard.getBlockState(plot.offset(cell))))
+                .map(cell -> part(shipyard, cell, plot.offset(cell)))
                 .toList());
         holders.put(ship.id, holders(ship, entity.parts()));
         inlets.put(ship.id, inlets(ship.id, entity.parts()));
@@ -1369,9 +1383,9 @@ public final class Shipyard {
         ShipWorld.Pose pose = space(dimension).world.state(ship.id).pose();
         Vec3 way = new Vec3(event(shot, 0), event(shot, 1), event(shot, 2)).normalize();
         guns.shoot(server.getLevel(dimension), ship.id,
-                entity.pilot() instanceof ServerPlayer pilot ? pilot : null, ammunition,
+                entity.pilot() instanceof ServerPlayer pilot ? pilot : null, ammunition.split(1),
                 new Vec3(shot.x(), shot.y(), shot.z()), way,
-                new Vec3(pose.vx(), pose.vy(), pose.vz()).scale(0.05));
+                new Vec3(pose.vx(), pose.vy(), pose.vz()).scale(0.05), 1);
     }
 
     private static boolean bulletCannon(BlockState state) {
@@ -1444,6 +1458,9 @@ public final class Shipyard {
             }
             BlockPos at = plot(id).offset(local);
             BlockState state = shipyard.getBlockState(at);
+            if (state.getBlock() instanceof ControllerBlock) {
+                return turrets.take(player, ship, entry.getValue(), shipyard, at, local);
+            }
             if (!Aboard.opens(state)) {
                 return false;
             }
@@ -1748,6 +1765,7 @@ public final class Shipyard {
             pilot.stopRiding();
         }
         List<Entity> others = others(old);
+        turrets.release(id, old);
         from.removeShip(id);
         cushions.clear(id);
         old.discard();
@@ -1945,6 +1963,7 @@ public final class Shipyard {
             }
             if (!loaded(level, box.minX(), box.minZ(), box.maxX(), box.maxZ())) {
                 keep(ship, space.world);
+                turrets.release(ship.id, awake.get(ship.id));
                 space.world.removeShip(ship.id);
                 cushions.clear(ship.id);
                 ShipEntity entity = awake.remove(ship.id);
@@ -2141,7 +2160,10 @@ public final class Shipyard {
             }
             // Now, and not when the entity ticks: a fast ship may stand where entities do not tick yet, and the
             // pilot has to get there for them to start.
+            turrets.tick(entity, record(id), server.getLevel(Content.SHIPYARD), plot(id),
+                    space(record(id).dimension).world, ticks);
             entity.getPassengers().forEach(entity::positionRider);
+            entity.getPassengers().forEach(seat -> seat.getPassengers().forEach(seat::positionRider));
             show(id, entity);
             if (cushions.tick(entity, record(id))) {
                 records.setDirty();

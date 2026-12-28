@@ -1,5 +1,6 @@
 package com.universium.astranavis.ship;
 
+import com.universium.astrafabrica.api.Camouflages;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -28,6 +29,9 @@ final class BlockMover {
      */
     static boolean move(ServerLevel source, ServerLevel target, List<Move> moves) {
         CompoundTag[] contents = new CompoundTag[moves.size()];
+        // Looks are kept by place, so they are read while the blocks are still there and go along.
+        BlockState[] looks = moves.stream().map(move -> Camouflages.look(source, move.from()))
+                .toArray(BlockState[]::new);
         for (int i = 0; i < moves.size(); i++) {
             @Nullable BlockEntity entity = source.getBlockEntity(moves.get(i).from());
             if (entity != null) {
@@ -53,6 +57,12 @@ final class BlockMover {
                 target.setBlock(move.to(), Blocks.AIR.defaultBlockState(), QUIETLY);
             }
             return false;
+        }
+        for (int i = 0; i < moves.size(); i++) {
+            if (looks[i] != null) {
+                Camouflages.set(target, moves.get(i).to(), looks[i]);
+                Camouflages.set(source, moves.get(i).from(), null);
+            }
         }
         for (Move move : moves) {
             source.removeBlockEntity(move.from());

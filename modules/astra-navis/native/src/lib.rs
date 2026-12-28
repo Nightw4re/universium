@@ -127,6 +127,13 @@ pub unsafe extern "C" fn an_ship_charge(world: *mut World, id: u32, amount: f64)
 /// # Safety
 /// As `with`.
 #[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_ship_draw(world: *mut World, id: u32, amount: f64) -> u32 {
+    unsafe { with(world, 0, |w| u32::from(w.draw(id, amount))) }
+}
+
+/// # Safety
+/// As `with`.
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn an_terrain_add(world: *mut World, key: u64, x0: f64, y0: f64, z0: f64, x1: f64, y1: f64, z1: f64) {
     unsafe { with(world, (), |w| w.add_terrain(key, [x0, y0, z0], [x1, y1, z1])) }
 }

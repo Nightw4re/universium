@@ -19,7 +19,19 @@ může být ve více. Údaje u kormidla ukazují skupinu a zbývající munici.
 Obojí bere munici ze <ItemLink id="astrafabrica:ammunition_store" />. Stiskni <KeyBind id="key.astranavis.fire" />.
 
 Pilot střílí z děl, která nejsou součástí turretu. Dělo vybrané do skupiny turretu ovladače patří tomu
-turretu; na lodi zatím turret ovládat nejde.
+turretu.
+
+## Turrety na lodi
+
+Ovladač turretu použij prázdnou rukou, i na letící lodi. Sedneš si k němu: díváním míříš, skokem střílíš,
+přikrčením slezeš. Munici bere z kteréhokoli skladu na palubě a energii z lodi. Dokud u něj sedíš, u kormidla nikdo
+není (ledaže tam sedí někdo jiný), takže loď nejdřív zastav na místě nebo zapni autopilota.
+
+## Kamufláž
+
+Kormidlo, motory, gyroskopy, stabilizátory a cestovní pohony si umí vypůjčit vzhled plného bloku, stejně jako bloky
+Astra Fabrica: vezmi blok do ruky a použij ho na ně; přikrčením s prázdnýma rukama vzhled sundáš. Udělej to před
+sestavením lodi; vzhled s ní letí i přistane.
 
 <ItemLink id="astrafabrica:energy_shield" /> spojený s lodí je jejím štítem: zachytí výbuchy dřív než trup a sám se
 dobíjí. Vydrží 100, výstřel bere 10 a dobíjí se o 5 za sekundu za 10 energie lodi. Víc štítů se sčítá. Na lodi jeho

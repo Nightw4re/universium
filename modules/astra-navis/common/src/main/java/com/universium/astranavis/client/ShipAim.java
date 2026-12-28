@@ -1,5 +1,6 @@
 package com.universium.astranavis.client;
 
+import com.universium.astrafabrica.motion.ControllerBlock;
 import com.universium.astranavis.block.HelmBlock;
 import com.universium.astranavis.ship.Aboard;
 import com.universium.astranavis.ship.ShipEntity;
@@ -69,7 +70,8 @@ public final class ShipAim {
             return false;
         }
         BlockState state = hit.blocks().get(at);
-        if (state.getBlock() instanceof HelmBlock || !Aboard.opens(state)) {
+        boolean turret = state.getBlock() instanceof ControllerBlock && player.getMainHandItem().isEmpty();
+        if (state.getBlock() instanceof HelmBlock || !turret && !Aboard.opens(state)) {
             return false;
         }
         // Held down, the button asks again every tick until the window is there.

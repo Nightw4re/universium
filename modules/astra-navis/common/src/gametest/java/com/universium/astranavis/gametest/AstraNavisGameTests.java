@@ -1,5 +1,9 @@
 package com.universium.astranavis.gametest;
 
+import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import com.universium.astrafabrica.motion.ControllerBlock;
+import com.universium.astrafabrica.api.Camouflages;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.network.Connection;
@@ -117,6 +121,7 @@ public final class AstraNavisGameTests {
         BODIES.put("others_stay_aboard_and_the_hull_stops_shots", AstraNavisGameTests::hull);
         BODIES.put("a_bullet_cannon_shoots_what_its_store_holds", AstraNavisGameTests::bullets);
         BODIES.put("a_cannon_of_a_turret_is_not_the_pilots", AstraNavisGameTests::turret);
+        BODIES.put("a_turret_aboard_is_steered_and_keeps_its_look", AstraNavisGameTests::manned);
         BODIES.put("a_shield_against_mobs_stops_a_ship", AstraNavisGameTests::walled);
         BODIES.put("a_chest_aboard_opens_until_it_is_knocked_off", AstraNavisGameTests::opened);
         BODIES.put("the_autopilot_holds_and_lands", AstraNavisGameTests::autopilot);
@@ -842,6 +847,94 @@ public final class AstraNavisGameTests {
                 .thenSucceed();
     }
 
+    /** A turret of two cannons on a ship headed east: its gunner looks north and fires; the engine is disguised. */
+    private static void manned(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 90, 0)), Direction.EAST);
+        BlockPos at = helm.offset(-1, 0, 0);
+        BlockPos low = at.above();
+        BlockPos high = low.above();
+        level.setBlockAndUpdate(low, module("arrow_cannon", Direction.EAST));
+        level.setBlockAndUpdate(high, module("cannon", Direction.EAST));
+        level.setBlockAndUpdate(at, BuiltInRegistries.BLOCK.getValue(com.universium.astrafabrica.Content.id("motion_controller"))
+                .defaultBlockState());
+        ControllerBlockEntity controller = (ControllerBlockEntity) level.getBlockEntity(at);
+        controller.group().blocks().add(controller.local(low));
+        controller.group().blocks().add(controller.local(high));
+        controller.kind(ControllerBlockEntity.Kind.AIM);
+        controller.group().marks().put(controller.local(low), level.getBlockState(low));
+        controller.setChanged();
+        BlockPos stores = at.north();
+        level.setBlockAndUpdate(stores, BuiltInRegistries.BLOCK
+                .getValue(com.universium.astrafabrica.Content.id("ammunition_store")).defaultBlockState());
+        AmmoStoreBlockEntity store = (AmmoStoreBlockEntity) level.getBlockEntity(stores);
+        store.setItem(0, new ItemStack(BuiltInRegistries.ITEM
+                .getValue(com.universium.astrafabrica.Content.id("iron_bullet")), 1));
+        store.setItem(1, new ItemStack(Items.FIRE_CHARGE, 1));
+        check(helper, Camouflages.set(level, helm.below(), Blocks.IRON_BLOCK.defaultBlockState()),
+                "an engine takes a look");
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = assemble(yard, level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        AABB around = new AABB(helm).inflate(60);
+        BlockPos[] seat = new BlockPos[1];
+        helper.startSequence()
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    ShipEntity ship = yard.entity(made.ship());
+                    check(helper, ship.parts().stream().anyMatch(part -> part.look().is(Blocks.IRON_BLOCK)
+                            && !part.state().is(Blocks.IRON_BLOCK)), "the look flies along");
+                    seat[0] = ship.blocks().entrySet().stream()
+                            .filter(block -> block.getValue().getBlock() instanceof ControllerBlock)
+                            .findFirst().orElseThrow().getKey();
+                    player.snapTo(ship.getX(), ship.getY() + 2, ship.getZ());
+                    check(helper, yard.open(player, ship.getId(), seat[0]), "the turret is taken");
+                    check(helper, player.level() == level && player.getVehicle() instanceof ArmorStand
+                            && player.getRootVehicle() == ship && ship.pilot() == null, "sits aboard, not at the helm");
+                    check(helper, ship.turrets().size() == 1 && ship.turrets().getFirst().cells().size() == 2,
+                            "drawn as one: " + ship.turrets());
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    player.setYRot(180);
+                    player.setYHeadRot(180);
+                    player.setXRot(0);
+                    player.setLastClientInput(new Input(false, false, false, false, true, false, false));
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    var bullets = level.getEntitiesOfClass(Bullet.class, around);
+                    check(helper, bullets.size() == 1 && bullets.getFirst().getDeltaMovement().z < -2,
+                            "a bullet to where the gunner looks: " + bullets);
+                    check(helper, !level.getEntitiesOfClass(LargeFireball.class, around).isEmpty(),
+                            "and a fire charge");
+                    player.setLastClientInput(Input.EMPTY);
+                    level.getEntitiesOfClass(LargeFireball.class, around).forEach(Entity::discard);
+                    player.stopRiding();
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    ShipEntity ship = yard.entity(made.ship());
+                    check(helper, ship.turrets().isEmpty() && level.getEntitiesOfClass(ArmorStand.class, around)
+                            .isEmpty(), "let go of");
+                    player.snapTo(ship.getX(), ship.getY() + 2, ship.getZ());
+                    check(helper, yard.open(player, ship.getId(), seat[0]), "taken again");
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    Shipyard.Result down = yard.disassemble(made.ship());
+                    check(helper, down.done(), "set down: " + down.message().getString());
+                    check(helper, !player.isPassenger() && level.getEntitiesOfClass(ArmorStand.class, around)
+                            .isEmpty(), "the seat goes with the ship");
+                    check(helper, BlockPos.betweenClosedStream(helm.offset(-6, -6, -6), helm.offset(6, 6, 6))
+                            .anyMatch(pos -> Camouflages.look(level, pos) != null
+                                    && Camouflages.look(level, pos).is(Blocks.IRON_BLOCK)), "the look lands too");
+                    player.discard();
+                })
+                .thenSucceed();
+    }
+
     private static void opened(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 60, 0)), Direction.SOUTH);
@@ -1028,8 +1121,8 @@ public final class AstraNavisGameTests {
         BlockPos controller = floor.above(4);
         level.setBlockAndUpdate(controller, BuiltInRegistries.BLOCK.getValue(
                 com.universium.astrafabrica.Content.id("motion_controller")).defaultBlockState());
-        BlockPos one = controller.offset(2, 0, 0);
-        BlockPos two = controller.offset(3, 0, 0);
+        BlockPos one = controller.offset(1, 0, 0);
+        BlockPos two = controller.offset(2, 0, 0);
         level.setBlockAndUpdate(one, Blocks.STONE.defaultBlockState());
         level.setBlockAndUpdate(two, Blocks.STONE.defaultBlockState());
         player.setItemInHand(InteractionHand.MAIN_HAND, drill);

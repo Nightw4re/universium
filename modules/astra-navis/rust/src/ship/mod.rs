@@ -380,6 +380,16 @@ impl World {
         taken
     }
 
+    /// Takes energy for something the game does outside the ship's own modules; all of it or nothing.
+    pub fn draw(&mut self, id: u32, amount: f64) -> bool {
+        let Some(ship) = self.ships.get_mut(&id) else { return false };
+        if amount < 0.0 || ship.cargo.energy < amount {
+            return false;
+        }
+        ship.cargo.energy -= amount;
+        true
+    }
+
     /// Whether a module that holds air has the power to do it.
     pub fn powered(&self, id: u32, module: u32) -> bool {
         self.ships

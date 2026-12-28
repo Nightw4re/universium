@@ -5,6 +5,10 @@ import com.mojang.blaze3d.vertex.QuadInstance;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.universium.astranavis.ship.ShipBlocks;
 import com.universium.astranavis.ship.ShipEntity;
+import com.universium.astranavis.ship.Turret;
+import java.util.stream.Collectors;
+import net.minecraft.world.entity.Entity;
+import org.joml.Quaternionf;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,8 +53,10 @@ public class ShipRenderer extends EntityRenderer<ShipEntity, ShipRenderState> {
 
     private ShipMesh mesh(ShipEntity ship) {
         ShipMesh mesh = meshes.get(ship);
-        if (mesh == null || mesh.of != ship.parts()) {
-            mesh = new ShipMesh(ship.parts(), ship.blocks());
+        String turrets = ship.turretData();
+        if (mesh == null || mesh.of != ship.parts() || !mesh.turrets.equals(turrets)) {
+            mesh = new ShipMesh(ship.parts(), turrets, ship.turrets().stream()
+                    .flatMap(turret -> turret.cells().stream()).collect(Collectors.toSet()));
             meshes.put(ship, mesh);
         }
         return mesh;
@@ -64,13 +70,30 @@ public class ShipRenderer extends EntityRenderer<ShipEntity, ShipRenderState> {
         state.blocks.clear();
         Map<BlockState, BlockModelRenderState> resolved = new HashMap<>();
         for (ShipBlocks.Part part : state.mesh.others) {
-            BlockModelRenderState model = resolved.computeIfAbsent(part.state(), block -> {
-                BlockModelRenderState made = new BlockModelRenderState();
-                models.update(made, block, CONTEXT);
-                return made;
-            });
-            state.blocks.add(new ShipRenderState.Block(part.at(), model));
+            state.blocks.add(new ShipRenderState.Block(part.at(), model(resolved, part.look())));
         }
+        state.turned.clear();
+        for (Turret turret : ship.turrets()) {
+            Entity gunner = ship.level().getEntity(turret.gunner());
+            if (gunner == null) {
+                continue;
+            }
+            Quaternionf aim = turret.turn(turret.look(gunner.getViewVector(partial), state.rotation));
+            for (ShipBlocks.Part part : ship.parts()) {
+                if (turret.cells().contains(part.at())) {
+                    state.turned.add(new ShipRenderState.Turned(turret.pivot(), aim, part.at(),
+                            model(resolved, part.look())));
+                }
+            }
+        }
+    }
+
+    private BlockModelRenderState model(Map<BlockState, BlockModelRenderState> resolved, BlockState state) {
+        return resolved.computeIfAbsent(state, block -> {
+            BlockModelRenderState made = new BlockModelRenderState();
+            models.update(made, block, CONTEXT);
+            return made;
+        });
     }
 
     @Override
@@ -86,6 +109,16 @@ public class ShipRenderer extends EntityRenderer<ShipEntity, ShipRenderState> {
             pose.pushPose();
             // The entity stands in the middle of the floor of the helm.
             pose.translate(block.at().getX() - 0.5F, block.at().getY(), block.at().getZ() - 0.5F);
+            block.model().submit(pose, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
+            pose.popPose();
+            drawn++;
+        }
+        for (ShipRenderState.Turned block : state.turned) {
+            pose.pushPose();
+            pose.translate((float) block.pivot().x - 0.5F, (float) block.pivot().y, (float) block.pivot().z - 0.5F);
+            pose.rotate(block.turn());
+            pose.translate((float) (block.at().getX() - block.pivot().x), (float) (block.at().getY() - block.pivot().y),
+                    (float) (block.at().getZ() - block.pivot().z));
             block.model().submit(pose, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
             pose.popPose();
             drawn++;

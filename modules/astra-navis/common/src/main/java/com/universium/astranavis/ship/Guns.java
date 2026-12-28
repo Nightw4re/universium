@@ -74,16 +74,15 @@ final class Guns {
     }
 
     /**
-     * Shoots one of {@code ammunition}, taking it, from {@code from} towards {@code way}. The speed of the ship, in
-     * blocks a tick, goes into the shot.
+     * Shoots {@code one} piece of ammunition, already taken, from {@code from} towards {@code way}. The speed of the
+     * ship, in blocks a tick, goes into the shot, which is {@code times} as strong for a row of cannons.
      */
-    void shoot(ServerLevel level, int ship, ServerPlayer pilot, ItemStack ammunition, Vec3 from, Vec3 way,
-               Vec3 speed) {
-        ItemStack one = ammunition.split(1);
-        Projectile shot = Shots.make(level, pilot, one, from, way);
+    void shoot(ServerLevel level, int ship, ServerPlayer pilot, ItemStack one, Vec3 from, Vec3 way,
+               Vec3 speed, int times) {
+        Projectile shot = Shots.make(level, pilot, one, from, way, times);
         shot.setDeltaMovement(shot.getDeltaMovement().add(speed));
         if (shot instanceof LargeFireball ball) {
-            ball.addTag(BLAST + Shots.power(one));
+            ball.addTag(BLAST + Math.min(32, Shots.power(one) * times));
             List<Integer> colors = one.getOrDefault(DataComponents.FIREWORKS, new Fireworks(1, List.of())).explosions()
                     .stream().flatMap(star -> star.colors().intStream().boxed()).toList();
             if (!colors.isEmpty()) {
