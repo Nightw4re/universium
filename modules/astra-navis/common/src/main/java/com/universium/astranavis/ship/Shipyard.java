@@ -1418,6 +1418,9 @@ public final class Shipyard {
         history.remove(ship.id);
         place(entity, state.pose());
         level.addFreshEntity(entity);
+        // What redstone has on or off does so from the start, not only after a use.
+        ship.fitted.stream().filter(entity.blocks()::containsKey)
+                .forEach(at -> listen(ship, shipyard, at, entity.blocks().get(at)));
         cushions.board(entity, ship);
         listGuns(ship, entity);
         return entity;
@@ -1696,7 +1699,7 @@ public final class Shipyard {
     /** What a machine aboard a flying ship runs on; null for one that is not aboard. */
     public static Windows.Reading reading(ServerLevel level, BlockPos pos) {
         Shipyard yard = level.dimension() == Content.SHIPYARD ? OPEN.get(level.getServer()) : null;
-        return yard == null ? null : yard.read(pos);
+        return yard == null ? null : yard.read(level, pos);
     }
 
     /** The ship whose plot a place of the shipyard is in; plots reach both ways from their helm. */
@@ -1704,7 +1707,10 @@ public final class Shipyard {
         return Math.floorDiv((int) Math.floor(x) + PLOT / 2, PLOT);
     }
 
-    private Windows.Reading read(BlockPos pos) {
+    /** The numbers of the modules, for open windows; read again once a second. */
+    private Map<Identifier, ModuleKind> modules;
+
+    private Windows.Reading read(ServerLevel shipyard, BlockPos pos) {
         int id = plotted(pos.getX());
         BlockPos local = pos.subtract(plot(id));
         ShipRecords.Ship ship = record(id);
@@ -1718,7 +1724,10 @@ public final class Shipyard {
         long stored = (long) (report.energy() * EnergyInterfaceBlockEntity.PER_SHIP_UNIT);
         long capacity = (long) (report.storage() * EnergyInterfaceBlockEntity.PER_SHIP_UNIT);
         int module = ship.fitted.indexOf(local) + 1;
-        ModuleKind kind = ModuleData.read(server).get(BuiltInRegistries.BLOCK.getKey(state.getBlock()));
+        if (modules == null || ticks % 20 == 0) {
+            modules = ModuleData.read(server);
+        }
+        ModuleKind kind = modules.get(BuiltInRegistries.BLOCK.getKey(state.getBlock()));
         ShieldBlock.State works = module > 0 && world.powered(id, module)
                 ? ShieldBlock.State.WORKING : ShieldBlock.State.NO_POWER;
         long blocks = 0;
@@ -1739,6 +1748,10 @@ public final class Shipyard {
             recharge = shield.recharge();
             blocks = ship.cells.size();
             works = module > 0 && report.shield() > 0 ? ShieldBlock.State.WORKING : ShieldBlock.State.NO_POWER;
+        }
+        if (state.hasProperty(Signal.PROPERTY)
+                && !state.getValue(Signal.PROPERTY).works(shipyard.hasNeighborSignal(pos))) {
+            works = ShieldBlock.State.SWITCHED_OFF;
         }
         // Modules count by the second, the windows by the tick.
         double aTick = EnergyInterfaceBlockEntity.PER_SHIP_UNIT / 20.0;
