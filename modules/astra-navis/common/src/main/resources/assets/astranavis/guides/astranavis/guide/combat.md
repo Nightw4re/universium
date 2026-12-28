@@ -43,3 +43,10 @@ add up. Aboard, its own settings and cards do not count.
 - A blast through the helm destroys the ship. The rest stays where it was as blocks, chests still full. The helm drops.
 - Bullets and arrows stop on the hull without harm.
 - Losing engines changes how the ship flies: see [Engines and balance](engines.md).
+
+## Electronics blow up
+
+Engines, gyroscopes, stabilisers, travel drives, shields, air generators, the energy interface and source,
+the motion controller and receiver blow up when a shot or a blast destroys them: as wide as 3 blocks, 5 when it was an
+explosive shot. Neighbours may go up after them. Charged shields take the blow first. A cannon's bullet or arrow
+destroys such a block once the shields are down.
