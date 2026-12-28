@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.camo;
 
+import net.minecraft.nbt.NbtOps;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.universium.astrafabrica.Content;
@@ -8,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.BiConsumer;
+import java.util.function.BiPredicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
@@ -46,8 +47,7 @@ public final class Camouflage {
     private static final List<Rule> RULES = new CopyOnWriteArrayList<>();
     /** On a client: what the server told of its disguised places. Replaced whole, as chunks are drawn off thread. */
     public static volatile Map<Long, CamoLooks.Place> told = Map.of();
-    private static BiConsumer<ServerPlayer, CamoLooks> network = (player, message) -> {
-    };
+    private static BiPredicate<ServerPlayer, CamoLooks> network = (player, message) -> false;
     private static final Map<ServerPlayer, Sent> SENT = new WeakHashMap<>();
     private static int changes;
 
@@ -57,8 +57,8 @@ public final class Camouflage {
     private Camouflage() {
     }
 
-    /** For the loader: how a message reaches a player. */
-    public static void network(BiConsumer<ServerPlayer, CamoLooks> send) {
+    /** For the loader: how a message reaches a player, and whether it could. */
+    public static void network(BiPredicate<ServerPlayer, CamoLooks> send) {
         network = send;
     }
 
@@ -153,14 +153,22 @@ public final class Camouflage {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             Looks looks = Looks.of(player.level());
             Sent now = new Sent(looks, looks.version);
-            if (!now.equals(SENT.put(player, now))) {
-                network.accept(player, new CamoLooks(List.copyOf(looks.places.values())));
+            // What could not be sent is tried again on the next tick.
+            if (!now.equals(SENT.get(player)) && network.test(player,
+                    new CamoLooks(List.copyOf(looks.places.values())))) {
+                SENT.put(player, now);
             }
         }
     }
 
     public static void stopped(MinecraftServer server) {
         SENT.clear();
+    }
+
+    /** For the game tests: the looks of a level, written out as they are saved and read back. */
+    public static Map<Long, CamoLooks.Place> reread(ServerLevel level) {
+        var ops = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        return Looks.CODEC.parse(ops, Looks.CODEC.encodeStart(ops, Looks.of(level)).getOrThrow()).getOrThrow().places;
     }
 
     /** The disguised places of one level, saved with it. */

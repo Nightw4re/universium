@@ -62,9 +62,11 @@ public final class AstraFabricaNeoForge {
         modBus.addListener(RegisterPayloadHandlersEvent.class, event -> event.registrar("1").optional()
                 .playToClient(CamoLooks.TYPE, CamoLooks.CODEC));
         Camouflage.network((player, message) -> {
-            if (player.connection.hasChannel(CamoLooks.TYPE)) {
-                PacketDistributor.sendToPlayer(player, message);
+            if (!player.connection.hasChannel(CamoLooks.TYPE)) {
+                return false;
             }
+            PacketDistributor.sendToPlayer(player, message);
+            return true;
         });
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> Camouflage.tick(event.getServer()));
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> Camouflage.stopped(event.getServer()));

@@ -1,7 +1,5 @@
 package com.universium.astrafabrica.motion;
 
-import net.minecraft.server.level.ServerLevel;
-import com.universium.astrafabrica.camo.Camouflage;
 import com.universium.astrafabrica.shield.ShieldBlock;
 import com.universium.astrafabrica.block.AmmoStoreBlock;
 import com.universium.astrafabrica.Content;
@@ -45,10 +43,6 @@ public final class Movable {
         }
         if (block instanceof ControllerBlock) {
             return "controller";
-        }
-        // A look belongs to its place: moving the block would leave it behind.
-        if (level instanceof ServerLevel server && Camouflage.look(server, pos) != null) {
-            return "disguised";
         }
         if (state.hasBlockEntity()) {
             return "data";

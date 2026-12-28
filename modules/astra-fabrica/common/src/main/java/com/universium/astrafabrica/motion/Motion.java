@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.motion;
 
+import com.universium.astrafabrica.camo.Camouflage;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.api.Movers;
 import com.universium.astrafabrica.core.Spin;
@@ -342,9 +343,17 @@ public final class Motion {
             if (Movable.refusal(state, level, at) != null) {
                 return "changed";
             }
+            if (disguised(level, at)) {
+                return "disguised";
+            }
             found.put(at, carried(state));
         }
         return null;
+    }
+
+    /** A look belongs to its place, so a block that would leave it is not moved. A turret moves none. */
+    private static boolean disguised(ServerLevel level, BlockPos pos) {
+        return Camouflage.look(level, pos) != null;
     }
 
     /** A block as it is taken along. A pressed button would stay pressed: its own timer stays behind. */
@@ -546,7 +555,8 @@ public final class Motion {
                 return "collide";
             }
             BlockState state = level.getBlockState(floor);
-            if (Movable.refusal(state, level, floor) != null || !state.isCollisionShapeFullBlock(level, floor)) {
+            if (Movable.refusal(state, level, floor) != null || disguised(level, floor)
+                    || !state.isCollisionShapeFullBlock(level, floor)) {
                 return "bad_floor";
             }
             into.put(source.getKey(), floor);
@@ -642,7 +652,8 @@ public final class Motion {
                     return "collide";
                 }
                 BlockState state = level.getBlockState(floor);
-                if (Movable.refusal(state, level, floor) != null || !state.isCollisionShapeFullBlock(level, floor)) {
+                if (Movable.refusal(state, level, floor) != null || disguised(level, floor)
+                    || !state.isCollisionShapeFullBlock(level, floor)) {
                     return "bad_floor";
                 }
                 into.put(end, floor);
@@ -850,6 +861,9 @@ public final class Motion {
                             if (Movable.refusal(state, level, at) != null) {
                                 return Planned.no("changed");
                             }
+                            if (disguised(level, at)) {
+                                return Planned.no("disguised");
+                            }
                             found.put(at, carried(state));
                         }
                     }
@@ -867,6 +881,9 @@ public final class Motion {
                         if (!state.isAir()) {
                             if (Movable.refusal(state, level, at) != null) {
                                 return Planned.no("changed");
+                            }
+                            if (disguised(level, at)) {
+                                return Planned.no("disguised");
                             }
                             found.put(at, carried(state));
                         }

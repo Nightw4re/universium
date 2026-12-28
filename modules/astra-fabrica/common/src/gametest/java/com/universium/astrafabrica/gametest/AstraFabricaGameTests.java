@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.gametest;
 
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import com.universium.astrafabrica.camo.CamoLooks;
 import com.universium.astrafabrica.camo.Camouflage;
 import net.minecraft.world.entity.monster.Guardian;
 import net.minecraft.world.entity.projectile.hurtingprojectile.WitherSkull;
@@ -233,8 +235,21 @@ public final class AstraFabricaGameTests {
                 && Camouflage.look(level, at) == Blocks.BOOKSHELF.defaultBlockState(), "the look is borrowed");
         check(helper, level.getBlockState(at).is(block("motion_receiver"))
                 && player.getMainHandItem().getCount() == 3, "and nothing else changes or is used up");
-        check(helper, "disguised".equals(Movable.refusal(level.getBlockState(at), level, at)),
-                "a disguised block is not moved");
+        check(helper, Movable.refusal(level.getBlockState(at), level, at) == null,
+                "a disguised block can still be picked, as a turret moves none");
+        check(helper, Camouflage.reread(level).get(at.asLong()).look() == Blocks.BOOKSHELF.defaultBlockState(),
+                "the look is saved");
+        var sent = new CamoLooks(List.copyOf(Camouflage.reread(level).values()));
+        var buffer = new RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), level.registryAccess());
+        CamoLooks.CODEC.encode(buffer, sent);
+        check(helper, CamoLooks.CODEC.decode(buffer).equals(sent), "and told to players as it is");
+        BlockPos control = at.north(3);
+        level.setBlockAndUpdate(control, block("motion_controller").defaultBlockState());
+        ControllerBlockEntity controller = (ControllerBlockEntity) level.getBlockEntity(control);
+        controller.group().blocks().add(controller.local(at));
+        controller.moves(Direction.UP, 1);
+        check(helper, "disguised".equals(Motion.move(level, controller))
+                && level.getBlockState(at).is(block("motion_receiver")), "a disguised block is not moved");
         player.setShiftKeyDown(true);
         check(helper, Camouflage.onBlock(player, InteractionHand.MAIN_HAND, at) == null,
                 "sneaking with a block places it");
