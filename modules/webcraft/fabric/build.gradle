@@ -1,0 +1,119 @@
+plugins {
+    id "net.fabricmc.fabric-loom" version "1.20.2" apply false
+}
+
+def webcraft = projectDir.parentFile
+def repository = webcraft.parentFile.parentFile
+def minecraftVersion = providers.gradleProperty("minecraftVersion").orElse("26.4.1").get()
+def targets = ["26.4.1": [fabricApi: "0.170.1+26.4.1", configPort: "26.4.4", base: "26.1.2"]]
+if (!targets.containsKey(minecraftVersion)) {
+    throw new GradleException("Unsupported Minecraft target: ${minecraftVersion}. Select ${targets.keySet().join(' or ')}.")
+}
+def target = targets[minecraftVersion]
+
+// NeoForge packages that WebCraft names are replaced by its own thin layer over Fabric (shim/). The settings
+// classes keep their names, because Forge Config API Port ships ModConfigSpec and IConfigSpec under them.
+def adapt = { String line ->
+    line.replace("net.neoforged.fml.config.ModConfig;", "fuzs.forgeconfigapiport.fabric.fml.config.ModConfig;")
+            .replaceAll(/net\.neoforged\.(?!neoforge\.common\.ModConfigSpec|fml\.config\.IConfigSpec)/,
+                    "com.universium.webcraft.loader.")
+}
+
+subprojects {
+    apply plugin: "net.fabricmc.fabric-loom"
+
+    def module = new File(webcraft, name == "webcraft-core" ? "core" : "essentials")
+    def shared = new Properties()
+    new File(module, "gradle.properties").withInputStream { shared.load(it) }
+    group = "com.universium"
+    version = shared.getProperty("modVersion")
+    layout.buildDirectory.set(layout.projectDirectory.dir("build/mc${minecraftVersion}"))
+
+    repositories {
+        mavenCentral()
+        maven {
+            url = "https://raw.githubusercontent.com/Fuzss/modresources/main/maven/"
+            content { includeGroup "fuzs.forgeconfigapiport" }
+        }
+    }
+
+    java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(25)
+        }
+    }
+
+    // Later folders replace files of earlier ones: shared, the base version, the selected version.
+    def layers = { String kind ->
+        [new File(module, "src/main/${kind}"),
+         new File(module, "src/minecraft/${target.base}/main/${kind}"),
+         new File(module, "src/minecraft/${minecraftVersion}/main/${kind}")]
+    }
+    def sources = tasks.register("loaderSources", Sync) {
+        layers("java").each { from(it) }
+        if (project.name == "webcraft-core") from(new File(webcraft, "fabric/shim/java"))
+        from("src/main/java")
+        duplicatesStrategy = DuplicatesStrategy.INCLUDE
+        // FTB publishes no build for this Minecraft version yet.
+        exclude "com/universium/webcraft/quests/**"
+        filter(adapt)
+        into layout.buildDirectory.dir("generated/loader-sources")
+    }
+    sourceSets.main.java.srcDirs = [sources]
+    sourceSets.main.resources.srcDirs = ["src/main/resources"] + layers("resources").reverse()
+
+    dependencies {
+        minecraft "com.mojang:minecraft:${minecraftVersion}"
+        implementation "net.fabricmc:fabric-loader:0.20.1"
+        implementation "net.fabricmc.fabric-api:fabric-api:${target.fabricApi}"
+        implementation "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${target.configPort}"
+    }
+
+    tasks.named("processResources", ProcessResources).configure {
+        exclude "META-INF/neoforge.mods.toml", "META-INF/accesstransformer.cfg"
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        def metadata = [mod_version: project.version.toString()]
+        inputs.properties(metadata)
+        filesMatching("fabric.mod.json") { expand(metadata) }
+    }
+
+    base.archivesName = name == "webcraft-core" ? "webcraft" : "webcraft-essentials"
+    tasks.named("jar", Jar).configure {
+        archiveClassifier = "fabric-${minecraftVersion}"
+        from(new File(repository, "licenses/WebCraft-MIT.txt")) { into "META-INF" }
+    }
+    apply from: new File(repository, "gradle/single-build.gradle")
+}
+
+project(":webcraft-core") {
+    dependencies {
+        include(implementation("io.netty:netty-codec-http:4.1.97.Final") { transitive = false })
+        include(implementation("org.apache.maven:maven-artifact:3.9.9") { transitive = false })
+        include "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${target.configPort}"
+    }
+    def swaggerUi = configurations.create("swaggerUiAssets") { canBeConsumed = false }
+    dependencies.add("swaggerUiAssets", "org.webjars:swagger-ui:5.34.1")
+    tasks.named("processResources", ProcessResources).configure {
+        from({ zipTree(swaggerUi.singleFile) }) {
+            includeEmptyDirs = false
+            include "**/swagger-ui-bundle.js", "**/swagger-ui-bundle.js.LICENSE.txt", "**/swagger-ui.css"
+            eachFile { details -> details.path = "webcraft-api/" + details.name }
+        }
+    }
+    ext.wasmCore = [module: new File(webcraft, "core"), library: "webcraft_core_rules",
+                    classes: "com.universium.webcraft.core.wasm.Rules", shadow: "com.universium.webcraft.core.shadow"]
+    apply from: new File(repository, "gradle/wasm-core.gradle")
+}
+
+project(":webcraft-essentials") {
+    evaluationDependsOn(":webcraft-core")
+    dependencies {
+        implementation project(":webcraft-core")
+        include(implementation("org.glavo:webp:0.2.0") { transitive = false })
+        // Core carries it; Essentials only compiles against it.
+        compileOnly("org.apache.maven:maven-artifact:3.9.9") { transitive = false }
+    }
+    ext.wasmCore = [module: new File(webcraft, "essentials"), library: "webcraft_essentials_rules",
+                    classes: "com.universium.webcraft.essentials.wasm.Rules", shadow: "com.universium.webcraft.essentials.shadow"]
+    apply from: new File(repository, "gradle/wasm-core.gradle")
+}

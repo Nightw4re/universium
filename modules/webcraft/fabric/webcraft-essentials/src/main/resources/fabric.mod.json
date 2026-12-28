@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "webcraft_essentials",
+  "version": "${mod_version}",
+  "name": "WebCraft Essentials",
+  "description": "Minecraft server integrations for WebCraft.",
+  "authors": ["Universium"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {"main": ["com.universium.webcraft.fabric.WebCraftEssentialsFabric"]},
+  "mixins": ["webcraft_essentials.mixins.json"],
+  "depends": {"minecraft": "26.4.1", "fabricloader": ">=0.20.1", "fabric-api": "*", "forgeconfigapiport": ">=26.4.4", "java": ">=25",
+              "webcraft_core": "${mod_version}"}
+}

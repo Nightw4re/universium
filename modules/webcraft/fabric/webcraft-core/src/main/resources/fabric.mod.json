@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "webcraft_core",
+  "version": "${mod_version}",
+  "name": "WebCraft",
+  "description": "Minecraft HTTP and WebSocket integration.",
+  "authors": ["Universium"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {"main": ["com.universium.webcraft.fabric.WebCraftFabric"]},
+  "depends": {"minecraft": "26.4.1", "fabricloader": ">=0.20.1", "fabric-api": "*", "forgeconfigapiport": ">=26.4.4", "java": ">=25"}
+}
