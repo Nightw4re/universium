@@ -927,6 +927,7 @@ public final class AstraNavisGameTests {
                     check(helper, down.done(), "set down: " + down.message().getString());
                     check(helper, !player.isPassenger() && level.getEntitiesOfClass(ArmorStand.class, around)
                             .isEmpty(), "the seat goes with the ship");
+                    check(helper, level.noCollision(player), "not set into a block: " + player.position());
                     check(helper, BlockPos.betweenClosedStream(helm.offset(-6, -6, -6), helm.offset(6, 6, 6))
                             .anyMatch(pos -> Camouflages.look(level, pos) != null
                                     && Camouflages.look(level, pos).is(Blocks.IRON_BLOCK)), "the look lands too");

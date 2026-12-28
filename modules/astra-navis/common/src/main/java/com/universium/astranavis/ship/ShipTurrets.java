@@ -113,7 +113,7 @@ final class ShipTurrets {
             return refuse(player, "busy");
         }
         if (mine != null) {
-            release(player.getUUID(), entity);
+            drop(player.getUUID());
         }
         ServerLevel level = player.level();
         ArmorStand stand = new ArmorStand(EntityTypes.ARMOR_STAND, level);
@@ -158,13 +158,31 @@ final class ShipTurrets {
         entity.turrets(all);
     }
 
-    /** Lets go of every turret of a ship; with the ship's entity they are put back where they got on from. */
-    void release(int ship, @Nullable ShipEntity entity) {
-        gunners.entrySet().stream().filter(one -> one.getValue().ship == ship).map(Map.Entry::getKey).toList()
-                .forEach(player -> release(player, entity));
+    /**
+     * Lets go of every turret of a ship. Returns where in the grid each gunner had got on from, for a ship that is set
+     * down or wrecked with them.
+     */
+    Map<ServerPlayer, Vec3> release(int ship) {
+        Map<ServerPlayer, Vec3> from = new HashMap<>();
+        for (Map.Entry<UUID, Gunner> one : List.copyOf(gunners.entrySet())) {
+            if (one.getValue().ship != ship) {
+                continue;
+            }
+            ServerPlayer player = ((ServerLevel) one.getValue().stand.level()).getServer().getPlayerList()
+                    .getPlayer(one.getKey());
+            if (player != null) {
+                from.put(player, one.getValue().back);
+            }
+            drop(one.getKey());
+        }
+        return from;
     }
 
-    private void release(UUID id, @Nullable ShipEntity entity) {
+    /**
+     * Takes a gunner off. Where they stand then is for their client, which has the ship a little behind where it is
+     * here, to say: a place told from here would be off a fast ship.
+     */
+    private void drop(UUID id) {
         Gunner gunner = gunners.remove(id);
         if (gunner == null) {
             return;
@@ -174,10 +192,6 @@ final class ShipTurrets {
         if (player != null && player.level() == level && player.isAlive()) {
             if (player.getVehicle() == gunner.stand) {
                 player.stopRiding();
-            }
-            if (entity != null) {
-                Vec3 to = entity.toWorld(gunner.back, entity.position(), entity.turning());
-                player.teleportTo(to.x, to.y + 0.05, to.z);
             }
         }
         gunner.stand.discard();
@@ -200,7 +214,7 @@ final class ShipTurrets {
                     || gunner.stand.getVehicle() != entity || !entity.blocks().containsKey(gunner.controller)
                     || turrets(entity, shipyard, plot.offset(gunner.controller), gunner.controller,
                             gunner.stand.getId(), player.getId()).isEmpty()) {
-                release(entry.getKey(), entity);
+                drop(entry.getKey());
             } else if (player.getLastClientInput().jump() && time >= gunner.next) {
                 gunner.next = time + COOLDOWN;
                 fire(player, ship, entity, shipyard, plot, world, gunner);

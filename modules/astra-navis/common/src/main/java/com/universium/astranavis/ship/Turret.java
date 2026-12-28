@@ -20,6 +20,7 @@ import org.joml.Vector3f;
  * @param cells its blocks
  */
 public record Turret(int stand, int gunner, BlockPos controller, Vec3 pivot, float rest, List<BlockPos> cells) {
+    private static final int MOST_TOLD = 30_000;
     /** Where above the middle of the controller the gunner sits. */
     private static final double RISE = 0.6;
 
@@ -63,8 +64,13 @@ public record Turret(int stand, int gunner, BlockPos controller, Vec3 pivot, flo
                     .append(one.controller.getY()).append(' ').append(one.controller.getZ()).append(' ')
                     .append(one.pivot.x).append(' ').append(one.pivot.y).append(' ').append(one.pivot.z).append(' ')
                     .append(one.rest);
-            one.cells.forEach(cell -> told.append(' ').append(cell.getX()).append(' ').append(cell.getY()).append(' ')
-                    .append(cell.getZ()));
+            for (BlockPos cell : one.cells) {
+                // What a synced string holds is limited; blocks of a huge turret past it are drawn standing.
+                if (told.length() > MOST_TOLD) {
+                    break;
+                }
+                told.append(' ').append(cell.getX()).append(' ').append(cell.getY()).append(' ').append(cell.getZ());
+            }
             told.append(';');
         }
         return told.toString();

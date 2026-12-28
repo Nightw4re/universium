@@ -1,6 +1,8 @@
 package com.universium.astranavis.client;
 
 import com.universium.astranavis.ship.ShipBlocks;
+import com.universium.astranavis.ship.Turret;
+import java.util.HashSet;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -60,9 +62,21 @@ final class ShipMesh {
     /** How far from the helm the furthest block is. */
     final double reach;
 
-    ShipMesh(List<ShipBlocks.Part> parts, String turrets, Set<BlockPos> turning) {
+    /** A turret somebody is at, with its blocks, found once. */
+    record Manned(Turret turret, List<ShipBlocks.Part> parts) {
+    }
+
+    final List<Manned> manned;
+
+    ShipMesh(List<ShipBlocks.Part> parts, String turrets, List<Turret> held) {
         this.of = parts;
         this.turrets = turrets;
+        Set<BlockPos> turning = new HashSet<>();
+        this.manned = held.stream().map(turret -> {
+            Set<BlockPos> cells = new HashSet<>(turret.cells());
+            turning.addAll(cells);
+            return new Manned(turret, parts.stream().filter(part -> cells.contains(part.at())).toList());
+        }).toList();
         // By what each block looks like, which also says what hides what.
         Map<BlockPos, BlockState> blocks = new HashMap<>(parts.size() * 2);
         parts.stream().filter(part -> !turning.contains(part.at()))

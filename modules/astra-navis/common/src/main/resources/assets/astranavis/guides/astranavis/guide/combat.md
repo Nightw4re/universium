@@ -32,7 +32,8 @@ at the helm unless somebody else is, so hold the ship or set the autopilot first
 
 The helm, engines, gyroscopes, stabilisers and travel drives can borrow the look of a full block, as the blocks of
 Astra Fabrica can: hold the block and use it on them; sneak with empty hands to take it off. Do this before you assemble
-the ship; the look flies and lands with it.
+the ship; the look flies and lands with it. With a full block in hand, using the helm disguises it: assemble with an
+empty hand.
 
 An <ItemLink id="astrafabrica:energy_shield" /> joined into the ship is its shield: it takes blasts before the hull
 does and recharges. It holds 100, a shot takes 10, and it recharges 5 a second for 10 of the ship's power. Several
