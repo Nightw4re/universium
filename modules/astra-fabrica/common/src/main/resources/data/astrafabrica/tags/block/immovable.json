@@ -8,6 +8,7 @@
     "minecraft:repeater",
     "minecraft:comparator",
     "minecraft:piston_head",
+    {"id": "#c:relocation_not_supported", "required": false},
     "#minecraft:candles",
     "#minecraft:candle_cakes",
     "minecraft:cake",

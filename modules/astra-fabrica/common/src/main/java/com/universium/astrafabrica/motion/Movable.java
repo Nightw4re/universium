@@ -5,6 +5,7 @@ import com.universium.astrafabrica.block.AmmoStoreBlock;
 import com.universium.astrafabrica.Content;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.BedBlock;
@@ -47,7 +48,8 @@ public final class Movable {
         if (state.hasBlockEntity()) {
             return "data";
         }
-        if (state.getDestroySpeed(level, pos) < 0) {
+        // Reinforced deepslate can be mined, but like the rest of what the wither spares it is where it is on purpose.
+        if (state.getDestroySpeed(level, pos) < 0 || state.is(BlockTags.WITHER_IMMUNE)) {
             return "unbreakable";
         }
         if (!state.getFluidState().isEmpty()) {
