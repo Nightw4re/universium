@@ -35,6 +35,14 @@ subprojects {
             url = "https://raw.githubusercontent.com/Fuzss/modresources/main/maven/"
             content { includeGroup "fuzs.forgeconfigapiport" }
         }
+        // JEI and the library it needs; Essentials meets them through Core.
+        maven {
+            url = "https://maven.blamejared.com"
+            content {
+                includeGroup "mezz.jei"
+                includeGroup "net.mezzdev.config"
+            }
+        }
     }
 
     java {
@@ -101,10 +109,12 @@ subprojects {
 }
 
 project(":webcraft-core") {
-    repositories {
-        maven {
-            url = "https://maven.blamejared.com"
-            content { includeGroup "mezz.jei" }
+    loom {
+        runs {
+            client {
+                runDirectory = new File(webcraft, "run/${minecraftVersion}-fabric/client")
+                if (providers.gradleProperty("automaticExport").present) property "webcraft.automaticExport", "true"
+            }
         }
     }
 
@@ -154,6 +164,9 @@ project(":webcraft-core") {
         webpCompilerImplementation "com.dylibso.chicory:build-time-compiler:${chicory}"
         compileOnly files(encoderResources).builtBy(compileWebp)
         compileOnly "mezz.jei:jei-${minecraftVersion}-fabric-api:32.5.0.18"
+        if (providers.gradleProperty("withJei").present) {
+            runtimeOnly "mezz.jei:jei-${minecraftVersion}-fabric:32.5.0.18"
+        }
         ["runtime", "wasm"].each {
             include(implementation("com.dylibso.chicory:${it}:${chicory}") { transitive = false })
         }

@@ -1,15 +1,8 @@
 package com.universium.webcraft.exporter;
 
-import com.google.gson.JsonObject;
 import com.mojang.datafixers.util.Either;
 import com.universium.webcraft.fabric.mixin.IngredientAccessor;
-import mezz.jei.api.fabric.constants.FabricTypes;
-import mezz.jei.api.ingredients.ITypedIngredient;
 import net.fabricmc.fabric.api.recipe.v1.ingredient.FabricIngredient;
-import net.fabricmc.fabric.api.transfer.v1.client.fluid.FluidVariantRendering;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariantAttributes;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.Model;
@@ -58,14 +51,4 @@ final class LoaderCompat {
 
     /** Fabric's tooltip listeners already took part in the lines the stack returned. */
     static void gatherTooltip(Minecraft minecraft, ItemStack stack, List<Either<FormattedText, TooltipComponent>> elements) {}
-
-    static JsonObject jeiFluid(ITypedIngredient<?> ingredient, MachineRecipeMaterials materials) {
-        var fluid = ingredient.getIngredient(FabricTypes.FLUID_STACK).filter(stack -> stack.getAmount() > 0);
-        return fluid.map(stack -> {
-            var variant = FluidVariant.of(stack.getFluidVariant().getFluid());
-            long millibuckets = stack.getAmount() / (FluidConstants.BUCKET / 1000);
-            return materials.fluid(variant.getFluid(), FluidVariantAttributes.getName(variant), millibuckets,
-                    model -> FluidVariantRendering.getColor(variant) | 0xff000000);
-        }).orElse(null);
-    }
 }

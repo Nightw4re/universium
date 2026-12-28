@@ -195,7 +195,7 @@ public final class JeiMachineRecipePlugin implements IModPlugin {
             material.addProperty("count", stack.getCount());
             return material;
         }
-        var fluid = LoaderCompat.jeiFluid(ingredient, materials);
+        var fluid = LoaderJei.fluid(ingredient, materials);
         if (fluid != null) return fluid;
         return materials.jeiChemical(ingredient.getIngredient());
     }

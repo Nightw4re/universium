@@ -1,9 +1,6 @@
 package com.universium.webcraft.exporter;
 
 import com.mojang.datafixers.util.Either;
-import com.google.gson.JsonObject;
-import mezz.jei.api.ingredients.ITypedIngredient;
-import mezz.jei.api.neoforge.NeoForgeTypes;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.Model;
@@ -61,12 +58,5 @@ final class LoaderCompat {
                 window.getGuiScaledHeight(), elements, -1);
         NeoForge.EVENT_BUS.post(event);
         if (event.isCanceled()) elements.clear();
-    }
-
-    static JsonObject jeiFluid(ITypedIngredient<?> ingredient, MachineRecipeMaterials materials) {
-        var fluid = ingredient.getIngredient(NeoForgeTypes.FLUID_STACK).filter(stack -> !stack.isEmpty());
-        return fluid.map(stack -> materials.fluid(stack.getFluid(), stack.getHoverName(), stack.getAmount(),
-                model -> model.fluidTintSource() == null ? 0xffffffff
-                        : model.fluidTintSource().colorAsStack(stack) | 0xff000000)).orElse(null);
     }
 }
