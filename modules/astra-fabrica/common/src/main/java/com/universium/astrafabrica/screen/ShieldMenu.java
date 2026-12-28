@@ -146,6 +146,21 @@ public class ShieldMenu extends AbstractContainerMenu {
         set(ROOM, room);
         set(RATE, emitter.recharge(breathing));
         set(PER_BLAST, (long) Math.ceil(breathing.perBlast()));
+        Windows.Reading aboard = Windows.reading(level, pos);
+        if (aboard != null) {
+            data.set(STATE, aboard.state());
+            data.set(SECONDS, 0);
+            data.set(BLOCKS, (int) Math.min(32767, aboard.blocks()));
+            data.set(ENDLESS, 0);
+            set(USE, aboard.use());
+            set(STORED, aboard.stored());
+            set(CAPACITY, aboard.capacity());
+            set(CHARGE, aboard.charge());
+            set(ROOM, aboard.room());
+            set(RATE, aboard.rate());
+            // Kept elsewhere the charge takes hits by another measure: no count of shots is shown.
+            set(PER_BLAST, 0);
+        }
     }
 
     @Override

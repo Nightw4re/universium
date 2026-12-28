@@ -104,6 +104,15 @@ public class DeviceMenu extends AbstractContainerMenu {
                 : ShieldBlock.State.WORKING).ordinal());
         data.set(BLOCKS, (int) Math.min(32767, blocks));
         set(USE, Load.passive(blocks, 1, breathing.perBlock()));
+        Windows.Reading aboard = Windows.reading(level, pos);
+        if (aboard != null) {
+            data.set(ENDLESS, 0);
+            set(STORED, aboard.stored());
+            set(CAPACITY, aboard.capacity());
+            data.set(STATE, aboard.state());
+            data.set(BLOCKS, (int) Math.min(32767, aboard.blocks()));
+            set(USE, aboard.use());
+        }
     }
 
     @Override
