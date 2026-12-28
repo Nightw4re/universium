@@ -324,5 +324,11 @@
   "astrafabrica.machine.status.all_known": "Nothing left to find here",
   "astrafabrica.machine.status.no_samples": "Waiting for samples",
   "astrafabrica.research.none": "No field",
-  "astrafabrica.research.odds": "%s %% · %s FE · %s min"
+  "astrafabrica.research.odds": "%s %% · %s FE · %s min",
+  "block.astrafabrica.blueprint_archive": "Blueprint Archive",
+  "block.astrafabrica.archive_repeater": "Archive Repeater",
+  "astrafabrica.archive.sharing.private": "Serves: owner",
+  "astrafabrica.archive.sharing.team": "Serves: team",
+  "astrafabrica.archive.sharing.public": "Serves: everyone",
+  "astrafabrica.archive.locked": "This archive is not shared with you"
 }

@@ -1,5 +1,8 @@
 package com.universium.astrafabrica;
 
+import com.universium.astrafabrica.archive.ArchiveBlockEntity;
+import com.universium.astrafabrica.archive.RepeaterBlockEntity;
+import com.universium.astrafabrica.archive.ArchiveMenu;
 import com.universium.astrafabrica.research.ResearchField;
 import com.universium.astrafabrica.research.ResearchState;
 import com.universium.astrafabrica.fluid.FluidKind;
@@ -92,6 +95,10 @@ public final class Content {
     public static Supplier<RecipeType<ResearchField>> researchRecipes;
     public static Supplier<RecipeSerializer<ResearchField>> researchSerializer;
     public static Supplier<DataComponentType<ResearchState>> research;
+
+    public static Supplier<BlockEntityType<ArchiveBlockEntity>> archive;
+    public static Supplier<BlockEntityType<RepeaterBlockEntity>> repeater;
+    public static Supplier<MenuType<ArchiveMenu>> archiveMenu;
 
     private Content() {
     }

@@ -95,6 +95,8 @@ class RecipesTest {
             Map.entry("research_laboratory", new Recipe(1, Map.of("astrafabrica:reinforced_frame", 2,
                     "astrafabrica:field_lens", 2, "astrafabrica:prism_chip", 2, "astrafabrica:copper_coil", 2,
                     "astrafabrica:power_cell", 1, "minecraft:book", 1))),
+            Map.entry("blueprint_archive", new Recipe(1, Map.of("astrafabrica:reinforced_frame", 1, "astrafabrica:archive_crystal", 2, "astrafabrica:power_cell", 1, "astrafabrica:control_chip", 1))),
+            Map.entry("archive_repeater", new Recipe(1, Map.of("astrafabrica:archive_crystal", 1, "astrafabrica:copper_coil", 1, "astrafabrica:power_cell", 1, "minecraft:ender_pearl", 1))),
             Map.entry("assembly_drill", new Recipe(1, Map.of("astrafabrica:reinforced_frame", 1, "astrafabrica:servo_motor", 1, "astrafabrica:power_cell", 1, "astrafabrica:prism_chip", 1))));
 
     @Test

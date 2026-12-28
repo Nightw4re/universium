@@ -324,5 +324,11 @@
   "astrafabrica.machine.status.all_known": "V oboru už není co objevit",
   "astrafabrica.machine.status.no_samples": "Čeká na vzorky",
   "astrafabrica.research.none": "Bez oboru",
-  "astrafabrica.research.odds": "%s %% · %s FE · %s min"
+  "astrafabrica.research.odds": "%s %% · %s FE · %s min",
+  "block.astrafabrica.blueprint_archive": "Archiv nákresů",
+  "block.astrafabrica.archive_repeater": "Opakovač archivu",
+  "astrafabrica.archive.sharing.private": "Slouží: vlastník",
+  "astrafabrica.archive.sharing.team": "Slouží: tým",
+  "astrafabrica.archive.sharing.public": "Slouží: všichni",
+  "astrafabrica.archive.locked": "Tento archiv s tebou není sdílený"
 }

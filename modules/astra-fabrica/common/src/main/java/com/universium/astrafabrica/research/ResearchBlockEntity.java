@@ -72,7 +72,7 @@ public class ResearchBlockEntity extends MachineBlockEntity {
 
     /** Whether the laboratory, and later an archive, has this technology already. */
     public boolean found(Identifier technology) {
-        return known.contains(technology);
+        return known.contains(technology) || archived().contains(technology);
     }
 
     private List<ResearchField.Card> candidates(Fields all, ResearchField chosen) {

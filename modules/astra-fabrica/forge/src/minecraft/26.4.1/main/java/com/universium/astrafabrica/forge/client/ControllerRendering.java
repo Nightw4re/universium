@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.forge.client;
 
+import com.universium.astrafabrica.archive.ArchiveMenu;
+import com.universium.astrafabrica.client.ArchiveScreen;
 import com.universium.astrafabrica.client.MachineScreens;
 import com.universium.astrafabrica.client.MachineScreen;
 import com.universium.astrafabrica.machine.MachineKind;
@@ -42,6 +44,7 @@ final class ControllerRendering {
         screens.register("motion_controller", ControllerRendering::screen);
         screens.register("device", ControllerRendering::device);
         screens.register("shield", ControllerRendering::shield);
+        screens.register("blueprint_archive", ControllerRendering::archive);
         for (MachineKind kind : MachineKind.values()) {
             screens.register(kind.block, MachineScreens::maker);
         }
@@ -54,6 +57,10 @@ final class ControllerRendering {
 
     private static MenuScreens.ScreenConstructor<DeviceMenu, DeviceScreen> device() {
         return DeviceScreen::new;
+    }
+
+    private static MenuScreens.ScreenConstructor<ArchiveMenu, ArchiveScreen> archive() {
+        return ArchiveScreen::new;
     }
 
     private static MenuScreens.ScreenConstructor<ShieldMenu, ShieldScreen> shield() {

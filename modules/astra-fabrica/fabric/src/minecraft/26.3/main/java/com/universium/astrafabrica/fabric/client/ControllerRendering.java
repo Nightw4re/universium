@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.fabric.client;
 
+import com.universium.astrafabrica.client.ArchiveScreen;
 import com.universium.astrafabrica.client.MachineScreen;
 import net.minecraft.client.renderer.entity.EntityRenderers;
 import com.universium.astrafabrica.client.BulletRenderer;
@@ -23,6 +24,7 @@ final class ControllerRendering {
         MenuScreens.register(Content.controllerMenu.get(), ControllerScreen::new);
         MenuScreens.register(Content.deviceMenu.get(), DeviceScreen::new);
         MenuScreens.register(Content.shieldMenu.get(), ShieldScreen::new);
+        MenuScreens.register(Content.archiveMenu.get(), ArchiveScreen::new);
         Content.machineMenus.values().forEach(menu -> MenuScreens.register(menu.get(), MachineScreen::new));
     }
 }

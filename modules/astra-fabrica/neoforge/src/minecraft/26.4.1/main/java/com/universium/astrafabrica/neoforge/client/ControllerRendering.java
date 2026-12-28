@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.neoforge.client;
 
+import com.universium.astrafabrica.archive.ArchiveMenu;
+import com.universium.astrafabrica.client.ArchiveScreen;
 import com.universium.astrafabrica.client.MachineScreens;
 import com.universium.astrafabrica.client.MachineScreen;
 import com.universium.astrafabrica.machine.MachineKind;
@@ -45,6 +47,8 @@ final class ControllerRendering {
                 Content.id("device")), DeviceScreen::new);
         screens.registerScreen(DeferredHolder.<MenuType<?>, MenuType<ShieldMenu>>create(Registries.MENU,
                 Content.id("shield")), ShieldScreen::new);
+        screens.registerScreen(DeferredHolder.<MenuType<?>, MenuType<ArchiveMenu>>create(Registries.MENU,
+                Content.id("blueprint_archive")), ArchiveScreen::new);
         for (MachineKind kind : MachineKind.values()) {
             screens.registerScreen(DeferredHolder.<MenuType<?>, MenuType<MachineMenu>>create(Registries.MENU,
                     Content.id(kind.block)), MachineScreens.maker());

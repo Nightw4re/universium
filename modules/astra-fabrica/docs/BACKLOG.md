@@ -36,7 +36,10 @@ The whole assignment 0.2, on branch `feat/astra-fabrica-1.1`, one commit a miles
   take only Navis's materials and are left to it. Not done: the optional prototype mode; the archive's knowledge (7).
 - [x] 6. p13, p16, p17, p24, p26, p28, p30, p55, b16, b17 and b19 are made in the fabricator with their cards, as
   the assignment gives them. The recipe test checks that every recipe and card can be reached without other mods.
-- [ ] 7. Archive b12 and repeater b35
+- [x] 7. Blueprint Archive b12 (64 card places, serves its owner, their team or everyone) and Archive Repeater b35.
+  Machines and laboratories within 32 blocks, carried on by repeaters, have its cards; loaded chunks of one dimension.
+  Machines placed before 1.1 have no owner and are served by public and unowned archives only. Others can still mine a
+  private archive and get the cards: protection of the block is not done.
 - [ ] 8. Suits
 - [ ] 9. Stellar generator b32
 - [ ] 10. Sides, providers, the query of player properties, optional AE2; a test through the real item and fluid

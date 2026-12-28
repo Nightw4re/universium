@@ -1,5 +1,8 @@
 package com.universium.astrafabrica.gametest;
 
+import com.universium.astrafabrica.archive.ArchiveBlockEntity;
+import com.universium.astrafabrica.archive.ArchiveMenu;
+import com.universium.astrafabrica.client.ArchiveScreen;
 import com.universium.astrafabrica.tech.Technology;
 import net.minecraft.world.level.material.Fluids;
 import com.universium.astrafabrica.machine.MachineBlockEntity;
@@ -486,6 +489,20 @@ public final class NeoForgeClientSmoke {
                 var window = ((MachineScreen) minecraft.gui.screen()).getMenu();
                 check(window.chance() > 0 && !window.shown(0).isEmpty() && !window.shown(1).isEmpty(),
                         "it tells what an attempt takes: " + window.shown(0) + " " + window.chance());
+                onServer(minecraft, level -> {
+                    var player = level.getServer().getPlayerList().getPlayers().getFirst();
+                    var pos = player.blockPosition().north(2).above(2);
+                    level.removeBlockEntity(pos);
+                    level.setBlockAndUpdate(pos, BuiltInRegistries.BLOCK.getValue(Content.id("blueprint_archive"))
+                            .defaultBlockState());
+                    player.openMenu(new SimpleMenuProvider((id, inventory, user) -> new ArchiveMenu(id, inventory,
+                            (ArchiveBlockEntity) level.getBlockEntity(pos)), Component.literal("Archive")));
+                });
+                next(20);
+            }
+            case 29 -> {
+                check(minecraft.gui.screen() instanceof ArchiveScreen screen && screen.framed(),
+                        "the archive lies on its sheet");
                 minecraft.gui.screen().onClose();
                 finish(minecraft, "PASSED");
             }

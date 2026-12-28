@@ -1,5 +1,10 @@
 package com.universium.astrafabrica;
 
+import com.universium.astrafabrica.archive.ArchiveBlock;
+import com.universium.astrafabrica.archive.ArchiveBlockEntity;
+import com.universium.astrafabrica.archive.ArchiveMenu;
+import com.universium.astrafabrica.archive.RepeaterBlock;
+import com.universium.astrafabrica.archive.RepeaterBlockEntity;
 import com.universium.astrafabrica.research.ResearchField;
 import com.universium.astrafabrica.research.ResearchState;
 import com.universium.astrafabrica.tech.TechnologyCard;
@@ -233,6 +238,14 @@ public final class Setup {
         Content.reservoirContents = registrar.add(Registries.DATA_COMPONENT_TYPE, "reservoir_contents",
                 key -> DataComponentType.<ReservoirContents>builder().persistent(ReservoirContents.CODEC)
                         .networkSynchronized(ByteBufCodecs.fromCodecWithRegistries(ReservoirContents.CODEC)).build());
+        Supplier<Block> archive = block("blueprint_archive", ArchiveBlock::new);
+        Content.archive = registrar.add(Registries.BLOCK_ENTITY_TYPE, "blueprint_archive",
+                key -> new BlockEntityType<>(ArchiveBlockEntity::new, Set.of(archive.get())));
+        Content.archiveMenu = registrar.add(Registries.MENU, "blueprint_archive",
+                key -> new MenuType<>(ArchiveMenu::new, FeatureFlags.DEFAULT_FLAGS));
+        Supplier<Block> repeater = block("archive_repeater", RepeaterBlock::new);
+        Content.repeater = registrar.add(Registries.BLOCK_ENTITY_TYPE, "archive_repeater",
+                key -> new BlockEntityType<>(RepeaterBlockEntity::new, Set.of(repeater.get())));
         Supplier<Block> reservoir = block("fluid_reservoir", properties -> new ReservoirBlock(properties.noOcclusion()));
         Content.reservoir = registrar.add(Registries.BLOCK_ENTITY_TYPE, "fluid_reservoir",
                 key -> new BlockEntityType<>(ReservoirBlockEntity::new, Set.of(reservoir.get())));

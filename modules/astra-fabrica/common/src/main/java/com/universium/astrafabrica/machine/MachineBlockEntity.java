@@ -1,5 +1,8 @@
 package com.universium.astrafabrica.machine;
 
+import com.universium.astrafabrica.archive.ArchiveNetwork;
+import com.universium.astrafabrica.archive.Owner;
+import java.util.Set;
 import com.universium.astrafabrica.tech.TechnologyCard;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.SimpleContainer;
@@ -119,6 +122,23 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
         return cards;
     }
 
+    /** Who placed the machine, which decides which archives serve it. */
+    private @Nullable Owner owner;
+
+    public @Nullable Owner owner() {
+        return owner;
+    }
+
+    public void own(Owner owner) {
+        this.owner = owner;
+        setChanged();
+    }
+
+    /** What the archives in reach know for this machine. */
+    protected Set<Identifier> archived() {
+        return level instanceof ServerLevel server ? ArchiveNetwork.known(server, worldPosition, owner) : Set.of();
+    }
+
     /** Whether a card of the technology is at hand. Asked when a batch starts and not again. */
     public boolean knows(Identifier technology) {
         for (int i = 0; i < cards.getContainerSize(); i++) {
@@ -126,7 +146,7 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
                 return true;
             }
         }
-        return false;
+        return archived().contains(technology);
     }
 
     @Override
@@ -446,6 +466,7 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
         energy = input.getLongOr("energy", 0);
         tanks.load(input);
         cards.clearContent();
+        owner = input.read("owner", Owner.CODEC).orElse(null);
         input.child("cards").ifPresent(saved -> ContainerHelper.loadAllItems(saved, cards.getItems()));
         pouring = input.read("pouring", Tanks.Held.CODEC).orElse(Tanks.Held.NOTHING);
         taken.clear();
@@ -463,6 +484,9 @@ public class MachineBlockEntity extends BlockEntity implements WorldlyContainer,
         super.saveAdditional(output);
         ContainerHelper.saveAllItems(output, items);
         output.putLong("energy", energy);
+        if (owner != null) {
+            output.store("owner", Owner.CODEC, owner);
+        }
         tanks.save(output);
         ContainerHelper.saveAllItems(output.child("cards"), cards.getItems());
         if (time > 0) {

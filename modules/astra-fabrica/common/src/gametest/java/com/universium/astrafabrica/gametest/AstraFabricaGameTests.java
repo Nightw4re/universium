@@ -1,5 +1,8 @@
 package com.universium.astrafabrica.gametest;
 
+import com.universium.astrafabrica.archive.ArchiveBlockEntity;
+import com.universium.astrafabrica.archive.Owner;
+import com.universium.astrafabrica.archive.Sharing;
 import com.universium.astrafabrica.research.ResearchBlockEntity;
 import com.universium.astrafabrica.tech.Technology;
 import com.universium.astrafabrica.tech.TechnologyCard;
@@ -217,6 +220,7 @@ public final class AstraFabricaGameTests {
         BODIES.put("the_fabricator_needs_the_card_only_to_start", AstraFabricaGameTests::fabricating);
         BODIES.put("a_scanner_writes_a_card_and_keeps_the_template", AstraFabricaGameTests::scanning);
         BODIES.put("an_experiment_is_drawn_once_and_kept", AstraFabricaGameTests::research);
+        BODIES.put("an_archive_serves_machines_through_repeaters", AstraFabricaGameTests::archive);
         BODIES.put("the_ores_grow_and_drop_their_raw_metal", AstraFabricaGameTests::ores);
         BODIES.put("the_sources_grow_and_give_their_material", AstraFabricaGameTests::sources);
         BODIES.put("a_picked_bulb_gives_again_later", AstraFabricaGameTests::regrowing);
@@ -1653,6 +1657,53 @@ public final class AstraFabricaGameTests {
             machine.tick();
         } while (machine.time() > 0 && ++ticks < 40_000);
         check(helper, machine.time() == 0, "ran out: " + machine.status() + " " + machine.done());
+    }
+
+    private static void archive(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        // Above one another: the tests beside this one must not be in reach of anything it shares.
+        BlockPos at = helper.absolutePos(new BlockPos(0, 170, 0));
+        level.setBlockAndUpdate(at, module("molecular_fabricator", Direction.UP));
+        level.setBlockAndUpdate(at.above(50), module("blueprint_archive", Direction.UP));
+        MachineBlockEntity machine = (MachineBlockEntity) level.getBlockEntity(at);
+        ArchiveBlockEntity archive = (ArchiveBlockEntity) level.getBlockEntity(at.above(50));
+        Owner one = new Owner(new UUID(1, 2), "one");
+        Owner other = new Owner(new UUID(3, 4), "other");
+        archive.own(one);
+        archive.cards().setItem(40, TechnologyCard.of(Technology.A.key()));
+        machine.own(one);
+        check(helper, !machine.knows(Technology.A.key()), "50 blocks are too far");
+        level.setBlockAndUpdate(at.above(25), module("archive_repeater", Direction.UP));
+        check(helper, machine.knows(Technology.A.key()), "a repeater carries it");
+        check(helper, !machine.knows(Technology.B.key()), "only what is there");
+        machine.own(other);
+        check(helper, !machine.knows(Technology.A.key()), "a private archive serves its owner alone");
+        var scoreboard = level.getScoreboard();
+        var team = scoreboard.addPlayerTeam("astrafabrica_archive");
+        scoreboard.addPlayerToTeam("one", team);
+        scoreboard.addPlayerToTeam("other", team);
+        archive.share(Sharing.TEAM);
+        check(helper, machine.knows(Technology.A.key()), "and its team when shared with it");
+        scoreboard.removePlayerTeam(team);
+        check(helper, !machine.knows(Technology.A.key()), "no longer");
+        archive.share(Sharing.PUBLIC);
+        check(helper, machine.knows(Technology.A.key()), "a public one serves everyone");
+        archive.share(Sharing.PRIVATE);
+        CompoundTag saved = archive.saveWithFullMetadata(level.registryAccess());
+        var loaded = (ArchiveBlockEntity) BlockEntity.loadStatic(at.above(50), archive.getBlockState(), saved,
+                level.registryAccess());
+        check(helper, loaded.technologies().contains(Technology.A.key()) && loaded.sharing() == Sharing.PRIVATE
+                && loaded.owner().equals(one), "kept");
+        level.removeBlock(at.above(25), false);
+        machine.own(one);
+        check(helper, !machine.knows(Technology.A.key()), "without the repeater it is too far again");
+        level.removeBlock(at.above(50), false);
+        var dropped = level.getEntitiesOfClass(ItemEntity.class, new AABB(at.above(50)).inflate(3));
+        check(helper, dropped.stream().anyMatch(item -> TechnologyCard.keyOf(item.getItem()) != null),
+                "a broken archive drops its cards");
+        dropped.forEach(ItemEntity::discard);
+        level.removeBlock(at, false);
+        helper.succeed();
     }
 
     private static ItemStack stack(String id) {

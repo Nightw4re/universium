@@ -30,6 +30,8 @@
     "astrafabrica:fluid_reservoir",
     "astrafabrica:molecular_fabricator",
     "astrafabrica:data_scanner",
-    "astrafabrica:research_laboratory"
+    "astrafabrica:research_laboratory",
+    "astrafabrica:blueprint_archive",
+    "astrafabrica:archive_repeater"
   ]
 }

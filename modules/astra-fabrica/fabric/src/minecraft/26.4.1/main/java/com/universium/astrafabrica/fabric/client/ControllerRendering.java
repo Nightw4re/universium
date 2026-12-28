@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.fabric.client;
 
+import com.universium.astrafabrica.archive.ArchiveMenu;
+import com.universium.astrafabrica.client.ArchiveScreen;
 import com.universium.astrafabrica.client.MachineScreens;
 import com.universium.astrafabrica.client.MachineScreen;
 import com.universium.astrafabrica.machine.MachineKind;
@@ -41,6 +43,9 @@ final class ControllerRendering {
                 Content.id("device"), (MenuScreens.ScreenConstructor<DeviceMenu, DeviceScreen>) DeviceScreen::new);
         Registry.register((Registry<MenuScreens.ScreenConstructor<?, ?>>) BuiltInClientRegistries.MENU_SCREEN,
                 Content.id("shield"), (MenuScreens.ScreenConstructor<ShieldMenu, ShieldScreen>) ShieldScreen::new);
+        Registry.register((Registry<MenuScreens.ScreenConstructor<?, ?>>) BuiltInClientRegistries.MENU_SCREEN,
+                Content.id("blueprint_archive"),
+                (MenuScreens.ScreenConstructor<ArchiveMenu, ArchiveScreen>) ArchiveScreen::new);
         for (MachineKind kind : MachineKind.values()) {
             Registry.register((Registry<MenuScreens.ScreenConstructor<?, ?>>) BuiltInClientRegistries.MENU_SCREEN,
                     Content.id(kind.block), MachineScreens.maker());

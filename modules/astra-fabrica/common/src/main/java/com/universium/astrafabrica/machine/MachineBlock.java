@@ -1,5 +1,7 @@
 package com.universium.astrafabrica.machine;
 
+import com.universium.astrafabrica.archive.Owner;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ItemStack;
@@ -41,6 +43,14 @@ public class MachineBlock extends FacingBlock implements EntityBlock {
         }
         return (BlockEntityTicker<T>) (BlockEntityTicker<MachineBlockEntity>)
                 (where, pos, now, machine) -> machine.tick();
+    }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        if (placer instanceof Player player && level.getBlockEntity(pos) instanceof MachineBlockEntity machine) {
+            machine.own(Owner.of(player));
+        }
     }
 
     @Override
