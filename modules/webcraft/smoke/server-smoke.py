@@ -148,16 +148,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--server", type=Path, required=True)
     parser.add_argument("--jar", type=Path, action="append", required=True)
+    parser.add_argument("--previews", type=Path, help="previews.zip of a client export; adds catalog and design checks")
     parser.add_argument("launch", nargs="+")
     args = parser.parse_args()
     server_dir = args.server.resolve()
     if not (server_dir / "eula.txt").is_file():
         parser.error("accept the Minecraft EULA in the server directory first (eula.txt)")
 
-    for name in ("world", "config", "mods", "logs", "crash-reports"):
+    for name in ("world", "config", "mods", "logs", "crash-reports", "webcraft-assets"):
         shutil.rmtree(server_dir / name, ignore_errors=True)
     (server_dir / "mods").mkdir()
     (server_dir / "config").mkdir()
+    if args.previews:
+        (server_dir / "webcraft-assets").mkdir()
+        shutil.copy2(args.previews, server_dir / "webcraft-assets/previews.zip")
     for jar in args.jar:
         shutil.copy2(jar, server_dir / "mods" / jar.name)
     for jar in sorted((server_dir / "loader-mods").glob("*.jar")):
@@ -239,6 +243,14 @@ def main():
         for route in ("loadout", "inventory"):
             status, body = request(base, "/api/v1/modules/webcraft_equipment/equipment/" + route, token)
             check("saved " + route, status == 200 and b"minecraft:diamond" in body, f"{status} {body[:160]!r}")
+
+        if args.previews:
+            catalog = "/api/v1/modules/webcraft_catalog/items/"
+            for path in (catalog + "items", catalog + "detail?id=minecraft%3Astone",
+                         catalog + "icon?id=minecraft%3Astone", "/api/v1/modules/webcraft_designs/armor/data",
+                         "/api/v1/modules/webcraft_designs/armor/geometry"):
+                status, body = request(base, path, token)
+                check("previews " + path, status == 200 and len(body) > 50, f"{status} {body[:160]!r}")
 
         status, body = request(base, "/api/v1/internal/account-links/redeem", token,
                                {"code": "A" * 16, "attemptId": str(uuid.uuid4())})
