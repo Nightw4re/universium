@@ -1,6 +1,6 @@
 # WebCraft
 
-WebCraft exposes Minecraft server data over HTTP and WebSocket on the same port. The [build targets](../../README.md#minecraft-build-targets) support Minecraft 1.21.1 and 26.1.2. Other server mods can impose their own client requirements.
+WebCraft exposes Minecraft server data over HTTP and WebSocket on the same port. The [build targets](../../README.md#minecraft-build-targets) support Minecraft 1.21.1, 26.1.2 and 26.4.1. `smoke/server-smoke.py` starts an installed server with the built JARs and exercises the API. Other server mods can impose their own client requirements.
 
 | Mod | Purpose | Gradle project | NeoForge mod ID | Entries for `enabledModules` |
 | --- | --- | --- | --- | --- |
