@@ -276,3 +276,4 @@ charged storage (§8.5).
 - The Horizon mod takes only the new Frame recipe, as it has no Astra Fabrica.
 - No stand-in textures: the key card, the four writings and all the gate blocks were redrawn; the console has its
   keypad on top and its screen on the sides.
+- It keeps the version 1.0.0 and is published in the beta channel.
