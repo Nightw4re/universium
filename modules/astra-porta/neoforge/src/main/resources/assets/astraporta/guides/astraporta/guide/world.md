@@ -16,6 +16,8 @@ item_ids:
 Addresses are written on scrolls, journals, crystals and fragments found in chests, by fishing and by archaeology. Use
 one to read it; collect every part of a fragmented address. Rare ruins hold a gate, its console and a chest.
 
+Every gate of the world holds a [Zero Point Module](modules.md) and slowly charges itself, visited or not.
+
 ## Moving a gate
 
 Mine the Core and place it in a new ring. **Address, energy and modules come with it.** The Core always drops; frame and

@@ -21,6 +21,7 @@ item_ids:
   - astraporta:automation_module
   - astraporta:vision_module
   - astraporta:memory_module
+  - astraporta:zero_point_module
 ---
 
 # Modules
@@ -39,6 +40,9 @@ once.
 * **Automation**: machines may dial through the Interface
 * **Portal Vision**: shows the destination in the opening, if a supported view mod is installed
 * **Memory**: the console offers the last destinations
+* **Zero Point Module**: the gate gathers 100 FE a second of real time by itself (about 17 million in two days),
+  loaded or not, also while the game is off. It cannot be crafted; gates of
+  the world come with one, and it can be moved to another Core
 
 <RecipeFor id="astraporta:capacitor_basic" />
 

@@ -32,6 +32,8 @@ public enum Option {
             "Upkeep of this many seconds costs as much as the opening"),
     CAPACITY("energy", "baseCapacity", Settings.DEFAULT.baseCapacity(), "Storage of a Core without capacitors"),
     INPUT("energy", "baseInput", Settings.DEFAULT.baseInput(), "FE a Core takes per tick"),
+    ZERO_POINT("energy", "zeroPointPerSecond", Settings.DEFAULT.zeroPointPerSecond(),
+            "FE a Zero Point Module gathers each second of real time; 0 turns it off"),
     SLOTS("energy", "upgradeSlots", Settings.DEFAULT.upgradeSlots(), 0, 18, "Upgrade slots of a Core"),
     SHIELD_CAPACITY("shield", "capacity", Settings.DEFAULT.shieldCapacity(),
             "Shield storage of a module without capacitors"),
@@ -92,6 +94,6 @@ public enum Option {
                 v.apply(SHIELD_CAPACITY).longValue(), v.apply(MAINTENANCE).longValue(), v.apply(IMPACT).longValue(),
                 v.apply(REPEL).doubleValue(), v.apply(CONSOLE).intValue(), v.apply(TABLET).intValue(),
                 v.apply(RECENT).intValue(), v.apply(BREAKABLE).intValue() != 0, v.apply(MOVABLE).intValue() != 0,
-                v.apply(EDITABLE).intValue() != 0);
+                v.apply(EDITABLE).intValue() != 0, v.apply(ZERO_POINT).longValue());
     }
 }

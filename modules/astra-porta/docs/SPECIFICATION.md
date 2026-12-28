@@ -198,10 +198,14 @@ The Portal Core must support modular extension through internal slots. Expected 
 - Portal Vision Module,
 - security and authentication modules,
 - automation and network interfaces,
-- Memory Module.
+- Memory Module,
+- Zero Point Module.
 
 The number of slots, upgrade compatibility, recipes and technology tiers are part of the implementation design and
 balancing.
+
+The **Zero Point Module** charges its gate slowly by itself, also while the gate is not loaded. Every gate of the
+world comes with one; it has no recipe.
 
 ## 5. Address system
 

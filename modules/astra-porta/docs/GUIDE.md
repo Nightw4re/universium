@@ -77,6 +77,12 @@ Range and Shield Capacitor go in once. A capacitor cannot be taken out while its
 | Automation Module | machines may dial and close through the Portal Interface |
 | Portal Vision Module | shows the destination in the opening, if a supported view mod is installed (not on Forge) |
 | Memory Module | the console offers the last destinations again |
+| Zero Point Module | the gate gathers 100 FE a second by itself; only from gates of the world |
+
+Every gate of the world comes with a **Zero Point Module**. It charges its gate whether or not anybody is near: real
+time is counted, also while the server is off. It gathers about 17 million FE in two days, enough for a trip to the
+Nether, and fills a basic store of 50 million in about six days. The server setting `energy.zeroPointPerSecond` changes
+the rate. It cannot be crafted. Take it out and it charges whichever Core you put it in.
 
 ## Who may use your gate
 

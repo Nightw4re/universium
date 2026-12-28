@@ -124,6 +124,7 @@ public class CoreEntity extends CamoEntity {
         GateRecord record = registry.create();
         if (generated) {
             record.kind(GateRecord.Kind.GENERATED);
+            record.insert(Upgrade.ZERO_POINT);
         }
         for (String id : preinstalled.split(",")) {
             Upgrade upgrade = Upgrade.byId(id);

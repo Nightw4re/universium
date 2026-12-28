@@ -14,7 +14,7 @@ Every change of behaviour comes with a test. A box is ticked when an automated t
 
 - [x] The mod loads on NeoForge 26.3 and 26.4.1
 - [x] Rules in `core/`: unit tests
-- [x] Gates built and used in a running server: the same 89 game tests on NeoForge, Fabric and Forge, 26.3 and 26.4.1
+- [x] Gates built and used in a running server: the same 90 game tests on NeoForge, Fabric and Forge, 26.3 and 26.4.1
 - [x] Screens, drawing, a player passing and a restart: client smoke test on NeoForge, Fabric and Forge, 26.3 and 26.4.1
 
 - [x] Borrowed looks through Astra Fabrica: a block in the hand, unlit and lit looks over a connection, a locked gate,
@@ -195,4 +195,6 @@ the shared mods on `horizon:mod_list` and the server's `horizon:block_registry` 
       close by unit test
 - [x] Range module: a tablet 45 blocks away finds no gate, and opens its window once the module is in
 - [x] A destination of a data pack 20 wide across chunk borders: built, dialed, its surface placed and removed
+- [x] Zero Point Module: charges an unloaded gate by real time, not a carried one; an older gate of the world gets one
+      once
 - [ ] The window, the lit blocks, the camouflage and the portal surface as a game client draws them

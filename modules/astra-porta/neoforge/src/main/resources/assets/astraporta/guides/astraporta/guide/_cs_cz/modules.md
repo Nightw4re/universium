@@ -21,6 +21,7 @@ item_ids:
   - astraporta:automation_module
   - astraporta:vision_module
   - astraporta:memory_module
+  - astraporta:zero_point_module
 ---
 
 # Moduly
@@ -38,6 +39,9 @@ Vkládají se do 8 slotů Core. Kromě kapacitorů, Input, Efficiency, Range a S
 * **Automation**: stroje mohou vytáčet přes Interface
 * **Portal Vision**: ukáže cíl v otvoru, pokud je nainstalovaný podporovaný mod
 * **Memory**: konzole nabídne poslední cíle
+* **Zero Point Module**: brána sama sbírá 100 FE za sekundu reálného času (asi 17 milionů za dva dny), i když
+  není načtená nebo je hra vypnutá. Nedá se vyrobit; mají ho brány
+  světa a lze ho přendat do jiného Core
 
 <RecipeFor id="astraporta:capacitor_basic" />
 

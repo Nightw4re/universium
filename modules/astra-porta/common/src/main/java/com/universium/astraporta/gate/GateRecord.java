@@ -78,6 +78,8 @@ public final class GateRecord {
     public final List<String> log = new ArrayList<>();
     /** Addresses last dialed, the newest first; kept only while there is a memory module. */
     public final List<String> recent = new ArrayList<>();
+    /** Wall clock, in milliseconds, up to which the Zero Point Module has charged the gate, or -1 while it does not. */
+    private long chargedAt = -1;
     private final Runnable changed;
 
     GateRecord(UUID id, String address, Runnable changed) {
@@ -168,6 +170,33 @@ public final class GateRecord {
         changed.run();
     }
 
+    /**
+     * Adds what the Zero Point Module has gathered since the last call. It goes by the wall clock, so the gate need not
+     * be loaded and the server need not run; a gate without the module or without a standing Core gathers nothing to be
+     * had later.
+     */
+    public void recharge(long now) {
+        if (count(Upgrade.ZERO_POINT) == 0 || state != State.PLACED) {
+            if (chargedAt >= 0) {
+                chargedAt = -1;
+                changed();
+            }
+        } else if (chargedAt < 0 || now < chargedAt) {
+            // Just begun, or the clock of the computer was set back.
+            chargedAt = now;
+            changed();
+        } else {
+            long gathered = (long) ((double) (now - chargedAt) * AstraPorta.settings().zeroPointPerSecond() / 1000);
+            // Less than a unit stays counted for the next call.
+            if (gathered > 0) {
+                chargedAt = now;
+                if (energy.add(gathered) > 0) {
+                    changed();
+                }
+            }
+        }
+    }
+
     /** Keeps a destination for quick dialing, where there is a memory module to keep it. */
     public void remember(String address, int most) {
         if (count(Upgrade.MEMORY) == 0) {
@@ -256,7 +285,7 @@ public final class GateRecord {
         Settings settings = AstraPorta.settings();
         boolean once = upgrade == Upgrade.SHIELD_MODULE || upgrade == Upgrade.SCANNER || upgrade == Upgrade.WIRELESS
                 || upgrade == Upgrade.SECURITY || upgrade == Upgrade.AUTOMATION
-                || upgrade == Upgrade.VISION || upgrade == Upgrade.MEMORY;
+                || upgrade == Upgrade.VISION || upgrade == Upgrade.MEMORY || upgrade == Upgrade.ZERO_POINT;
         return upgrades.size() < settings.upgradeSlots() && !(once && upgrades.contains(upgrade));
     }
 
@@ -267,6 +296,9 @@ public final class GateRecord {
         }
         if (upgrade == Upgrade.MEMORY) {
             recent.clear();
+        }
+        if (upgrade == Upgrade.ZERO_POINT) {
+            chargedAt = -1;
         }
         upgrades.remove(upgrade);
         resize();
@@ -312,6 +344,9 @@ public final class GateRecord {
         cards.forEach(imported::putString);
         tag.put("cards", imported);
         tag.putLong("energy", energy.amount());
+        tag.putLong("chargedAt", chargedAt);
+        // A gate of the world saved without this is older than the module and gets one when read.
+        tag.putBoolean("zeroPointGiven", true);
         tag.putLong("shield", shield.amount());
         ListTag list = new ListTag();
         upgrades.forEach(u -> list.add(net.minecraft.nbt.StringTag.valueOf(u.id)));
@@ -385,6 +420,7 @@ public final class GateRecord {
         record.energy.set(tag.getLongOr("energy", 0));
         record.shield.set(tag.getLongOr("shield", 0));
         record.resize();
+        record.chargedAt = tag.getLongOr("chargedAt", -1);
         record.shieldOn = tag.getBooleanOr("shieldOn", true);
         record.shieldShare = Math.clamp(tag.getIntOr("shieldShare", 20), 0, 100);
         record.entrySide = tag.getIntOr("entrySide", 0);
@@ -396,6 +432,11 @@ public final class GateRecord {
         record.definition = tag.getStringOr("definition", "");
         for (long pos : tag.getLongArray("lit").orElse(new long[0])) {
             record.lit.add(BlockPos.of(pos));
+        }
+        // Once: a module taken out afterwards stays out. A gate not built yet gets its module when it is built.
+        if (record.kind == Kind.GENERATED && record.state != State.RESERVED
+                && !tag.getBooleanOr("zeroPointGiven", false) && record.canInsert(Upgrade.ZERO_POINT)) {
+            record.upgrades.add(Upgrade.ZERO_POINT);
         }
         return record;
     }

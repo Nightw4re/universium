@@ -238,6 +238,18 @@ It also settles the former open question 5.
 - Horizon has no such list, and no gate for a dimension without a definition; its console has
   `/astraporta reserve <destination>` only.
 
+## Zero Point Module, 2026-12-28
+
+- Gates made by the game or data packs come with a Zero Point Module (the name nods to Stargate), so that they gather
+  energy without being opened or fed. Gates built before get one once, when the world is read.
+- 100 FE a second (`energy.zeroPointPerSecond`): the owner wants about two days of real time for one opening. That is
+  about 17 million FE, a trip to the Nether. Far less than the upkeep, so it does not hold a connection open.
+- Counted by the wall clock from the last charge, whether the gate is loaded or the server runs at all.
+- The exception to "Astra Porta makes no energy of its own": it has no recipe. It can be taken out and used in another
+  gate, a player's too, as any module.
+- Energy still only goes into a gate; no cable draws it out.
+- Horizon has no such module.
+
 ## Open questions
 
 Each has a suggestion; none is decided until the owner agrees.

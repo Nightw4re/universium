@@ -31,7 +31,7 @@ change a player can notice updates the guide, the pages and the translation in t
 6. Use a full block on a frame block to borrow its look; glowstone dust in the other hand sets the look of the
    connected gate; sneaking with an empty hand restores it.
 
-7. Capacitors, efficiency, shield, wireless, security, automation, vision and memory modules go into the Core's
+7. Capacitors, efficiency, shield, wireless, security, automation, vision, memory and Zero Point modules go into the Core's
    slots. The *Look* page sets water, tint, light and particles.
 8. Ruins with round and pointed gates stand in the Nether and the End; some writings hide their address in a puzzle.
 9. A pack keeps entity types out of gates with the entity type tag `astraporta:no_travel`; operators read server

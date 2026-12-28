@@ -16,6 +16,8 @@ item_ids:
 Adresy jsou na svitcích, v denících, krystalech a útržcích z truhel, rybaření a archeologie. Použitím je přečteš; u
 rozdělené adresy sesbírej všechny části. Vzácné ruiny obsahují bránu, konzoli a truhlu.
 
+Každá brána světa má [Zero Point Module](modules.md) a pomalu se sama dobíjí, ať u ní někdo je, nebo ne.
+
 ## Přenos brány
 
 Vytěž Core a polož ho do nového rámu. **Adresa, energie i moduly jdou s ním.** Core vypadne vždy; rám a nody jen se

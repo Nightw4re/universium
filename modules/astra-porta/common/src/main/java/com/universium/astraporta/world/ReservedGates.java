@@ -237,6 +237,8 @@ public final class ReservedGates {
             return false;
         }
         record.place(level.dimension().identifier().toString(), core);
+        // First, so that the upgrades of a data pack cannot take its slot.
+        record.insert(Upgrade.ZERO_POINT);
         definition.upgrades().forEach(record::insert);
         record.energy.add(definition.energy());
         record.changed();

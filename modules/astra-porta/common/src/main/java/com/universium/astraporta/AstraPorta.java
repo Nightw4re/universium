@@ -35,6 +35,8 @@ public final class AstraPorta {
         GateRegistry registry = GateRegistry.get(server);
         if (server.getTickCount() % 20 == 0) {
             ReservedGates.tick(server, registry);
+            long now = System.currentTimeMillis();
+            registry.all().forEach(gate -> gate.recharge(now));
         }
         CoreEntity.checkAppeared(server);
         CamoEntity.showAppeared();

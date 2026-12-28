@@ -25,7 +25,12 @@ public enum Upgrade {
     /** Shows the destination in the opening, where a mod that can draw it is installed. */
     VISION("vision_module", 0),
     /** The Dialing Console offers the last destinations dialed again. */
-    MEMORY("memory_module", 0);
+    MEMORY("memory_module", 0),
+    /**
+     * The gate gathers energy by itself, as much a second as the server sets. Only gates of the world come with one;
+     * it has no recipe.
+     */
+    ZERO_POINT("zero_point_module", 0);
 
     public final String id;
     public final long value;

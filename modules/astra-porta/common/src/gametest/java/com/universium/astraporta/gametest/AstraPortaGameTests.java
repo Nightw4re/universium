@@ -173,6 +173,7 @@ public final class AstraPortaGameTests {
         test("a_gate_the_registry_believes_carried_is_found_by_dialing", 900, AstraPortaGameTests::foundAgain);
         test("a_whole_gate_borrows_looks_at_once", 100, AstraPortaGameTests::skins);
         test("addresses_of_every_dimension_by_command", 100, AstraPortaGameTests::addressList);
+        test("a_zero_point_module_charges_an_unloaded_gate", 100, AstraPortaGameTests::zeroPoint);
         test("a_tablet_points_at_the_nearest_gate", 100, AstraPortaGameTests::tabletPoints);
         test("energy_port", 100, AstraPortaGameTests::energyPort);
         test("asking_first_costs_nothing", 100, AstraPortaGameTests::askingFirst);
@@ -1467,6 +1468,47 @@ public final class AstraPortaGameTests {
         helper.succeed();
     }
 
+    private static void zeroPoint(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRegistry registry = GateRegistry.get(level.getServer());
+        GateRecord record = gate(helper, 0);
+        check(helper, record.count(Upgrade.ZERO_POINT) == 0, "a player's gate has none");
+        check(helper, record.insert(Upgrade.ZERO_POINT) && !record.insert(Upgrade.ZERO_POINT), "one a gate");
+        record.recharge(1_000);
+        record.recharge(1_005);
+        check(helper, record.energy.amount() == 0, "not yet a unit");
+        long twoDays = 1_000 + 2 * 86_400_000L;
+        record.recharge(twoDays);
+        check(helper, record.energy.amount() == 17_280_000, "for the time passed: " + record.energy.amount());
+        record.recharge(10 * twoDays);
+        check(helper, record.energy.amount() == record.energy.capacity(), "no more than fits");
+        record.energy.set(0);
+        record.state(GateRecord.State.CARRIED);
+        record.recharge(11 * twoDays);
+        record.state(GateRecord.State.PLACED);
+        record.recharge(12 * twoDays);
+        check(helper, record.energy.amount() == 0, "nothing gathered while carried: " + record.energy.amount());
+
+        // A gate of the world from before the module: it gets one when read, and only that once.
+        record.remove(Upgrade.ZERO_POINT);
+        record.kind(GateRecord.Kind.GENERATED);
+        GateRecord old = GateRegistryReload.withoutZeroPoint(registry).byId(record.id);
+        check(helper, old.count(Upgrade.ZERO_POINT) == 1, "an old gate gets one: " + old.upgrades);
+        check(helper, GateRegistryReload.reload(registry).byId(record.id).count(Upgrade.ZERO_POINT) == 0,
+                "a module taken out stays out");
+
+        record.insert(Upgrade.ZERO_POINT);
+        // As if the server last saw it an hour ago.
+        record.recharge(System.currentTimeMillis() - 3_600_000);
+        BlockPos far = record.pos().offset(30_000, 0, 30_000);
+        record.place(record.dimension(), far);
+        check(helper, !level.isLoaded(far), "nothing is loaded there");
+        helper.startSequence()
+                .thenWaitUntil(() -> check(helper, record.energy.amount() >= 360_000, "charged by the server"))
+                .thenExecute(() -> check(helper, !level.isLoaded(far), "and still not loaded"))
+                .thenSucceed();
+    }
+
     private static void shieldModule(GameTestHelper helper) {
         GateRecord record = gate(helper, 0);
         record.insert(Upgrade.SHIELD_MODULE);
@@ -1837,7 +1879,7 @@ public final class AstraPortaGameTests {
         ServerLevel level = helper.getLevel();
         // Found, or made by the gate itself.
         List<String> notCrafted = List.of("access_card", "address_scroll", "expedition_journal", "data_crystal",
-                "address_fragment");
+                "address_fragment", "zero_point_module");
         // Offered only beside a mod that draws the view; its own test checks that.
         if (!loader.loaded("ipreforged") && !loader.loaded("immersive_portals")) {
             notCrafted = Stream.concat(notCrafted.stream(), Stream.of("vision_module")).toList();
@@ -2249,8 +2291,8 @@ public final class AstraPortaGameTests {
 
     private static void otherRuins(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        var expected = java.util.Map.of("nether_gate", List.of(Upgrade.CAPACITOR_BASIC, Upgrade.EFFICIENCY),
-                "end_gate", List.of(Upgrade.CAPACITOR_ADVANCED, Upgrade.SHIELD_MODULE));
+        var expected = java.util.Map.of("nether_gate", List.of(Upgrade.ZERO_POINT, Upgrade.CAPACITOR_BASIC, Upgrade.EFFICIENCY),
+                "end_gate", List.of(Upgrade.ZERO_POINT, Upgrade.CAPACITOR_ADVANCED, Upgrade.SHIELD_MODULE));
         int x = 0;
         for (var ruin : expected.entrySet()) {
             Identifier id = Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, ruin.getKey());
@@ -2784,6 +2826,7 @@ public final class AstraPortaGameTests {
             check(helper, to.state() == GateRecord.State.PLACED, "built");
             check(helper, level.getBlockState(to.pos()).is(Content.core.get()), "with its Core");
             check(helper, gate(level, to.pos()) == to, "taking over the reserved identity");
+            check(helper, to.count(Upgrade.ZERO_POINT) == 1, "with a Zero Point Module: " + to.upgrades);
             check(helper, level.getBlockState(to.pos().offset(0, 1, 2)).isAir()
                     && level.getBlockState(to.pos().offset(0, 0, 2)).is(Blocks.STONE_BRICKS)
                     && level.getBlockState(to.pos().offset(0, 1, 3)).is(Blocks.STONE_BRICKS), "in a chamber");

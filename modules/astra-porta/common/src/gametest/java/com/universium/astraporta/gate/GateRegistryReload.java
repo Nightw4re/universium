@@ -16,6 +16,13 @@ public final class GateRegistryReload {
         return GateRegistry.load(registry.save());
     }
 
+    /** As read from a world saved before there was a Zero Point Module. */
+    public static GateRegistry withoutZeroPoint(GateRegistry registry) {
+        var saved = registry.save();
+        saved.getListOrEmpty("gates").forEach(gate -> gate.asCompound().ifPresent(g -> g.remove("zeroPointGiven")));
+        return GateRegistry.load(saved);
+    }
+
     /** How large the saved registry is, before the game compresses it. */
     public static int savedBytes(GateRegistry registry) {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
