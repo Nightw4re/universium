@@ -1375,7 +1375,12 @@ public final class AstraNavisGameTests {
         Shipyard yard = Shipyard.of(level.getServer());
         Shipyard.Result no = assemble(yard, level, helm);
         check(helper, !no.done() && !level.getBlockState(helm).isAir()
-                && no.message().getString().contains("Sponge"), "left on the ground: " + no.message().getString());
+                // Not every loader gives a server the words of a mod: the key and what it names are what holds.
+                && no.message().getContents() instanceof TranslatableContents said
+                && said.getKey().equals("astranavis.ship.not_portable")
+                && said.getArgs()[0] instanceof Component named
+                && named.getString().equals(Blocks.SPONGE.getName().getString()),
+                "left on the ground: " + no.message());
         helper.succeed();
     }
 
