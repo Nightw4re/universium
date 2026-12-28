@@ -10,12 +10,20 @@ public final class Load {
 
     /** The blocks of the surface of a ball. */
     public static long surface(double radius) {
-        return Math.round(4 * Math.PI * radius * radius);
+        try {
+            return (long) Library.SURFACE.invokeExact(radius);
+        } catch (Throwable e) {
+            throw Library.failed(e);
+        }
     }
 
     /** A number of blocks held for a number of ticks. */
     public static long passive(long blocks, int ticks, double perBlock) {
-        return (long) Math.ceil(blocks * ticks * perBlock);
+        try {
+            return (long) Library.PASSIVE.invokeExact(blocks, ticks, perBlock);
+        } catch (Throwable e) {
+            throw Library.failed(e);
+        }
     }
 
     /** What a shot takes that hurts less by its blow than by what it brings: a wither skull, the least a fireball. */
@@ -25,16 +33,28 @@ public final class Load {
 
     /** A fireball caught before it went off: it grows with the space its blast would have filled. */
     public static long fireball(int power, double perBlock) {
-        return BURST + (long) Math.ceil(perBlock * power * power * power);
+        try {
+            return (long) Library.FIREBALL.invokeExact(power, perBlock);
+        } catch (Throwable e) {
+            throw Library.failed(e);
+        }
     }
 
     /** A bullet, by what it hurts. No bullet takes as much as any blast: the strongest takes less than a skull. */
     public static long bullet(double damage) {
-        return (long) Math.ceil(35 * damage);
+        try {
+            return (long) Library.BULLET.invokeExact(damage);
+        } catch (Throwable e) {
+            throw Library.failed(e);
+        }
     }
 
     /** An arrow, by the damage it was shot with; a plain one has 2 and takes 300. */
     public static long arrow(double damage) {
-        return (long) Math.ceil(150 * damage);
+        try {
+            return (long) Library.ARROW.invokeExact(damage);
+        } catch (Throwable e) {
+            throw Library.failed(e);
+        }
     }
 }

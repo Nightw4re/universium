@@ -18,7 +18,9 @@ modules/astra-fabrica/forge/gradlew -p modules/astra-fabrica/forge -PminecraftVe
 
 ## Horizon (Rust)
 
-Java mods do not run on [Horizon](https://github.com/horizon-rust/horizon), so `rust/` is a mod of its own. It shares no code with the Java mod, only behaviour: `core/` and `rust/src/rules/` are the same rules written twice, with the same inputs, and both have to answer [`scenarios/rules.txt`](scenarios/rules.txt) alike. Change a rule on both sides and add its case there.
+Java mods do not run on [Horizon](https://github.com/horizon-rust/horizon), so `rust/` is a mod of its own. The rules in `rust/src/rules/` are written once: the Horizon mod compiles them, and `native/` builds the same files into a library that `core/` calls from Java (charge, what a shield spends and where a shot meets it; the other rules are still in both languages). [`scenarios/rules.txt`](scenarios/rules.txt) holds what both have to answer.
+
+Building the Java mod needs Cargo. Each jar carries the library for the system it was built on, and so far only Windows on x86-64 has been built: **such a jar does not start on Linux or macOS**, so release no jar from this state.
 
 | Minecraft | `horizon` to check against | Tool | Instance it was built into |
 | --- | --- | --- | --- |
