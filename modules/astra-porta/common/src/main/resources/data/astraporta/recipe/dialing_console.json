@@ -1,16 +1,14 @@
 {
   "type": "minecraft:crafting_shaped",
   "pattern": [
-    "QGQ",
-    "RFR",
-    "III"
+    " G ",
+    "LEP"
   ],
   "key": {
-    "Q": "minecraft:quartz",
-    "G": "minecraft:glass_pane",
-    "R": "minecraft:redstone",
-    "F": "astraporta:portal_frame",
-    "I": "minecraft:iron_ingot"
+    "G": "minecraft:glass",
+    "L": "astrafabrica:control_chip",
+    "E": "minecraft:ender_pearl",
+    "P": "astrafabrica:power_cell"
   },
   "result": {
     "id": "astraporta:dialing_console",

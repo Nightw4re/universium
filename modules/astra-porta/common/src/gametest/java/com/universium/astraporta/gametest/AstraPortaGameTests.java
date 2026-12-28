@@ -55,6 +55,7 @@ import java.util.ArrayList;
 import java.util.concurrent.locks.LockSupport;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -1886,8 +1887,8 @@ public final class AstraPortaGameTests {
         }
         for (var id : BuiltInRegistries.ITEM.keySet()) {
             if (id.getNamespace().equals(AstraPorta.MOD_ID) && !notCrafted.contains(id.getPath())) {
-                check(helper, level.getServer().getRecipeManager()
-                        .byKey(ResourceKey.create(Registries.RECIPE, id)).isPresent(), "a recipe for " + id);
+                check(helper, craftable(level, id, new HashSet<>()),
+                        "a recipe for " + id + " and for every part of it, down to what the game itself has");
             }
         }
         // Frame and nodes need Silk Touch; a test of their own checks that.
@@ -1898,6 +1899,22 @@ public final class AstraPortaGameTests {
             check(helper, drops.size() == 1 && drops.getFirst().is(block.asItem()), "drops itself: " + block);
         }
         helper.succeed();
+    }
+
+    /** Whether the game has the item, or it can be crafted from items that in turn pass this. */
+    private static boolean craftable(ServerLevel level, Identifier id, Set<Identifier> making) {
+        if (id.getNamespace().equals("minecraft")) {
+            return true;
+        }
+        var recipe = level.getServer().getRecipeManager().byKey(ResourceKey.create(Registries.RECIPE, id));
+        if (recipe.isEmpty() || !making.add(id)) {
+            return false;
+        }
+        boolean result = recipe.get().value().placementInfo().ingredients().stream()
+                .allMatch(ingredient -> ingredient.items()
+                        .anyMatch(item -> craftable(level, BuiltInRegistries.ITEM.getKey(item.value()), making)));
+        making.remove(id);
+        return result;
     }
 
     private static void shipped(GameTestHelper helper) {

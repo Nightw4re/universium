@@ -175,14 +175,18 @@ with the entity type tag `astraporta:no_travel`.
 
 ## Recipes
 
-Rows of the crafting grid are separated by `/`; `.` is an empty slot.
+Rows of the crafting grid are separated by `/`; `.` is an empty slot. The Logic Board and the Power Cell are Astra
+Fabrica's parts, crafted from the game's own materials; the Logic Board needs Nether quartz.
+The Horizon mod has no Astra Fabrica, so its Node and Console keep their earlier recipes (`GRG / RFR / GRG` with
+gold ingot, redstone and Portal Frame; `QGQ / RFR / III` with quartz, glass pane, redstone, Portal Frame and iron
+ingot).
 
 | Item | Grid | Key |
 | --- | --- | --- |
-| Portal Frame ×8 | `IOI / O.O / IOI` | I iron ingot, O obsidian |
-| Portal Node ×2 | `GRG / RFR / GRG` | G gold ingot, R redstone, F Portal Frame |
+| Portal Frame ×8 | `OIO / G.R / OIO` | O obsidian, I iron ingot, G glass, R redstone |
+| Portal Node ×2 | `.A. / OLO / .R.` | A amethyst shard, O obsidian, L Logic Board, R redstone |
 | Portal Core | `DED / EBE / DED` | D diamond, E ender eye, B iron block |
-| Dialing Console | `QGQ / RFR / III` | Q quartz, G glass pane, R redstone, F Portal Frame, I iron ingot |
+| Dialing Console | `.G. / LEP` | G glass, L Logic Board, E ender pearl, P Power Cell |
 | Portal Interface | `CRC / RFR / CRC` | C copper ingot, R redstone, F Portal Frame |
 | Portal Tablet | `IGI / RER / III` | I iron ingot, G glass pane, R redstone, E ender eye |
 | Basic Capacitor | `CRC / RIR / CRC` | C copper ingot, R redstone, I iron block |

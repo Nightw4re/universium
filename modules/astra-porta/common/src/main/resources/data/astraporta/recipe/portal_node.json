@@ -1,14 +1,15 @@
 {
   "type": "minecraft:crafting_shaped",
   "pattern": [
-    "GRG",
-    "RFR",
-    "GRG"
+    " A ",
+    "OLO",
+    " R "
   ],
   "key": {
-    "G": "minecraft:gold_ingot",
-    "R": "minecraft:redstone",
-    "F": "astraporta:portal_frame"
+    "A": "minecraft:amethyst_shard",
+    "O": "minecraft:obsidian",
+    "L": "astrafabrica:control_chip",
+    "R": "minecraft:redstone"
   },
   "result": {
     "id": "astraporta:portal_node",

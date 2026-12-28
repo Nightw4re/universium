@@ -267,3 +267,11 @@ Each has a suggestion; none is decided until the owner agrees.
 Left open by the specification itself: the use of the eighth Node and longer addresses (§5.1), the distance algorithm
 (§8.3), costs and capacities (§8.2, §8.5), upgrade slots, recipes and tiers (§4.2), and removing capacitors from a
 charged storage (§8.5).
+
+## Release 1.0.0, 2026-12-28
+
+- 1.0.0 holds what the mod already does. From assignment 0.2 it takes the recipes of the Frame, the Node and the
+  Console, which use Astra Fabrica's Logic Board and Power Cell, so Fabrica 1.0.0 or newer is required.
+- The Portal Core keeps its recipe: the new one needs a fabricator, research cards and materials that neither mod has.
+- The Horizon mod takes only the new Frame recipe, as it has no Astra Fabrica.
+- No item keeps a stand-in texture: the key card and the four writings were redrawn.
