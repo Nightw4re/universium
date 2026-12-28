@@ -22,6 +22,11 @@ import java.util.Optional;
  */
 public final class ShipWorld implements AutoCloseable {
     private static final int EVENT = 9;
+    private static final int PILOT = 11;
+    private static final int FLIGHT = PILOT + 13 + 6 + 4;
+    private static final int HOLD = 0;
+    private static final int COME = 1;
+    private static final int STOP = 3;
 
     /** What the pilot asks for, each from -1 to 1. It holds until it is changed. */
     public record Input(double forward, double strafe, double vertical, double turn, boolean fire, boolean travel) {
@@ -131,6 +136,11 @@ public final class ShipWorld implements AutoCloseable {
             if (count <= 0) {
                 return List.of();
             }
+            return cells(count);
+        }
+
+        /** The last cells or points the module found. */
+        private List<Cell> cells(int count) {
             int at = (int) apply(found);
             List<Cell> cells = new ArrayList<>(count);
             for (int i = 0; i < count; i++) {
@@ -148,6 +158,88 @@ public final class ShipWorld implements AutoCloseable {
                 refused = e;
                 return 0;
             }
+        }
+
+        /** A pilot that holds the height, heading and speed of this pose. */
+        public double[] holding(Pose pose, double heading) {
+            return pilot(HOLD, pose.values(), heading);
+        }
+
+        /** A pilot that comes to a place and lands beside it. */
+        public double[] coming(double x, double y, double z, double heading) {
+            return pilot(COME, Pose.at(x, y, z).values(), heading);
+        }
+
+        /** A pilot that waits for the ship to stand. */
+        public double[] stopping() {
+            return pilot(STOP, Pose.at(0, 0, 0).values(), 0);
+        }
+
+        private double[] pilot(int kind, double[] values, double heading) {
+            int at = put(values);
+            call("an_pilot_new", kind, at, bits(heading));
+            return take(at, PILOT);
+        }
+
+        /** Whether these keys take the ship from the pilot, which remembers that they were let go. */
+        public boolean takenOver(double[] pilot, Input keys) {
+            int at = put(pilot);
+            boolean taken = call("an_pilot_taken", at, bits(keys.forward()), bits(keys.turn()),
+                    bits(keys.vertical())) != 0;
+            System.arraycopy(take(at, PILOT), 0, pilot, 0, PILOT);
+            return taken;
+        }
+
+        /** How far ahead a pilot wants to know of what is solid. */
+        public double far(double[] pilot, Pose pose, Bounds box, double facing, double brakes) {
+            return Double.longBitsToDouble(call("an_pilot_far", flight(pilot, pose, box, facing, brakes, 0, 0)));
+        }
+
+        /**
+         * The orders of a pilot for this tick, null when it is done: {@code below} is the air under the ship,
+         * {@code near} how far something solid lies ahead, or {@link #far} when nothing does. The pilot is changed.
+         */
+        public Input steer(double[] pilot, Pose pose, Bounds box, double facing, double brakes, double below,
+                           double near) {
+            int at = flight(pilot, pose, box, facing, brakes, below, near);
+            boolean goes = call("an_pilot_steer", at) != 0;
+            System.arraycopy(take(at, PILOT), 0, pilot, 0, PILOT);
+            if (!goes) {
+                return null;
+            }
+            double[] orders = take(at + FLIGHT * Double.BYTES, 3);
+            return new Input(orders[0], 0, orders[1], orders[2], false, false);
+        }
+
+        private int flight(double[] pilot, Pose pose, Bounds box, double facing, double brakes, double below,
+                           double near) {
+            double[] values = new double[FLIGHT + 3];
+            System.arraycopy(pilot, 0, values, 0, PILOT);
+            System.arraycopy(pose.values(), 0, values, PILOT, 13);
+            System.arraycopy(new double[]{box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ(),
+                    facing, brakes, below, near}, 0, values, PILOT + 13, 10);
+            return put(values);
+        }
+
+        /** The corners on the outside of a ship: all that stick out, and one every few blocks of the rest. */
+        public List<Cell> outside(List<Cell> cells) {
+            double[] values = new double[cells.size() * 3];
+            for (int i = 0; i < cells.size(); i++) {
+                Cell cell = cells.get(i);
+                values[i * 3] = cell.x();
+                values[i * 3 + 1] = cell.y();
+                values[i * 3 + 2] = cell.z();
+            }
+            put(values);
+            return cells((int) call("an_outside", cells.size()));
+        }
+
+        /** Whether a step goes through a ball, the ways asked about; a teleport does not. */
+        public boolean crossed(double[] last, double[] now, double[] middle, double radius, boolean inwards,
+                               boolean outwards) {
+            return call("an_crossed", bits(last[0]), bits(last[1]), bits(last[2]), bits(now[0]), bits(now[1]),
+                    bits(now[2]), bits(middle[0]), bits(middle[1]), bits(middle[2]), bits(radius),
+                    (inwards ? 1 : 0) | (outwards ? 2 : 0)) != 0;
         }
 
         private ExportFunction export(String name) {
@@ -217,6 +309,11 @@ public final class ShipWorld implements AutoCloseable {
             throw new IllegalStateException("The world is closed");
         }
         return world;
+    }
+
+    /** Takes speed off a ship for one tick. False when it has no power or no engine to brake with. */
+    public boolean brake(int ship, double most) {
+        return library.call("an_ship_brake", world(), ship, bits(most)) != 0;
     }
 
     public void setEnvironment(double gravity, double drag) {

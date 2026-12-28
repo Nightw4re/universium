@@ -1,6 +1,7 @@
 package com.universium.astranavis.ship;
 
 import com.universium.astrafabrica.shield.ShieldBlock;
+import com.universium.astranavis.core.ShipWorld;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,6 +24,12 @@ import java.util.WeakHashMap;
 final class ShipHold {
     /** Where each one near a ship was a tick ago, as the ship sees it. */
     private final Map<ShipEntity, Map<Entity, Vec3>> were = new WeakHashMap<>();
+
+    private final ShipWorld.Library physics;
+
+    ShipHold(ShipWorld.Library physics) {
+        this.physics = physics;
+    }
 
     void tick(ShipEntity ship) {
         boolean players = false;
@@ -58,13 +65,7 @@ final class ShipHold {
             Vec3 half = new Vec3(0, entity.getBbHeight() / 2, 0);
             Vec3 now = ship.toShip(entity.position().add(half));
             Vec3 last = before.put(entity, now);
-            // A jump that long is a teleport, not a walk.
-            if (last == null || last.distanceToSqr(now) > 64) {
-                continue;
-            }
-            boolean was = last.distanceTo(middle) < radius;
-            boolean is = now.distanceTo(middle) < radius;
-            if (was == is || (is ? !in : !out)) {
+            if (last == null || !physics.crossed(numbers(last), numbers(now), numbers(middle), radius, in, out)) {
                 continue;
             }
             before.put(entity, last);
@@ -84,6 +85,10 @@ final class ShipHold {
             entity.setDeltaMovement(away.x * 0.9, Math.max(0.35, away.y * 0.9), away.z * 0.9);
             entity.syncVelocity = true;
         }
+    }
+
+    private static double[] numbers(Vec3 at) {
+        return new double[]{at.x, at.y, at.z};
     }
 
     /** As on the ground: shots are another matter, and who sits on something goes by what carries them. */
