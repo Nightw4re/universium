@@ -68,7 +68,7 @@ public class AirBlock extends FacingBlock {
             return InteractionResult.PASS;
         }
         if (player instanceof ServerPlayer one) {
-            DeviceMenu.open(one, pos, this);
+            DeviceMenu.open(one, (ServerLevel) level, pos, this);
         }
         return InteractionResult.SUCCESS;
     }

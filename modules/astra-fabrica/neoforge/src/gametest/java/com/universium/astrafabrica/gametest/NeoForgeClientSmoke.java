@@ -368,7 +368,7 @@ public final class NeoForgeClientSmoke {
                     shot.setDeltaMovement(player.getLookAngle().scale(0.02));
                     shot.setNoGravity(true);
                     level.addFreshEntity(shot);
-                    ShieldMenu.open(player, port.above(), emitter);
+                    ShieldMenu.open(player, player.level(), port.above(), emitter);
                     player.getInventory().setItem(9, new ItemStack(BuiltInRegistries.ITEM.getValue(
                             Content.id("advanced_capacity_card"))));
                 });
@@ -400,7 +400,7 @@ public final class NeoForgeClientSmoke {
                     var generator = BuiltInRegistries.BLOCK.getValue(Content.id("oxygen_generator"));
                     var pos = player.blockPosition().east(2).above(2);
                     level.setBlockAndUpdate(pos, generator.defaultBlockState());
-                    DeviceMenu.open(player, pos, generator);
+                    DeviceMenu.open(player, player.level(), pos, generator);
                 });
                 next(20);
             }

@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.screen;
 
+import com.universium.astrafabrica.api.Windows;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.air.Breathing;
 import com.universium.astrafabrica.air.Signal;
@@ -67,9 +68,8 @@ public class DeviceMenu extends AbstractContainerMenu {
         addDataSlots(data);
     }
 
-    /** Opens the window of the block at a place. */
-    public static void open(ServerPlayer player, BlockPos pos, Block block) {
-        ServerLevel level = (ServerLevel) player.level();
+    /** Opens the window of the block at a place, which may be in another level than the player: aboard a ship. */
+    public static void open(ServerPlayer player, ServerLevel level, BlockPos pos, Block block) {
         player.openMenu(new SimpleMenuProvider((id, inventory, who) -> new DeviceMenu(id, inventory, level, pos, block),
                 block.getName()));
     }
@@ -138,7 +138,7 @@ public class DeviceMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return level == null || player.level() == level && stillThere()
+        return level == null || Windows.reaches(this, player) || player.level() == level && stillThere()
                 && player.blockPosition().closerThan(pos, NEAR);
     }
 

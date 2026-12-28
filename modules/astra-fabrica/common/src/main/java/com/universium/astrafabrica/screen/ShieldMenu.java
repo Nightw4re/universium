@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.screen;
 
+import com.universium.astrafabrica.api.Windows;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.air.Breathing;
 import com.universium.astrafabrica.air.Signal;
@@ -97,8 +98,7 @@ public class ShieldMenu extends AbstractContainerMenu {
     }
 
     /** Opens the window of the emitter at a place. */
-    public static void open(ServerPlayer player, BlockPos pos, Block block) {
-        ServerLevel level = (ServerLevel) player.level();
+    public static void open(ServerPlayer player, ServerLevel level, BlockPos pos, Block block) {
         if (level.getBlockEntity(pos) instanceof ShieldBlockEntity) {
             player.openMenu(new SimpleMenuProvider((id, inventory, who) -> new ShieldMenu(id, inventory, level, pos,
                     block), block.getName()));
@@ -185,7 +185,7 @@ public class ShieldMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return level == null || player.level() == level && stillThere()
+        return level == null || Windows.reaches(this, player) || player.level() == level && stillThere()
                 && player.blockPosition().closerThan(pos, NEAR);
     }
 
