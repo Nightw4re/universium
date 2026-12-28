@@ -26,7 +26,7 @@ public final class WebCraftExporterMod {
         NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Pre.class, this::exportFrame);
         if (Boolean.getBoolean("webcraft.automaticExport")) {
             var run = new AutomaticPreviewExport(settings);
-            NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, run::tick);
+            NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> run.tick());
             NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, ScreenEvent.Opening.class, this::protectAutomaticCapture);
         }
     }

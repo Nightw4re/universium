@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.JsonOps;
+import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.model.EquipmentClientInfo;
 import net.minecraft.core.Holder;
@@ -25,8 +26,6 @@ import net.minecraft.world.item.equipment.EquipmentAsset;
 import net.minecraft.world.item.equipment.trim.ArmorTrim;
 import net.minecraft.world.item.equipment.trim.TrimMaterial;
 import net.minecraft.world.item.equipment.trim.TrimPattern;
-import net.neoforged.neoforge.client.ClientHooks;
-import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -183,14 +182,15 @@ final class ModernArmorDesign {
         if (original.isEmpty()) return;
         JsonArray mesh;
         try {
-            mesh = ModernArmorGeometry.captureWorn(minecraft.getEntityModels(), IClientItemExtensions.of(stack), stack, slot, layerType);
+            mesh = ModernArmorGeometry.captureWorn(minecraft.getEntityModels(),
+                    vanilla -> LoaderCompat.armorModel(stack, layerType, (HumanoidModel<?>) vanilla), stack, slot, layerType);
         } catch (RuntimeException | LinkageError error) {
             LogUtils.getLogger().warn("Could not export worn armor geometry for {}", id, error);
             return;
         }
         var layers = new ArrayList<Layer>();
         for (var layer : original) {
-            var location = ClientHooks.getArmorTexture(stack, layerType, layer, layer.getTextureLocation(layerType));
+            var location = LoaderCompat.armorTexture(stack, layerType, layer);
             Integer tint = layer.dyeable().isPresent() ? layer.dyeable().get().colorWhenUndyed().orElse(0xffffff) & 0xffffff : null;
             boolean requiresDye = layer.dyeable().isPresent() && layer.dyeable().get().colorWhenUndyed().isEmpty();
             layers.add(new Layer(texture(location), tint, requiresDye, null));

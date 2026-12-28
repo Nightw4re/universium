@@ -10,7 +10,6 @@ import mezz.jei.api.gui.IRecipeLayoutDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotView;
 import mezz.jei.api.ingredients.ITypedIngredient;
-import mezz.jei.api.neoforge.NeoForgeTypes;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.IRecipeManager;
 import mezz.jei.api.recipe.RecipeIngredientRole;
@@ -196,10 +195,8 @@ public final class JeiMachineRecipePlugin implements IModPlugin {
             material.addProperty("count", stack.getCount());
             return material;
         }
-        var fluid = ingredient.getIngredient(NeoForgeTypes.FLUID_STACK);
-        if (fluid.isPresent() && !fluid.get().isEmpty()) {
-            return materials.fluid(fluid.get());
-        }
+        var fluid = LoaderCompat.jeiFluid(ingredient, materials);
+        if (fluid != null) return fluid;
         return materials.jeiChemical(ingredient.getIngredient());
     }
 

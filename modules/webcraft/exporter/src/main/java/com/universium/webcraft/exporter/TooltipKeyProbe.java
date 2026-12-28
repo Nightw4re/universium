@@ -40,9 +40,9 @@ public final class TooltipKeyProbe {
     public static Boolean mappingDown(KeyMapping mapping) {
         TooltipKeyProbe probe = ACTIVE.get();
         if (probe == null) return null;
-        var key = mapping.getKey();
+        var key = LoaderKeys.bound(mapping);
         return Keys.isKeyboard(key) && probe.readKey(key.getValue())
-                && mapping.isConflictContextAndModifierActive();
+                && LoaderKeys.usableNow(mapping);
     }
 
     private boolean readKey(int key) {

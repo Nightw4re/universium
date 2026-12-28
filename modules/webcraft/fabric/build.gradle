@@ -52,7 +52,22 @@ subprojects {
     def sources = tasks.register("loaderSources", Sync) {
         layers("java").each { from(it) }
         if (project.name == "webcraft-core") from(new File(webcraft, "fabric/shim/java"))
-        from("src/main/java")
+        if (project.name == "webcraft-core") {
+            def exporter = new File(webcraft, "exporter")
+            ["src/main/java", "src/minecraft/${target.base}/main/java", "src/minecraft/${minecraftVersion}/main/java"].each {
+                from(new File(exporter, it)) {
+                    // Sources that only the 1.21.1 exporter uses, as in exporter/exporter.gradle.
+                    exclude "**/ponder/**", "**/mixin/Ponder*.java", "**/EmiMachineRecipes.java", "**/Cuda*.java",
+                            "**/mixin/ItemColors*.java", "**/mixin/ItemRendererMixin.java", "**/mixin/LightTextureAccessor.java",
+                            "**/mixin/ModelBakeryAccessor.java", "**/PreviewItemColors.java", "**/InventorySpriteCapture.java",
+                            "**/DirectInventoryIcons.java", "**/ItemGlintExport.java", "**/InventoryAnimationExport.java",
+                            "**/DesignExport.java", "**/ArmorDesignExport.java", "**/ArmorGeometryExport.java",
+                            "**/Banner*Export.java", "**/BannerSlotLayers.java"
+                }
+            }
+        }
+        // Gradle copies specs with a configuration block in order, so this one needs a block to come last.
+        from("src/main/java") { include "**/*.java" }
         duplicatesStrategy = DuplicatesStrategy.INCLUDE
         // FTB publishes no build for this Minecraft version yet.
         exclude "com/universium/webcraft/quests/**"
@@ -86,7 +101,62 @@ subprojects {
 }
 
 project(":webcraft-core") {
+    repositories {
+        maven {
+            url = "https://maven.blamejared.com"
+            content { includeGroup "mezz.jei" }
+        }
+    }
+
+    // The client exporter, as exporter/exporter.gradle builds it for NeoForge.
+    def exporter = new File(webcraft, "exporter")
+    def chicory = "1.7.5"
+    def archiveSources = tasks.register("exporterArchiveSources", Sync) {
+        from(new File(webcraft, "essentials/src/main/java/com/universium/webcraft/essentials/archive")) {
+            include "PreviewAtlasFormat.java", "CatalogJsonBundles.java"
+            into "com/universium/webcraft/exporter/archive"
+            filter { it.replace("package com.universium.webcraft.essentials.archive;", "package com.universium.webcraft.exporter.archive;") }
+        }
+        into layout.buildDirectory.dir("generated/sources/archive")
+    }
+    def encoderSources = layout.buildDirectory.dir("generated/sources/webp")
+    def encoderResources = layout.buildDirectory.dir("generated/resources/webp")
+    sourceSets {
+        webpCompiler {
+            java.srcDir(new File(exporter, "codec/compiler"))
+        }
+        main {
+            java.srcDir(archiveSources)
+            java.srcDir(encoderSources)
+            resources.srcDirs(new File(exporter, "src/minecraft/${minecraftVersion}/main/resources"),
+                    new File(exporter, "src/minecraft/${target.base}/main/resources"), new File(exporter, "src/main/resources"),
+                    encoderResources)
+        }
+    }
+    def encoderWasm = new File(exporter, "codec/encoder.wasm")
+    def compileWebp = tasks.register("compileWebp", JavaExec) {
+        classpath = sourceSets.webpCompiler.runtimeClasspath
+        mainClass = "CompileWebp"
+        javaLauncher = javaToolchains.launcherFor(java.toolchain)
+        inputs.file(encoderWasm)
+        outputs.dirs(encoderSources, encoderResources)
+        args encoderWasm, encoderSources.get().asFile, encoderResources.get().asFile
+    }
+    tasks.named("processResources", ProcessResources).configure {
+        dependsOn compileWebp
+        from(new File(exporter, "codec")) {
+            include "COPYING", "PATENTS", "WASI-LICENSE"
+            into "META-INF/licenses/libwebp"
+        }
+    }
+
     dependencies {
+        webpCompilerImplementation "com.dylibso.chicory:build-time-compiler:${chicory}"
+        compileOnly files(encoderResources).builtBy(compileWebp)
+        compileOnly "mezz.jei:jei-${minecraftVersion}-fabric-api:32.5.0.18"
+        ["runtime", "wasm"].each {
+            include(implementation("com.dylibso.chicory:${it}:${chicory}") { transitive = false })
+        }
         include(implementation("io.netty:netty-codec-http:4.1.97.Final") { transitive = false })
         include(implementation("org.apache.maven:maven-artifact:3.9.9") { transitive = false })
         include "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${target.configPort}"

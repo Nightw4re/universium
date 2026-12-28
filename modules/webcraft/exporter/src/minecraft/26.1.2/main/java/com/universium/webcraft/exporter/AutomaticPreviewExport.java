@@ -11,7 +11,6 @@ import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.level.storage.LevelResource;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.slf4j.Logger;
 
 import java.nio.file.Files;
@@ -42,7 +41,7 @@ final class AutomaticPreviewExport {
                 : null;
     }
 
-    void tick(ClientTickEvent.Post event) {
+    void tick() {
         if (stopping) return;
         var client = Minecraft.getInstance();
         if (Files.isRegularFile(client.gameDirectory.toPath().resolve("cancel-export"))) {

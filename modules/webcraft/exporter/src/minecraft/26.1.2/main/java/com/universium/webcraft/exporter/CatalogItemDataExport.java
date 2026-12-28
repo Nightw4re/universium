@@ -18,8 +18,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.CustomData;
-import net.neoforged.neoforge.client.event.RenderTooltipEvent;
-import net.neoforged.neoforge.common.NeoForge;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -120,16 +118,12 @@ final class CatalogItemDataExport {
 
     private static JsonObject tooltipState(Minecraft minecraft, ItemStack stack) {
         var elements = new ArrayList<Either<FormattedText, TooltipComponent>>();
-        // Use the client's real item and NeoForge tooltip hooks in the current world.
+        // Use the client's real item and mod loader tooltip hooks in the current world.
         stack.getTooltipLines(Item.TooltipContext.of(minecraft.level), null, TooltipFlag.Default.NORMAL)
                 .forEach(line -> elements.add(Either.left(line)));
         if (!elements.isEmpty()) {
             stack.getTooltipImage().ifPresent(image -> elements.add(1, Either.right(image)));
-            var window = minecraft.getWindow();
-            var event = new RenderTooltipEvent.GatherComponents(stack, window.getGuiScaledWidth(),
-                    window.getGuiScaledHeight(), elements, -1);
-            NeoForge.EVENT_BUS.post(event);
-            if (event.isCanceled()) elements.clear();
+            LoaderCompat.gatherTooltip(minecraft, stack, elements);
         }
         var lines = new JsonArray();
         boolean hasGraphics = false;

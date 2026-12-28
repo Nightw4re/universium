@@ -1,5 +1,8 @@
 package com.universium.webcraft.exporter;
 
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.client.renderer.block.FluidModel;
+import java.util.function.ToIntFunction;
 import com.google.common.hash.Hashing;
 import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
@@ -11,7 +14,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.fluids.FluidStack;
 import org.slf4j.Logger;
 
 import java.io.IOException;
@@ -31,13 +33,13 @@ final class MachineRecipeMaterials {
         this.diagnostics = diagnostics;
     }
 
-    JsonObject fluid(FluidStack stack) {
-        var ingredient = material("fluid", BuiltInRegistries.FLUID.getKey(stack.getFluid()), stack.getHoverName());
-        ingredient.addProperty("amountMb", stack.getAmount());
+    JsonObject fluid(Fluid fluid, Component name, long amount, ToIntFunction<FluidModel> tintOf) {
+        var ingredient = material("fluid", BuiltInRegistries.FLUID.getKey(fluid), name);
+        ingredient.addProperty("amountMb", amount);
         try {
-            var model = Minecraft.getInstance().getModelManager().getFluidStateModelSet().get(stack.getFluid().defaultFluidState());
+            var model = Minecraft.getInstance().getModelManager().getFluidStateModelSet().get(fluid.defaultFluidState());
             var sprite = model.stillMaterial().sprite();
-            int tint = model.fluidTintSource() == null ? 0xffffffff : model.fluidTintSource().colorAsStack(stack) | 0xff000000;
+            int tint = tintOf.applyAsInt(model);
             addTexture(ingredient, sprite.contents().name(), tint, sprite);
         } catch (RuntimeException | LinkageError error) {
             recordTexture(ingredient, null, "sprite_lookup_failed");
