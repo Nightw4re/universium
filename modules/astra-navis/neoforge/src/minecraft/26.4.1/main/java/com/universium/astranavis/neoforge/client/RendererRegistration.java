@@ -17,14 +17,9 @@ final class RendererRegistration {
     private static final DependentDeferredRegister.EntityRenderers RENDERERS =
             DependentDeferredRegister.createEntityRenderers(AstraNavis.MOD_ID);
 
-    private static final DependentDeferredRegister.MenuScreens SCREENS =
-            DependentDeferredRegister.createMenuScreens(AstraNavis.MOD_ID);
-
     static {
         RENDERERS.registerRenderer(DeferredHolder.<EntityType<?>, EntityType<ShipEntity>>create(Registries.ENTITY_TYPE,
                 Content.id("ship")), ShipRenderer::new);
-        SCREENS.registerScreen(DeferredHolder.<MenuType<?>, MenuType<UpgradeMenu>>create(Registries.MENU,
-                Content.id("upgrade")), UpgradeScreen::new);
     }
 
     private RendererRegistration() {
@@ -32,6 +27,9 @@ final class RendererRegistration {
 
     static void register(IEventBus modBus) {
         RENDERERS.register(modBus);
-        SCREENS.register(modBus);
+        var screens = DependentDeferredRegister.createMenuScreens(AstraNavis.MOD_ID);
+        screens.registerScreen(DeferredHolder.<MenuType<?>, MenuType<UpgradeMenu>>create(Registries.MENU,
+                Content.id("upgrade")), UpgradeScreen::new);
+        screens.register(modBus);
     }
 }
