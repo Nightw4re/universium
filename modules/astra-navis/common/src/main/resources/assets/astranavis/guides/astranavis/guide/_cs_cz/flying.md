@@ -26,6 +26,8 @@ spawnu.
 
 Obsah truhel a nápisy cestují s lodí. Bloky na palubě za letu fungují: truhly a stroje se
 otevírají a dveře, páčky a tlačítka se hýbou. Postele a cedule ne.
+Okno stroje ukazuje, co mu dává loď: energie a náboj štítu patří celé lodi. Dosah a karty energetického štítu na
+palubě nic nemění; nastavení signálu a redstone ho vypínají jako na zemi.
 
 ## Autopilot
 

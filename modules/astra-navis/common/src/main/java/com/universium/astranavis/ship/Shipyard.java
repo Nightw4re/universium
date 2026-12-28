@@ -1,5 +1,11 @@
 package com.universium.astranavis.ship;
 
+import com.universium.astrafabrica.air.Signal;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.sounds.SoundEvent;
+import com.universium.astrafabrica.shield.ShieldBlock;
+import com.universium.astrafabrica.core.Load;
+import com.universium.astrafabrica.api.Windows;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import com.universium.astrafabrica.motion.ControllerBlock;
 import com.universium.astrafabrica.turret.Bullet;
@@ -1548,7 +1554,9 @@ public final class Shipyard {
 
     /** Called by the entry point of the loader when a player uses a block of a flying ship. */
     public static void use(ServerPlayer player, ShipUse told) {
-        of(player.level().getServer()).open(player, told.entity(), told.at());
+        if (of(player.level().getServer()).open(player, told.entity(), told.at())) {
+            player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+        }
     }
 
     /** Uses a block of a flying ship, which stands in the shipyard, as it would be used in the world. */
@@ -1617,6 +1625,7 @@ public final class Shipyard {
                 continue;
             }
             BlockState now = shipyard.getBlockState(plot.offset(cell));
+            listen(ship, shipyard, cell.immutable(), now);
             if (now.isAir() && !was.isAir()) {
                 gone.add(cell.immutable());
             } else if (now != was) {
@@ -1650,6 +1659,11 @@ public final class Shipyard {
             ServerPlayer player = server.getPlayerList().getPlayer(uuid);
             if (player != null && player.containerMenu == open.menu() && shipyard != null) {
                 keepTicking(shipyard, plot(open.ship()).offset(open.cells().getFirst()));
+                // What a window sets, like when its block works, takes hold while it is open.
+                ShipRecords.Ship ship = record(open.ship());
+                if (ship != null) {
+                    refresh(ship, open.cells().getFirst());
+                }
             }
         });
     }
@@ -1677,6 +1691,91 @@ public final class Shipyard {
         Shipyard yard = OPEN.get(one.level().getServer());
         Aboard.Open open = yard == null ? null : yard.opened.get(one.getUUID());
         return open != null && open.menu() == menu && stillValid(menu, player, () -> false);
+    }
+
+    /** What a machine aboard a flying ship runs on; null for one that is not aboard. */
+    public static Windows.Reading reading(ServerLevel level, BlockPos pos) {
+        Shipyard yard = level.dimension() == Content.SHIPYARD ? OPEN.get(level.getServer()) : null;
+        return yard == null ? null : yard.read(pos);
+    }
+
+    /** The ship whose plot a place of the shipyard is in; plots reach both ways from their helm. */
+    private static int plotted(double x) {
+        return Math.floorDiv((int) Math.floor(x) + PLOT / 2, PLOT);
+    }
+
+    private Windows.Reading read(BlockPos pos) {
+        int id = plotted(pos.getX());
+        BlockPos local = pos.subtract(plot(id));
+        ShipRecords.Ship ship = record(id);
+        ShipEntity entity = awake.get(id);
+        BlockState state = entity == null ? null : entity.blocks().get(local);
+        if (ship == null || state == null) {
+            return null;
+        }
+        ShipWorld world = space(ship.dimension).world;
+        ShipWorld.Report report = world.report(id);
+        long stored = (long) (report.energy() * EnergyInterfaceBlockEntity.PER_SHIP_UNIT);
+        long capacity = (long) (report.storage() * EnergyInterfaceBlockEntity.PER_SHIP_UNIT);
+        int module = ship.fitted.indexOf(local) + 1;
+        ModuleKind kind = ModuleData.read(server).get(BuiltInRegistries.BLOCK.getKey(state.getBlock()));
+        ShieldBlock.State works = module > 0 && world.powered(id, module)
+                ? ShieldBlock.State.WORKING : ShieldBlock.State.NO_POWER;
+        long blocks = 0;
+        double power = 0;
+        double recharge = 0;
+        if (kind instanceof ModuleKind.Oxygen oxygen) {
+            power = oxygen.power();
+            blocks = holders.getOrDefault(id, List.of()).stream().filter(holder -> holder.at().equals(local))
+                    .mapToLong(holder -> holder.room().size()).sum();
+            if (works == ShieldBlock.State.WORKING && blocks == 0) {
+                works = ShieldBlock.State.LEAKING;
+            }
+        } else if (kind instanceof ModuleKind.Containment containment) {
+            power = containment.power();
+            blocks = Load.surface(containment.radius());
+        } else if (kind instanceof ModuleKind.Shield shield) {
+            power = shield.power();
+            recharge = shield.recharge();
+            blocks = ship.cells.size();
+            works = module > 0 && report.shield() > 0 ? ShieldBlock.State.WORKING : ShieldBlock.State.NO_POWER;
+        }
+        // Modules count by the second, the windows by the tick.
+        double aTick = EnergyInterfaceBlockEntity.PER_SHIP_UNIT / 20.0;
+        return new Windows.Reading(stored, capacity, works.ordinal(), blocks, Math.round(power * aTick),
+                (long) (report.shield() * EnergyInterfaceBlockEntity.PER_SHIP_UNIT),
+                (long) (report.shieldCapacity() * EnergyInterfaceBlockEntity.PER_SHIP_UNIT),
+                Math.round(recharge * aTick));
+    }
+
+    /** Sends a sound made in the shipyard to where the block is that made it. True when it was. */
+    public static boolean heard(ServerLevel level, double x, double y, double z, net.minecraft.core.Holder<SoundEvent> sound,
+                                SoundSource source, float volume, float pitch, long seed) {
+        Shipyard yard = level.dimension() == Content.SHIPYARD ? OPEN.get(level.getServer()) : null;
+        if (yard == null) {
+            return false;
+        }
+        int id = plotted(x);
+        ShipEntity entity = yard.awake.get(id);
+        if (entity == null) {
+            return false;
+        }
+        BlockPos plot = plot(id);
+        Vec3 at = entity.toWorld(new Vec3(x - plot.getX(), y - plot.getY(), z - plot.getZ()),
+                entity.position(), entity.turning());
+        // Nobody is left out: whoever used the block did not hear it from their own game.
+        ((ServerLevel) entity.level()).playSeededSound(null, at.x, at.y, at.z, sound, source, volume, pitch, seed);
+        return true;
+    }
+
+    /** Switches the module of a block that listens to redstone, as the block and its wires now say. */
+    private void listen(ShipRecords.Ship ship, ServerLevel shipyard, BlockPos local, BlockState state) {
+        int module = ship.fitted.indexOf(local) + 1;
+        if (module > 0 && state.hasProperty(Signal.PROPERTY)) {
+            BlockPos at = plot(ship.id).offset(local);
+            space(ship.dimension).world.setEnabled(ship.id, module,
+                    state.getValue(Signal.PROPERTY).works(shipyard.hasNeighborSignal(at)));
+        }
     }
 
     /**

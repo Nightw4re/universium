@@ -6,7 +6,7 @@
     "EntityCollideMixin",
     "ExplosionMixin",
     "CushionMixin",
-    "PlaceMixin",
+    "PlaceMixin", "ShipSoundMixin", "ShipOpenersMixin",
     "MenuPlayerMixin",
     "MenuClickMixin"
   ],
