@@ -182,6 +182,7 @@ public final class Shipyard {
     private final Guns guns = new Guns();
     private final ShipTurrets turrets = new ShipTurrets(guns);
     private final ShieldWalls walls = new ShieldWalls();
+    private final ShipHold hold = new ShipHold();
     /** The window of a block of a ship that each player has open. */
     private final Map<UUID, Aboard.Open> opened = new HashMap<>();
     /** By ship, where a block of it was used lately. */
@@ -2584,6 +2585,7 @@ public final class Shipyard {
             if (awake.get(id) != entity) {
                 return;
             }
+            hold.tick(entity);
             was.addFirst(new Past(entity.position(), entity.turning()));
             while (was.size() > MOST_LAG + 1) {
                 was.removeLast();

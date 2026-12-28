@@ -50,3 +50,5 @@ Engines, gyroscopes, stabilisers, travel drives, shields, air generators, the en
 the motion controller and receiver blow up when a shot or a blast destroys them: as wide as 3 blocks, 5 when it was an
 explosive shot. Neighbours may go up after them. Charged shields take the blow first. A cannon's bullet or arrow
 destroys such a block once the shields are down.
+
+A shield aboard set to keep **creatures** or **players** out does it in flight too, around the whole ship, while it has charge.
