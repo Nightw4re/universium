@@ -1,19 +1,29 @@
-//! The C interface Java calls: the rules in `rust/src/rules`, which the Horizon mod compiles too. Every function takes
-//! values and answers with a value, so any thread may call it. None of them can panic on any input.
+//! The WebAssembly interface Java calls: the rules in `rust/src/rules`, which the Horizon mod compiles too. Values go
+//! in and a value comes out; the two arrays of `af_crossing` are written into the module's memory first. None of the
+//! functions can panic on any input.
 
 #[allow(dead_code)]
 #[path = "../../rust/src/rules/mod.rs"]
 mod rules;
 
+use std::cell::RefCell;
+
 use rules::barrier::{self, Ball};
 use rules::{charge, load};
 
-/// Changes whenever a function or the layout of an array changes.
-const VERSION: u32 = 1;
+thread_local! {
+    static ARRAYS: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
+}
 
+/// Room for `length` numbers, for the arrays of a call. It stays in place until this is asked for more.
 #[unsafe(no_mangle)]
-pub extern "C" fn af_version() -> u32 {
-    VERSION
+pub extern "C" fn af_arrays(length: u32) -> *mut f64 {
+    ARRAYS.with_borrow_mut(|arrays| {
+        if arrays.len() < length as usize {
+            arrays.resize(length as usize, 0.0);
+        }
+        arrays.as_mut_ptr()
+    })
 }
 
 #[unsafe(no_mangle)]
@@ -62,7 +72,7 @@ pub extern "C" fn af_arrow(damage: f64) -> i64 {
 /// # Safety
 /// `way` points at 6 numbers and `balls` at `4 * count`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn af_crossing(way: *const f64, balls: *const f64, count: u32, stop_in: u8, stop_out: u8) -> f64 {
+pub unsafe extern "C" fn af_crossing(way: *const f64, balls: *const f64, count: u32, stop_in: u32, stop_out: u32) -> f64 {
     if way.is_null() || balls.is_null() || count == 0 {
         return -1.0;
     }
