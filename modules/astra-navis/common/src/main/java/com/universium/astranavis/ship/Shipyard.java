@@ -116,6 +116,8 @@ public final class Shipyard {
     private static final double DRAG = 0.5;
     /** How far a shot goes, what it takes from shields, and how large a hole it blows in the ground. */
     private static final double SHOT = 10;
+    /** The most speed braking takes off a ship, in blocks a second each second. */
+    private static final double BRAKES = 20;
     /** How wide an electronic block blows up, and how wide when what destroyed it was an explosive shot. */
     private static final float SPARK = 3;
     private static final float SPARK_OF_A_BLAST = 5;
@@ -1650,12 +1652,40 @@ public final class Shipyard {
     /** Called by the entry point of the loader when a client asks for the autopilot. */
     public static void auto(ServerPlayer player, ShipAuto asked) {
         Shipyard yard = of(player.level().getServer());
-        if (asked.recall()) {
+        if (asked.what() == ShipAuto.RECALL) {
             int id = Math.max(ShipCompass.ship(player.getMainHandItem()), ShipCompass.ship(player.getOffhandItem()));
             player.sendOverlayMessage(Component.translatable("astranavis.auto." + yard.recall(id, player)));
         } else if (player.getVehicle() instanceof ShipEntity entity && entity.pilot() == player) {
-            player.sendOverlayMessage(Component.translatable("astranavis.auto." + yard.cycle(entity.ship())));
+            player.sendOverlayMessage(Component.translatable("astranavis.auto."
+                    + (asked.what() == ShipAuto.STOP ? yard.stop(entity.ship()) : yard.cycle(entity.ship()))));
         }
+    }
+
+    /** Brings a ship to a standstill, whatever it was doing, until it stands or its pilot steers again. */
+    public String stop(int id) {
+        if (!awake.containsKey(id)) {
+            return "off";
+        }
+        autos.put(id, Autopilot.stop());
+        return "stop";
+    }
+
+    /**
+     * One tick of braking, as the engines would push the other way round, in every direction. A ship without power or
+     * engines cannot.
+     */
+    private void brake(int id, ShipWorld world) {
+        ShipWorld.Report report = world.report(id);
+        double strength = report.drive() + report.lift();
+        if (report.energy() <= 0 || strength <= 0) {
+            return;
+        }
+        ShipWorld.Pose pose = world.state(id).pose();
+        double speed = Math.sqrt(pose.vx() * pose.vx() + pose.vy() * pose.vy() + pose.vz() * pose.vz());
+        double taken = Math.clamp(strength / Math.max(1, report.mass()), 5, BRAKES) / 20;
+        double scale = speed <= taken ? 0 : (speed - taken) / speed;
+        world.setPose(id, new ShipWorld.Pose(pose.x(), pose.y(), pose.z(), pose.qx(), pose.qy(), pose.qz(), pose.qw(),
+                pose.vx() * scale, pose.vy() * scale, pose.vz() * scale, pose.spinX(), pose.spinY(), pose.spinZ()));
     }
 
     /** Puts who assembled a ship down as the one who may call it. */
@@ -1742,9 +1772,14 @@ public final class Shipyard {
         if (flown == null) {
             autos.remove(id);
             if (entity.pilot() instanceof ServerPlayer pilot) {
-                pilot.sendOverlayMessage(Component.translatable("astranavis.auto.off"));
+                // Braking ends by itself only when the ship stands; a key pressed takes over like from an autopilot.
+                pilot.sendOverlayMessage(Component.translatable(auto.mode == Autopilot.Mode.STOP && keys.forward() == 0
+                        && keys.turn() == 0 && keys.vertical() == 0 ? "astranavis.auto.stopped" : "astranavis.auto.off"));
             }
             return keys;
+        }
+        if (auto.mode == Autopilot.Mode.STOP) {
+            brake(id, world);
         }
         // Less than a full order: an autopilot climbs and sinks at the plain rate, which it is made for.
         return new ShipWorld.Input(flown.forward(), 0, Math.clamp(flown.vertical(), -0.99, 0.99), flown.turn(),

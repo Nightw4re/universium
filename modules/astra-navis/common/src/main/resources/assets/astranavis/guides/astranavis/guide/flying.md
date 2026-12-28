@@ -31,6 +31,12 @@ What is in chests and on signs travels with the ship. Containers cannot be opene
 At the helm <KeyBind id="key.astranavis.autopilot" /> passes on: hold the speed, heading and height you have; then
 land below; then you steer again. Press any steering key to take over. It climbs over what it sees ahead.
 
+## Stopping
+
+At the helm <KeyBind id="key.astranavis.stop" /> brakes the ship in every direction until it stands, in space too and
+without a stabiliser. It needs power and engines; pressing a steering key ends it. For a ship that stops by itself when
+you let go, fit a [stabiliser](block-stabiliser.md): a heavy one stops it at once, a plain one only slowly.
+
 ## Calling your ship
 
 Hold the [ship compass](#the-ship-compass) of a ship you built and press <KeyBind id="key.astranavis.recall" />. It

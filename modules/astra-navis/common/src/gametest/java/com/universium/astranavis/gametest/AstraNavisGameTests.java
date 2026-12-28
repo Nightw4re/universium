@@ -129,6 +129,7 @@ public final class AstraNavisGameTests {
         BODIES.put("a_burning_shot_at_the_helm_leaves_the_wreck", AstraNavisGameTests::burntHelm);
         BODIES.put("a_chest_aboard_opens_until_it_is_knocked_off", AstraNavisGameTests::opened);
         BODIES.put("the_autopilot_holds_and_lands", AstraNavisGameTests::autopilot);
+        BODIES.put("a_pilot_stops_the_ship", AstraNavisGameTests::stops);
         BODIES.put("an_energy_interface_feeds_a_flying_ship", AstraNavisGameTests::fed);
         BODIES.put("a_ship_waits_for_its_moving_parts", AstraNavisGameTests::waits);
         BODIES.put("only_joined_blocks_are_assembled", AstraNavisGameTests::onlyJoined);
@@ -1284,6 +1285,34 @@ public final class AstraNavisGameTests {
                     check(helper, yard.disassemble(made.ship()).done(), "set down");
                     check(helper, stored(level, port) > 90_000, "what was stored comes down: " + stored(level, port));
                 })
+                .thenSucceed();
+    }
+
+    private static void stops(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(2, 16, 2)), Direction.SOUTH);
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = assemble(yard, level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        ShipEntity ship = yard.entity(made.ship());
+        Vec3[] at = new Vec3[1];
+        helper.startSequence()
+                .thenExecute(() -> yard.steer(made.ship(), new ShipWorld.Input(1, 0, 0, 0, false, false)))
+                .thenIdle(30)
+                .thenExecute(() -> {
+                    yard.steer(made.ship(), ShipWorld.Input.NONE);
+                    at[0] = ship.position();
+                })
+                .thenIdle(1)
+                .thenExecute(() -> {
+                    check(helper, ship.position().distanceTo(at[0]) > 0.3, "it flies: " + ship.position().distanceTo(at[0]));
+                    check(helper, yard.stop(made.ship()).equals("stop"), "braking");
+                })
+                .thenIdle(80)
+                .thenExecute(() -> at[0] = ship.position())
+                .thenIdle(10)
+                .thenExecute(() -> check(helper, ship.position().distanceTo(at[0]) < 0.2,
+                        "it stands: " + ship.position().distanceTo(at[0])))
                 .thenSucceed();
     }
 

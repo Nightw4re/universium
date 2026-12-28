@@ -33,6 +33,7 @@ public final class Keys {
     public static KeyMapping guns;
     public static KeyMapping autopilot;
     public static KeyMapping recall;
+    public static KeyMapping stop;
     private static ShipKeys sent = ShipKeys.NONE;
 
     private Keys() {
@@ -48,7 +49,8 @@ public final class Keys {
         guns = new KeyMapping("key.astranavis.guns", InputConstants.KEY_J, category);
         autopilot = new KeyMapping("key.astranavis.autopilot", InputConstants.KEY_K, category);
         recall = new KeyMapping("key.astranavis.recall", InputConstants.KEY_U, category);
-        return List.of(fire, travel, hud, camera, settings, group, guns, autopilot, recall);
+        stop = new KeyMapping("key.astranavis.stop", InputConstants.KEY_Z, category);
+        return List.of(fire, travel, hud, camera, settings, group, guns, autopilot, recall, stop);
     }
 
     public static void tick(LocalPlayer player, Consumer<CustomPacketPayload> send) {
@@ -78,11 +80,16 @@ public final class Keys {
         }
         while (autopilot.consumeClick()) {
             if (player.getVehicle() instanceof ShipEntity) {
-                send.accept(new ShipAuto(false));
+                send.accept(new ShipAuto(ShipAuto.CYCLE));
             }
         }
         while (recall.consumeClick()) {
-            send.accept(new ShipAuto(true));
+            send.accept(new ShipAuto(ShipAuto.RECALL));
+        }
+        while (stop.consumeClick()) {
+            if (player.getVehicle() instanceof ShipEntity) {
+                send.accept(new ShipAuto(ShipAuto.STOP));
+            }
         }
         while (settings.consumeClick()) {
             Minecraft.getInstance().gui.setScreen(new SettingsScreen());
