@@ -1,7 +1,10 @@
 package com.universium.astrafabrica.forge;
 
 import com.universium.astrafabrica.Content;
+import com.universium.astrafabrica.api.Outlines;
 import com.universium.astrafabrica.camo.CamoLooks;
+import com.universium.astrafabrica.client.Outlining;
+import com.universium.astrafabrica.outline.ShownOutline;
 import com.universium.astrafabrica.camo.Camouflage;
 import com.universium.astrafabrica.client.Disguises;
 import net.minecraftforge.network.ChannelBuilder;
@@ -22,6 +25,15 @@ final class Network {
                 .codec(CamoLooks.CODEC)
                 .consumerMainThread((payload, context) -> Disguises.receive(payload))
                 .add();
+        CHANNEL.messageBuilder(ShownOutline.class, NetworkDirection.PLAY_TO_CLIENT)
+                .codec(ShownOutline.CODEC)
+                .consumerMainThread((payload, context) -> Outlining.receive(payload))
+                .add();
+        Outlines.network((player, message) -> {
+            if (CHANNEL.isRemotePresent(player.connection.getConnection())) {
+                CHANNEL.send(message, PacketDistributor.PLAYER.with(player));
+            }
+        });
         Camouflage.network((player, message) -> {
             if (!CHANNEL.isRemotePresent(player.connection.getConnection())) {
                 return false;
