@@ -205,23 +205,4 @@ public class UpgradeMenu extends AbstractContainerMenu {
         // Once is enough: asked again it would take what has just taken the place.
         return index < CARDS ? before : ItemStack.EMPTY;
     }
-
-    private static final class CardSlot extends Slot {
-        private final UpgradeCard.Kind kind;
-
-        CardSlot(Container cards, UpgradeCard.Kind kind, int x, int y) {
-            super(cards, kind.ordinal(), x, y);
-            this.kind = kind;
-        }
-
-        @Override
-        public boolean mayPlace(ItemStack stack) {
-            return stack.getItem() instanceof UpgradeCard card && card.kind() == kind;
-        }
-
-        @Override
-        public int getMaxStackSize() {
-            return 1;
-        }
-    }
 }
