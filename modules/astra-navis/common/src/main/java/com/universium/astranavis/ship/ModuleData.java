@@ -21,6 +21,20 @@ public final class ModuleData {
     private ModuleData() {
     }
 
+    private static MinecraftServer of;
+    private static int at;
+    private static Map<Identifier, ModuleKind> last;
+
+    /** As {@link #read}, read again at most once a second: for what looks every tick. */
+    public static Map<Identifier, ModuleKind> cached(MinecraftServer server) {
+        if (of != server || server.getTickCount() - at >= 20) {
+            last = read(server);
+            of = server;
+            at = server.getTickCount();
+        }
+        return last;
+    }
+
     /** By the id of the block. Throws with the name of the file when one is wrong. */
     public static Map<Identifier, ModuleKind> read(MinecraftServer server) {
         Map<Identifier, ModuleKind> found = new HashMap<>();

@@ -176,6 +176,10 @@ fn a_drive_sends_once_it_is_charged_and_refuses_a_heavy_ship() {
     ship.fit(Module::new(3, drive(100.0), [-1, 0, 0], Facing::Up));
     assert!(run(&mut ship, travel, 19).is_empty());
     assert_eq!(run(&mut ship, travel, 40), vec![Event::Travel { module: 3 }]);
+    // Refitted, as by an upgrade, it goes on where it was: still cooling.
+    ship.fit(Module::new(3, drive(5.0), [-1, 0, 0], Facing::Up));
+    assert!(ship.tick(travel).is_empty());
+    let mut ship = deck(SPACE, [0.0; 3]);
     ship.fit(Module::new(3, drive(5.0), [-1, 0, 0], Facing::Up));
     assert_eq!(ship.tick(travel), vec![Event::TooHeavy { module: 3 }]);
 }

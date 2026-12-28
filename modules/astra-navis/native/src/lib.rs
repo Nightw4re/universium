@@ -10,7 +10,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use ship::{Environment, Event, Facing, Input, Kind, Module, Pose6, World, fill};
 
 /// Changes whenever a function or the layout of an array changes.
-const VERSION: u32 = 4;
+const VERSION: u32 = 5;
 /// The numbers of one event: type, module, position, direction and ship.
 const EVENT: usize = 9;
 /// The numbers of a pose: position, rotation (x, y, z, w), velocity and spin.
@@ -99,6 +99,13 @@ pub unsafe extern "C" fn an_ship_remove_block(world: *mut World, id: u32, x: i32
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn an_ship_set_enabled(world: *mut World, id: u32, module: u32, enabled: u32) {
     unsafe { with(world, (), |w| w.set_enabled(id, module, enabled != 0)) }
+}
+
+/// # Safety
+/// As `with`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn an_ship_set_top_speed(world: *mut World, id: u32, top: f64) {
+    unsafe { with(world, (), |w| w.set_top_speed(id, top)) }
 }
 
 /// # Safety

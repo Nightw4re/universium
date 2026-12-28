@@ -6,14 +6,12 @@ navigation:
   parent: blocks.md
 item_ids:
   - astranavis:engine
-  - astranavis:heavy_engine
 ---
 
 # Engines
 
 <Row>
   <BlockImage id="astranavis:engine" scale="4" />
-  <BlockImage id="astranavis:heavy_engine" scale="4" />
 </Row>
 
 Holds or drives the ship. Which of the two depends on how you place it.
@@ -32,10 +30,15 @@ The bow is where you looked when you placed the helm.
 
 ## Numbers
 
-| | Holds up | Power upright | Thrust level | Power level | Full thrust after |
-| --- | --- | --- | --- | --- | --- |
-| Engine | about 150 blocks | up to 10 | 150 | up to 20 | 1 s |
-| Heavy Engine | about 3000 blocks | up to 200 | 50000 | up to 1000 | 2 s |
+| Strength card | Thrust | Standing upright | Power |
+| --- | --- | --- | --- |
+| — | 150 | 1 500 | 20 |
+| I | 1 040 | 4 070 | 73.7 |
+| II | 7 210 | 11 100 | 271 |
+| III | 50 000 | 30 000 | 1 000 |
+| IV | 150 000 | 90 000 | 2 500 |
+
+What the card does is shown in the window, which an empty hand opens. See [Upgrade cards](upgrades.md).
 
 ## Margin
 

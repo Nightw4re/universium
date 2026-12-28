@@ -6,22 +6,25 @@ navigation:
   parent: blocks.md
 item_ids:
   - astranavis:stabiliser
-  - astranavis:heavy_stabiliser
 ---
 
 # Stabilisers
 
 <Row>
   <BlockImage id="astranavis:stabiliser" scale="4" />
-  <BlockImage id="astranavis:heavy_stabiliser" scale="4" />
 </Row>
 
 Brakes movement nobody ordered, so that a ship stops instead of gliding on. Placement does not matter.
 
-| | Braking force | Power a second |
+| Strength card | Force | Power |
 | --- | --- | --- |
-| Stabiliser | 200 | up to 10 |
-| Heavy Stabiliser | 100 000 | up to 500 |
+| — | 200 | 10 |
+| I | 1 590 | 36.8 |
+| II | 12 600 | 136 |
+| III | 100 000 | 500 |
+| IV | 300 000 | 1 200 |
+
+What the card does is shown in the window, which an empty hand opens. See [Upgrade cards](upgrades.md).
 
 - It needs a powered helm, and takes power only while braking.
 - Under gravity it does **not** hold height. Upright [engines](block-engine.md) do that.

@@ -10,7 +10,7 @@ navigation:
 ## Getting there
 
 A <ItemLink id="astranavis:travel_drive" /> takes the ship to space, or from space back to the overworld. Hold <KeyBind id="key.astranavis.travel" /> until it has charged. The plain drive carries up to 500 mass, about 500 blocks; larger ships need
-the <ItemLink id="astranavis:heavy_travel_drive" />.
+the <ItemLink id="astranavis:travel_drive" /> with a strength card III.
 
 ## Air and cold
 

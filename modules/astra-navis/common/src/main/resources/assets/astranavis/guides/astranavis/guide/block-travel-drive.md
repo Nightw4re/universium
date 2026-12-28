@@ -6,21 +6,24 @@ navigation:
   parent: blocks.md
 item_ids:
   - astranavis:travel_drive
-  - astranavis:heavy_travel_drive
 ---
 
 # Travel Drives
 
 <Row>
   <BlockImage id="astranavis:travel_drive" scale="4" />
-  <BlockImage id="astranavis:heavy_travel_drive" scale="4" />
 </Row>
 
 Takes the ship to space, or from space back to the overworld. Hold <KeyBind id="key.astranavis.travel" /> at the helm until it has charged.
 
-| | Carries up to | Charging | Power a second | Rest after |
+| Strength card | Carries up to | Charges, s | Cools, s | Power |
 | --- | --- | --- | --- | --- |
-| Travel Drive | 500 blocks | 5 s | 50 | 30 s |
-| Heavy travel drive | 1 000 000 blocks | 10 s | 2000 | 60 s |
+| — | 500 | 5 | 30 | 50 |
+| I | 6 300 | 6.3 | 37.8 | 171 |
+| II | 79 400 | 7.94 | 47.6 | 585 |
+| III | 1 000 000 | 10 | 60 | 2 000 |
+| IV | 3 000 000 | 10 | 60 | 3 000 |
+
+What the card does is shown in the window, which an empty hand opens. See [Upgrade cards](upgrades.md).
 
 With too little power it charges more slowly. Letting go of the keys loses the charge.

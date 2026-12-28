@@ -38,7 +38,7 @@ pod sebou; potom zase řídíš ty. Stiskem řídicí klávesy převezmeš říz
 
 U kormidla <KeyBind id="key.astranavis.stop" /> brzdí loď ve všech směrech, dokud nestojí, i ve vesmíru a bez
 stabilizátoru. Potřebuje energii a motory; stisk řídicí klávesy brzdění zruší. Aby se loď zastavila sama, když řízení
-pustíš, dej na ni [stabilizátor](block-stabiliser.md): těžký ji zastaví hned, obyčejný jen pomalu.
+pustíš, dej na ni [stabilizátor](block-stabiliser.md): s kartou síly ji zastaví hned, bez ní jen pomalu.
 
 ## Přivolání lodi
 
@@ -68,7 +68,7 @@ volný s návratem za loď, když myš chvíli stojí. Volba se pamatuje.
 
 ## Rychlost
 
-Žádná loď neletí rychleji než 50 bloků za sekundu, což je rychleji než elytra s raketami. Stoupá a klesá nejvýš 40,
+Na planetě žádná loď neletí rychleji než 50 bloků za sekundu, což je rychleji než elytra s raketami; ve vesmíru lepší motory dovolí víc, viz [Karty vylepšení](upgrades.md). Stoupá a klesá nejvýš 40,
 tím rychleji, čím víc síly svislým motorům zbývá; loď, která se sotva unese, dělá asi 5. Motory zrychlují loď nejvýš
 o 15 bloků za sekundu každou sekundu. U země loď sama nezpomalí: pusť klávesu včas, nebo to nech na
 štítech. Autopilot stoupá a klesá vždy pomalu.

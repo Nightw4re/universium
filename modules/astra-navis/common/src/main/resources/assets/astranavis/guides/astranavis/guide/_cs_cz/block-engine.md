@@ -6,14 +6,12 @@ navigation:
   parent: blocks.md
 item_ids:
   - astranavis:engine
-  - astranavis:heavy_engine
 ---
 
 # Motory
 
 <Row>
   <BlockImage id="astranavis:engine" scale="4" />
-  <BlockImage id="astranavis:heavy_engine" scale="4" />
 </Row>
 
 Loď drží, nebo pohání. Které z toho, záleží na tom, jak ho položíš.
@@ -32,10 +30,15 @@ Příď lodi je směr, kterým ses díval, když jsi pokládal kormidlo.
 
 ## Čísla
 
-| | Unese | Energie svisle | Tah vodorovně | Energie vodorovně | Plný tah za |
-| --- | --- | --- | --- | --- | --- |
-| Motor | asi 150 bloků | až 10 | 150 | až 20 | 1 s |
-| Těžký motor | asi 3000 bloků | až 200 | 50000 | až 1000 | 2 s |
+| Karta síly | Tah | Nastojato | Příkon |
+| --- | --- | --- | --- |
+| — | 150 | 1 500 | 20 |
+| I | 1 040 | 4 070 | 73.7 |
+| II | 7 210 | 11 100 | 271 |
+| III | 50 000 | 30 000 | 1 000 |
+| IV | 150 000 | 90 000 | 2 500 |
+
+Co dělá karta, ukazuje okno, které otevřeš prázdnou rukou. Viz [Karty vylepšení](upgrades.md).
 
 ## Rezerva
 

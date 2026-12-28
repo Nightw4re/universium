@@ -6,21 +6,24 @@ navigation:
   parent: blocks.md
 item_ids:
   - astranavis:travel_drive
-  - astranavis:heavy_travel_drive
 ---
 
 # Cestovní pohony
 
 <Row>
   <BlockImage id="astranavis:travel_drive" scale="4" />
-  <BlockImage id="astranavis:heavy_travel_drive" scale="4" />
 </Row>
 
 Přenese loď do vesmíru, nebo z vesmíru zpět do overworldu. U kormidla drž <KeyBind id="key.astranavis.travel" />, dokud se nenabije.
 
-| | Unese | Nabíjení | Energie za sekundu | Pauza potom |
+| Karta síly | Přenese do | Nabíjení, s | Chladne, s | Příkon |
 | --- | --- | --- | --- | --- |
-| Cestovní pohon | 500 bloků | 5 s | 50 | 30 s |
-| Těžký cestovní pohon | 1 000 000 bloků | 10 s | 2000 | 60 s |
+| — | 500 | 5 | 30 | 50 |
+| I | 6 300 | 6.3 | 37.8 | 171 |
+| II | 79 400 | 7.94 | 47.6 | 585 |
+| III | 1 000 000 | 10 | 60 | 2 000 |
+| IV | 3 000 000 | 10 | 60 | 3 000 |
+
+Co dělá karta, ukazuje okno, které otevřeš prázdnou rukou. Viz [Karty vylepšení](upgrades.md).
 
 Při nedostatku energie se nabíjí pomaleji. Když klávesy pustíš, nabití se ztratí.

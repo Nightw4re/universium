@@ -1,0 +1,5 @@
+{
+  "kind": "gyroscope",
+  "torque": 150000000,
+  "power": 2500
+}

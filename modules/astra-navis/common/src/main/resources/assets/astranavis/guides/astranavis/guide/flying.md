@@ -38,7 +38,7 @@ land below; then you steer again. Press any steering key to take over. It climbs
 
 At the helm <KeyBind id="key.astranavis.stop" /> brakes the ship in every direction until it stands, in space too and
 without a stabiliser. It needs power and engines; pressing a steering key ends it. For a ship that stops by itself when
-you let go, fit a [stabiliser](block-stabiliser.md): a heavy one stops it at once, a plain one only slowly.
+you let go, fit a [stabiliser](block-stabiliser.md): with a strength card it stops it at once, without one only slowly.
 
 ## Calling your ship
 
@@ -68,7 +68,7 @@ free and back behind after the mouse rests. The choice is remembered.
 
 ## Speed
 
-No ship goes faster than 50 blocks a second, faster than an elytra with rockets. Climbing and sinking go up to 40,
+On a planet no ship goes faster than 50 blocks a second, faster than an elytra with rockets; in space better engines go beyond, see [Upgrade cards](upgrades.md). Climbing and sinking go up to 40,
 the more strength the upright engines have to spare the faster; a ship that barely lifts itself does about 5. Engines
 speed a ship up by no more than 15 blocks a second each second. Nothing slows a sinking
 ship near the ground: let go in time, or let the shields take it. Autopilots always climb and sink slowly.
