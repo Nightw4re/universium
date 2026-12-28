@@ -1,5 +1,7 @@
 package com.universium.webcraft.core;
 
+import com.universium.webcraft.core.wasm.CoreRules;
+
 /** Shares the authenticated request budget between HTTP and WebSocket on one listener. */
 final class WebCraftRateLimit {
     private final int permitsPerSecond;
@@ -13,10 +15,10 @@ final class WebCraftRateLimit {
 
     synchronized boolean acquire() {
         long now = System.nanoTime();
-        permits = Math.min(permitsPerSecond, permits + (now - checkedAt) * (permitsPerSecond / 1_000_000_000.0));
+        double left = CoreRules.rate(permitsPerSecond, permits, now - checkedAt);
         checkedAt = now;
-        if (permits < 1) return false;
-        permits--;
-        return true;
+        boolean passes = left >= 0;
+        permits = passes ? left : -1 - left;
+        return passes;
     }
 }

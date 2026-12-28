@@ -1,0 +1,20 @@
+[package]
+name = "webcraft-core-wasm"
+version = "1.0.0"
+edition = "2024"
+license = "MIT"
+description = "The rules of WebCraft Core as a library for Java."
+publish = false
+
+[lib]
+name = "webcraft_core_rules"
+crate-type = ["cdylib"]
+
+[dependencies]
+webcraft-core-rules = { path = "../rust" }
+
+[profile.release]
+panic = "abort"
+lto = true
+opt-level = "s"
+strip = true

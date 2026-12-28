@@ -29,3 +29,7 @@ config/webcraft-cache/
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Cargo output of the WebAssembly rules
+modules/webcraft/*/rust/target/
+modules/webcraft/*/wasm/target/
