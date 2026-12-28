@@ -223,9 +223,6 @@ final class PreviewExport implements AutoCloseable {
 
     private void writeDocuments(ExportArchive.EntryWriter writer) throws IOException {
         writer.write("format.txt", "webcraft-previews-v1/1.21.1\n".getBytes(StandardCharsets.US_ASCII));
-        if (sections.contains(ExportSection.LICENSES)) {
-            ExportMetadata.writeModLicenses(writer, gameDirectory);
-        }
         var metadata = ExportMetadata.read(gameDirectory);
         if (metadata != null) {
             writer.write("metadata.json", metadata.toString().getBytes(StandardCharsets.UTF_8));

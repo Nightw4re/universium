@@ -11,8 +11,7 @@ enum ExportSection {
     DESIGNS("designs", "Banners and armor"),
     PONDER_COMPACT("ponder", "Ponder"),
     PONDER("ponder-legacy", "Ponder legacy frames"),
-    PONDER_DEFINITIONS("ponder-definitions", "Ponder definitions"),
-    LICENSES("licenses", "Mod licenses");
+    PONDER_DEFINITIONS("ponder-definitions", "Ponder definitions");
 
     private final String id;
     final String label;

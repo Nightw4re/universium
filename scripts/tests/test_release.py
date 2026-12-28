@@ -44,7 +44,10 @@ class Fixture(unittest.TestCase):
         for project in self.projects.values():
             path = self.repo / project["directory"]
             path.mkdir(parents=True)
-            shutil.copyfile(ROOT / project["directory"] / "gradle.properties", path / "gradle.properties")
+            fixture_properties = "modVersion=1.0.0-beta.1\n"
+            if project["dependencies"]:
+                fixture_properties += "webcraftApiRange=[1.0.0-beta.1,1.1.0-alpha.0)\n"
+            (path / "gradle.properties").write_text(fixture_properties, encoding="utf-8")
         self.base = self.commit("chore: establish a test baseline")
 
     def commit(self, message):
