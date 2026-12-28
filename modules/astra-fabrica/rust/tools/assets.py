@@ -11,6 +11,8 @@ RUST = Path(__file__).resolve().parents[1]
 COMMON = RUST.parent / "common/src/main/resources"
 ITEMS = ["machine_casing", "control_chip", "power_cell", "field_lens"]
 BLOCKS = ["energy_shield", "creative_energy_source"]
+# The order of the creative tab is that of the Java mod, as Setup.java lists it.
+TAB = ITEMS + BLOCKS
 
 
 def copy(relative):
@@ -54,10 +56,16 @@ def main():
     for language in ("en_us", "cs_cz"):
         words = json.loads((COMMON / f"assets/astrafabrica/lang/{language}.json").read_text(encoding="utf-8"))
         mine = {key: value for key, value in words.items()
-                if any(key in (f"item.astrafabrica.{name}", f"block.astrafabrica.{name}") for name in ITEMS + BLOCKS)}
+                if any(key in (f"item.astrafabrica.{name}", f"block.astrafabrica.{name}") for name in ITEMS + BLOCKS)
+                or key == "itemGroup.astrafabrica"}
         target = RUST / f"assets/astrafabrica/lang/{language}.json"
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps(mine, ensure_ascii=False, indent=2), encoding="utf-8")
+    tab = RUST / "data/astrafabrica/horizon/creative_tab/astrafabrica.json"
+    tab.parent.mkdir(parents=True, exist_ok=True)
+    # Java shows the oxygen generator on the tab; here there is none yet.
+    tab.write_text(json.dumps({"title": "itemGroup.astrafabrica", "icon": "astrafabrica:energy_shield",
+                               "items": [f"astrafabrica:{name}" for name in TAB]}), encoding="utf-8")
     tag = RUST / "data/minecraft/tags/block/mineable/pickaxe.json"
     tag.parent.mkdir(parents=True, exist_ok=True)
     tag.write_text(json.dumps({"values": [f"astrafabrica:{name}" for name in BLOCKS]}), encoding="utf-8")
