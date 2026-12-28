@@ -18,6 +18,19 @@ ext.astraPortaSources = { File module, String scope, String kind ->
     [new File(module, "src/${scope}/${kind}"), new File(module, "src/minecraft/${minecraftVersion}/${scope}/${kind}")]
 }
 
+// Astra Fabrica is required: it draws the borrowed looks of gate blocks. Its jar is built first, from the module
+// beside this one or from the folder given with -PfabricaDir.
+def fabrica = file(providers.gradleProperty("fabricaDir").orElse("../astra-fabrica").get())
+ext.astraFabricaJar = { String loader ->
+    def shared = new Properties()
+    def properties = new File(fabrica, "gradle.properties")
+    if (properties.file) {
+        properties.withInputStream { shared.load(it) }
+    }
+    new File(fabrica, "${loader}/build/mc${minecraftVersion}/libs/"
+            + "astra-fabrica-${shared.getProperty("modVersion")}-${loader}-${minecraftVersion}.jar")
+}
+
 allprojects {
     group = "com.universium"
     version = property("modVersion")

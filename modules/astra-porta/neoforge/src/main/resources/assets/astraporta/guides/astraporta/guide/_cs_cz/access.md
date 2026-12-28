@@ -21,5 +21,5 @@ druhé ruce, nebo na vlastním Core; po vytočení pošli klíč z tabletu. Po �
 
 ## Vzhled
 
-Plným blokem klikni na blok rámu a převezme jeho vzhled; s glowstone prachem v druhé ruce vzhled při spojení. Se shiftem
+Plným blokem klikni na blok rámu a převezme jeho vzhled; s glowstone prachem v druhé ruce vzhled při spojení. Kreslí je Astra Fabrica, kterou mod vyžaduje. Se shiftem
 a prázdnou rukou ho vrátíš.

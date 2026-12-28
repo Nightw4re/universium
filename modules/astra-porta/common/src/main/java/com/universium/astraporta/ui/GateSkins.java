@@ -1,7 +1,7 @@
 package com.universium.astraporta.ui;
 
+import com.universium.astrafabrica.camo.Camouflage;
 import com.universium.astraporta.block.CamoEntity;
-import com.universium.astraporta.block.GateBlock;
 import com.universium.astraporta.core.geometry.GateShape;
 import com.universium.astraporta.core.geometry.Pos;
 import com.universium.astraporta.gate.GateRecord;
@@ -38,7 +38,7 @@ public final class GateSkins {
         if (words.length == 2) {
             Identifier id = Identifier.tryParse(words[1]);
             block = id == null ? null : BuiltInRegistries.BLOCK.getOptional(id).orElse(null);
-            if (block == null || !GateBlock.lends(block)) {
+            if (block == null || !Camouflage.lends(block.defaultBlockState())) {
                 return false;
             }
         }

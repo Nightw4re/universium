@@ -22,5 +22,5 @@ tablet. Success switches the shield off for everyone.
 
 ## Looks
 
-Use a full block on a ring block to borrow its look; with glowstone dust in the other hand, the look while connected.
+Use a full block on a ring block to borrow its look; with glowstone dust in the other hand, the look while connected. Astra Fabrica, which the mod requires, draws them.
 Sneak and use with an empty hand to undo.

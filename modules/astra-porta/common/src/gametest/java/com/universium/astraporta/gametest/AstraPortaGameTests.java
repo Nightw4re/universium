@@ -8,6 +8,8 @@ import net.minecraft.gametest.framework.GameTestInstance;
 import java.util.function.Function;
 import java.util.function.BiConsumer;
 import com.universium.astraporta.api.PortalControl;
+import com.universium.astrafabrica.api.Camouflages;
+import com.universium.astrafabrica.camo.Camouflage;
 import com.universium.astraporta.block.CamoEntity;
 import com.universium.astraporta.gate.Appearance;
 import net.minecraft.tags.TagKey;
@@ -831,9 +833,10 @@ public final class AstraPortaGameTests {
         back = loader.option(Option.EDITABLE, 0);
         check(helper, progress.apply(frame) == 0 && progress.apply(core) > 0, "the Core may still be taken");
         BlockState state = level.getBlockState(frame);
-        state.useItemOn(new ItemStack(Items.STONE), level, player, InteractionHand.MAIN_HAND,
-                new BlockHitResult(Vec3.atCenterOf(frame), Direction.UP, frame, false));
-        check(helper, !level.getBlockState(frame).getValue(GateBlock.CAMO), "and its look stays");
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STONE));
+        Camouflage.onBlock(player, InteractionHand.MAIN_HAND, frame);
+        check(helper, Camouflages.look(level, frame) == null
+                && ((CamoEntity) level.getBlockEntity(frame)).own(false) == null, "and its look stays");
         back.run();
         level.destroyBlock(core, true);
         ItemEntity drop = coreDrop(level, core);
@@ -1073,7 +1076,32 @@ public final class AstraPortaGameTests {
         check(helper, core.own(false) != null && core.own(false).is(Blocks.STONE), "set from the screen");
         request(player, GateControl.Source.CORE, record.pos(), record, "skin", "frame");
         check(helper, core.own(false) == null, "cleared from the screen");
-        helper.succeed();
+        // A block in the hand, which Astra Fabrica hands over: with glowstone dust for the active gate.
+        BlockPos at = record.pos().offset(1, 0, 0);
+        CamoEntity frame = (CamoEntity) level.getBlockEntity(at);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BOOKSHELF));
+        Camouflage.onBlock(player, InteractionHand.MAIN_HAND, at);
+        check(helper, Camouflages.look(level, at) == Blocks.BOOKSHELF.defaultBlockState()
+                && frame.own(false) == Blocks.BOOKSHELF.defaultBlockState(), "taken and shown");
+        player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.GLOWSTONE_DUST));
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.GLASS));
+        Camouflage.onBlock(player, InteractionHand.MAIN_HAND, at);
+        check(helper, frame.own(true) == Blocks.GLASS.defaultBlockState()
+                && Camouflages.look(level, at) == Blocks.BOOKSHELF.defaultBlockState(), "kept for later");
+        // A block that was moved or saved before has its look, and Astra Fabrica does not know it.
+        Camouflages.set(level, at, null);
+        frame.clearRemoved();
+        helper.runAfterDelay(2, () -> {
+            check(helper, Camouflages.look(level, at) == Blocks.BOOKSHELF.defaultBlockState(), "shown again");
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+            player.setShiftKeyDown(true);
+            Camouflage.onBlock(player, InteractionHand.MAIN_HAND, at);
+            check(helper, Camouflages.look(level, at) == null && frame.own(false) == null && frame.own(true) == null,
+                    "both taken off");
+            player.setShiftKeyDown(false);
+            helper.succeed();
+        });
     }
 
     private static void tabletPoints(GameTestHelper helper) {
@@ -2075,7 +2103,13 @@ public final class AstraPortaGameTests {
                 && look.glow() && look.light() == 15 && look.particles() && look.tint() == 0xff0000, "set: " + look);
         level.getServer().getPlayerList().remove(owner);
         BlockPos node = from.pos().offset(0, 4, 0).immutable();
+        BlockPos frame = from.pos().offset(1, 0, 0).immutable();
+        CamoEntity camo = (CamoEntity) level.getBlockEntity(frame);
+        camo.look(false, Blocks.STONE.defaultBlockState());
+        camo.look(true, Blocks.GLOWSTONE.defaultBlockState());
+        check(helper, Camouflages.look(level, frame) == Blocks.STONE.defaultBlockState(), "the unlit look");
         connect(helper, from, to, () -> {
+            check(helper, Camouflages.look(level, frame) == Blocks.GLOWSTONE.defaultBlockState(), "the lit look");
             var lit = level.getBlockState(from.pos());
             check(helper, lit.getValue(GateBlock.LIGHT) == 15 && lit.getLightEmission() == 15, "real light");
             check(helper, ((CamoEntity) level.getBlockEntity(from.pos())).appearance().equals(look), "dressed");
@@ -2084,6 +2118,7 @@ public final class AstraPortaGameTests {
             connections(helper).close(from);
             check(helper, level.getBlockState(from.pos()).getValue(GateBlock.LIGHT) == 0, "dark again");
             check(helper, ((CamoEntity) level.getBlockEntity(from.pos())).appearance() == null, "undressed");
+            check(helper, Camouflages.look(level, frame) == Blocks.STONE.defaultBlockState(), "unlit again");
             helper.succeed();
         });
     }

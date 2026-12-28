@@ -32,7 +32,7 @@ Vytáčející brána platí nejméně 2 miliony FE za otevření, k tomu vzdál
 udržování. Polovina spotřebované energie dorazí do zásobníku cíle. **Cesta zpět není zaručená**: ověř, že druhá strana
 má energii. Core pojme 50 milionů FE a přijme 1 milion FE za tick.
 
-**Na testování:** poslouží nekonečný zdroj jiného módu, třeba Kreativní zdroj energie z Astra Fabrica, přiložený
+**Na testování:** poslouží nekonečný zdroj jiného módu, třeba Kreativní zdroj energie z Astra Fabrica (mod ji vyžaduje), přiložený
 k Core nebo Portal Interface.
 
 <RecipeFor id="astraporta:portal_tablet" />

@@ -10,13 +10,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
@@ -29,22 +26,21 @@ import net.minecraft.world.phys.BlockHitResult;
 
 /**
  * A construction block of a gate: frame, node or interface, and the base of the Core. It has no logic of its own; it
- * can borrow the look of another full block.
+ * can borrow the look of another full block, which Astra Fabrica does for blocks in its camouflage tag.
  */
 public class GateBlock extends BaseEntityBlock {
     public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
-    public static final BooleanProperty CAMO = BooleanProperty.create("camo");
     /** The real light of a connected gate. */
     public static final IntegerProperty LIGHT = IntegerProperty.create("light", 0, 15);
 
     public GateBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(ACTIVE, false).setValue(CAMO, false).setValue(LIGHT, 0));
+        registerDefaultState(stateDefinition.any().setValue(ACTIVE, false).setValue(LIGHT, 0));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(ACTIVE, CAMO, LIGHT);
+        builder.add(ACTIVE, LIGHT);
     }
 
     @Override
@@ -63,36 +59,26 @@ public class GateBlock extends BaseEntityBlock {
 
     @Override
     protected RenderShape getRenderShape(BlockState state) {
-        return state.getValue(CAMO) ? RenderShape.INVISIBLE : RenderShape.MODEL;
+        return RenderShape.MODEL;
     }
 
     /**
-     * A full block in the hand lends its look; with glowstone dust in the other hand it lends the look of the active
-     * gate.
+     * Astra Fabrica asks before it changes a look. A gate block remembers two, so it takes the change itself and
+     * answers no: with glowstone dust in the other hand the look in the hand is the one of the active gate, and
+     * sneaking takes both off. For any other block the answer is yes.
      */
-    @Override
-    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
-                                          InteractionHand hand, BlockHitResult hit) {
-        if (hand != InteractionHand.MAIN_HAND || !(stack.getItem() instanceof BlockItem item)
-                || !(level.getBlockEntity(pos) instanceof CamoEntity camo)) {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
+    public static boolean disguise(ServerLevel level, BlockPos pos, ServerPlayer player) {
+        if (!(level.getBlockEntity(pos) instanceof CamoEntity camo)) {
+            return true;
         }
-        if (!lends(item.getBlock())) {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
+        if (!locked(level, pos, player)) {
+            if (player.isShiftKeyDown()) {
+                camo.clearLooks();
+            } else if (player.getMainHandItem().getItem() instanceof BlockItem item) {
+                camo.look(player.getOffhandItem().is(Items.GLOWSTONE_DUST), item.getBlock().defaultBlockState());
+            }
         }
-        BlockState look = item.getBlock().defaultBlockState();
-        boolean lit = player.getOffhandItem().is(Items.GLOWSTONE_DUST);
-        if (!level.isClientSide() && !locked(level, pos, player)) {
-            camo.look(lit, look);
-        }
-        return InteractionResult.SUCCESS;
-    }
-
-    /** Whether a gate block can borrow the look of this block: a full block that is not itself part of gates. */
-    public static boolean lends(Block block) {
-        BlockState look = block.defaultBlockState();
-        return !(block instanceof GateBlock) && look.getRenderShape() == RenderShape.MODEL
-                && look.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+        return false;
     }
 
     /** Sneaking with an empty hand gives the block its own look back. */

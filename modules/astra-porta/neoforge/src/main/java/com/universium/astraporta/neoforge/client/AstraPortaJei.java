@@ -1,7 +1,7 @@
 package com.universium.astraporta.neoforge.client;
 
 import com.universium.astraporta.AstraPorta;
-import com.universium.astraporta.block.GateBlock;
+import com.universium.astrafabrica.camo.Camouflage;
 import com.universium.astraporta.client.CoreScreen;
 import com.universium.astraporta.client.SkinSlot;
 import java.util.List;
@@ -32,7 +32,7 @@ public final class AstraPortaJei implements IModPlugin {
         @Override
         public <I> List<Target<I>> getTargetsTyped(CoreScreen screen, ITypedIngredient<I> ingredient, boolean start) {
             ItemStack stack = ingredient.getItemStack().orElse(ItemStack.EMPTY);
-            if (!(stack.getItem() instanceof BlockItem item) || !GateBlock.lends(item.getBlock())) {
+            if (!(stack.getItem() instanceof BlockItem item) || !Camouflage.lends(item.getBlock().defaultBlockState())) {
                 return List.of();
             }
             return screen.skinSlots().stream().map(slot -> target(slot, stack, (I) null)).toList();

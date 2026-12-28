@@ -1,8 +1,11 @@
 # Astra Porta
 
-A standalone technology mod for Minecraft: configurable interdimensional gates, energy-hungry wormholes, exploration,
+A technology mod for Minecraft: configurable interdimensional gates, energy-hungry wormholes, exploration,
 automation and security. It is inspired by the idea of star gates, with its own code, assets and mechanics, and does
 not depend on Stargate Journey. It is made primarily for the Universum modpack and has to work in any other pack.
+
+**Requires [Astra Fabrica](../astra-fabrica/README.md)** on NeoForge, Fabric and Forge: it draws the looks that gate
+blocks borrow. The Horizon (Rust) mod stands alone, as Astra Fabrica has no build for it.
 
 **Status:** playable first version on NeoForge, Fabric and Forge. Gate logic is covered by tests in a running server; screens and
 rendering run in an unattended client but have not been looked at by a person yet. See the [Roadmap](docs/ROADMAP.md) for what is missing.
@@ -52,6 +55,9 @@ change a player can notice updates the guide, the pages and the translation in t
 - Linking the tablet in an AE2 Wireless Access Point by hand.
 
 ## Development checks
+
+Build the Astra Fabrica jar of the same loader and Minecraft version first; the builds here take it from
+`../astra-fabrica`, or from another folder with `-PfabricaDir=<astra-fabrica folder>`.
 
 Run from the repository root; add `-PminecraftVersion=26.4.1` for the other version.
 

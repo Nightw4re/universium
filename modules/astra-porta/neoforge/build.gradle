@@ -24,6 +24,7 @@ def gametest = sourceSets.create("gametest") {
 
 // AE2 is optional: compiled against, and in the development runs only with -PwithAe2.
 dependencies {
+    implementation files(rootProject.astraFabricaJar("neoforge"))
     compileOnly("org.appliedenergistics:appliedenergistics2:${target.ae2}") {
         transitive = false
     }

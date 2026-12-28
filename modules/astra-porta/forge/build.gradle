@@ -13,6 +13,15 @@ if (!targets.containsKey(minecraftVersion)) {
 }
 def target = targets[minecraftVersion]
 def module = projectDir.parentFile
+// Astra Fabrica is required. Its jar is built first, from the module beside this one or from -PfabricaDir.
+def fabrica = providers.gradleProperty("fabricaDir").map { module.toPath().resolve(it).toFile() }
+        .orElse(new File(module, "../astra-fabrica")).get()
+def fabricaShared = new Properties()
+if (new File(fabrica, "gradle.properties").file) {
+    new File(fabrica, "gradle.properties").withInputStream { fabricaShared.load(it) }
+}
+def fabricaJar = new File(fabrica, "forge/build/mc${minecraftVersion}/libs/"
+        + "astra-fabrica-${fabricaShared.getProperty("modVersion")}-forge-${minecraftVersion}.jar")
 // The shared folders of a part of the mod and the ones of the selected version.
 def sources = { File part, String scope, String kind ->
     [new File(part, "src/${scope}/${kind}"), new File(part, "src/minecraft/${minecraftVersion}/${scope}/${kind}")]
@@ -72,6 +81,7 @@ repositories {
 dependencies {
     implementation minecraft.dependency("net.minecraftforge:forge:${minecraftVersion}-${target.forge}")
     annotationProcessor "net.minecraftforge:eventbus-validator:7.0.6"
+    implementation files(fabricaJar)
 }
 
 base {

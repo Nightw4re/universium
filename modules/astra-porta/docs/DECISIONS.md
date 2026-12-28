@@ -216,6 +216,21 @@ Chosen while implementing, open to change:
 
 It also settles the former open question 5.
 
+## Camouflage through Astra Fabrica, 2026-12-28
+
+- Astra Fabrica is required on the Java loaders, and draws and takes the looks of gate blocks (its tag
+  `astrafabrica:camouflage`). Astra Porta's own renderer of borrowed looks and its `camo` block state are gone.
+- Astra Fabrica keeps one look per place. Astra Porta keeps both looks in the block entity and hands over the one that
+  goes with the block's state, so a look also survives a move and gates built before keep theirs.
+- A flying Astra Navis ship draws its own blocks, and mods that replace the chunk mesher, such as Sodium, are not
+  handled by Astra Fabrica: there a gate block shows its own look.
+- A client knows the looks of its own dimension only: a gate in another dimension seen through Immersive Portals
+  shows its own blocks.
+- Before a release: the tagged Astra Fabrica 1.0.0-alpha.1 has no camouflage yet, although the range Astra Porta
+  declares accepts it. Astra Fabrica needs a new version, and the minimum of all three loaders must be raised to it.
+  Astra Porta can reach main only after that camouflage is there.
+- Horizon keeps its own camouflage.
+
 ## Open questions
 
 Each has a suggestion; none is decided until the owner agrees.

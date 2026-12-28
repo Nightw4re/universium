@@ -15,7 +15,7 @@ so other documents cite them.
 
 ## 1. Purpose
 
-Astra Porta is a standalone technology mod for Minecraft providing configurable interdimensional gates, energy-hungry
+Astra Porta is a technology mod for Minecraft (on the Java loaders it requires Astra Fabrica, see §13.1) providing configurable interdimensional gates, energy-hungry
 wormholes, exploration, automation and security.
 
 It is inspired by the concept of star gates but must use its own implementation, its own graphic assets and its own
@@ -630,6 +630,9 @@ instead. AE2 must not be a mandatory dependency.
 ## 13. Visual configuration
 
 ### 13.1 Camouflage
+
+On the Java loaders the borrowing and drawing of looks is Astra Fabrica's, which is therefore required. There is no
+second implementation; Astra Porta only remembers the unlit and lit look of each block (§13.2).
 
 Every construction block must allow changing its look individually, on the principle of Elevator Mod: a player uses
 another block on a construction block, which takes that look while keeping its physical identity and function, and

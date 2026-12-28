@@ -1,6 +1,9 @@
 package com.universium.astraporta;
 
+import com.universium.astrafabrica.api.Camouflages;
+import com.universium.astraporta.block.CamoEntity;
 import com.universium.astraporta.block.CoreEntity;
+import com.universium.astraporta.block.GateBlock;
 import com.universium.astraporta.gate.GateRegistry;
 import com.universium.astraporta.world.ReservedGates;
 import net.minecraft.server.MinecraftServer;
@@ -19,6 +22,7 @@ public final class AstraPorta {
     /** Called once by the entry point of the loader. */
     public static void init(Platform loader) {
         platform = loader;
+        Camouflages.rule(GateBlock::disguise);
         LOGGER.info("Astra Porta loaded on {}", loader.loaderName());
     }
 
@@ -33,11 +37,13 @@ public final class AstraPorta {
             ReservedGates.tick(server, registry);
         }
         CoreEntity.checkAppeared(server);
+        CamoEntity.showAppeared();
         registry.connections(server).tick();
     }
 
     public static void serverStopping(MinecraftServer server) {
         GateRegistry.get(server).connections(server).stop();
+        CamoEntity.forgetAppeared();
     }
 
     public static Settings settings() {

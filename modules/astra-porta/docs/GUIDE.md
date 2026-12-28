@@ -3,6 +3,8 @@
 On NeoForge with GuideME installed, craft a book with an iron ingot to read this in the game. Numbers are the defaults; a server can change them. Written from the code and the automated tests: the screens and
 messages have not yet been checked by a person in a game.
 
+**Astra Porta needs Astra Fabrica** installed beside it, on the server and on the client.
+
 ## In short
 
 Astra Porta adds gates that you build yourself in any shape. Each gate has a 7-character address. Give the gate energy,
@@ -132,7 +134,7 @@ The *Colour (hex)* field takes a colour such as `FF8800` and tints the gate's bl
 Seen through water or glass standing in front of the gate, its surface is not drawn.
 
 Use a full block on a ring block to borrow its look. With glowstone dust in your other hand you set the look used while
-connected. Sneak and use with an empty hand to undo. Water colour, tint, light and particles are on the Core's *Look*
+connected. Astra Fabrica draws the borrowed looks. Sneak and use with an empty hand to undo. Water colour, tint, light and particles are on the Core's *Look*
 page.
 
 ## Messages you may see

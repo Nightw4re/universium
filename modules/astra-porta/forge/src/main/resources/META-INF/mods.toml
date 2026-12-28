@@ -24,4 +24,11 @@ description="Astra Porta."
     versionRange="[${minecraft_version}]"
     ordering="NONE"
     side="BOTH"
+
+[[dependencies.astraporta]]
+    modId="astrafabrica"
+    mandatory=true
+    versionRange="[1.0.0-alpha.1,)"
+    ordering="AFTER"
+    side="BOTH"
 ${test_mods}

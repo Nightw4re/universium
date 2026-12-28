@@ -6,19 +6,14 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.universium.astraporta.AstraPorta;
 import com.universium.astraporta.block.CamoEntity;
 import com.universium.astraporta.block.CoreEntity;
-import com.universium.astraporta.block.GateBlock;
 import com.universium.astraporta.core.geometry.Plane;
 import com.universium.astraporta.core.geometry.Vec;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollection;
 import net.minecraft.client.renderer.feature.CustomFeatureRenderer;
-import net.minecraft.client.renderer.feature.MovingBlockFeatureRenderer;
 import net.minecraft.client.renderer.feature.submit.SubmitNode;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import org.joml.Matrix4f;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.block.MovingBlockRenderState;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
@@ -27,7 +22,6 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -39,7 +33,6 @@ public final class GateRenderer<T extends CamoEntity> implements BlockEntityRend
     private static final int FULL_BRIGHT = 0xF000F0;
 
     public static final class State extends BlockEntityRenderState {
-        @Nullable MovingBlockRenderState camo;
         CoreEntity.@Nullable Surface surface;
         BlockPos origin = BlockPos.ZERO;
         float time;
@@ -48,7 +41,6 @@ public final class GateRenderer<T extends CamoEntity> implements BlockEntityRend
     }
 
     /** How often each was drawn; the client smoke run checks that both happen. */
-    public static int camoDrawn;
     public static int waterDrawn;
     private final boolean core;
 
@@ -65,7 +57,6 @@ public final class GateRenderer<T extends CamoEntity> implements BlockEntityRend
     public void extractRenderState(T entity, State state, float partialTicks, Vec3 cameraPosition,
                                    ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress) {
         BlockEntityRenderer.super.extractRenderState(entity, state, partialTicks, cameraPosition, breakProgress);
-        state.camo = null;
         state.surface = entity instanceof CoreEntity core ? core.surface() : null;
         state.origin = entity.getBlockPos();
         state.dress = entity.appearance();
@@ -82,32 +73,10 @@ public final class GateRenderer<T extends CamoEntity> implements BlockEntityRend
             }
             state.fade = Math.clamp((now - core.shownSince) / 20, 0.05F, 1);
         }
-        BlockState own = entity.getBlockState();
-        BlockState look = own.getValue(GateBlock.CAMO) ? entity.look(own.getValue(GateBlock.ACTIVE)) : null;
-        if (look != null) {
-            MovingBlockRenderState camo = new MovingBlockRenderState();
-            camo.randomSeedPos = entity.getBlockPos();
-            camo.blockPos = entity.getBlockPos();
-            camo.blockState = look;
-            camo.biome = level.getBiome(entity.getBlockPos());
-            camo.cardinalLighting = level.cardinalLighting();
-            camo.lightEngine = level.getLightEngine();
-            state.camo = camo;
-        }
     }
 
     @Override
     public void submit(State state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
-        if (state.camo != null) {
-            // A see-through block, such as ice, has to come after the water, or the water behind it is left out.
-            boolean clear = Minecraft.getInstance().getModelManager().getBlockStateModelSet()
-                    .get(state.camo.blockState).hasMaterialFlag(1);
-            if (!clear || !afterWater(collector, new MovingBlockFeatureRenderer.Submit(
-                    new Matrix4f(poseStack.last().pose()), state.camo, 0, true))) {
-                collector.submitMovingBlock(poseStack, state.camo, 0);
-            }
-            camoDrawn++;
-        }
         Appearance dress = state.dress;
         if (dress != null && (dress.tint() >= 0 || dress.glow())) {
             int light = dress.glow() ? FULL_BRIGHT : state.lightCoords;

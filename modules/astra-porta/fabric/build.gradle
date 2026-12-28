@@ -15,6 +15,15 @@ def target = targets[minecraftVersion]
 // never shipped. It is published on CurseForge; cursemaven serves those files to Gradle.
 def portals = "curse.maven:ipc-1851377:" + ["26.3": "10506409", "26.4.1": "10506449"][minecraftVersion]
 def module = projectDir.parentFile
+// Astra Fabrica is required. Its jar is built first, from the module beside this one or from -PfabricaDir.
+def fabrica = providers.gradleProperty("fabricaDir").map { module.toPath().resolve(it).toFile() }
+        .orElse(new File(module, "../astra-fabrica")).get()
+def fabricaShared = new Properties()
+if (new File(fabrica, "gradle.properties").file) {
+    new File(fabrica, "gradle.properties").withInputStream { fabricaShared.load(it) }
+}
+def fabricaJar = new File(fabrica, "fabric/build/mc${minecraftVersion}/libs/"
+        + "astra-fabrica-${fabricaShared.getProperty("modVersion")}-fabric-${minecraftVersion}.jar")
 // The shared folders of a part of the mod and the ones of the selected version.
 def sources = { File part, String scope, String kind ->
     [new File(part, "src/${scope}/${kind}"), new File(part, "src/minecraft/${minecraftVersion}/${scope}/${kind}")]
@@ -101,6 +110,7 @@ dependencies {
         transitive = false
     }
     include "teamreborn:energy:5.0.0"
+    implementation files(fabricaJar)
     compileOnly portals
     // -PwithIpr also installs it in the test runs.
     if (providers.gradleProperty("withIpr").present) {

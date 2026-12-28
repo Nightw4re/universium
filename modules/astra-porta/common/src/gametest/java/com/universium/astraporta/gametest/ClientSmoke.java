@@ -12,6 +12,7 @@ import com.universium.astraporta.gate.Gates;
 import com.universium.astraporta.gate.Upgrade;
 import com.universium.astraporta.AstraPorta;
 import com.universium.astraporta.Content;
+import com.universium.astrafabrica.camo.Camouflage;
 import com.universium.astraporta.block.CamoEntity;
 import com.universium.astraporta.block.CoreEntity;
 import com.universium.astraporta.block.GateBlock;
@@ -152,6 +153,8 @@ public final class ClientSmoke {
                     // One frame block that looks like something else.
                     ((CamoEntity) level.getBlockEntity(core.offset(1, 0, 0))).look(false,
                             Blocks.OAK_PLANKS.defaultBlockState());
+                    // The Core too: its block entity has to go on drawing the surface.
+                    ((CamoEntity) level.getBlockEntity(core)).look(false, Blocks.STONE.defaultBlockState());
                     player.teleportTo(core.getX() + 0.5, core.getY() + 1, core.getZ() - 2.5);
                 });
                 next(60);
@@ -178,7 +181,12 @@ public final class ClientSmoke {
             case 5 -> {
                 check(screen(minecraft).equals("TabletScreen"), "the tablet opens its screen, got " + screen(minecraft));
                 minecraft.gui.setScreen(null);
-                check(GateRenderer.camoDrawn > 0, "the borrowed look was drawn");
+                // Astra Fabrica draws it: its client must have been told of the block.
+                BlockPos disguised = core.offset(1, 0, 0);
+                check(Camouflage.drawn(disguised, minecraft.level.getBlockState(disguised)).is(Blocks.OAK_PLANKS),
+                        "the borrowed look is drawn");
+                check(Camouflage.drawn(core, minecraft.level.getBlockState(core)).is(Blocks.STONE),
+                        "the Core borrows a look as well");
                 onServer(minecraft, () -> {
                     ServerPlayer player = player(minecraft);
                     GateRecord from = record(player.level(), core);

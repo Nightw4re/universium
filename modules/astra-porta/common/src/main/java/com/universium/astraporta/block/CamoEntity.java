@@ -1,5 +1,11 @@
 package com.universium.astraporta.block;
 
+import com.universium.astrafabrica.api.Camouflages;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.nbt.CompoundTag;
 import java.util.Objects;
 import com.universium.astraporta.gate.Appearance;
@@ -14,8 +20,13 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
-/** The borrowed looks of one construction block. It does not tick. */
+/**
+ * The borrowed looks of one construction block, unlit and lit. Astra Fabrica draws a borrowed look; here it is only
+ * remembered, so that it stays with the block, and handed over for the place the block stands at. It does not tick.
+ */
 public class CamoEntity extends SyncedBlockEntity {
+    /** Blocks that came into a level and have yet to tell Astra Fabrica what they look like. */
+    private static final Queue<CamoEntity> APPEARED = new ConcurrentLinkedQueue<>();
     private @Nullable BlockState inactive;
     private @Nullable BlockState active;
     /** Set while the gate is connected and its blocks are dressed for it. */
@@ -76,14 +87,52 @@ public class CamoEntity extends SyncedBlockEntity {
         update();
     }
 
-    /** Saves and sends the block entity, and hides the block's own model while it borrows one. */
+    /** Saves and sends the block entity, and shows the look that goes with the block's state. */
     public void update() {
         setChanged();
         if (level != null && !level.isClientSide()) {
-            BlockState state = getBlockState();
-            BlockState shown = state.setValue(GateBlock.CAMO, look(state.getValue(GateBlock.ACTIVE)) != null);
-            level.setBlock(worldPosition, shown, 2);
-            level.sendBlockUpdated(worldPosition, state, shown, 2);
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
+            show();
+        }
+    }
+
+    /** Loading and moving put a block at a place Astra Fabrica knows nothing of yet; it is told at the next tick. */
+    @Override
+    public void clearRemoved() {
+        super.clearRemoved();
+        if (level != null && !level.isClientSide()) {
+            APPEARED.add(this);
+        }
+    }
+
+    /** To be run every server tick: not while a chunk loads, when its level may not be read. */
+    public static void showAppeared() {
+        List<CamoEntity> early = new ArrayList<>();
+        for (CamoEntity entity = APPEARED.poll(); entity != null; entity = APPEARED.poll()) {
+            if (entity.isRemoved()) {
+                continue;
+            }
+            if (entity.level.isLoaded(entity.worldPosition)) {
+                entity.show();
+            } else {
+                early.add(entity);
+            }
+        }
+        // Not loaded yet: asked again at the next tick.
+        APPEARED.addAll(early);
+    }
+
+    public static void forgetAppeared() {
+        APPEARED.clear();
+    }
+
+    private void show() {
+        if (level instanceof ServerLevel server) {
+            BlockState wanted = look(getBlockState().getValue(GateBlock.ACTIVE));
+            // Every change is sent to all players of the level, so only a real one is made.
+            if (Camouflages.look(server, worldPosition) != wanted) {
+                Camouflages.set(server, worldPosition, wanted);
+            }
         }
     }
 

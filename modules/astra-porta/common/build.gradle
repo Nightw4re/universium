@@ -8,4 +8,5 @@ neoForge {
 
 dependencies {
     implementation project(":core")
+    compileOnly files(rootProject.astraFabricaJar("neoforge"))
 }

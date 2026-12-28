@@ -22,5 +22,11 @@ type = "required"
 versionRange = "[${minecraft_version}]"
 
 [[dependencies.astraporta]]
+modId = "astrafabrica"
+type = "required"
+versionRange = "[1.0.0-alpha.1,)"
+ordering = "AFTER"
+
+[[dependencies.astraporta]]
 modId = "ae2"
 type = "optional"
