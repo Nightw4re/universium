@@ -9,7 +9,7 @@ from pathlib import Path
 
 RUST = Path(__file__).resolve().parents[1]
 COMMON = RUST.parent / "common/src/main/resources"
-ITEMS = ["machine_casing", "control_chip", "power_cell", "field_lens"]
+ITEMS = ["conductive_wire", "structural_plate", "control_chip", "machine_casing", "copper_coil", "power_cell", "field_lens"]
 BLOCKS = ["energy_shield", "creative_energy_source"]
 # The order of the creative tab is that of the Java mod, as Setup.java lists it.
 TAB = ITEMS + BLOCKS

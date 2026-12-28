@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.gametest;
 
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import com.universium.astrafabrica.camo.CamoLooks;
 import com.universium.astrafabrica.camo.Camouflage;
@@ -74,6 +75,7 @@ import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.air.Breathing;
 import com.universium.astrafabrica.block.AirBlock;
 import com.universium.astrafabrica.block.EnergyInterfaceBlockEntity;
+import com.universium.astrafabrica.block.ThermalDynamoBlockEntity;
 import com.universium.astrafabrica.block.FacingBlock;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -122,6 +124,7 @@ public final class AstraFabricaGameTests {
         BODIES.put("an_air_holder_draws_on_an_energy_interface", AstraFabricaGameTests::drawn);
         BODIES.put("a_cable_only_fills_an_energy_interface", AstraFabricaGameTests::cabled);
         BODIES.put("the_creative_source_fills_what_takes_power", AstraFabricaGameTests::feeds);
+        BODIES.put("a_thermal_dynamo_burns_its_fuel_into_power", AstraFabricaGameTests::burns);
         BODIES.put("the_settings_of_astra_navis_are_taken_over", AstraFabricaGameTests::takeover);
         BODIES.put("the_drill_picks_the_blocks_of_a_controller", AstraFabricaGameTests::picks);
         BODIES.put("a_group_moves_and_comes_back", AstraFabricaGameTests::moves);
@@ -188,6 +191,7 @@ public final class AstraFabricaGameTests {
         BODIES.put("a_turn_survives_crashes_and_breakings", AstraFabricaGameTests::turnCut);
         BODIES.put("a_ramp_turns_about_a_level_axis", AstraFabricaGameTests::ramp);
         BODIES.put("the_blocks_can_be_crafted", AstraFabricaGameTests::recipes);
+        BODIES.put("the_ores_grow_and_drop_their_raw_metal", AstraFabricaGameTests::ores);
         BODIES.put("what_was_of_astra_navis_is_found_under_its_old_id", AstraFabricaGameTests::oldIds);
     }
 
@@ -466,6 +470,31 @@ public final class AstraFabricaGameTests {
                 .thenIdle(3)
                 .thenExecute(() -> check(helper, store.stored() == EnergyInterfaceBlockEntity.CAPACITY,
                         "filled: " + store.stored()))
+                .thenSucceed();
+    }
+
+    private static void burns(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(0, 70, 0));
+        level.setBlockAndUpdate(at, module("thermal_dynamo", Direction.UP));
+        ThermalDynamoBlockEntity dynamo = (ThermalDynamoBlockEntity) level.getBlockEntity(at);
+        ItemStack coal = new ItemStack(Items.COAL, 3);
+        dynamo.feed(coal);
+        check(helper, coal.isEmpty() && dynamo.getItem(0).getCount() == 3, "takes the fuel");
+        check(helper, !dynamo.canPlaceItem(0, new ItemStack(Items.STONE)), "and nothing that does not burn");
+        helper.startSequence()
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    check(helper, dynamo.getItem(0).getCount() == 2, "one is burning: " + dynamo.getItem(0));
+                    check(helper, dynamo.stored() >= 18 * ThermalDynamoBlockEntity.RATE
+                            && dynamo.stored() <= 22 * ThermalDynamoBlockEntity.RATE, "40 a tick: " + dynamo.stored());
+                    level.setBlockAndUpdate(at.east(), module("energy_interface", Direction.UP));
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    EnergyInterfaceBlockEntity port = (EnergyInterfaceBlockEntity) level.getBlockEntity(at.east());
+                    check(helper, port.stored() > 0 && dynamo.stored() == 0, "handed on: " + port.stored());
+                })
                 .thenSucceed();
     }
 
@@ -1145,7 +1174,9 @@ public final class AstraFabricaGameTests {
         int crafted = 0;
         for (var item : BuiltInRegistries.ITEM) {
             Identifier id = BuiltInRegistries.ITEM.getKey(item);
-            if (!id.getNamespace().equals(AstraFabrica.MOD_ID) || id.getPath().equals("creative_energy_source")) {
+            if (!id.getNamespace().equals(AstraFabrica.MOD_ID) || id.getPath().equals("creative_energy_source")
+                    // Dug out of the ground, not crafted.
+                    || id.getPath().endsWith("_ore") || id.getPath().startsWith("raw_")) {
                 continue;
             }
             JsonObject recipe;
@@ -1157,15 +1188,24 @@ public final class AstraFabricaGameTests {
                 throw new UncheckedIOException(e);
             }
             var rows = recipe.getAsJsonArray("pattern");
-            int width = rows.get(0).getAsString().length();
+            int width = rows == null ? 3 : rows.get(0).getAsString().length();
             List<ItemStack> grid = new ArrayList<>();
-            for (var row : rows) {
-                for (char c : row.getAsString().toCharArray()) {
-                    grid.add(c == ' ' ? ItemStack.EMPTY : new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(
-                            recipe.getAsJsonObject("key").get(String.valueOf(c)).getAsString()))));
+            if (rows == null) {
+                for (var one : recipe.getAsJsonArray("ingredients")) {
+                    grid.add(stack(one.getAsString()));
+                }
+                while (grid.size() % width != 0) {
+                    grid.add(ItemStack.EMPTY);
+                }
+            } else {
+                for (var row : rows) {
+                    for (char c : row.getAsString().toCharArray()) {
+                        grid.add(c == ' ' ? ItemStack.EMPTY
+                                : stack(recipe.getAsJsonObject("key").get(String.valueOf(c)).getAsString()));
+                    }
                 }
             }
-            CraftingInput input = CraftingInput.of(width, rows.size(), grid);
+            CraftingInput input = CraftingInput.of(width, grid.size() / width, grid);
             var found = level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level);
             check(helper, found.isPresent() && found.get().id().identifier().equals(id),
                     id + " crafts " + found.map(one -> one.id().identifier().toString()).orElse("nothing"));
@@ -1173,6 +1213,31 @@ public final class AstraFabricaGameTests {
         }
         check(helper, crafted > 20, "recipes: " + crafted);
         helper.succeed();
+    }
+
+    private static void ores(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var plains = level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(Biomes.PLAINS).value();
+        for (String metal : List.of("ferrite", "trinium")) {
+            var placed = ResourceKey.create(Registries.PLACED_FEATURE, Content.id("ore_" + metal));
+            check(helper, plains.getGenerationSettings().features().stream()
+                    .anyMatch(step -> step.stream().anyMatch(one -> one.is(placed))), metal + " grows in the plains");
+            for (String name : List.of(metal + "_ore", "deepslate_" + metal + "_ore")) {
+                BlockState ore = block(name).defaultBlockState();
+                BlockPos at = helper.absolutePos(new BlockPos(1, 2, 1));
+                check(helper, !new ItemStack(Items.IRON_PICKAXE).isCorrectToolForDrops(ore), "iron is not enough");
+                ItemStack pickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
+                check(helper, pickaxe.isCorrectToolForDrops(ore), "diamond mines " + name);
+                List<ItemStack> drops = Block.getDrops(ore, level, at, null, null, pickaxe);
+                check(helper, drops.size() == 1 && BuiltInRegistries.ITEM.getKey(drops.get(0).getItem())
+                        .equals(Content.id("raw_" + metal)), name + " drops " + drops);
+            }
+        }
+        helper.succeed();
+    }
+
+    private static ItemStack stack(String id) {
+        return new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(id)));
     }
 
     private static void drillEnergy(GameTestHelper helper) {

@@ -11,6 +11,26 @@ Handed over on 2026-12-26, when the module was split off Astra Navis (commit 93e
 - A NeoForge 26.3 client ran once with both mods, before the `hull` fix and the new textures.
 - Installed for play: an older NeoForge 26.3 jar, beside Astra Navis.
 
+## Version 1.0.0 and assignment 0.2
+
+1.0.0 brings what was already in the mod in line with [zadani-0.2](zadani-0.2/zadani.md); new things wait for later
+versions. The ids stay. `machine_casing` is p05, `power_cell` p07, `control_chip` p03 (Logic Board), `field_lens` p09
+(Precision Lens), `servo_motor` p30 (Control Servo); `energy_interface` b06, `oxygen_generator` b16,
+`containment_shield` b17, `assembly_drill` b19. New for their recipes: p01, p02 and p06.
+
+Every existing thing and the parts it stands on are crafted with the inputs and counts of the assignment, at the
+crafting table for now: b05 (the thermal dynamo, the source of power in survival), p01 to p13, p15, p16, p17, p24, p26, p28, p30, p55, b06, b16, b17 and b19 (without p14). Stand-ins
+until the sources and fluids exist: s03 quartz, s04 sand, s07 slime ball, s09 ender pearl,
+s10 amethyst shard, f03 honey bottle. They are data only, so changing them later touches no saved world. Later: the
+workshop (F2), knowledge cards, scanner and archive (F3), laboratory (F4), automation and the property query (F5), the
+sources and fluids, suits and the generator. p49 belongs to Astra Navis.
+
+s02 and s05 are real: ferrite and trinium ores (stone and deepslate) drop `raw_ferrite` and `raw_trinium`, need a
+diamond pickaxe and grow in the Overworld by default (owner's decision on 2026-12-28, over the assignment's "no
+automatic generation"). Moving them to planets is Astra Mundis's job and takes data only: replace the biome tags
+`astrafabrica:has_ferrite_ore` and `has_trinium_ore` (`"replace": true`), and override
+`worldgen/placed_feature/ore_ferrite` or `ore_trinium` for other depths. Chunks already explored keep what they have.
+
 ## Not verified
 
 1. Forge has no id aliases: old `astranavis:` ids are remapped on load (`AstraFabricaForge`). Never tried on a saved

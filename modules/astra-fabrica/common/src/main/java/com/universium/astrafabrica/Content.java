@@ -17,6 +17,7 @@ public final class Content {
     /** Holds what is picked around it, where that does not reach the controller. */
     public static Supplier<Block> receiver;
     public static Supplier<BlockEntityType<EnergyInterfaceBlockEntity>> energyInterface;
+    public static Supplier<BlockEntityType<com.universium.astrafabrica.block.ThermalDynamoBlockEntity>> dynamo;
     public static Supplier<BlockEntityType<com.universium.astrafabrica.shield.ShieldBlockEntity>> shield;
     public static Supplier<BlockEntityType<AmmoStoreBlockEntity>> ammoStore;
     public static Supplier<Block> arrowCannon;

@@ -1,19 +1,12 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "equipment",
-  "pattern": [
-    " GI",
-    " MK",
-    "SP "
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astrafabrica:reinforced_frame",
+    "astrafabrica:servo_motor",
+    "astrafabrica:power_cell",
+    "astrafabrica:prism_chip"
   ],
-  "key": {
-    "G": "minecraft:grindstone",
-    "I": "minecraft:iron_ingot",
-    "M": "astrafabrica:servo_motor",
-    "K": "astrafabrica:machine_casing",
-    "S": "minecraft:redstone_block",
-    "P": "astrafabrica:power_cell"
-  },
   "result": {
     "id": "astrafabrica:assembly_drill",
     "count": 1

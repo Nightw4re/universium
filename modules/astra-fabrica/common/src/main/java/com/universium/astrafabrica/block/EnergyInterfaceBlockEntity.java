@@ -3,6 +3,7 @@ package com.universium.astrafabrica.block;
 import com.universium.astrafabrica.Content;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -19,7 +20,11 @@ public class EnergyInterfaceBlockEntity extends BlockEntity {
     private long stored;
 
     public EnergyInterfaceBlockEntity(BlockPos pos, BlockState state) {
-        super(Content.energyInterface.get(), pos, state);
+        this(Content.energyInterface.get(), pos, state);
+    }
+
+    protected EnergyInterfaceBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+        super(type, pos, state);
     }
 
     public long stored() {

@@ -1,20 +1,14 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "redstone",
-  "pattern": [
-    "TLT",
-    "ADA",
-    "GKC"
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astrafabrica:reinforced_frame",
+    "astrafabrica:reinforced_frame",
+    "astrafabrica:field_coil",
+    "astrafabrica:field_coil",
+    "astrafabrica:oxygen_membrane",
+    "astrafabrica:power_cell"
   ],
-  "key": {
-    "T": "minecraft:tinted_glass",
-    "L": "astrafabrica:field_lens",
-    "A": "minecraft:amethyst_shard",
-    "D": "minecraft:diamond_block",
-    "G": "minecraft:gold_ingot",
-    "K": "astrafabrica:machine_casing",
-    "C": "astrafabrica:control_chip"
-  },
   "result": {
     "id": "astrafabrica:containment_shield",
     "count": 1

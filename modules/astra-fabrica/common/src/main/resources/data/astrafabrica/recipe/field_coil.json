@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astrafabrica:copper_coil",
+    "astrafabrica:trinium_plate",
+    "minecraft:honey_bottle"
+  ],
+  "result": {
+    "id": "astrafabrica:field_coil",
+    "count": 2
+  }
+}

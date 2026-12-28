@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "astrafabrica:machine_casing",
+    "astrafabrica:copper_coil",
+    "astrafabrica:power_cell",
+    "minecraft:blaze_powder"
+  ],
+  "result": {
+    "id": "astrafabrica:thermal_dynamo",
+    "count": 1
+  }
+}

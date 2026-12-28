@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#astrafabrica:has_ferrite_ore",
+  "features": "astrafabrica:ore_ferrite",
+  "step": "underground_ores"
+}

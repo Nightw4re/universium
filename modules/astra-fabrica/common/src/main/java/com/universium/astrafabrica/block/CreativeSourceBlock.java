@@ -15,10 +15,13 @@ import org.jspecify.annotations.Nullable;
  * takes power of the loader beside it, such as machines of other mods.
  */
 public class CreativeSourceBlock extends FacingBlock {
-    /** Puts into a side of the block at a place as much as it takes; each loader sets its own. */
+    /**
+     * Puts into a side of the block at a place as much as it takes of {@code most} and returns how much that was; each
+     * loader sets its own.
+     */
     @FunctionalInterface
     public interface Feed {
-        void push(ServerLevel level, BlockPos pos, Direction side);
+        long push(ServerLevel level, BlockPos pos, Direction side, long most);
     }
 
     public static Feed feed;
@@ -51,7 +54,7 @@ public class CreativeSourceBlock extends FacingBlock {
         for (Direction side : Direction.values()) {
             BlockPos beside = pos.relative(side);
             if (level.isLoaded(beside)) {
-                feed.push(level, beside, side.getOpposite());
+                feed.push(level, beside, side.getOpposite(), Long.MAX_VALUE);
             }
         }
     }

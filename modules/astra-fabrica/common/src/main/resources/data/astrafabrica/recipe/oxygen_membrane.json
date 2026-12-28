@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:ender_pearl",
+    "astrafabrica:sealed_gasket",
+    "minecraft:honey_bottle"
+  ],
+  "result": {
+    "id": "astrafabrica:oxygen_membrane",
+    "count": 2
+  }
+}

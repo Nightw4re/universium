@@ -6,7 +6,7 @@
       "conditions": {
         "items": [
           {
-            "items": "astrafabrica:machine_casing"
+            "items": "astrafabrica:reinforced_frame"
           }
         ]
       }

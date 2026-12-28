@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astrafabrica:memory_matrix",
+    "astrafabrica:memory_matrix",
+    "astrafabrica:prism_chip",
+    "astrafabrica:field_lens"
+  ],
+  "result": {
+    "id": "astrafabrica:navigation_processor",
+    "count": 1
+  }
+}

@@ -1,18 +1,14 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "equipment",
-  "pattern": [
-    "CIC",
-    "CRC",
-    "CIC"
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astrafabrica:ferrite_ingot",
+    "astrafabrica:ferrite_ingot",
+    "astrafabrica:copper_coil",
+    "astrafabrica:control_chip"
   ],
-  "key": {
-    "C": "minecraft:copper_ingot",
-    "I": "minecraft:iron_ingot",
-    "R": "minecraft:redstone"
-  },
   "result": {
     "id": "astrafabrica:servo_motor",
-    "count": 1
+    "count": 4
   }
 }

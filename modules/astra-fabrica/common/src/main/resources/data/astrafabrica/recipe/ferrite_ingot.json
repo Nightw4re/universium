@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astrafabrica:raw_ferrite",
+    "minecraft:iron_ingot"
+  ],
+  "result": {
+    "id": "astrafabrica:ferrite_ingot",
+    "count": 2
+  }
+}

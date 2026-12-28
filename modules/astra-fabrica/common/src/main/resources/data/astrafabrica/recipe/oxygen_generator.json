@@ -1,20 +1,14 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "redstone",
-  "pattern": [
-    "IMI",
-    "GOG",
-    "TKR"
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astrafabrica:reinforced_frame",
+    "astrafabrica:oxygen_membrane",
+    "astrafabrica:oxygen_membrane",
+    "astrafabrica:pressure_vessel",
+    "astrafabrica:copper_coil",
+    "astrafabrica:copper_coil"
   ],
-  "key": {
-    "I": "minecraft:iron_ingot",
-    "M": "astrafabrica:servo_motor",
-    "G": "minecraft:glass",
-    "O": "minecraft:conduit",
-    "T": "astrafabrica:control_chip",
-    "K": "astrafabrica:machine_casing",
-    "R": "minecraft:redstone_block"
-  },
   "result": {
     "id": "astrafabrica:oxygen_generator",
     "count": 1

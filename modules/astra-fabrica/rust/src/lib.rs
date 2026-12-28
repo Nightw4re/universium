@@ -11,7 +11,15 @@ use mod_api::{
 
 const SHIELD: &str = "astrafabrica:energy_shield";
 const SOURCE: &str = "astrafabrica:creative_energy_source";
-const PARTS: [&str; 4] = ["machine_casing", "control_chip", "power_cell", "field_lens"];
+const PARTS: [&str; 7] = [
+    "conductive_wire",
+    "structural_plate",
+    "control_chip",
+    "machine_casing",
+    "copper_coil",
+    "power_cell",
+    "field_lens",
+];
 
 #[derive(Default)]
 pub struct AstraFabrica {
