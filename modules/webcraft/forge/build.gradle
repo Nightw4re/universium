@@ -115,6 +115,18 @@ subprojects {
 project(":webcraft-core") {
     apply from: new File(webcraft, "loader/client-exporter.gradle")
 
+    minecraft {
+        runs {
+            register("client") {
+                workingDir = new File(webcraft, "run/${minecraftVersion}-forge/client")
+                args "--mixin.config", "webcraft_loader.mixins.json", "--mixin.config", "webcraft_exporter.mixins.json"
+                if (providers.gradleProperty("automaticExport").present) systemProperty "webcraft.automaticExport", "true"
+                // One mod from every output folder, the translated WebAssembly included.
+                mods { webcraft_core { source sourceSets.main } }
+            }
+        }
+    }
+
     dependencies {
         compileOnly "mezz.jei:jei-${minecraftVersion}-common-api:32.5.0.18"
         nested "fuzs.forgeconfigapiport:forgeconfigapiport-forge:${target.configPort}"
@@ -124,7 +136,7 @@ project(":webcraft-core") {
         }
     }
     ext.wasmCore = [module: new File(webcraft, "core"), library: "webcraft_core_rules",
-                    classes: "com.universium.webcraft.core.wasm.Rules", shadow: "com.universium.webcraft.core.shadow"]
+                    classes: "com.universium.webcraft.core.wasm.Rules", shadow: "com.universium.webcraft.core.shadow", intoClasses: true]
     apply from: new File(repository, "gradle/wasm-core.gradle")
 }
 
@@ -136,6 +148,6 @@ project(":webcraft-essentials") {
         nested "org.glavo:webp:0.2.0"
     }
     ext.wasmCore = [module: new File(webcraft, "essentials"), library: "webcraft_essentials_rules",
-                    classes: "com.universium.webcraft.essentials.wasm.Rules", shadow: "com.universium.webcraft.essentials.shadow"]
+                    classes: "com.universium.webcraft.essentials.wasm.Rules", shadow: "com.universium.webcraft.essentials.shadow", intoClasses: true]
     apply from: new File(repository, "gradle/wasm-core.gradle")
 }

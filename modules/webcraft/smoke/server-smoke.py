@@ -172,6 +172,15 @@ def main():
     (server_dir / "server.properties").write_text(
         f"server-ip=127.0.0.1\nserver-port={game_port}\nlevel-type=minecraft\\:flat\nonline-mode=false\n"
         "generate-structures=false\nview-distance=2\nsimulation-distance=3\n", encoding="ascii")
+    # A first start of a fresh instance has no configuration files; the mods must create them.
+    first = Server(server_dir, args.launch, "")
+    try:
+        first.wait_for(r"Done \(")
+    finally:
+        check("first start without any configuration", first.stop() == 0,
+              "\n".join(line for line in first.lines if "Exception" in line)[:600])
+    shutil.rmtree(server_dir / "world", ignore_errors=True)
+
     server_config = server_dir / "config/webcraft-server.toml"
     settings = [
         "listenerEnabled = true", 'apiTransport = "BOTH"', "apiDocsEnabled = true", "accountLinksEnabled = true",

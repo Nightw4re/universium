@@ -14,6 +14,11 @@ buildscript {
     }
 }
 
+interface FileCopier {
+    @javax.inject.Inject
+    org.gradle.api.file.FileSystemOperations getFiles()
+}
+
 def settings = wasmCore
 def shared = new File(buildscript.sourceFile.parentFile, "wasm")
 def made = layout.buildDirectory.dir("wasm-core")
@@ -75,7 +80,23 @@ def unpack = tasks.register("unpackWasm", Sync) {
 }
 
 // Part of the mod's own output: the development runs and the tests load exactly what the jar holds.
-sourceSets.main.output.dir(made.map { it.dir("classes") }, builtBy: unpack)
+// Forge's development runs see every extra output folder as a module of its own, so it asks for one folder.
+if (settings.intoClasses) {
+    tasks.named("compileJava", JavaCompile).configure {
+        def translated = made.map { it.dir("classes") }
+        def files = project.objects.newInstance(FileCopier).files
+        dependsOn unpack
+        inputs.dir(translated)
+        doLast {
+            files.copy {
+                from translated
+                into destinationDirectory
+            }
+        }
+    }
+} else {
+    sourceSets.main.output.dir(made.map { it.dir("classes") }, builtBy: unpack)
+}
 dependencies {
     compileOnly files(made.map { it.dir("classes") }).builtBy(unpack)
 }
