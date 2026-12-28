@@ -20,6 +20,8 @@ public final class Content {
     public static Supplier<EntityType<ShipEntity>> ship;
 
     /** Blocks that stay behind when a ship is put together: the ground and what grows or flows on it. */
+    /** Blocks of networks and gates that would lose what they are by being taken along. */
+    public static final TagKey<Block> NOT_PORTABLE = TagKey.create(Registries.BLOCK, id("not_portable"));
     public static final TagKey<Block> NOT_SHIP = TagKey.create(Registries.BLOCK, id("not_ship"));
     /** Blocks aboard that blow up when a shot or a blast destroys them. */
     public static final TagKey<Block> VOLATILE = TagKey.create(Registries.BLOCK, id("volatile"));

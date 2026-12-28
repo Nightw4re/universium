@@ -1,6 +1,8 @@
 package com.universium.astranavis.ship;
 
+import com.universium.astrafabrica.block.ThermalDynamoBlock;
 import com.universium.astrafabrica.air.Signal;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.sounds.SoundEvent;
 import com.universium.astrafabrica.shield.ShieldBlock;
@@ -478,7 +480,9 @@ public final class Shipyard {
     private static Inlets inlets(int id, List<ShipBlocks.Part> parts) {
         BlockPos plot = plot(id);
         List<BlockPos> ports = parts.stream()
-                .filter(part -> part.state().getBlock() instanceof EnergyInterfaceBlock)
+                // A dynamo keeps what it makes as an interface does, and needs none beside it.
+                .filter(part -> part.state().getBlock() instanceof EnergyInterfaceBlock
+                        || part.state().getBlock() instanceof ThermalDynamoBlock)
                 .map(part -> plot.offset(part.at()))
                 .toList();
         Set<ChunkPos> chunks = new HashSet<>();
@@ -660,6 +664,17 @@ public final class Shipyard {
                     || controller.spinning())) {
                 return Result.refused("moving");
             }
+        }
+        List<Component> stays = found.stream()
+                .map(cell -> level.getBlockState(new BlockPos(cell.x(), cell.y(), cell.z())))
+                .filter(state -> state.is(Content.NOT_PORTABLE))
+                .map(state -> state.getBlock())
+                .distinct()
+                .<Component>map(block -> block.getName())
+                .toList();
+        if (!stays.isEmpty()) {
+            return Result.refused("not_portable",
+                    ComponentUtils.formatList(stays, Component.literal(", ")));
         }
         // A heavy module of an earlier version goes aboard as what it is now.
         for (ShipWorld.Cell cell : found) {

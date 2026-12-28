@@ -54,3 +54,13 @@ ones or as the `default`; one number, or five by the card, from 1 to 200. A chan
   }
 }
 ```
+
+## Crafting
+
+<RecipeFor id="astranavis:strength_card_1" />
+<RecipeFor id="astranavis:strength_card_2" />
+<RecipeFor id="astranavis:strength_card_3" />
+<RecipeFor id="astranavis:strength_card_4" />
+<RecipeFor id="astranavis:efficiency_card_1" />
+<RecipeFor id="astranavis:efficiency_card_2" />
+<RecipeFor id="astranavis:efficiency_card_3" />

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ENE",
+    "FPF",
+    "EDE"
+  ],
+  "key": {
+    "E": "minecraft:ender_pearl",
+    "N": "astrafabrica:navigation_processor",
+    "F": "astrafabrica:reinforced_frame",
+    "P": "astrafabrica:power_cell",
+    "D": "minecraft:diamond_block"
+  },
+  "result": {
+    "id": "astranavis:travel_drive",
+    "count": 1
+  }
+}

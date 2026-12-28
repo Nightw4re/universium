@@ -39,3 +39,4 @@ by itself after five seconds, when nobody sits at the helm, in the nearest free 
 | Drives but does not turn | Its only driving engine is in the middle. |
 | Climbs very slowly | Near the limit of its upright engines. Add more. |
 | Glides on after you let go | Add a [stabiliser](block-stabiliser.md). |
+| These cannot travel on a ship yet | Gates of Astra Porta and networks of AE2 and Mekanism stay on the ground. |

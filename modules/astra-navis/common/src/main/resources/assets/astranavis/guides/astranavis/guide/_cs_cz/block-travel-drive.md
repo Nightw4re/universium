@@ -27,3 +27,7 @@ Přenese loď do vesmíru, nebo z vesmíru zpět do overworldu. U kormidla drž 
 Co dělá karta, ukazuje okno, které otevřeš prázdnou rukou. Viz [Karty vylepšení](upgrades.md).
 
 Při nedostatku energie se nabíjí pomaleji. Když klávesy pustíš, nabití se ztratí.
+
+## Výroba
+
+<RecipeFor id="astranavis:travel_drive" />

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " C ",
+    "IMI",
+    " F "
+  ],
+  "key": {
+    "C": "astrafabrica:copper_coil",
+    "I": "minecraft:iron_ingot",
+    "M": "astrafabrica:machine_casing",
+    "F": "minecraft:furnace"
+  },
+  "result": {
+    "id": "astranavis:engine",
+    "count": 1
+  }
+}

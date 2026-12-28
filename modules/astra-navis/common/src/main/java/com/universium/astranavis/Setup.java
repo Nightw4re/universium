@@ -68,6 +68,9 @@ public final class Setup {
                         new Item.Properties().setId(key).stacksTo(16), kind, of)));
             }
         }
+        // What the helm is made of, after the assignment's parts.
+        listed.add(registrar.add(Registries.ITEM, "flight_recorder",
+                key -> new Item(new Item.Properties().setId(key))));
         Content.upgradeMenu = registrar.add(Registries.MENU, "upgrade",
                 key -> new MenuType<>(UpgradeMenu::new, FeatureFlags.DEFAULT_FLAGS));
         Content.ship = registrar.add(Registries.ENTITY_TYPE, "ship",

@@ -10,6 +10,7 @@ navigation:
 
 <Row>
   <BlockImage id="astrafabrica:energy_interface" scale="4" />
+  <BlockImage id="astrafabrica:thermal_dynamo" scale="4" />
   <BlockImage id="astrafabrica:creative_energy_source" scale="4" />
 </Row>
 
@@ -25,3 +26,12 @@ jsou bloky Astra Fabrica.
 
 Víc zdrojů se sčítá. Když energie nestačí, bloky ji dostávají v tomto pořadí: kormidlo, gyroskopy, vzduch, svislé
 motory, štíty, vodorovné motory, cestovní pohon.
+
+## V survivalu
+
+Tepelné dynamo z Astra Fabriky pálí totéž co pec a živí to, co stojí vedle něj. Postav ho vedle energetického
+vstupu, před vzletem loď nabij, nebo dynamo zabuduj do lodi a přikládej za letu. Kreativní zdroj je jen pro
+kreativní režim.
+
+<RecipeFor id="astrafabrica:thermal_dynamo" />
+<RecipeFor id="astrafabrica:energy_interface" />

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " L ",
+    "WCW",
+    " L "
+  ],
+  "key": {
+    "L": "minecraft:lapis_lazuli",
+    "W": "astrafabrica:copper_coil",
+    "C": "astrafabrica:control_chip"
+  },
+  "result": {
+    "id": "astranavis:efficiency_card_1",
+    "count": 1
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "L L",
+    "SMS",
+    " R "
+  ],
+  "key": {
+    "L": "astrafabrica:field_lens",
+    "S": "astrafabrica:servo_motor",
+    "M": "astrafabrica:machine_casing",
+    "R": "minecraft:redstone_block"
+  },
+  "result": {
+    "id": "astranavis:stabiliser",
+    "count": 1
+  }
+}

@@ -10,6 +10,7 @@ navigation:
 
 <Row>
   <BlockImage id="astrafabrica:energy_interface" scale="4" />
+  <BlockImage id="astrafabrica:thermal_dynamo" scale="4" />
   <BlockImage id="astrafabrica:creative_energy_source" scale="4" />
 </Row>
 
@@ -26,3 +27,12 @@ blocks of Astra Fabrica.
 
 Several sources add up. When there is too little, blocks are fed in this order: helm, gyroscopes, air, upright engines,
 shields, level engines, travel drive.
+
+## In survival
+
+The Thermal Dynamo of Astra Fabrica burns what a furnace does and feeds what stands beside it. Put it beside an
+energy interface and charge the ship before you take off, or build it into the ship and feed it in flight. The
+creative source is for creative mode only.
+
+<RecipeFor id="astrafabrica:thermal_dynamo" />
+<RecipeFor id="astrafabrica:energy_interface" />
