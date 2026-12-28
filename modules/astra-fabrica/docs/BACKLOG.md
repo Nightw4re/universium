@@ -45,7 +45,9 @@ The whole assignment 0.2, on branch `feat/astra-fabrica-1.1`, one commit a miles
   stops respirator and shielded suit. Energy is put back by sneak-using the suit on an Energy Interface or the creative
   source. Open: the assignment also names fog for the expedition suit, which nothing defines yet; no energy capability
   of the suits for other mods' chargers; how they look on a player was not seen in a game.
-- [ ] 9. Stellar generator b32
+- [x] 9. Stellar Generator b32. Fuels are data (`astrafabrica:stellar_fuel`: `fluid`, `power`, `time`). Void
+  Condensate of Astra Navis gives 16 000 FE/t; so that it burns something without Navis, resonant fluid gives
+  2 000 FE/t for 200 ticks a bucket (`data/astrafabrica/recipe/fuel_resonant_fluid.json`, an addition of ours).
 - [ ] 10. Sides, providers, the query of player properties, optional AE2; a test through the real item and fluid
   ports of each loader (Fabric: 80 droplets move none, 100 move 81, an abort changes nothing)
 

@@ -55,6 +55,8 @@ public final class AstraFabricaNeoForge {
                     machine.get(), (store, side) -> new TankPort(store)));
             event.registerBlockEntity(Capabilities.Fluid.BLOCK, Content.reservoir.get(),
                     (store, side) -> new TankPort(store));
+            event.registerBlockEntity(Capabilities.Fluid.BLOCK, Content.stellarGenerator.get(),
+                    (store, side) -> new TankPort(store));
         });
         // Pipes and other mods' transporters reach the store through this; hoppers need nothing.
         modBus.addListener(RegisterCapabilitiesEvent.class, event -> event.registerBlockEntity(Capabilities.Item.BLOCK,

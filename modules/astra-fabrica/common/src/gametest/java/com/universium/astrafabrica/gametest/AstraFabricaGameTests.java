@@ -1,5 +1,6 @@
 package com.universium.astrafabrica.gametest;
 
+import com.universium.astrafabrica.stellar.StellarGeneratorBlockEntity;
 import com.universium.astrafabrica.suit.SuitItem;
 import com.universium.astrafabrica.suit.Suits;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -225,6 +226,7 @@ public final class AstraFabricaGameTests {
         BODIES.put("an_experiment_is_drawn_once_and_kept", AstraFabricaGameTests::research);
         BODIES.put("an_archive_serves_machines_through_repeaters", AstraFabricaGameTests::archive);
         BODIES.put("suits_give_air_and_warmth", AstraFabricaGameTests::suits);
+        BODIES.put("a_stellar_generator_burns_a_bucket", AstraFabricaGameTests::stellar);
         BODIES.put("the_ores_grow_and_drop_their_raw_metal", AstraFabricaGameTests::ores);
         BODIES.put("the_sources_grow_and_give_their_material", AstraFabricaGameTests::sources);
         BODIES.put("a_picked_bulb_gives_again_later", AstraFabricaGameTests::regrowing);
@@ -1736,6 +1738,36 @@ public final class AstraFabricaGameTests {
         pig.discard();
         level.removeBlock(floor, false);
         helper.succeed();
+    }
+
+    private static void stellar(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(0, 200, 0));
+        level.setBlockAndUpdate(at, module("stellar_generator", Direction.UP));
+        StellarGeneratorBlockEntity generator = (StellarGeneratorBlockEntity) level.getBlockEntity(at);
+        generator.tanks().set(0, new Tanks.Held(BuiltInRegistries.FLUID.getValue(Content.id("resonant_fluid")), 1500));
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    check(helper, generator.tanks().held(0).amount() == 500 && generator.burning() > 190,
+                            "a bucket at a time: " + generator.tanks().held(0));
+                    check(helper, generator.stored() >= 8000 && generator.stored() % 2000 == 0,
+                            "2000 FE a tick: " + generator.stored());
+                    // Full, it waits and loses nothing.
+                    generator.store(StellarGeneratorBlockEntity.BUFFER);
+                    int left = generator.burning();
+                    level.setBlockAndUpdate(at.east(), module("energy_interface", Direction.UP));
+                    generator.store(StellarGeneratorBlockEntity.BUFFER);
+                    check(helper, generator.burning() == left, "waits");
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    var port = (EnergyInterfaceBlockEntity) level.getBlockEntity(at.east());
+                    check(helper, port.stored() > 0, "and gives to what stands beside it: " + port.stored());
+                    level.removeBlock(at.east(), false);
+                    level.removeBlock(at, false);
+                })
+                .thenSucceed();
     }
 
     private static ItemStack stack(String id) {

@@ -1,0 +1,9 @@
+{
+  "type": "astrafabrica:stellar_fuel",
+  "fluid": {
+    "fluid": "astrafabrica:resonant_fluid",
+    "amount": 1000
+  },
+  "power": 2000,
+  "time": 200
+}

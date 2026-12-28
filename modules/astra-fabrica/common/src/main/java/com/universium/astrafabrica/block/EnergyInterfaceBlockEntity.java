@@ -1,5 +1,8 @@
 package com.universium.astrafabrica.block;
 
+import com.universium.astrafabrica.stellar.StellarGeneratorBlockEntity;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import com.universium.astrafabrica.Content;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -38,17 +41,33 @@ public class EnergyInterfaceBlockEntity extends BlockEntity implements EnergySto
 
     /** Sets what is kept, within what fits. Also how a loader takes back an insert that was not committed. */
     public void store(long amount) {
-        stored = Math.clamp(amount, 0, CAPACITY);
+        stored = Math.clamp(amount, 0, capacity());
         setChanged();
     }
 
     /** Takes in as much of {@code amount} as fits and returns that. */
     public long insert(long amount) {
-        long taken = Math.clamp(amount, 0, CAPACITY - stored);
+        long taken = Math.clamp(amount, 0, capacity() - stored);
         if (taken > 0) {
             store(stored + taken);
         }
         return taken;
+    }
+
+    /** Gives what a generator keeps to whatever stands beside it and takes power. */
+    protected void give() {
+        for (Direction side : Direction.values()) {
+            if (stored() == 0) {
+                return;
+            }
+            BlockPos beside = worldPosition.relative(side);
+            // Two generators would only hand the same energy to and fro.
+            if (level.isLoaded(beside) && !(level.getBlockEntity(beside) instanceof ThermalDynamoBlockEntity)
+                    && !(level.getBlockEntity(beside) instanceof StellarGeneratorBlockEntity)) {
+                store(stored() - CreativeSourceBlock.feed.push((ServerLevel) level, beside,
+                        side.getOpposite(), stored()));
+            }
+        }
     }
 
     @Override

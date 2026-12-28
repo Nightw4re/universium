@@ -89,20 +89,6 @@ public class ThermalDynamoBlockEntity extends EnergyInterfaceBlockEntity impleme
                 new LootContext.Builder(params).create(Optional.empty()), 0);
     }
 
-    private void give() {
-        for (Direction side : Direction.values()) {
-            if (stored() == 0) {
-                return;
-            }
-            BlockPos beside = worldPosition.relative(side);
-            // Two of them would only hand the same energy to and fro.
-            if (level.isLoaded(beside) && !(level.getBlockEntity(beside) instanceof ThermalDynamoBlockEntity)) {
-                store(stored() - CreativeSourceBlock.feed.push((ServerLevel) level, beside,
-                        side.getOpposite(), stored()));
-            }
-        }
-    }
-
     /** Moves as much of a stack of fuel in as there is room for. */
     public void feed(ItemStack stack) {
         ItemStack there = fuel.get(0);

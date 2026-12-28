@@ -103,6 +103,7 @@ class RecipesTest {
             Map.entry("flight_suit", new Recipe(1, Map.of("astrafabrica:trinium_plate", 4, "astrafabrica:pressure_vessel", 1, "astrafabrica:sealed_gasket", 2, "minecraft:leather", 4))),
             Map.entry("expedition_suit", new Recipe(1, Map.of("astrafabrica:flight_suit", 1, "astrafabrica:shielded_suit", 1, "astrafabrica:hull_seal", 4, "astrafabrica:oxygen_membrane", 1))),
             Map.entry("hull_seal", new Recipe(8, Map.of("astrafabrica:sealed_gasket", 2, "astrafabrica:oxygen_membrane", 1, "astrafabrica:dielectric_resin", 250))),
+            Map.entry("stellar_generator", new Recipe(1, Map.of("astrafabrica:reactor_heart", 1, "astrafabrica:fusion_injector", 4, "astrafabrica:reactor_bus", 4, "astrafabrica:containment_ring", 4))),
             Map.entry("assembly_drill", new Recipe(1, Map.of("astrafabrica:reinforced_frame", 1, "astrafabrica:servo_motor", 1, "astrafabrica:power_cell", 1, "astrafabrica:prism_chip", 1))));
 
     @Test
@@ -121,6 +122,10 @@ class RecipesTest {
             for (Path file : files.toList()) {
                 String id = "astrafabrica:" + file.getFileName().toString().replace(".json", "");
                 String text = Files.readString(file);
+                // A fuel makes energy and nothing that a recipe takes.
+                if (text.contains("\"astrafabrica:stellar_fuel\"")) {
+                    continue;
+                }
                 Set<String> need = new HashSet<>();
                 Set<String> give = new HashSet<>();
                 Matcher card = Pattern.compile("\"(?:card|technology|astrafabrica:technology)\"\\s*:\\s*\"([a-z0-9_.:]+)\"")

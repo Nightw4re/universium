@@ -17,6 +17,7 @@
     "astrafabrica:data_scanner",
     "astrafabrica:research_laboratory",
     "astrafabrica:blueprint_archive",
-    "astrafabrica:archive_repeater"
+    "astrafabrica:archive_repeater",
+    "astrafabrica:stellar_generator"
   ]
 }

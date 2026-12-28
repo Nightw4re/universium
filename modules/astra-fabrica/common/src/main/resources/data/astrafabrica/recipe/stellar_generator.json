@@ -1,0 +1,30 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:reactor_heart",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:fusion_injector",
+      "count": 4
+    },
+    {
+      "item": "astrafabrica:reactor_bus",
+      "count": 4
+    },
+    {
+      "item": "astrafabrica:containment_ring",
+      "count": 4
+    }
+  ],
+  "results": [
+    {
+      "id": "astrafabrica:stellar_generator",
+      "count": 1
+    }
+  ],
+  "card": "astrafabrica:p",
+  "power": 1600,
+  "time": 600
+}

@@ -256,7 +256,7 @@ public final class Breathing {
             }
             if (level.getBlockEntity(beside) instanceof EnergyInterfaceBlockEntity port) {
                 stored += port.stored();
-                capacity += EnergyInterfaceBlockEntity.CAPACITY;
+                capacity += port.capacity();
             } else {
                 endless |= holders.sources().contains(
                         BuiltInRegistries.BLOCK.getKey(level.getBlockState(beside).getBlock()));

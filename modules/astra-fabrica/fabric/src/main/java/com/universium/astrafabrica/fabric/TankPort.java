@@ -49,6 +49,7 @@ record TankPort(FluidStore store, int tank) implements SingleSlotStorage<FluidVa
         Content.machines.values().forEach(machine ->
                 FluidStorage.SIDED.registerForBlockEntity((store, side) -> all(store), machine.get()));
         FluidStorage.SIDED.registerForBlockEntity((store, side) -> all(store), Content.reservoir.get());
+        FluidStorage.SIDED.registerForBlockEntity((store, side) -> all(store), Content.stellarGenerator.get());
     }
 
     private static Storage<FluidVariant> all(FluidStore store) {

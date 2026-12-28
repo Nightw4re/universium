@@ -1,5 +1,7 @@
 package com.universium.astrafabrica;
 
+import com.universium.astrafabrica.stellar.StellarFuel;
+import com.universium.astrafabrica.stellar.StellarGeneratorBlockEntity;
 import com.universium.astrafabrica.archive.ArchiveBlockEntity;
 import com.universium.astrafabrica.archive.RepeaterBlockEntity;
 import com.universium.astrafabrica.archive.ArchiveMenu;
@@ -102,6 +104,10 @@ public final class Content {
 
     public static Supplier<DataComponentType<Integer>> suitAir;
     public static Supplier<DataComponentType<Integer>> suitEnergy;
+
+    public static Supplier<BlockEntityType<StellarGeneratorBlockEntity>> stellarGenerator;
+    public static Supplier<RecipeType<StellarFuel>> stellarFuels;
+    public static Supplier<RecipeSerializer<StellarFuel>> stellarSerializer;
 
     private Content() {
     }

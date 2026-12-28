@@ -1,5 +1,8 @@
 package com.universium.astrafabrica;
 
+import com.universium.astrafabrica.stellar.StellarFuel;
+import com.universium.astrafabrica.stellar.StellarGeneratorBlock;
+import com.universium.astrafabrica.stellar.StellarGeneratorBlockEntity;
 import com.universium.astrafabrica.core.Suit;
 import com.universium.astrafabrica.suit.SuitItem;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -263,6 +266,17 @@ public final class Setup {
         suit("shielded_suit", Suit.SHIELDED, EquipmentSlot.CHEST);
         suit("flight_suit", Suit.FLIGHT, EquipmentSlot.CHEST);
         suit("expedition_suit", Suit.EXPEDITION, EquipmentSlot.CHEST);
+        Supplier<Block> stellar = block("stellar_generator", StellarGeneratorBlock::new);
+        Content.stellarGenerator = registrar.add(Registries.BLOCK_ENTITY_TYPE, "stellar_generator",
+                key -> new BlockEntityType<>(StellarGeneratorBlockEntity::new, Set.of(stellar.get())));
+        Content.stellarFuels = registrar.add(Registries.RECIPE_TYPE, "stellar_fuel", key -> new RecipeType<StellarFuel>() {
+            @Override
+            public String toString() {
+                return key.identifier().toString();
+            }
+        });
+        Content.stellarSerializer = registrar.add(Registries.RECIPE_SERIALIZER, "stellar_fuel",
+                key -> StellarFuel.serializer());
         Supplier<Block> archive = block("blueprint_archive", ArchiveBlock::new);
         Content.archive = registrar.add(Registries.BLOCK_ENTITY_TYPE, "blueprint_archive",
                 key -> new BlockEntityType<>(ArchiveBlockEntity::new, Set.of(archive.get())));

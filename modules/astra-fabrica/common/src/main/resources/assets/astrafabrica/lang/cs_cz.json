@@ -337,5 +337,7 @@
   "item.astrafabrica.flight_suit": "Neutěsněný letový oblek",
   "item.astrafabrica.expedition_suit": "Expediční oblek",
   "item.astrafabrica.hull_seal": "Těsnění trupu",
-  "astrafabrica.suit.charged": "Nabito: %s z %s FE"
+  "astrafabrica.suit.charged": "Nabito: %s z %s FE",
+  "block.astrafabrica.stellar_generator": "Hvězdný generátor",
+  "astrafabrica.stellar.state": "%s FE · %s"
 }

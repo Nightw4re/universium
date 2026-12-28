@@ -337,5 +337,7 @@
   "item.astrafabrica.flight_suit": "Unsealed Flight Suit",
   "item.astrafabrica.expedition_suit": "Expedition Suit",
   "item.astrafabrica.hull_seal": "Hull Seal",
-  "astrafabrica.suit.charged": "Charged: %s of %s FE"
+  "astrafabrica.suit.charged": "Charged: %s of %s FE",
+  "block.astrafabrica.stellar_generator": "Stellar Generator",
+  "astrafabrica.stellar.state": "%s FE · %s"
 }
