@@ -5,15 +5,19 @@ plugins {
 def webcraft = projectDir.parentFile
 def repository = webcraft.parentFile.parentFile
 def minecraftVersion = providers.gradleProperty("minecraftVersion").orElse("26.4.1").get()
+ext.chicory = "1.7.5"
 def targets = ["26.4.1": [fabricApi: "0.170.1+26.4.1", configPort: "26.4.4", base: "26.1.2"]]
 if (!targets.containsKey(minecraftVersion)) {
     throw new GradleException("Unsupported Minecraft target: ${minecraftVersion}. Select ${targets.keySet().join(' or ')}.")
 }
 def target = targets[minecraftVersion]
+ext.webcraft = webcraft
+ext.minecraftVersion = minecraftVersion
+ext.targetBase = target.base
 
 // NeoForge packages that WebCraft names are replaced by its own thin layer over Fabric (shim/). The settings
 // classes keep their names, because Forge Config API Port ships ModConfigSpec and IConfigSpec under them.
-def adapt = { String line ->
+ext.adapt = { String line ->
     line.replace("net.neoforged.fml.config.ModConfig;", "fuzs.forgeconfigapiport.fabric.fml.config.ModConfig;")
             .replaceAll(/net\.neoforged\.(?!neoforge\.common\.ModConfigSpec|fml\.config\.IConfigSpec)/,
                     "com.universium.webcraft.loader.")
@@ -51,38 +55,7 @@ subprojects {
         }
     }
 
-    // Later folders replace files of earlier ones: shared, the base version, the selected version.
-    def layers = { String kind ->
-        [new File(module, "src/main/${kind}"),
-         new File(module, "src/minecraft/${target.base}/main/${kind}"),
-         new File(module, "src/minecraft/${minecraftVersion}/main/${kind}")]
-    }
-    def sources = tasks.register("loaderSources", Sync) {
-        layers("java").each { from(it) }
-        if (project.name == "webcraft-core") from(new File(webcraft, "fabric/shim/java"))
-        if (project.name == "webcraft-core") {
-            def exporter = new File(webcraft, "exporter")
-            ["src/main/java", "src/minecraft/${target.base}/main/java", "src/minecraft/${minecraftVersion}/main/java"].each {
-                from(new File(exporter, it)) {
-                    // Sources that only the 1.21.1 exporter uses, as in exporter/exporter.gradle.
-                    exclude "**/ponder/**", "**/mixin/Ponder*.java", "**/EmiMachineRecipes.java", "**/Cuda*.java",
-                            "**/mixin/ItemColors*.java", "**/mixin/ItemRendererMixin.java", "**/mixin/LightTextureAccessor.java",
-                            "**/mixin/ModelBakeryAccessor.java", "**/PreviewItemColors.java", "**/InventorySpriteCapture.java",
-                            "**/DirectInventoryIcons.java", "**/ItemGlintExport.java", "**/InventoryAnimationExport.java",
-                            "**/DesignExport.java", "**/ArmorDesignExport.java", "**/ArmorGeometryExport.java",
-                            "**/Banner*Export.java", "**/BannerSlotLayers.java"
-                }
-            }
-        }
-        // Gradle copies specs with a configuration block in order, so this one needs a block to come last.
-        from("src/main/java") { include "**/*.java" }
-        duplicatesStrategy = DuplicatesStrategy.INCLUDE
-        // FTB publishes no build for this Minecraft version yet.
-        exclude "com/universium/webcraft/quests/**"
-        filter(adapt)
-        into layout.buildDirectory.dir("generated/loader-sources")
-    }
-    sourceSets.main.java.srcDirs = [sources]
+    apply from: new File(webcraft, "loader/sources.gradle")
     sourceSets.main.resources.srcDirs = ["src/main/resources"] + layers("resources").reverse()
 
     dependencies {
@@ -109,6 +82,8 @@ subprojects {
 }
 
 project(":webcraft-core") {
+    apply from: new File(webcraft, "loader/client-exporter.gradle")
+
     loom {
         runs {
             client {
@@ -118,69 +93,16 @@ project(":webcraft-core") {
         }
     }
 
-    // The client exporter, as exporter/exporter.gradle builds it for NeoForge.
-    def exporter = new File(webcraft, "exporter")
-    def chicory = "1.7.5"
-    def archiveSources = tasks.register("exporterArchiveSources", Sync) {
-        from(new File(webcraft, "essentials/src/main/java/com/universium/webcraft/essentials/archive")) {
-            include "PreviewAtlasFormat.java", "CatalogJsonBundles.java"
-            into "com/universium/webcraft/exporter/archive"
-            filter { it.replace("package com.universium.webcraft.essentials.archive;", "package com.universium.webcraft.exporter.archive;") }
-        }
-        into layout.buildDirectory.dir("generated/sources/archive")
-    }
-    def encoderSources = layout.buildDirectory.dir("generated/sources/webp")
-    def encoderResources = layout.buildDirectory.dir("generated/resources/webp")
-    sourceSets {
-        webpCompiler {
-            java.srcDir(new File(exporter, "codec/compiler"))
-        }
-        main {
-            java.srcDir(archiveSources)
-            java.srcDir(encoderSources)
-            resources.srcDirs(new File(exporter, "src/minecraft/${minecraftVersion}/main/resources"),
-                    new File(exporter, "src/minecraft/${target.base}/main/resources"), new File(exporter, "src/main/resources"),
-                    encoderResources)
-        }
-    }
-    def encoderWasm = new File(exporter, "codec/encoder.wasm")
-    def compileWebp = tasks.register("compileWebp", JavaExec) {
-        classpath = sourceSets.webpCompiler.runtimeClasspath
-        mainClass = "CompileWebp"
-        javaLauncher = javaToolchains.launcherFor(java.toolchain)
-        inputs.file(encoderWasm)
-        outputs.dirs(encoderSources, encoderResources)
-        args encoderWasm, encoderSources.get().asFile, encoderResources.get().asFile
-    }
-    tasks.named("processResources", ProcessResources).configure {
-        dependsOn compileWebp
-        from(new File(exporter, "codec")) {
-            include "COPYING", "PATENTS", "WASI-LICENSE"
-            into "META-INF/licenses/libwebp"
-        }
-    }
-
     dependencies {
-        webpCompilerImplementation "com.dylibso.chicory:build-time-compiler:${chicory}"
-        compileOnly files(encoderResources).builtBy(compileWebp)
         compileOnly "mezz.jei:jei-${minecraftVersion}-fabric-api:32.5.0.18"
         if (providers.gradleProperty("withJei").present) {
             runtimeOnly "mezz.jei:jei-${minecraftVersion}-fabric:32.5.0.18"
         }
         ["runtime", "wasm"].each {
-            include(implementation("com.dylibso.chicory:${it}:${chicory}") { transitive = false })
+            include(implementation("com.dylibso.chicory:${it}:${rootProject.ext.chicory}") { transitive = false })
         }
         include(implementation("org.apache.maven:maven-artifact:3.9.9") { transitive = false })
         include "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${target.configPort}"
-    }
-    def swaggerUi = configurations.create("swaggerUiAssets") { canBeConsumed = false }
-    dependencies.add("swaggerUiAssets", "org.webjars:swagger-ui:5.34.1")
-    tasks.named("processResources", ProcessResources).configure {
-        from({ zipTree(swaggerUi.singleFile) }) {
-            includeEmptyDirs = false
-            include "**/swagger-ui-bundle.js", "**/swagger-ui-bundle.js.LICENSE.txt", "**/swagger-ui.css"
-            eachFile { details -> details.path = "webcraft-api/" + details.name }
-        }
     }
     ext.wasmCore = [module: new File(webcraft, "core"), library: "webcraft_core_rules",
                     classes: "com.universium.webcraft.core.wasm.Rules", shadow: "com.universium.webcraft.core.shadow"]

@@ -7,7 +7,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 
 import java.util.Map;
 
-/** Fabric has no installations with the older keys, so the spec is used as it is. */
+/** Loaders other than NeoForge have no installations with the older keys, so the spec is used as it is. */
 public record WebCraftLegacySpec(ModConfigSpec delegate, Map<String, String> keys) implements IConfigSpec {
     @Override
     public boolean isEmpty() { return delegate.isEmpty(); }

@@ -142,7 +142,7 @@ public final class ServerMetricsFeature {
 
     private void onConfigLoaded(ModConfigEvent.Loading event) {
         var config = event.getConfig();
-        if (config.getSpec() == infoSpec) {
+        if (ServerInfoSettings.FILE_NAME.equals(config.getFileName())) {
             serverInfoConfig = config;
         }
     }

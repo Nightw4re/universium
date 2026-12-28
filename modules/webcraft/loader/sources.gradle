@@ -1,0 +1,37 @@
+// The sources of one WebCraft mod in a loader build: the NeoForge ones, then what the loader replaces.
+def webcraft = rootProject.ext.webcraft
+def minecraftVersion = rootProject.ext.minecraftVersion
+def target = [base: rootProject.ext.targetBase]
+def module = new File(webcraft, project.name == "webcraft-core" ? "core" : "essentials")
+// Later folders replace files of earlier ones: shared, the base version, the selected version.
+ext.layers = { String kind ->
+    [new File(module, "src/main/${kind}"),
+     new File(module, "src/minecraft/${target.base}/main/${kind}"),
+     new File(module, "src/minecraft/${minecraftVersion}/main/${kind}")]
+}
+def sources = tasks.register("loaderSources", Sync) {
+    layers("java").each { from(it) }
+        if (project.name == "webcraft-core") {
+        def exporter = new File(webcraft, "exporter")
+        ["src/main/java", "src/minecraft/${target.base}/main/java", "src/minecraft/${minecraftVersion}/main/java"].each {
+            from(new File(exporter, it)) {
+                // Sources that only the 1.21.1 exporter uses, as in exporter/exporter.gradle.
+                exclude "**/ponder/**", "**/mixin/Ponder*.java", "**/EmiMachineRecipes.java", "**/Cuda*.java",
+                        "**/mixin/ItemColors*.java", "**/mixin/ItemRendererMixin.java", "**/mixin/LightTextureAccessor.java",
+                        "**/mixin/ModelBakeryAccessor.java", "**/PreviewItemColors.java", "**/InventorySpriteCapture.java",
+                        "**/DirectInventoryIcons.java", "**/ItemGlintExport.java", "**/InventoryAnimationExport.java",
+                        "**/DesignExport.java", "**/ArmorDesignExport.java", "**/ArmorGeometryExport.java",
+                        "**/Banner*Export.java", "**/BannerSlotLayers.java"
+            }
+        }
+    }
+    // Gradle copies specs with a configuration block in order, so this one needs a block to come last.
+    if (project.name == "webcraft-core") from(new File(webcraft, "loader/shim/java")) { include "**/*.java" }
+    from("src/main/java") { include "**/*.java" }
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    // FTB publishes no build for this Minecraft version yet.
+    exclude "com/universium/webcraft/quests/**"
+    filter(rootProject.ext.adapt)
+    into layout.buildDirectory.dir("generated/loader-sources")
+}
+sourceSets.main.java.srcDirs = [sources]
