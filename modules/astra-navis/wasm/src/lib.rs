@@ -19,6 +19,7 @@ const POSE: usize = 13;
 thread_local! {
     static ARRAYS: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
     static FOUND: RefCell<Vec<i32>> = const { RefCell::new(Vec::new()) };
+    static SAVED: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Room for `length` numbers, for the arrays of a call. It stays in place until this is asked for more.
@@ -342,21 +343,26 @@ pub unsafe extern "C" fn an_ship_bounds(world: *mut World, id: u32, out: *mut f6
     }
 }
 
-/// Returns how long the saved ship is, 0 when there is none, and writes it when it fits.
+/// Saves a ship and returns how long it is, 0 when there is none. `an_saved` then gives the bytes.
 ///
 /// # Safety
-/// As `with`; `out` has room for `capacity` bytes, or is null with a capacity of 0.
+/// As `with`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn an_ship_save(world: *mut World, id: u32, out: *mut u8, capacity: usize) -> usize {
+pub unsafe extern "C" fn an_ship_save(world: *mut World, id: u32) -> usize {
     unsafe {
         with(world, 0, |w| {
             let Some(bytes) = w.save(id) else { return 0 };
-            if !out.is_null() && bytes.len() <= capacity {
-                std::ptr::copy_nonoverlapping(bytes.as_ptr(), out, bytes.len());
-            }
-            bytes.len()
+            let length = bytes.len();
+            SAVED.set(bytes);
+            length
         })
     }
+}
+
+/// The bytes of the last ship saved.
+#[unsafe(no_mangle)]
+pub extern "C" fn an_saved() -> *const u8 {
+    SAVED.with_borrow(|bytes| bytes.as_ptr())
 }
 
 /// # Safety
@@ -442,21 +448,6 @@ pub unsafe extern "C" fn an_pilot_steer(values: *mut f64) -> u32 {
     let out = unsafe { std::slice::from_raw_parts_mut(values.add(FLIGHT), 3) };
     out.copy_from_slice(&[orders.forward, orders.vertical, orders.turn]);
     1
-}
-
-/// Takes `count` cells of three numbers each from the start of the arrays and returns how many points their outside
-/// has; `an_found` then gives them.
-#[unsafe(no_mangle)]
-pub extern "C" fn an_outside(count: u32) -> u32 {
-    let cells: Vec<[i32; 3]> = ARRAYS.with_borrow(|arrays| {
-        arrays[..count as usize * 3].chunks_exact(3).map(|c| [c[0] as i32, c[1] as i32, c[2] as i32]).collect()
-    });
-    let points = around::outside(&cells);
-    FOUND.with_borrow_mut(|found| {
-        found.clear();
-        found.extend(points.iter().flatten());
-    });
-    points.len() as u32
 }
 
 #[unsafe(no_mangle)]

@@ -47,7 +47,6 @@ class ShipWorldTest {
         assertEquals(1, orders.vertical(), 1e-9);
         assertFalse(library.takenOver(pilot, ShipWorld.Input.NONE));
         assertTrue(library.takenOver(pilot, new ShipWorld.Input(1, 0, 0, 0, false, false)));
-        assertEquals(8, library.outside(List.of(new ShipWorld.Cell(-3, 0, 7))).size());
         assertTrue(library.crossed(new double[]{6, 0, 0}, new double[]{3, 0, 0}, new double[3], 5, true, false));
     }
 

@@ -8,6 +8,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,11 +20,6 @@ final class ShieldWalls {
     }
 
     private final Map<Integer, Outside> outsides = new HashMap<>();
-    private final ShipWorld.Library physics;
-
-    ShieldWalls(ShipWorld.Library physics) {
-        this.physics = physics;
-    }
 
     /** Whether a shield stops the step a ship has just made. */
     boolean stops(ServerLevel level, ShipRecords.Ship ship, ShipWorld.Pose was, ShipWorld.Pose now) {
@@ -34,9 +30,7 @@ final class ShieldWalls {
         Outside outside = outsides.get(ship.id);
         // A ship that loses blocks gets a new list of them.
         if (outside == null || outside.of() != ship.cells) {
-            outside = new Outside(ship.cells, physics.outside(ship.cells.stream()
-                    .map(at -> new ShipWorld.Cell(at.getX(), at.getY(), at.getZ())).toList()).stream()
-                    .map(at -> new Vec3(at.x(), at.y(), at.z())).toList());
+            outside = new Outside(ship.cells, outside(ship.cells));
             outsides.put(ship.id, outside);
         }
         return Shields.stops(level, placed(outside.points(), was), placed(outside.points(), now));
@@ -44,6 +38,23 @@ final class ShieldWalls {
 
     void forget(int ship) {
         outsides.remove(ship);
+    }
+
+    /** Corners of the blocks on the outside: all that stick out, and one every few blocks of the rest. */
+    private static List<Vec3> outside(List<BlockPos> cells) {
+        Map<BlockPos, Integer> corners = new HashMap<>();
+        for (BlockPos cell : cells) {
+            for (int corner = 0; corner < 8; corner++) {
+                corners.merge(cell.offset(corner & 1, corner >> 1 & 1, corner >> 2), 1, Integer::sum);
+            }
+        }
+        List<Vec3> points = new ArrayList<>();
+        corners.forEach((at, blocks) -> {
+            if (blocks == 1 || blocks < 8 && Math.floorMod(at.getX() + at.getY() + at.getZ(), 3) == 0) {
+                points.add(Vec3.atLowerCornerOf(at));
+            }
+        });
+        return points;
     }
 
     private static List<Vec3> placed(List<Vec3> points, ShipWorld.Pose pose) {

@@ -221,19 +221,6 @@ public final class ShipWorld implements AutoCloseable {
             return put(values);
         }
 
-        /** The corners on the outside of a ship: all that stick out, and one every few blocks of the rest. */
-        public List<Cell> outside(List<Cell> cells) {
-            double[] values = new double[cells.size() * 3];
-            for (int i = 0; i < cells.size(); i++) {
-                Cell cell = cells.get(i);
-                values[i * 3] = cell.x();
-                values[i * 3 + 1] = cell.y();
-                values[i * 3 + 2] = cell.z();
-            }
-            put(values);
-            return cells((int) call("an_outside", cells.size()));
-        }
-
         /** Whether a step goes through a ball, the ways asked about; a teleport does not. */
         public boolean crossed(double[] last, double[] now, double[] middle, double radius, boolean inwards,
                                boolean outwards) {
@@ -459,13 +446,11 @@ public final class ShipWorld implements AutoCloseable {
 
     /** The whole ship as bytes, to be given to {@link #load}. */
     public byte[] save(int ship) {
-        int length = (int) library.call("an_ship_save", world(), ship, 0, 0);
+        int length = (int) library.call("an_ship_save", world(), ship);
         if (length == 0) {
             throw new IllegalArgumentException("No ship " + ship);
         }
-        int at = library.room((length + 7L) / 8);
-        library.call("an_ship_save", world(), ship, at, length);
-        return library.memory.readBytes(at, length);
+        return library.memory.readBytes((int) library.call("an_saved"), length);
     }
 
     /** False, and nothing changes, when the bytes are not a whole ship or the number is taken. */
