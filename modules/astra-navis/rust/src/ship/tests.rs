@@ -129,7 +129,7 @@ fn without_gravity_upright_engines_move_a_ship_up_and_down() {
     run(&mut ship, up, 40);
     let top = ship.state().position[1];
     assert!(top > 52.0, "climbed to {top}");
-    run(&mut ship, Input { vertical: -1.0, ..Input::default() }, 80);
+    run(&mut ship, Input { vertical: -1.0, ..Input::default() }, 200);
     assert!(ship.state().position[1] < top - 2.0, "sank");
     // Nothing drags there: what it has it keeps until it is steered against.
     let sinking = ship.state().velocity[1];
@@ -746,4 +746,42 @@ fn energy_is_drawn_whole_or_not_at_all() {
     assert!(!world.draw(1, 31.0));
     assert!(world.draw(1, 30.0));
     assert!(!world.draw(1, 1.0));
+}
+
+#[test]
+fn climbing_and_sinking_go_by_the_strength_to_spare() {
+    let air = Environment { gravity: 9.81, drag: 0.5 };
+    let flown = |thrust: f64| {
+        let mut ship = deck(air, [0.0, 1000.0, 0.0]);
+        ship.fit(Module::new(3, Kind::Engine { thrust, ramp: 100.0, power: 1.0 }, [0, 0, 0], Facing::Up));
+        ship
+    };
+    let up = Input { vertical: 1.0, ..Input::default() };
+    let down = Input { vertical: -1.0, ..Input::default() };
+    let mut strong = flown(2000.0);
+    run(&mut strong, up, 200);
+    assert!((strong.state().velocity[1] - 40.0).abs() < 1.0, "{:?}", strong.state());
+    // Letting go stops it, without falling back fast.
+    let top = strong.state().position[1];
+    run(&mut strong, Input::default(), 200);
+    assert!(strong.state().velocity[1].abs() < 0.2, "{:?}", strong.state());
+    assert!(strong.state().position[1] - top < 45.0, "{top} {:?}", strong.state());
+    run(&mut strong, down, 200);
+    assert!((strong.state().velocity[1] + 40.0).abs() < 1.0, "{:?}", strong.state());
+    // A part of an order keeps to the plain rate.
+    let mut part = flown(2000.0);
+    run(&mut part, Input { vertical: 0.99, ..Input::default() }, 100);
+    assert!((part.state().velocity[1] - 4.95).abs() < 0.3, "{:?}", part.state());
+    // 9 blocks of mass 1 weigh 88: this one has little to spare.
+    let mut weak = flown(110.0);
+    run(&mut weak, up, 200);
+    assert!((weak.state().velocity[1] - 5.0).abs() < 1.0, "{:?}", weak.state());
+}
+
+#[test]
+fn strong_engines_reach_the_top_speed_through_the_air() {
+    let mut ship = deck(Environment { gravity: 0.0, drag: 0.5 }, [0.0; 3]);
+    ship.fit(Module::new(3, Kind::Engine { thrust: 2000.0, ramp: 100.0, power: 1.0 }, [0, 0, -1], Facing::South));
+    run(&mut ship, FORWARD, 300);
+    assert!((ship.state().velocity[2] - 50.0).abs() < 0.5, "{:?}", ship.state());
 }

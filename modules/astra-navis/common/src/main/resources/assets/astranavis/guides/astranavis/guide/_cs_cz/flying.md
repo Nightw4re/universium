@@ -59,8 +59,10 @@ volný s návratem za loď, když myš chvíli stojí. Volba se pamatuje.
 
 ## Rychlost
 
-Žádná loď neletí rychleji než 30 bloků za sekundu, ať má motory jakkoliv silné. Ani přemotorovaná lehká loď nezrychluje
-víc než o 15 bloků za sekundu každou sekundu.
+Žádná loď neletí rychleji než 50 bloků za sekundu, což je rychleji než elytra s raketami. Stoupá a klesá nejvýš 40,
+tím rychleji, čím víc síly svislým motorům zbývá; loď, která se sotva unese, dělá asi 5. Motory zrychlují loď nejvýš
+o 15 bloků za sekundu každou sekundu. U země loď sama nezpomalí: pusť klávesu včas, nebo to nech na
+štítech. Autopilot stoupá a klesá vždy pomalu.
 
 ## Náraz
 

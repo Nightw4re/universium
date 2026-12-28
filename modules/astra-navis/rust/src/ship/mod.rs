@@ -35,8 +35,12 @@ const ROUNDS: u32 = 48;
 /// How soon the helm reaches the turning it wants, in seconds.
 const RESPONSE: f64 = 0.25;
 /// No ship goes faster than this, in blocks a second: the world around it has to keep up.
-const MAX_SPEED: f64 = 30.0;
-/// The most engines speed a ship up by, in blocks a second each second.
+const MAX_SPEED: f64 = 50.0;
+/// How fast every ship that can lift itself climbs and sinks, and the most one with strength to spare does: a
+/// little under the top speed, as the weight is in the way.
+const CLIMB: f64 = 5.0;
+const MAX_CLIMB: f64 = 40.0;
+/// The most engines speed a ship up by, in blocks a second each second, on top of what the air takes.
 const MAX_ACCELERATION: f64 = 15.0;
 /// A ship that loses this much speed within a tick has hit something hard enough to break.
 const IMPACT: f64 = 12.0;
@@ -692,26 +696,32 @@ fn steer(
     ids.sort_unstable();
 
     // What holding the weight and climbing as asked takes.
-    let climb = if piloted { axis(input.vertical) * 5.0 } else { 0.0 };
+    // A full order goes as fast as the strength to spare allows, a part of one at that share of the plain rate.
+    let order = if piloted { axis(input.vertical) } else { 0.0 };
+    let rated = ((upright.strength / mass - environment.gravity) * 2.0).clamp(CLIMB, MAX_CLIMB);
+    let climb = order * if order.abs() >= 1.0 { rated } else { CLIMB };
+    let correction = ((climb - speed_up) * 2.0).clamp(-MAX_ACCELERATION, MAX_ACCELERATION);
     let weightless = environment.gravity <= 0.0;
     let mut hold = if weightless {
         // Only ever the way that is asked: what nobody steers keeps the speed it has.
-        let force = mass * (climb - speed_up) * 2.0;
+        let force = mass * correction;
         if force * climb > 0.0 { force } else { 0.0 }
     } else {
-        (mass * (environment.gravity + (climb - speed_up) * 2.0)).max(0.0)
+        // With what the air takes at that rate. Only a pilot has the engines push down, to sink or to stop rising.
+        let force = mass * (environment.gravity + correction + environment.drag * climb);
+        if piloted { force } else { force.max(0.0) }
     };
     // In air, speed ahead carries a ship, as much as its whole weight at `TAKE_OFF`.
     if !weightless && environment.drag > 0.0 {
         let ahead = body.linvel().dot(pose.rotation * Vector::Z).abs();
         let wings = mass * environment.gravity * (ahead / TAKE_OFF).powi(2).min(MOST_WING);
-        let carried = hold.min(wings);
+        let carried = hold.min(wings).max(0.0);
         hold -= carried;
         body.add_force(Vector::new(0.0, carried, 0.0), true);
     }
     // The share of their strength the upright engines give.
     let lifting = if upright.strength > 0.0 {
-        (hold / upright.strength).clamp(if weightless { -1.0 } else { 0.0 }, 1.0)
+        (hold / upright.strength).clamp(-1.0, 1.0)
     } else {
         0.0
     };
@@ -807,7 +817,9 @@ fn steer(
         })
         .sum();
     // At the centre of mass, so that balanced engines never tip a ship.
-    body.add_force(pose.rotation * push.clamp_length_max(mass * MAX_ACCELERATION), true);
+    let along = body.linvel().dot((pose.rotation * push).normalize_or_zero()).max(0.0);
+    let most = mass * (MAX_ACCELERATION + environment.drag * along);
+    body.add_force(pose.rotation * push.clamp_length_max(most), true);
 
     if let Some((turn, level, share, gyroscopes)) = helm {
         if share > 0.0 {
