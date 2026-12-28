@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""Start a dedicated server with the built WebCraft JARs and exercise its HTTP and WebSocket API.
+
+The server must already be installed (any mod loader); everything after "--" is its launch command:
+
+    python server-smoke.py --server DIR --jar core.jar --jar essentials.jar -- java @args.txt nogui
+
+The directory's world, mods and config are replaced. Accept the Minecraft EULA there beforehand (eula.txt).
+"""
+
+import argparse
+import base64
+import json
+import os
+import queue
+import re
+import secrets
+import shutil
+import socket
+import struct
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+import uuid
+from pathlib import Path
+
+TIMEOUT = 240
+failures = []
+
+
+def check(name, condition, detail=""):
+    print(("ok   " if condition else "FAIL ") + name + (f"  {detail}" if detail else ""), flush=True)
+    if not condition:
+        failures.append(name)
+
+
+def free_port():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+class Server:
+    def __init__(self, directory, command, token):
+        self.lines = []
+        self.pending = queue.Queue()
+        self.process = subprocess.Popen(
+            command, cwd=directory, env={**os.environ, "WEBCRAFT_TOKEN": token}, stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def _read(self):
+        for line in self.process.stdout:
+            self.lines.append(line.rstrip())
+            self.pending.put(line)
+        self.pending.put(None)
+
+    def wait_for(self, pattern):
+        deadline = time.monotonic() + TIMEOUT
+        while time.monotonic() < deadline:
+            try:
+                line = self.pending.get(timeout=1)
+            except queue.Empty:
+                continue
+            if line is None:
+                break
+            match = re.search(pattern, line)
+            if match:
+                return match
+        raise RuntimeError(f"Server never printed {pattern!r}:\n" + "\n".join(self.lines[-60:]))
+
+    def command(self, text):
+        self.process.stdin.write(text + "\n")
+        self.process.stdin.flush()
+
+    def stop(self):
+        if self.process.poll() is None:
+            try:
+                self.command("stop")
+            except OSError:
+                pass
+        try:
+            return self.process.wait(timeout=90)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            return None
+
+
+def request(base, path, token=None, body=None):
+    data = None if body is None else json.dumps(body).encode()
+    headers = {} if token is None else {"Authorization": "Bearer " + token}
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    try:
+        with urllib.request.urlopen(urllib.request.Request(base + path, data, headers), timeout=30) as response:
+            return response.status, response.read()
+    except urllib.error.HTTPError as error:
+        return error.code, error.read()
+
+
+def socket_snapshot(port, path, command, token):
+    """Subscribe over a raw WebSocket and return the first message."""
+    with socket.create_connection(("127.0.0.1", port), timeout=30) as sock:
+        key = base64.b64encode(os.urandom(16)).decode()
+        sock.sendall((f"GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUpgrade: websocket\r\n"
+                      f"Authorization: Bearer {token}\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
+        stream = sock.makefile("rb")
+        status = stream.readline().decode()
+        if " 101 " not in status:
+            return {"type": "handshake", "status": status.strip()}
+        while stream.readline() not in (b"\r\n", b""):
+            pass
+        message = {"id": "smoke", "op": "subscribe", "path": command}
+        payload = json.dumps(message).encode()
+        mask = os.urandom(4)
+        length = bytes([0x80 | len(payload)]) if len(payload) < 126 else b"\xfe" + struct.pack(">H", len(payload))
+        sock.sendall(b"\x81" + length + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(payload)))
+        head = stream.read(2)
+        size = head[1] & 0x7F
+        if size == 126:
+            size = struct.unpack(">H", stream.read(2))[0]
+        elif size == 127:
+            size = struct.unpack(">Q", stream.read(8))[0]
+        return json.loads(stream.read(size))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--server", type=Path, required=True)
+    parser.add_argument("--jar", type=Path, action="append", required=True)
+    parser.add_argument("launch", nargs="+")
+    args = parser.parse_args()
+    server_dir = args.server.resolve()
+    if not (server_dir / "eula.txt").is_file():
+        parser.error("accept the Minecraft EULA in the server directory first (eula.txt)")
+
+    for name in ("world", "config", "mods", "logs", "crash-reports"):
+        shutil.rmtree(server_dir / name, ignore_errors=True)
+    (server_dir / "mods").mkdir()
+    (server_dir / "config").mkdir()
+    for jar in args.jar:
+        shutil.copy2(jar, server_dir / "mods" / jar.name)
+    for jar in sorted((server_dir / "loader-mods").glob("*.jar")):
+        shutil.copy2(jar, server_dir / "mods" / jar.name)
+
+    api_port, game_port = free_port(), free_port()
+    token = secrets.token_urlsafe(32)
+    (server_dir / "server.properties").write_text(
+        f"server-ip=127.0.0.1\nserver-port={game_port}\nlevel-type=minecraft\\:flat\nonline-mode=false\n"
+        "generate-structures=false\nview-distance=2\nsimulation-distance=3\n", encoding="ascii")
+    server_config = server_dir / "config/webcraft-server.toml"
+    settings = [
+        "listenerEnabled = true", 'apiTransport = "BOTH"', "apiDocsEnabled = true", "accountLinksEnabled = true",
+        "playerHistoryEnabled = true", "onlinePlayersEnabled = true", "playerRosterEnabled = true",
+        "playerPrivacyEnabled = true", "modAttributionsEnabled = true", "advancementsEnabled = true"]
+    server_config.write_text("\n".join(settings) + "\n", encoding="ascii")
+    (server_dir / "config/webcraft-instance.toml").write_text(
+        f'port = {api_port}\nviewerUuid = "{uuid.uuid4()}"\nserverName = "Smoke"\n', encoding="ascii")
+
+    for feed in ("info", "status"):
+        (server_dir / f"config/webcraft-server-{feed}.toml").write_text("enabled = true\n", encoding="ascii")
+
+    base = f"http://127.0.0.1:{api_port}"
+    server = Server(server_dir, args.launch, token)
+    try:
+        modules = server.wait_for(r"WebCraft registered modules: \[(.*)\]").group(1)
+        server.wait_for(r"WebCraft API is listening")
+        module_ids = [item.strip() for item in modules.split(",") if item.strip()]
+        check("add-ons registered their modules", len(module_ids) >= 3, modules)
+
+        # Enabling the modules afterwards also covers /webcraft reload.
+        server_config.write_text(
+            server_config.read_text(encoding="utf-8").rstrip() + "\n", encoding="utf-8")
+        text = server_config.read_text(encoding="utf-8")
+        enabled = "enabledModules = " + json.dumps(module_ids)
+        text, replaced = re.subn(r"(?m)^(\s*)enabledModules\s*=.*$", lambda m: m.group(1) + enabled, text)
+        server_config.write_text(text if replaced else enabled + "\n" + text, encoding="utf-8")
+        time.sleep(3)
+        server.command("webcraft reload")
+        server.wait_for(r"WebCraft reloaded\. The API listener is active")
+        check("/webcraft reload", True)
+        server.command("webcraft link")
+        server.wait_for(r"A player is required")
+        check("/webcraft link refuses the console", True)
+
+        # Defaults: server info under the public prefix, server status under the internal one; both need the token.
+        reads = ["/api/v1/server-info", "/api/v1/modules", "/api/v1/internal/server-status",
+                 "/api/v1/internal/players", "/api/v1/internal/players/online", "/api/v1/internal/players/all",
+                 "/api/v1/internal/advancements", "/api/v1/internal/mod-attributions"]
+        for path in reads:
+            status, body = request(base, path, token)
+            check("GET " + path, status == 200, f"{status} {body[:160]!r}")
+            for wrong in (None, "x" * 43):
+                status, _ = request(base, path, wrong)
+                check(("no token " if wrong is None else "wrong token ") + path, status == 401, str(status))
+
+        for path in ("/api/v1/docs", "/api/v1/openapi.json"):
+            status, body = request(base, path, token)
+            print(f"     GET {path} -> {status} ({len(body)} bytes)")
+
+        status, body = request(base, "/api/v1/modules", token)
+        listing = json.loads(body) if status == 200 else {}
+        routes = sorted(set(re.findall(r'"(/api/v1/[a-zA-Z0-9_./-]+)"', json.dumps(listing))))
+        print(f"     module listing: {json.dumps(listing)[:900]}")
+        for path in routes:
+            status, body = request(base, path, token)
+            check("GET " + path, status < 500, f"{status} {body[:120]!r}")
+
+        status, body = request(base, "/api/v1/internal/account-links/redeem", token,
+                               {"code": "A" * 16, "attemptId": str(uuid.uuid4())})
+        check("redeem an unknown link code", 400 <= status < 500, f"{status} {body[:160]!r}")
+
+        for socket_path, feed in (("/api/v1/ws", "/api/v1/server-info"),
+                                  ("/api/v1/internal/ws", "/api/v1/internal/server-status")):
+            message = socket_snapshot(api_port, socket_path, feed, token)
+            check("WebSocket subscription " + feed, message.get("type") == "snapshot", json.dumps(message)[:200])
+    finally:
+        code = server.stop()
+        (server_dir / "smoke.log").write_text("\n".join(server.lines) + "\n", encoding="utf-8")
+
+    check("clean shutdown", code == 0, f"exit {code}")
+    problems = [line for line in server.lines
+                if re.search(r"/(ERROR|FATAL)\]|Exception|Mixin apply .*failed", line) and "webcraft" in line.lower()]
+    check("no WebCraft errors in the log", not problems, "\n".join(problems[:8]))
+    print(f"{len(failures)} failure(s); full log: {server_dir / 'smoke.log'}")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

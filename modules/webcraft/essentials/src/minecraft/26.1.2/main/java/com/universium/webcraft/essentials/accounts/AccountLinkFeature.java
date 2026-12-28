@@ -37,7 +37,8 @@ public final class AccountLinkFeature {
 
     private void registerCommands(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("webcraft")
-                .then(Commands.literal("link").requires(source -> source.getEntity() instanceof ServerPlayer)
+                // 26.4 accepts only permission checks as requirements, so a console learns it is for players when running it.
+                .then(Commands.literal("link")
                         .executes(context -> link(context.getSource().getPlayerOrException()))));
     }
 
