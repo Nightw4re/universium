@@ -18,17 +18,9 @@ modules/astra-fabrica/forge/gradlew -p modules/astra-fabrica/forge -PminecraftVe
 
 ## Horizon (Rust)
 
-Java mods do not run on [Horizon](https://github.com/horizon-rust/horizon), so `rust/` is a mod of its own. The rules in `rust/src/rules/` are written once: the Horizon mod compiles them, and `native/` builds the same files into a library that `core/` calls from Java (charge, what a shield spends and where a shot meets it; the other rules are still in both languages). [`scenarios/rules.txt`](scenarios/rules.txt) holds what both have to answer.
+Java mods do not run on [Horizon](https://github.com/horizon-rust/horizon), so `rust/` is a mod of its own. The rules in `rust/src/rules/` are written once: the Horizon mod compiles them, and `wasm/` builds the same files into WebAssembly that `core/` calls from Java (charge, what a shield spends and where a shot meets it; the other rules are still in both languages). [`scenarios/rules.txt`](scenarios/rules.txt) holds what both have to answer.
 
-Building the Java mod needs Cargo. With the cross-compiling tools below a jar carries the library for Windows on x86-64 and for Linux and macOS on x86-64 and ARM; without them only for the system it is built on, so build a release with `-PrequireAllPlatforms`. The Linux and macOS libraries have not been run on those systems, and Windows on ARM has none.
-
-```powershell
-$root = git rev-parse --show-toplevel
-python -m venv "$root/.local-artifacts/tools/zig"
-& "$root/.local-artifacts/tools/zig/Scripts/python.exe" -m pip install ziglang==0.17.1
-cargo install --locked --root "$root/.local-artifacts/tools/zigbuild" cargo-zigbuild
-rustup target add x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu x86_64-apple-darwin aarch64-apple-darwin
-```
+Building the Java mod needs Cargo and its WebAssembly target (`rustup target add wasm32-unknown-unknown`). The rules are built from `wasm/` and translated into Java classes, so one jar runs on every system.
 
 | Minecraft | `horizon` to check against | Tool | Instance it was built into |
 | --- | --- | --- | --- |

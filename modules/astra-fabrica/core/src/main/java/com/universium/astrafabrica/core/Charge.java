@@ -13,20 +13,12 @@ public final class Charge {
      * shades between, as 0xRRGGBB.
      */
     public static int tint(long charge, long capacity) {
-        try {
-            return (int) Library.TINT.invokeExact(charge, capacity);
-        } catch (Throwable e) {
-            throw Library.failed(e);
-        }
+        return Library.tint(charge, capacity);
     }
 
     /** A base value and what a number of cards add to it. */
     public static long raised(long base, long perCard, int cards) {
-        try {
-            return (long) Library.RAISED.invokeExact(base, perCard, cards);
-        } catch (Throwable e) {
-            throw Library.failed(e);
-        }
+        return Library.raised(base, perCard, cards);
     }
 
     /**
@@ -34,10 +26,6 @@ public final class Charge {
      * than is left above what standing needs.
      */
     public static long filled(long charge, long capacity, long rate, long energy, long reserve) {
-        try {
-            return (long) Library.FILLED.invokeExact(charge, capacity, rate, energy, reserve);
-        } catch (Throwable e) {
-            throw Library.failed(e);
-        }
+        return Library.filled(charge, capacity, rate, energy, reserve);
     }
 }

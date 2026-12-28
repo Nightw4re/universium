@@ -1,5 +1,5 @@
 [package]
-name = "astrafabrica-native"
+name = "astrafabrica-wasm"
 version = "1.0.0"
 edition = "2024"
 license = "MIT"
@@ -7,7 +7,7 @@ description = "The rules of Astra Fabrica as a library for Java."
 publish = false
 
 [lib]
-name = "astrafabrica_native"
+name = "astrafabrica_rules"
 crate-type = ["cdylib"]
 
 [profile.release]

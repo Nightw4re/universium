@@ -5,6 +5,6 @@ rust/.horizon/
 rust/mod.wasm
 __pycache__/
 run/
-native/target/
+wasm/target/
 rust/assets/
 rust/data/

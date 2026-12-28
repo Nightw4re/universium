@@ -72,14 +72,12 @@ loom {
             client()
             sourceSet = "gametest"
             property "astrafabrica.smoke", "true"
-            vmArg "--enable-native-access=ALL-UNNAMED"
             runDirectory = layout.projectDirectory.dir("run/smoke")
         }
         gameTestServer {
             server()
             sourceSet = "gametest"
             property "fabric-api.gametest", "true"
-            vmArg "--enable-native-access=ALL-UNNAMED"
             runDirectory = layout.projectDirectory.dir("run")
         }
     }
@@ -116,7 +114,7 @@ tasks.named("jar", Jar).configure {
     }
 }
 
-apply from: new File(module, "native.gradle")
+apply from: new File(module, "rules.gradle")
 
 tasks.named("processResources", ProcessResources).configure {
     def metadata = [mod_version: project.version.toString(), minecraft_version: minecraftVersion]

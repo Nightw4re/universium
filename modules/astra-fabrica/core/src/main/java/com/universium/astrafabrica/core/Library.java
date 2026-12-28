@@ -1,89 +1,89 @@
 package com.universium.astrafabrica.core;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.lang.foreign.FunctionDescriptor;
-import java.lang.foreign.Linker;
-import java.lang.foreign.SymbolLookup;
-import java.lang.foreign.Arena;
-import java.lang.invoke.MethodHandle;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.util.Locale;
+import com.universium.astrafabrica.core.wasm.Rules;
+import com.universium.astrafabrica.shadow.chicory.runtime.ExportFunction;
+import com.universium.astrafabrica.shadow.chicory.runtime.Instance;
+import com.universium.astrafabrica.shadow.chicory.runtime.Memory;
 
-import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_BYTE;
-import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import java.util.List;
 
-/** The rules in Rust, which the Horizon mod compiles too: the functions of the library in the jar. */
+/**
+ * The rules in Rust, which the Horizon mod compiles too, as WebAssembly translated into Java classes. One instance has
+ * one memory and one stack, so the calls wait for each other; each takes about a microsecond or less.
+ */
 final class Library {
-    private static final int VERSION = 1;
-    private static final SymbolLookup SYMBOLS = SymbolLookup.libraryLookup(unpack(), Arena.global());
-
-    static final MethodHandle TINT = find("af_tint", FunctionDescriptor.of(JAVA_INT, JAVA_LONG, JAVA_LONG));
-    static final MethodHandle RAISED = find("af_raised",
-            FunctionDescriptor.of(JAVA_LONG, JAVA_LONG, JAVA_LONG, JAVA_INT));
-    static final MethodHandle FILLED = find("af_filled",
-            FunctionDescriptor.of(JAVA_LONG, JAVA_LONG, JAVA_LONG, JAVA_LONG, JAVA_LONG, JAVA_LONG));
-    static final MethodHandle SURFACE = find("af_surface", FunctionDescriptor.of(JAVA_LONG, JAVA_DOUBLE));
-    static final MethodHandle PASSIVE = find("af_passive",
-            FunctionDescriptor.of(JAVA_LONG, JAVA_LONG, JAVA_INT, JAVA_DOUBLE));
-    static final MethodHandle FIREBALL = find("af_fireball", FunctionDescriptor.of(JAVA_LONG, JAVA_INT, JAVA_DOUBLE));
-    static final MethodHandle BULLET = find("af_bullet", FunctionDescriptor.of(JAVA_LONG, JAVA_DOUBLE));
-    static final MethodHandle ARROW = find("af_arrow", FunctionDescriptor.of(JAVA_LONG, JAVA_DOUBLE));
-    static final MethodHandle CROSSING = find("af_crossing",
-            FunctionDescriptor.of(JAVA_DOUBLE, ADDRESS, ADDRESS, JAVA_INT, JAVA_BYTE, JAVA_BYTE));
-
-    static {
-        try {
-            int built = (int) find("af_version", FunctionDescriptor.of(JAVA_INT)).invokeExact();
-            if (built != VERSION) {
-                throw new IllegalStateException("The rules library is version " + built + ", not " + VERSION);
-            }
-        } catch (Throwable e) {
-            throw failed(e);
-        }
-    }
+    private static final Instance INSTANCE = Instance.builder(Rules.load()).withMachineFactory(Rules::create).build();
+    private static final Memory MEMORY = INSTANCE.memory();
+    private static final ExportFunction ARRAYS = INSTANCE.export("af_arrays");
+    private static final ExportFunction TINT = INSTANCE.export("af_tint");
+    private static final ExportFunction RAISED = INSTANCE.export("af_raised");
+    private static final ExportFunction FILLED = INSTANCE.export("af_filled");
+    private static final ExportFunction SURFACE = INSTANCE.export("af_surface");
+    private static final ExportFunction PASSIVE = INSTANCE.export("af_passive");
+    private static final ExportFunction FIREBALL = INSTANCE.export("af_fireball");
+    private static final ExportFunction BULLET = INSTANCE.export("af_bullet");
+    private static final ExportFunction ARROW = INSTANCE.export("af_arrow");
+    private static final ExportFunction CROSSING = INSTANCE.export("af_crossing");
 
     private Library() {
     }
 
-    private static MethodHandle find(String name, FunctionDescriptor shape) {
-        return Linker.nativeLinker().downcallHandle(SYMBOLS.find(name).orElseThrow(), shape);
+    static synchronized int tint(long charge, long capacity) {
+        return (int) TINT.apply(charge, capacity)[0];
     }
 
-    /** None of the functions throws; this is for what the signature of a call says it may. */
-    static RuntimeException failed(Throwable thrown) {
-        if (thrown instanceof Error error) {
-            throw error;
-        }
-        return thrown instanceof RuntimeException runtime ? runtime : new IllegalStateException(thrown);
+    static synchronized long raised(long base, long perCard, int cards) {
+        return RAISED.apply(base, perCard, cards)[0];
     }
 
-    /** Takes the library out of the jar, because the system can only load it from a file. */
-    private static Path unpack() {
-        String os = System.getProperty("os.name").toLowerCase(Locale.ROOT);
-        String arch = System.getProperty("os.arch");
-        String platform = (os.startsWith("windows") ? "windows" : os.startsWith("mac") ? "macos" : "linux") + "-"
-                + (arch.equals("amd64") ? "x86_64" : arch);
-        String name = System.mapLibraryName("astrafabrica_native");
-        try (InputStream in = Library.class.getResourceAsStream("/astrafabrica/native/" + platform + "/" + name)) {
-            if (in == null) {
-                throw new UnsupportedOperationException("This build of Astra Fabrica has no rules library for "
-                        + platform);
-            }
-            // A folder of its own each time: an update never meets the old file.
-            Path file = Files.createTempDirectory("astrafabrica").resolve(name);
-            Files.copy(in, file, StandardCopyOption.REPLACE_EXISTING);
-            // Windows keeps a loaded library open, so these may stay behind in the temporary folder there.
-            file.getParent().toFile().deleteOnExit();
-            file.toFile().deleteOnExit();
-            return file;
-        } catch (IOException e) {
-            throw new IllegalStateException("Could not unpack the rules library", e);
+    static synchronized long filled(long charge, long capacity, long rate, long energy, long reserve) {
+        return FILLED.apply(charge, capacity, rate, energy, reserve)[0];
+    }
+
+    static synchronized long surface(double radius) {
+        return SURFACE.apply(bits(radius))[0];
+    }
+
+    static synchronized long passive(long blocks, int ticks, double perBlock) {
+        return PASSIVE.apply(blocks, ticks, bits(perBlock))[0];
+    }
+
+    static synchronized long fireball(int power, double perBlock) {
+        return FIREBALL.apply(power, bits(perBlock))[0];
+    }
+
+    static synchronized long bullet(double damage) {
+        return BULLET.apply(bits(damage))[0];
+    }
+
+    static synchronized long arrow(double damage) {
+        return ARROW.apply(bits(damage))[0];
+    }
+
+    static synchronized double crossing(Barrier.Ball own, List<Barrier.Ball> others, double[] from, double[] to,
+                                        boolean in, boolean out) {
+        int count = others.size() + 1;
+        int way = (int) ARRAYS.apply(6 + 4L * count)[0];
+        int balls = way + 6 * Double.BYTES;
+        for (int axis = 0; axis < 3; axis++) {
+            MEMORY.writeF64(way + axis * Double.BYTES, from[axis]);
+            MEMORY.writeF64(way + (3 + axis) * Double.BYTES, to[axis]);
         }
+        write(balls, own);
+        for (int i = 1; i < count; i++) {
+            write(balls + 4 * i * Double.BYTES, others.get(i - 1));
+        }
+        return Double.longBitsToDouble(CROSSING.apply(way, balls, count, in ? 1 : 0, out ? 1 : 0)[0]);
+    }
+
+    private static void write(int at, Barrier.Ball ball) {
+        MEMORY.writeF64(at, ball.x());
+        MEMORY.writeF64(at + Double.BYTES, ball.y());
+        MEMORY.writeF64(at + 2 * Double.BYTES, ball.z());
+        MEMORY.writeF64(at + 3 * Double.BYTES, ball.radius());
+    }
+
+    private static long bits(double value) {
+        return Double.doubleToRawLongBits(value);
     }
 }

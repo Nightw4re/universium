@@ -4,11 +4,10 @@ dependencies {
     testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
 
-apply from: rootProject.file("native.gradle")
+apply from: rootProject.file("rules.gradle")
 
 tasks.named("test", Test) {
-    jvmArgs "--enable-native-access=ALL-UNNAMED"
-    inputs.dir(rootProject.file("native/src"))
+    inputs.dir(rootProject.file("wasm/src"))
     inputs.dir(rootProject.file("rust/src/rules"))
 }
 

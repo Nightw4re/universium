@@ -1,11 +1,8 @@
 package com.universium.astrafabrica.core;
 
-import java.lang.foreign.Arena;
-import java.lang.foreign.MemorySegment;
 import java.util.List;
 import java.util.Set;
 
-import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 
 /** Where a shot meets the shield of an emitter. Shields that overlap are one: only the surface around both counts. */
 public final class Barrier {
@@ -14,12 +11,6 @@ public final class Barrier {
 
     /** A ball about the middle of an emitter. */
     public record Ball(double x, double y, double z, double radius) {
-        private void into(double[] balls, int place) {
-            balls[4 * place] = x;
-            balls[4 * place + 1] = y;
-            balls[4 * place + 2] = z;
-            balls[4 * place + 3] = radius;
-        }
     }
 
     /**
@@ -60,17 +51,6 @@ public final class Barrier {
      * {@code out} what leaves.
      */
     public static double crossing(Ball own, List<Ball> others, double[] from, double[] to, boolean in, boolean out) {
-        double[] balls = new double[4 * (others.size() + 1)];
-        own.into(balls, 0);
-        for (int i = 0; i < others.size(); i++) {
-            others.get(i).into(balls, i + 1);
-        }
-        try (Arena arena = Arena.ofConfined()) {
-            MemorySegment way = arena.allocateFrom(JAVA_DOUBLE, from[0], from[1], from[2], to[0], to[1], to[2]);
-            return (double) Library.CROSSING.invokeExact(way, arena.allocateFrom(JAVA_DOUBLE, balls), others.size() + 1,
-                    (byte) (in ? 1 : 0), (byte) (out ? 1 : 0));
-        } catch (Throwable e) {
-            throw Library.failed(e);
-        }
+        return Library.crossing(own, others, from, to, in, out);
     }
 }
