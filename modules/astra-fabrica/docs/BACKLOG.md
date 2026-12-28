@@ -54,9 +54,11 @@ The whole assignment 0.2, on branch `feat/astra-fabrica-1.1`, one commit a miles
 - [x] 11. Energy Interface by side (input as it starts, output up to 8 192 FE/t, closed). Optional AE2 adapter on
   NeoForge (`Ae2.java`): a pattern provider hands a whole batch over at once or nothing. Tested with AE2 26.3.3-alpha
   and 26.4.1-alpha in the run (`-Pae2`); not tried with a real pattern provider and network in a game.
-- [ ] 12. Left open from the assignment: the optional prototype mode of the laboratory (of the three products of the
-  only listed field, `flight`, two are Astra Navis items), fog for the expedition suit and who protects from heat and
-  contamination (`atlas.md`; nothing defines them).
+- [x] 12. Prototype mode of the laboratory (`prototypes` in a research file; only `flight` has a list, with the ion
+  nozzle; Astra Navis may add its Lift Chamber and Ion Thruster), a scan of the nozzle gives card G. A pattern
+  provider gets products and fluids back through the face it hands a batch over by.
+- [ ] 13. Left open: fog for the expedition suit and who protects from heat and contamination (`atlas.md`; the
+  assignment defines neither). AE2 was tried only with its alphas, a lone pattern provider and no network.
 
 ## State
 
