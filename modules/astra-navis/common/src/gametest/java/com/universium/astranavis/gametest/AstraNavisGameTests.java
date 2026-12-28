@@ -39,6 +39,7 @@ import com.universium.astranavis.ship.ShipKeys;
 import com.universium.astranavis.ship.ShipGuns;
 import com.universium.astranavis.ship.ShipStatus;
 import com.universium.astranavis.ship.Shipyard;
+import com.universium.astrafabrica.turret.Shots;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -123,6 +124,9 @@ public final class AstraNavisGameTests {
         BODIES.put("a_cannon_of_a_turret_is_not_the_pilots", AstraNavisGameTests::turret);
         BODIES.put("a_turret_aboard_is_steered_and_keeps_its_look", AstraNavisGameTests::manned);
         BODIES.put("a_shield_against_mobs_stops_a_ship", AstraNavisGameTests::walled);
+        BODIES.put("electronics_blow_up_when_shot", AstraNavisGameTests::volatiles);
+        BODIES.put("charged_shields_keep_electronics_whole", AstraNavisGameTests::shieldedElectronics);
+        BODIES.put("a_burning_shot_at_the_helm_leaves_the_wreck", AstraNavisGameTests::burntHelm);
         BODIES.put("a_chest_aboard_opens_until_it_is_knocked_off", AstraNavisGameTests::opened);
         BODIES.put("the_autopilot_holds_and_lands", AstraNavisGameTests::autopilot);
         BODIES.put("an_energy_interface_feeds_a_flying_ship", AstraNavisGameTests::fed);
@@ -760,6 +764,91 @@ public final class AstraNavisGameTests {
                             "the cushion lies again: " + left);
                 })
                 .thenSucceed();
+    }
+
+    private static void volatiles(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = helper.absolutePos(new BlockPos(4, 6, 4));
+        level.setBlockAndUpdate(helm, module("helm", Direction.SOUTH));
+        for (int i = 1; i <= 6; i++) {
+            level.setBlockAndUpdate(helm.offset(0, 0, -i), Blocks.OAK_PLANKS.defaultBlockState());
+        }
+        level.setBlockAndUpdate(helm.offset(0, 0, -7), module("engine", Direction.SOUTH));
+        fill(level, helm.offset(0, 1, -7), Blocks.CHEST, new ItemStack(Items.DIAMOND, 5));
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = assemble(yard, level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> shoot(level, yard.entity(made.ship()), "iron_bullet", -6.5, 3.5))
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    var blocks = yard.entity(made.ship()).blocks();
+                    check(helper, !blocks.containsKey(new BlockPos(0, 0, -5)), "two blocks from the engine is gone");
+                    check(helper, blocks.containsKey(new BlockPos(0, 0, -3)), "four blocks from it stays");
+                    // Farther than lying() looks: the engine is seven blocks from the helm.
+                    int diamonds = level.getEntitiesOfClass(ItemEntity.class, new AABB(helm).inflate(16)).stream()
+                            .map(ItemEntity::getItem).filter(stack -> stack.is(Items.DIAMOND))
+                            .mapToInt(ItemStack::getCount).sum();
+                    check(helper, diamonds == 5, "what was in the chest is not burnt: " + diamonds);
+                })
+                .thenSucceed();
+    }
+
+    private static void shieldedElectronics(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = helper.absolutePos(new BlockPos(4, 6, 4));
+        level.setBlockAndUpdate(helm, module("helm", Direction.SOUTH));
+        level.setBlockAndUpdate(helm.offset(0, 0, -1), module("creative_energy_source", Direction.UP));
+        level.setBlockAndUpdate(helm.offset(0, 1, -1), block("energy_shield").defaultBlockState());
+        level.setBlockAndUpdate(helm.offset(0, 0, -2), module("engine", Direction.SOUTH));
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = assemble(yard, level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        int[] whole = new int[1];
+        helper.startSequence()
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    whole[0] = yard.entity(made.ship()).parts().size();
+                    shoot(level, yard.entity(made.ship()), "iron_bullet", -1.5, 3.5);
+                })
+                .thenIdle(10)
+                .thenExecute(() -> check(helper, yard.entity(made.ship()).parts().size() == whole[0],
+                        "charged shields take the shot"))
+                .thenSucceed();
+    }
+
+    /** A burning shot at the helm ends the ship from within the tick of the yard. */
+    private static void burntHelm(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = helper.absolutePos(new BlockPos(4, 6, 4));
+        level.setBlockAndUpdate(helm, module("helm", Direction.SOUTH));
+        level.setBlockAndUpdate(helm.offset(0, 0, -1), Blocks.OAK_PLANKS.defaultBlockState());
+        fill(level, helm.offset(0, 0, -2), Blocks.CHEST, new ItemStack(Items.DIAMOND, 5));
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = assemble(yard, level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> shoot(level, yard.entity(made.ship()), "minecraft:fire_charge", 0.5, 1.3))
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    check(helper, !yard.ships().contains(made.ship()), "the ship is no more");
+                    check(helper, BlockPos.betweenClosedStream(helm.offset(-3, -8, -5), helm.offset(3, 2, 3))
+                            .anyMatch(at -> level.getBlockEntity(at) instanceof Container kept
+                                    && kept.getItem(0).is(Items.DIAMOND) && kept.getItem(0).getCount() == 5),
+                            "the chest of the wreck is full");
+                })
+                .thenSucceed();
+    }
+
+    /** Ammunition flying at the ship from its side, at a place along it. */
+    private static void shoot(ServerLevel level, ShipEntity ship, String ammunition, double z, double x) {
+        Vec3 from = ship.toWorld(new Vec3(x, 0.5, z), ship.position(), ship.turning());
+        Vec3 at = ship.toWorld(new Vec3(0.5, 0.5, z), ship.position(), ship.turning());
+        Identifier id = Identifier.parse(ammunition.contains(":") ? ammunition : "astrafabrica:" + ammunition);
+        level.addFreshEntity(Shots.make(level, null, new ItemStack(BuiltInRegistries.ITEM.getValue(id)), from,
+                at.subtract(from).normalize()));
     }
 
     private static void bullets(GameTestHelper helper) {

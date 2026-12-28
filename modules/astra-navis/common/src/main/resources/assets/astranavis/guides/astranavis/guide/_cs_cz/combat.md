@@ -42,3 +42,10 @@ vlastní nastavení a kartičky neplatí.
 - Zásah do kormidla loď zničí. Zbytek zůstane na místě jako bloky, truhly plné. Kormidlo vypadne.
 - Náboje i šípy se o trup zastaví bez škody.
 - Ztráta motorů mění chování lodi, viz [Motory a vyvážení](engines.md).
+
+## Elektronika vybuchuje
+
+Motory, gyroskopy, stabilizátory, cestovní pohony, štíty, generátory vzduchu, energetické rozhraní a zdroj,
+pohybový ovladač a přijímač vybuchnou, když je zničí střela nebo exploze: do 3 bloků, po výbušné střele do 5. Sousední
+bloky mohou vybuchnout po nich. Nabité štíty zásah vezmou dřív. Kulka nebo šíp z děla takový blok zničí, jakmile
+štíty padnou.

@@ -2,6 +2,7 @@ package com.universium.astranavis.ship;
 
 import net.minecraft.world.entity.decoration.ArmorStand;
 import com.universium.astrafabrica.motion.ControllerBlock;
+import com.universium.astrafabrica.turret.Bullet;
 import com.universium.astrafabrica.api.Camouflages;
 import com.universium.astrafabrica.motion.ControllerBlockEntity;
 import net.minecraft.core.registries.Registries;
@@ -70,6 +71,8 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.ExplosionDamageCalculator;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -113,6 +116,16 @@ public final class Shipyard {
     private static final double DRAG = 0.5;
     /** How far a shot goes, what it takes from shields, and how large a hole it blows in the ground. */
     private static final double SHOT = 10;
+    /** How wide an electronic block blows up, and how wide when what destroyed it was an explosive shot. */
+    private static final float SPARK = 3;
+    private static final float SPARK_OF_A_BLAST = 5;
+    /** What was in the chests of a ship lies where it blew up, and is not to go up with it. */
+    private static final ExplosionDamageCalculator SPARES_ITEMS = new ExplosionDamageCalculator() {
+        @Override
+        public boolean shouldDamageEntity(Explosion explosion, Entity entity) {
+            return !(entity instanceof ItemEntity) && super.shouldDamageEntity(explosion, entity);
+        }
+    };
     /** How a message about the blocks of a ship reaches a player; each loader sets its own. */
     private static BiConsumer<ServerPlayer, CustomPacketPayload> network = (player, message) -> {
     };
@@ -271,6 +284,16 @@ public final class Shipyard {
     }
 
     private final Map<Integer, Held> held = new HashMap<>();
+    /** Electronic blocks that blow up in the next tick, so that one sets off another in turn and not at once. */
+    private final List<Charge> charges = new ArrayList<>();
+    /** Set while an explosive shot bursts on a hull. */
+    private boolean explosiveShot;
+
+    /** Set while an electronic block blows up. */
+    private boolean charged;
+
+    private record Charge(int ship, BlockPos local, float power) {
+    }
     /** The highest speed of ships by dimension, in blocks a second. */
     private final Map<ResourceKey<Level>, Double> limits = new HashMap<>();
 
@@ -893,6 +916,41 @@ public final class Shipyard {
         }
     }
 
+    /** Destroys blocks by a shot or a blast: the electronic ones among them blow up. */
+    private void blowUp(int id, List<BlockPos> blocks, float power) {
+        ShipEntity entity = awake.get(id);
+        // With the helm among them the ship is no more, and its wreck stays whole.
+        if (entity != null && !blocks.contains(BlockPos.ZERO)) {
+            for (BlockPos local : blocks) {
+                BlockState state = entity.blocks().get(local);
+                if (state != null && state.is(Content.VOLATILE)) {
+                    charges.add(new Charge(id, local, power));
+                }
+            }
+        }
+        hit(id, blocks);
+    }
+
+    private void detonate() {
+        List<Charge> now = List.copyOf(charges);
+        charges.clear();
+        for (Charge charge : now) {
+            // Where the ship has taken the spot since. A ship that is no more takes its charges with it.
+            ShipEntity entity = awake.get(charge.ship());
+            if (entity == null) {
+                continue;
+            }
+            Vec3 at = entity.toWorld(Vec3.atCenterOf(charge.local()), entity.position(), entity.turning());
+            charged = true;
+            try {
+                ((ServerLevel) entity.level()).explode(null, null, SPARES_ITEMS, at.x, at.y, at.z, charge.power(),
+                        false, Level.ExplosionInteraction.MOB);
+            } finally {
+                charged = false;
+            }
+        }
+    }
+
     /** Called for every explosion: it breaks the blocks of ships near it, which are not in the world. */
     public static void explosion(ServerLevel level, Vec3 center, float radius) {
         Shipyard yard = OPEN.get(level.getServer());
@@ -919,7 +977,12 @@ public final class Shipyard {
             // Shields take it first.
             double left = space(record(id).dimension).world.damage(id, radius * SHOT);
             if (left > 0) {
-                hit(id, near.subList(0, Math.min(near.size(), Math.min(MOST_BROKEN, (int) Math.ceil(left / SHOT)))));
+                // An electronic block takes all within its reach, less what the shields held; others the nearest few.
+                double reach = left / SHOT;
+                List<BlockPos> broken = charged
+                        ? near.stream().filter(block -> Vec3.atCenterOf(block).distanceTo(at) <= reach).toList()
+                        : near.subList(0, Math.min(near.size(), Math.min(MOST_BROKEN, (int) Math.ceil(reach))));
+                blowUp(id, broken, explosiveShot ? SPARK_OF_A_BLAST : SPARK);
             }
         }
     }
@@ -995,8 +1058,13 @@ public final class Shipyard {
                 continue;
             }
             if (shot instanceof AbstractHurtingProjectile) {
-                level.explode(shot.getOwner(), end.x, end.y, end.z, Guns.marked(shot, Guns.BLAST, 1),
-                        Level.ExplosionInteraction.MOB);
+                explosiveShot = true;
+                try {
+                    level.explode(shot.getOwner(), end.x, end.y, end.z, Guns.marked(shot, Guns.BLAST, 1),
+                            Level.ExplosionInteraction.MOB);
+                } finally {
+                    explosiveShot = false;
+                }
             } else {
                 level.playSound(null, end.x, end.y, end.z, SoundEvents.ARROW_HIT, SoundSource.NEUTRAL, 1.0F, 1.0F);
                 if (shot instanceof AbstractArrow arrow && arrow.pickup == AbstractArrow.Pickup.ALLOWED) {
@@ -1007,6 +1075,23 @@ public final class Shipyard {
                 }
             }
             shot.discard();
+            // A cannon's shot wrecks what is electronic, once the shields are down; a stray arrow does not.
+            if (!(shot instanceof AbstractHurtingProjectile)
+                    && (shot instanceof Bullet || Guns.marked(shot, Guns.FROM, -1) >= 0)) {
+                strike(ship, BlockPos.containing(ship.toShip(end)));
+            }
+            if (ship.isRemoved()) {
+                return;
+            }
+        }
+    }
+
+    private void strike(ShipEntity ship, BlockPos local) {
+        BlockState state = ship.blocks().get(local);
+        ShipRecords.Ship record = record(ship.ship());
+        if (state != null && state.is(Content.VOLATILE) && record != null
+                && space(record.dimension).world.damage(record.id, SHOT) > 0) {
+            blowUp(record.id, List.of(local), SPARK);
         }
     }
 
@@ -2088,6 +2173,7 @@ public final class Shipyard {
     }
 
     private void tick() {
+        detonate();
         if (records.ships.isEmpty() && records.aboard.isEmpty()) {
             return;
         }
@@ -2154,7 +2240,13 @@ public final class Shipyard {
                         .findFirst().ifPresent(id -> network.accept(player, status(id)));
             }
         }
-        awake.forEach((id, entity) -> {
+        // A copy, as a shot may be the end of a ship.
+        List.copyOf(awake.entrySet()).forEach(one -> {
+            int id = one.getKey();
+            ShipEntity entity = one.getValue();
+            if (awake.get(id) != entity) {
+                return;
+            }
             place(entity, space(record(id).dimension).world.state(id).pose());
             ArrayDeque<Past> was = history.computeIfAbsent(id, key -> new ArrayDeque<>());
             Past before = was.peekFirst();
@@ -2163,6 +2255,9 @@ public final class Shipyard {
                 shields(entity, entity.position().subtract(before.origin()));
             } else {
                 shields(entity, Vec3.ZERO);
+            }
+            if (awake.get(id) != entity) {
+                return;
             }
             was.addFirst(new Past(entity.position(), entity.turning()));
             while (was.size() > MOST_LAG + 1) {
