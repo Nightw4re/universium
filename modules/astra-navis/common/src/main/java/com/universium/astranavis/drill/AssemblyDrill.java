@@ -1,15 +1,13 @@
 package com.universium.astranavis.drill;
 
+import com.universium.astrafabrica.api.Outlines;
 import com.universium.astrafabrica.drill.Drill;
 import com.universium.astrafabrica.motion.Selection;
 import com.universium.astranavis.block.HelmBlock;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -20,14 +18,13 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /** What Astra Navis does with the drill of Astra Fabrica: it joins the blocks of a box into one build. */
 public final class AssemblyDrill implements Drill.Joining {
-    private static final int SEEN = 24;
-    /** The most dots of one showing; with more open faces than that, each showing picks others. */
-    public static final int DOTS = 600;
+    private static final int SEEN = 48;
+    /** So many blocks are outlined at once at the most. */
+    private static final int MOST_SHOWN = 8000;
 
     /** A helm with no corner pending, which assembles, is left to itself. */
     @Override
@@ -87,7 +84,7 @@ public final class AssemblyDrill implements Drill.Joining {
         }
     }
 
-    /** Called after every server tick: shows the joined blocks to those who hold a drill. */
+    /** Called after every server tick: outlines the joined blocks for those who hold a drill. */
     public static void tick(MinecraftServer server) {
         if (server.getTickCount() % 10 != 0) {
             return;
@@ -95,53 +92,28 @@ public final class AssemblyDrill implements Drill.Joining {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (!Selection.chosen(player) && (player.getMainHandItem().getItem() instanceof Drill
                     || player.getOffhandItem().getItem() instanceof Drill)) {
-                show(player.level(), player);
+                Outlines.show(player, shown(player.level(), player.blockPosition()), Drill.corner(player));
             }
         }
     }
 
-    /**
-     * Where to put dots near a place: on open faces of the joined build, a random lot of them, so that every face
-     * comes up within a few showings. Marks whose block is gone are dropped on the way.
-     */
-    public static List<Vec3> dots(ServerLevel level, BlockPos here) {
+    /** The joined blocks near a place, as far as there is room. Marks whose block is gone are dropped on the way. */
+    public static List<BlockPos> shown(ServerLevel level, BlockPos here) {
         Marks marks = Marks.of(level);
         LongArrayList gone = new LongArrayList();
-        List<Vec3> faces = new ArrayList<>();
-        for (var places = marks.places().iterator(); places.hasNext(); ) {
+        List<BlockPos> near = new ArrayList<>();
+        for (var places = marks.places().iterator(); places.hasNext() && near.size() < MOST_SHOWN; ) {
             BlockPos pos = BlockPos.of(places.nextLong());
             if (!pos.closerThan(here, SEEN) || !level.isLoaded(pos)) {
                 continue;
             }
             if (level.getBlockState(pos).isAir()) {
                 gone.add(pos.asLong());
-                continue;
-            }
-            for (Direction side : Direction.values()) {
-                BlockPos next = pos.relative(side);
-                if (!marks.has(next) && !level.getBlockState(next).isSolidRender()) {
-                    faces.add(new Vec3(pos.getX() + 0.5 + side.getStepX() * 0.55,
-                            pos.getY() + 0.5 + side.getStepY() * 0.55, pos.getZ() + 0.5 + side.getStepZ() * 0.55));
-                }
+            } else {
+                near.add(pos);
             }
         }
         gone.forEach(place -> marks.remove(BlockPos.of(place)));
-        int shown = Math.min(DOTS, faces.size());
-        for (int i = 0; i < shown; i++) {
-            Collections.swap(faces, i, i + level.getRandom().nextInt(faces.size() - i));
-        }
-        return faces.subList(0, shown);
-    }
-
-    private static void show(ServerLevel level, ServerPlayer player) {
-        DustParticleOptions joined = new DustParticleOptions(0xFFC428, 1.0F);
-        for (Vec3 at : dots(level, player.blockPosition())) {
-            level.sendParticles(player, joined, false, false, at.x, at.y, at.z, 1, 0, 0, 0, 0);
-        }
-        BlockPos first = Drill.corner(player);
-        if (first != null) {
-            level.sendParticles(player, new DustParticleOptions(0x40E0FF, 2.0F), false, false,
-                    first.getX() + 0.5, first.getY() + 0.5, first.getZ() + 0.5, 12, 0.3, 0.3, 0.3, 0);
-        }
+        return near;
     }
 }

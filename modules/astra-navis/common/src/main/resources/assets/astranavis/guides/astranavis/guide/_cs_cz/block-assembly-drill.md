@@ -29,3 +29,5 @@ Dokud vrtaèku dríš, luté teèky ukazují, co je kolem tebe spojené. Kvádr mùe m
 sèítá.
 
 Co postavíš na spojenı blok, spojí se samo. Loï, kterou posadíš, zùstane spojená.
+
+Dokud drÅ¾Ã­Å¡ vrtaÄku, bÃ­lÃ© hrany ohraniÄujÃ­, co je poblÃ­Å¾ spojenÃ©.
