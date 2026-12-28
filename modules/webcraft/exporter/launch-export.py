@@ -30,7 +30,7 @@ DEFAULT_SECTIONS = ("items", "recipes", "tooltips", "designs")
 SECTIONS = (*DEFAULT_SECTIONS, "licenses", "ponder", "ponder-legacy", "ponder-definitions")
 PROGRESS_INTERVAL = 60
 PROGRESS_MARKER = b"WebCraft export progress: "
-EXPORTS = REPO / ".local-artifacts" / "webcraft-instance-exports"
+EXPORTS = REPO / "modules" / "webcraft" / "run" / "exports"
 SUPPORTED_CLIENTS = {
     "1.21.1": (r"neoforge-21\.1\.\d+", 21),
     "26.1.2": (r"neoforge-26\.1\.2\.\d+", 25),

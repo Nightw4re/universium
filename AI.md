@@ -19,7 +19,11 @@
 
 - Prefer headless or non-interactive checks. Run test apps in the background and launch helpers hidden. If Minecraft rendering or export needs OpenGL and a window, use a small isolated instance at the lowest practical resolution and keep it in the background if supported. Warn the user before taking foreground focus or taking over the desktop.
 - Close task-owned temporary sessions. Preserve user sessions and shared preview servers. Report failures that leave a process or resource behind.
-- Use the ignored `.local-artifacts/` directory for local logs, captures and verification reports. Keep one stable location for each recurring workflow's latest successful build, export or dataset. Temporary staging is fine during a run. Verify the replacement before removing the previous output and clean up staging and disposable logs or captures.
+- Do not create or write `.local-artifacts/`. Keep output in fixed paths inside the module, with no version, commit, date or run number in directory names:
+  - `modules/<module>/build/`: the one current build. Apply [single-build.gradle](gradle/single-build.gradle), so each successful `jar` deletes the module's earlier JARs, keeping one JAR per Minecraft target. Do not copy or back up builds elsewhere.
+  - `modules/<module>/run/`: game directories and exports that must survive `clean`. It is ignored by Git.
+  - Logs, captures and verification reports are temporary. Write them outside the repository and delete them when the check is done.
+- Release files go to `releases/output/<mod>/<version>/<commit>/`, the one place where versions and commits name folders, because publishing reuses those preserved files. Graphify graphs go to `graphify-out/`. The one exception is the Astra build tools that their READMEs and `native.gradle` keep in `.local-artifacts/tools/`, until Astra moves to this layout.
 - Keep the last good output and at most one compact failure bundle. Remove the bundle after a successful rerun. Preserve active runs, user data, diagnostic evidence, and release or rollback material. The [WebCraft requirements](modules/webcraft/AGENTS.md#exports) cover export retention per pack configuration.
 
 ## Commit format

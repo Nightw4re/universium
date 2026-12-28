@@ -8,6 +8,9 @@ out/
 *.log
 logs/
 /.local-artifacts/
+modules/*/run/
+/releases/output/
+/releases/tools/
 /release.local.json
 /release.local.properties
 graphify-out/

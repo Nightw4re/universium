@@ -59,6 +59,8 @@ subprojects {
         useJUnitPlatform()
     }
 
+    apply from: rootProject.file("gradle/single-build.gradle")
+
     // Select the production Jar task output even if build/libs also contains development artifacts.
     tasks.register("releaseArtifact", Sync) {
         from(tasks.named("jar", Jar).flatMap { it.archiveFile })

@@ -39,7 +39,7 @@ class Fixture(unittest.TestCase):
         (self.repo / "releases").mkdir()
         shutil.copyfile(ROOT / "releases/mods.json", self.repo / "releases/mods.json")
         shutil.copyfile(ROOT / "releases/cliff.toml", self.repo / "releases/cliff.toml")
-        (self.repo / ".gitignore").write_text("/release.local.json\n/release.local.properties\n/.local-artifacts/\n")
+        (self.repo / ".gitignore").write_text("/release.local.json\n/release.local.properties\n/releases/output/\n")
         self.projects = release.load_projects(self.repo)
         for project in self.projects.values():
             path = self.repo / project["directory"]
@@ -134,7 +134,7 @@ class Fixture(unittest.TestCase):
         self.assertEqual("beta", plan["releaseType"])
         self.assertIsNone(plan["projectId"])
         self.assertEqual(before, git(self.repo, "status", "--porcelain"))
-        self.assertFalse((self.repo / ".local-artifacts").exists())
+        self.assertFalse((self.repo / "releases/output").exists())
         self.assertEqual("", git(self.repo, "tag"))
 
     def test_selects_each_modules_authoritative_version(self):

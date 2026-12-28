@@ -14,6 +14,6 @@ Use the smallest scope that covers both sides of the question. Use `universium` 
 
 Project graphs cover WebCraft as a whole, its communication project, Essentials, Exporter and its native codec, the independent frontend, and the archived Marketplace prototype. Update the project list in [tools/graphify.mjs](../tools/graphify.mjs) when adding or moving a project.
 
-Local outputs live in `.local-artifacts/graphify/<project>/graphify-out/` and all scopes share the uv tooling cache under `.local-artifacts/graphify/`. Use the query commands or open `graph.html` interactively. Keep full graph files and reports out of routine agent context. Each scope uses the [Graphify exclusions](../.graphifyignore) and code-only extraction.
+Local outputs live in the ignored `graphify-out/<project>/graphify-out/`, and a refresh replaces them. uv keeps the tooling in its own user cache. Use the query commands or open `graph.html` interactively. Keep full graph files and reports out of routine agent context. Each scope uses the [Graphify exclusions](../.graphifyignore) and code-only extraction.
 
 If the pinned tool is already cached, uv supports offline operation via `UV_OFFLINE=true` in the command environment. If the tool or cache is unavailable, inspect source directly. Verify findings in source, especially for Gradle, dynamic registration and runtime wiring. If a name matches several nodes, retry with the full node ID shown by Graphify.

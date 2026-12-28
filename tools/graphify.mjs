@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repository = fileURLToPath(new URL('../', import.meta.url));
-const artifacts = join(repository, '.local-artifacts', 'graphify');
+const artifacts = join(repository, 'graphify-out');
 const projects = new Map([
   ['universium', '.'],
   ['webcraft', 'modules/webcraft'],
@@ -22,10 +22,6 @@ function runGraphify(args) {
     cwd: repository,
     env: {
       ...process.env,
-      UV_CACHE_DIR: join(artifacts, 'cache'),
-      UV_PYTHON_INSTALL_DIR: join(artifacts, 'python'),
-      UV_PYTHON_BIN_DIR: join(artifacts, 'bin'),
-      UV_TOOL_DIR: join(artifacts, 'tools'),
       GRAPHIFY_OUT: 'graphify-out',
       GRAPHIFY_BACKEND: 'none',
       GRAPHIFY_QUERY_LOG_DISABLE: '1',

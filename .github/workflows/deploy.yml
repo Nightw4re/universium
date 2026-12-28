@@ -49,6 +49,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.mod }}-mc${{ matrix.minecraft }}-build
-          path: .local-artifacts/releases/${{ matrix.mod }}/*/${{ github.sha }}/working-tree/**/*.jar
+          path: releases/output/${{ matrix.mod }}/*/${{ github.sha }}/working-tree/**/*.jar
           include-hidden-files: true
           if-no-files-found: error
