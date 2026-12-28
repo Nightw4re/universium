@@ -40,6 +40,10 @@ import com.universium.astranavis.ship.ShipGuns;
 import com.universium.astranavis.ship.ShipStatus;
 import com.universium.astrafabrica.api.Outlines;
 import com.universium.astranavis.ship.Shipyard;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.AttachFace;
+import com.universium.astrafabrica.screen.ShieldMenu;
+import com.universium.astrafabrica.screen.DeviceMenu;
 import com.universium.astrafabrica.turret.Shots;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -129,6 +133,7 @@ public final class AstraNavisGameTests {
         BODIES.put("charged_shields_keep_electronics_whole", AstraNavisGameTests::shieldedElectronics);
         BODIES.put("a_burning_shot_at_the_helm_leaves_the_wreck", AstraNavisGameTests::burntHelm);
         BODIES.put("a_chest_aboard_opens_until_it_is_knocked_off", AstraNavisGameTests::opened);
+        BODIES.put("doors_levers_and_machines_aboard_work", AstraNavisGameTests::usedAboard);
         BODIES.put("the_autopilot_holds_and_lands", AstraNavisGameTests::autopilot);
         BODIES.put("a_pilot_stops_the_ship", AstraNavisGameTests::stops);
         BODIES.put("braking_stops_a_turning_ship_in_space", AstraNavisGameTests::stopsInSpace);
@@ -1053,6 +1058,59 @@ public final class AstraNavisGameTests {
                     yard.hit(made.ship(), chest);
                     check(helper, !Shipyard.stillValid(player.containerMenu, player, () -> true),
                             "no good once the chest is gone");
+                    player.discard();
+                    yard.hit(made.ship(), BlockPos.ZERO);
+                })
+                .thenSucceed();
+    }
+
+    private static void usedAboard(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 90, 0)), Direction.SOUTH);
+        BlockPos door = new BlockPos(1, 0, 0);
+        BlockPos lever = new BlockPos(-1, 0, 0);
+        BlockPos oxygen = new BlockPos(0, 0, -1);
+        BlockPos shield = new BlockPos(0, 0, -2);
+        level.setBlock(helm.offset(door), Blocks.OAK_DOOR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(helm.offset(door.above()), Blocks.OAK_DOOR.defaultBlockState()
+                .setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER), Block.UPDATE_CLIENTS);
+        level.setBlockAndUpdate(helm.offset(lever), Blocks.LEVER.defaultBlockState()
+                .setValue(BlockStateProperties.ATTACH_FACE, AttachFace.FLOOR));
+        level.setBlockAndUpdate(helm.offset(oxygen), BuiltInRegistries.BLOCK
+                .getValue(com.universium.astrafabrica.Content.id("oxygen_generator")).defaultBlockState());
+        level.setBlockAndUpdate(helm.offset(shield), BuiltInRegistries.BLOCK
+                .getValue(com.universium.astrafabrica.Content.id("energy_shield")).defaultBlockState());
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = assemble(yard, level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        helper.startSequence()
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    ShipEntity ship = yard.entity(made.ship());
+                    player.snapTo(ship.getX(), ship.getY() + 1, ship.getZ());
+                    check(helper, yard.open(player, ship.getId(), door), "the door answers");
+                    check(helper, ship.blocks().get(door).getValue(BlockStateProperties.OPEN)
+                            && ship.blocks().get(door.above()).getValue(BlockStateProperties.OPEN), "both halves open");
+                    check(helper, yard.open(player, ship.getId(), lever), "the lever answers");
+                    check(helper, ship.blocks().get(lever).getValue(BlockStateProperties.POWERED), "and is down");
+                    check(helper, yard.open(player, ship.getId(), oxygen)
+                            && player.containerMenu instanceof DeviceMenu, "the oxygen generator opens");
+                })
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    ShipEntity ship = yard.entity(made.ship());
+                    check(helper, player.containerMenu instanceof DeviceMenu
+                            && player.containerMenu.stillValid(player), "its window stays");
+                    player.closeContainer();
+                    player.snapTo(ship.getX(), ship.getY() + 1, ship.getZ());
+                    check(helper, yard.open(player, ship.getId(), shield)
+                            && player.containerMenu instanceof ShieldMenu, "the shield opens");
+                })
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    check(helper, player.containerMenu instanceof ShieldMenu
+                            && player.containerMenu.stillValid(player), "and stays");
                     player.discard();
                     yard.hit(made.ship(), BlockPos.ZERO);
                 })

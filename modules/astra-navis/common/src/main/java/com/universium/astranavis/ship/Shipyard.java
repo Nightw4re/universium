@@ -55,6 +55,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -118,6 +120,9 @@ public final class Shipyard {
     private static final double SHOT = 10;
     /** The most speed braking takes off a ship, in blocks a second each second. */
     private static final double BRAKES = 20;
+    /** For how many ticks after a use changes are looked for, and how far from the block that was used. */
+    private static final int WATCHED = 200;
+    private static final int WIRED = 8;
     /** How wide an electronic block blows up, and how wide when what destroyed it was an explosive shot. */
     private static final float SPARK = 3;
     private static final float SPARK_OF_A_BLAST = 5;
@@ -169,6 +174,11 @@ public final class Shipyard {
     private final ShieldWalls walls = new ShieldWalls();
     /** The window of a block of a ship that each player has open. */
     private final Map<UUID, Aboard.Open> opened = new HashMap<>();
+    /** By ship, where a block of it was used lately. */
+    private final Map<Integer, Used> used = new HashMap<>();
+
+    private record Used(BlockPos around, int until) {
+    }
     private final Map<Integer, Autopilot> autos = new HashMap<>();
     /** The orders each ship flies by this tick. */
     private final Map<Integer, ShipWorld.Input> given = new HashMap<>();
@@ -1541,7 +1551,7 @@ public final class Shipyard {
         of(player.level().getServer()).open(player, told.entity(), told.at());
     }
 
-    /** Opens the window of a block of a flying ship, which stands in the shipyard. */
+    /** Uses a block of a flying ship, which stands in the shipyard, as it would be used in the world. */
     public boolean open(ServerPlayer player, int entity, BlockPos local) {
         ServerLevel shipyard = server.getLevel(Content.SHIPYARD);
         for (Map.Entry<Integer, ShipEntity> entry : awake.entrySet()) {
@@ -1556,9 +1566,10 @@ public final class Shipyard {
             if (state.getBlock() instanceof ControllerBlock) {
                 return turrets.take(player, ship, entry.getValue(), shipyard, at, local);
             }
-            if (!Aboard.opens(state)) {
+            if (!Aboard.used(state)) {
                 return false;
             }
+            keepTicking(shipyard, at);
             List<BlockPos> cells = new ArrayList<>(List.of(local));
             // The other half of a double chest shows in the same window.
             if (state.getBlock() instanceof ChestBlock
@@ -1566,16 +1577,81 @@ public final class Shipyard {
                 cells.add(local.relative(ChestBlock.getConnectedDirection(state)));
             }
             var before = player.containerMenu;
-            state.useWithoutItem(shipyard, player,
-                    new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false));
-            if (player.containerMenu == before) {
-                return false;
+            BlockHitResult met = new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false);
+            InteractionResult result = state.useItemOn(player.getMainHandItem(), shipyard, player,
+                    InteractionHand.MAIN_HAND, met);
+            if (result instanceof InteractionResult.TryEmptyHandInteraction) {
+                result = state.useWithoutItem(shipyard, player, met);
             }
-            opened.put(player.getUUID(), new Aboard.Open(player.containerMenu, id, cells,
-                    cells.stream().map(cell -> shipyard.getBlockEntity(plot(id).offset(cell))).toList()));
-            return true;
+            if (player.containerMenu != before) {
+                opened.put(player.getUUID(), new Aboard.Open(player.containerMenu, id, cells,
+                        cells.stream().map(cell -> shipyard.getBlockEntity(plot(id).offset(cell))).toList()));
+            }
+            // What was used may have changed, at once or a while later, and so may what it is wired to.
+            used.put(id, new Used(local, ticks + WATCHED));
+            refresh(ship, local);
+            return result.consumesAction() || player.containerMenu != before;
         }
         return false;
+    }
+
+    private static void keepTicking(ServerLevel shipyard, BlockPos at) {
+        shipyard.getChunkSource().addTicketWithRadius(TicketType.ENDER_PEARL, ChunkPos.containing(at), 2);
+    }
+
+    /** Tells the ship and those who see it which blocks near one that was used are other ones now. */
+    private void refresh(ShipRecords.Ship ship, BlockPos around) {
+        ShipEntity entity = awake.get(ship.id);
+        ServerLevel shipyard = server.getLevel(Content.SHIPYARD);
+        if (entity == null || shipyard == null) {
+            return;
+        }
+        BlockPos plot = plot(ship.id);
+        keepTicking(shipyard, plot.offset(around));
+        List<ShipBlocks.Part> changed = new ArrayList<>();
+        List<BlockPos> gone = new ArrayList<>();
+        for (BlockPos cell : BlockPos.betweenClosed(around.offset(-WIRED, -WIRED, -WIRED),
+                around.offset(WIRED, WIRED, WIRED))) {
+            BlockState was = entity.blocks().get(cell);
+            if (was == null) {
+                continue;
+            }
+            BlockState now = shipyard.getBlockState(plot.offset(cell));
+            if (now.isAir() && !was.isAir()) {
+                gone.add(cell.immutable());
+            } else if (now != was) {
+                changed.add(part(shipyard, cell.immutable(), plot.offset(cell)));
+            }
+        }
+        if (!changed.isEmpty()) {
+            entity.change(changed);
+            ShipBlocks told = ShipBlocks.changed(entity.getId(), changed);
+            for (ServerPlayer player : ((ServerLevel) entity.level()).players()) {
+                network.accept(player, told);
+            }
+        }
+        // Eaten up or popped off: no longer a part of the ship.
+        if (!gone.isEmpty()) {
+            hit(ship.id, gone);
+        }
+    }
+
+    /** Looks again at what was used lately, and keeps what has an open window running. */
+    private void watch() {
+        used.entrySet().removeIf(entry -> entry.getValue().until() < ticks);
+        used.forEach((id, one) -> {
+            ShipRecords.Ship ship = record(id);
+            if (ship != null) {
+                refresh(ship, one.around());
+            }
+        });
+        ServerLevel shipyard = server.getLevel(Content.SHIPYARD);
+        opened.forEach((uuid, open) -> {
+            ServerPlayer player = server.getPlayerList().getPlayer(uuid);
+            if (player != null && player.containerMenu == open.menu() && shipyard != null) {
+                keepTicking(shipyard, plot(open.ship()).offset(open.cells().getFirst()));
+            }
+        });
     }
 
     /** Whether a player reaches a block of a ship, where it is or was a moment ago, as their client shows it. */
@@ -1591,6 +1667,16 @@ public final class Shipyard {
         }
         return history.getOrDefault(id, new ArrayDeque<>()).stream().anyMatch(past ->
                 player.getEyePosition().distanceTo(ship.toWorld(middle, past.origin(), past.turn())) <= reach);
+    }
+
+    /** Whether a window of a machine aboard is good, for the machines that ask for themselves. */
+    public static boolean reaches(AbstractContainerMenu menu, Player player) {
+        if (!(player instanceof ServerPlayer one)) {
+            return false;
+        }
+        Shipyard yard = OPEN.get(one.level().getServer());
+        Aboard.Open open = yard == null ? null : yard.opened.get(one.getUUID());
+        return open != null && open.menu() == menu && stillValid(menu, player, () -> false);
     }
 
     /**
@@ -2220,6 +2306,9 @@ public final class Shipyard {
         ticks++;
         if (ticks % 20 == 0) {
             hold();
+        }
+        if (ticks % 5 == 0) {
+            watch();
         }
         wake();
         List<Integer> travelling = new ArrayList<>();
