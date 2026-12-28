@@ -1674,11 +1674,11 @@ public final class Shipyard {
      * One tick of braking, as the engines would push the other way round, in every direction. A ship without power or
      * engines cannot.
      */
-    private void brake(int id, ShipWorld world) {
+    private boolean brake(int id, ShipWorld world) {
         ShipWorld.Report report = world.report(id);
         double strength = report.drive() + report.lift();
         if (report.energy() <= 0 || strength <= 0) {
-            return;
+            return false;
         }
         ShipWorld.Pose pose = world.state(id).pose();
         double speed = Math.sqrt(pose.vx() * pose.vx() + pose.vy() * pose.vy() + pose.vz() * pose.vz());
@@ -1686,6 +1686,7 @@ public final class Shipyard {
         double scale = speed <= taken ? 0 : (speed - taken) / speed;
         world.setPose(id, new ShipWorld.Pose(pose.x(), pose.y(), pose.z(), pose.qx(), pose.qy(), pose.qz(), pose.qw(),
                 pose.vx() * scale, pose.vy() * scale, pose.vz() * scale, pose.spinX(), pose.spinY(), pose.spinZ()));
+        return true;
     }
 
     /** Puts who assembled a ship down as the one who may call it. */
@@ -1778,8 +1779,12 @@ public final class Shipyard {
             }
             return keys;
         }
-        if (auto.mode == Autopilot.Mode.STOP) {
-            brake(id, world);
+        if (auto.mode == Autopilot.Mode.STOP && !brake(id, world)) {
+            autos.remove(id);
+            if (entity.pilot() instanceof ServerPlayer pilot) {
+                pilot.sendOverlayMessage(Component.translatable("astranavis.auto.powerless"));
+            }
+            return keys;
         }
         // Less than a full order: an autopilot climbs and sinks at the plain rate, which it is made for.
         return new ShipWorld.Input(flown.forward(), 0, Math.clamp(flown.vertical(), -0.99, 0.99), flown.turn(),

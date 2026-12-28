@@ -130,6 +130,7 @@ public final class AstraNavisGameTests {
         BODIES.put("a_chest_aboard_opens_until_it_is_knocked_off", AstraNavisGameTests::opened);
         BODIES.put("the_autopilot_holds_and_lands", AstraNavisGameTests::autopilot);
         BODIES.put("a_pilot_stops_the_ship", AstraNavisGameTests::stops);
+        BODIES.put("braking_stops_a_turning_ship_in_space", AstraNavisGameTests::stopsInSpace);
         BODIES.put("an_energy_interface_feeds_a_flying_ship", AstraNavisGameTests::fed);
         BODIES.put("a_ship_waits_for_its_moving_parts", AstraNavisGameTests::waits);
         BODIES.put("only_joined_blocks_are_assembled", AstraNavisGameTests::onlyJoined);
@@ -1313,6 +1314,49 @@ public final class AstraNavisGameTests {
                 .thenIdle(10)
                 .thenExecute(() -> check(helper, ship.position().distanceTo(at[0]) < 0.2,
                         "it stands: " + ship.position().distanceTo(at[0])))
+                .thenSucceed();
+    }
+
+    /** Nothing drags there and no stabiliser is aboard: only the braking stops it. */
+    private static void stopsInSpace(GameTestHelper helper) {
+        ServerLevel space = helper.getLevel().getServer().getLevel(STAND_IN);
+        BlockPos corner = new BlockPos(2400, 120, 2400);
+        for (int x = (corner.getX() - 96) >> 4; x <= (corner.getX() + 96) >> 4; x++) {
+            for (int z = (corner.getZ() - 96) >> 4; z <= (corner.getZ() + 96) >> 4; z++) {
+                space.setChunkForced(x, z, true);
+                space.getChunk(x, z);
+            }
+        }
+        BlockPos helm = build(space, corner, Direction.SOUTH);
+        Shipyard yard = Shipyard.of(space.getServer());
+        Shipyard.Result made = assemble(yard, space, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        ShipEntity ship = yard.entity(made.ship());
+        Vec3[] at = new Vec3[2];
+        helper.startSequence()
+                .thenExecute(() -> yard.steer(made.ship(), new ShipWorld.Input(1, 0, 0, 1, false, false)))
+                .thenIdle(20)
+                .thenExecute(() -> yard.steer(made.ship(), ShipWorld.Input.NONE))
+                .thenIdle(10)
+                .thenExecute(() -> at[0] = ship.position())
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    check(helper, ship.position().distanceTo(at[0]) > 0.3, "it drifts on: "
+                            + ship.position().distanceTo(at[0]));
+                    check(helper, yard.stop(made.ship()).equals("stop"), "braking");
+                })
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    at[0] = ship.position();
+                    at[1] = ship.toWorld(new Vec3(0, 0, 5), ship.position(), ship.turning()).subtract(ship.position());
+                })
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    Vec3 ahead = ship.toWorld(new Vec3(0, 0, 5), ship.position(), ship.turning()).subtract(ship.position());
+                    check(helper, ship.position().distanceTo(at[0]) < 0.1, "it stands: "
+                            + ship.position().distanceTo(at[0]));
+                    check(helper, ahead.distanceTo(at[1]) < 0.1, "it does not turn: " + ahead.distanceTo(at[1]));
+                })
                 .thenSucceed();
     }
 

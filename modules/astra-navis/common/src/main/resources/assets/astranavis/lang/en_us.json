@@ -98,6 +98,7 @@
   "astranavis.hud.auto.2": "Autopilot: coming",
   "astranavis.hud.auto.3": "Autopilot: landing",
   "astranavis.hud.auto.4": "Braking",
+  "astranavis.auto.powerless": "The ship cannot brake: it lacks power or engines",
   "astranavis.auto.stop": "Braking",
   "astranavis.auto.stopped": "The ship stands",
   "key.astranavis.stop": "Stop the ship",

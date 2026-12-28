@@ -98,6 +98,7 @@
   "astranavis.hud.auto.2": "Autopilot: letí k cíli",
   "astranavis.hud.auto.3": "Autopilot: přistává",
   "astranavis.hud.auto.4": "Brzdění",
+  "astranavis.auto.powerless": "Loď nemá čím brzdit: chybí energie nebo motory",
   "astranavis.auto.stop": "Brzdím",
   "astranavis.auto.stopped": "Loď stojí",
   "key.astranavis.stop": "Zastavit loď",

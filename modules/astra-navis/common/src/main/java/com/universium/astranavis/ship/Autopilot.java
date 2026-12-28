@@ -68,7 +68,9 @@ final class Autopilot {
     ShipWorld.Input steer(ServerLevel level, ShipWorld.Pose pose, ShipWorld.Bounds box, double facing, double brakes) {
         if (mode == Mode.STOP) {
             // Standing for a while: engines that are still running down would push it on again.
-            still = Math.hypot(Math.hypot(pose.vx(), pose.vz()), pose.vy()) < 1 ? still + 1 : 0;
+            boolean slow = Math.hypot(Math.hypot(pose.vx(), pose.vz()), pose.vy()) < 1
+                    && Math.hypot(Math.hypot(pose.spinX(), pose.spinZ()), pose.spinY()) < 0.05;
+            still = slow ? still + 1 : 0;
             return still > 40 ? null : ShipWorld.Input.NONE;
         }
         double ahead = pose.vx() * Math.sin(facing) + pose.vz() * Math.cos(facing);
