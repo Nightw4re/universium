@@ -30,6 +30,9 @@ import org.jspecify.annotations.Nullable;
 /**
  * The tool that picks blocks. Two uses take the box between them; sneaking at the second takes the box out again.
  * Sneaking and using the air forgets the first corner. What picking a box means is up to the mod that asks for it.
+ *
+ * <p>Whoever holds a drill sees the own looks of disguised blocks through their disguises. With no corner set and no
+ * controller chosen, sneaking and using the air turns that off and on again.
  */
 public class Drill extends Item {
     /** The most places a box may span, so that one mistake does not stall the server. */
@@ -38,6 +41,7 @@ public class Drill extends Item {
     public static final int CAPACITY = 10_000;
     public static final int COST = 100;
     private static final String ENERGY = "energy";
+    private static final String HIDDEN = "hide_originals";
 
     /** What another mod does with the boxes: Astra Navis joins blocks into a ship. */
     public interface Joining {
@@ -115,6 +119,11 @@ public class Drill extends Item {
         return InteractionResult.SUCCESS;
     }
 
+    /** Whether who holds this drill sees what disguised blocks really look like. */
+    public static boolean reveals(ItemStack drill) {
+        return !drill.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getBooleanOr(HIDDEN, false);
+    }
+
     public static int stored(ItemStack drill) {
         return drill.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getIntOr(ENERGY, 0);
     }
@@ -190,16 +199,24 @@ public class Drill extends Item {
             return InteractionResult.SUCCESS;
         }
         boolean chosen = Selection.chosen(one);
-        if (!chosen && joining == null) {
-            return InteractionResult.PASS;
-        }
         if (player.isShiftKeyDown()) {
             if (chosen) {
                 Selection.toggleBoxes(one);
             } else if (CORNERS.remove(player.getUUID()) != null) {
                 one.sendOverlayMessage(Component.translatable("astrafabrica.drill.cancelled"));
+            } else {
+                ItemStack drill = player.getItemInHand(hand);
+                boolean show = !reveals(drill);
+                CustomData.update(DataComponents.CUSTOM_DATA, drill, tag -> tag.putBoolean(HIDDEN, !show));
+                one.sendOverlayMessage(Component.translatable(
+                        show ? "astrafabrica.drill.originals_shown" : "astrafabrica.drill.originals_hidden"));
             }
-        } else if ((!chosen || Selection.boxes(one)) && spend(one, player.getItemInHand(hand))) {
+            return InteractionResult.SUCCESS;
+        }
+        if (!chosen && joining == null) {
+            return InteractionResult.PASS;
+        }
+        if ((!chosen || Selection.boxes(one)) && spend(one, player.getItemInHand(hand))) {
             corner(server, one, BlockPos.containing(player.getEyePosition().add(player.getLookAngle().scale(4))));
         }
         return InteractionResult.SUCCESS;

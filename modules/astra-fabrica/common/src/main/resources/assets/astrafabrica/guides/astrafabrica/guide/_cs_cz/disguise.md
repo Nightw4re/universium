@@ -12,3 +12,6 @@ nespotřebuje. Vlastní vzhled mu vrátíš kliknutím se shiftem a prázdnýma 
 drž shift.
 
 Tvar, světlo a těžení zůstávají podle stroje. Maskovaný blok řídicí jednotka pohybu nepřemístí.
+
+S montážní vrtačkou v ruce vidíš skrz maskování i původní vzhled strojů. Vypneš a zapneš to kliknutím vrtačkou
+se shiftem do vzduchu; s určeným rohem nebo vybranou řídicí jednotkou dělá toto kliknutí to, co dřív.
