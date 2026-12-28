@@ -556,6 +556,11 @@ public final class AstraFabricaGameTests {
                 check(helper, controller.group().blocks().isEmpty(), "and is not added: " + refused.getKey());
             }
         }
+        for (Block guarded : List.of(Blocks.REINFORCED_DEEPSLATE, Blocks.END_PORTAL_FRAME, Blocks.BARRIER)) {
+            level.setBlock(tried, guarded.defaultBlockState(), Block.UPDATE_CLIENTS);
+            check(helper, "unbreakable".equals(Movable.refusal(level.getBlockState(tried), level, tried)),
+                    guarded + " stays where it is");
+        }
         for (BlockState hangs : List.of(Blocks.COCOA.defaultBlockState(), Blocks.CHORUS_FLOWER.defaultBlockState(),
                 Blocks.AZALEA.defaultBlockState(),
                 Blocks.PISTON.defaultBlockState().setValue(PistonBaseBlock.EXTENDED, true))) {

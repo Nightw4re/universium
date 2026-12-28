@@ -278,6 +278,9 @@ Other points of the design:
 - 5 to 8: the reply numbered six points after the chat summary, which merged 6 and 7 into its fifth ("disputed blocks")
   and 5 and 8 into its sixth. The sixth is agreed: the tool edits the group chosen in the screen; who placed the
   controller and operators change it. The disputed blocks (6 and 7 here) were open then.
+- Blocks a world means to stay (decided 2026-12-28): neither a group nor a shield shape takes what cannot be broken,
+  what the wither spares (`#minecraft:wither_immune`, which has reinforced deepslate) or what a mod tags
+  `#c:relocation_not_supported`. Moving them would be a way past barriers such as the roof of the Nether.
 - 6 and 7, decided later: refused as proposed, except buttons and levers. Those may be part of a group, and redstone
   on a moved part should ideally keep working.
 - One drill for both: the Assembly Drill moves from Navis to Fabrica. With a controller chosen it selects the blocks
