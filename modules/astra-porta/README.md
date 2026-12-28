@@ -5,7 +5,7 @@ automation and security. It is inspired by the idea of star gates, with its own 
 not depend on Stargate Journey. It is made primarily for the Universum modpack and has to work in any other pack.
 
 **Requires [Astra Fabrica](../astra-fabrica/README.md)** on NeoForge, Fabric and Forge: it draws the looks that gate
-blocks borrow. The Horizon (Rust) mod stands alone, as Astra Fabrica has no build for it.
+blocks borrow, and the Dial Node and Console are crafted from its parts. The Horizon (Rust) mod stands alone, as Astra Fabrica has no build for it.
 
 **Status:** playable first version on NeoForge, Fabric and Forge. Gate logic is covered by tests in a running server; screens and
 rendering run in an unattended client but have not been looked at by a person yet. See the [Roadmap](docs/ROADMAP.md) for what is missing.

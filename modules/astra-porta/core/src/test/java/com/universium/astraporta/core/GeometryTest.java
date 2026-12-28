@@ -66,6 +66,21 @@ class GeometryTest {
     }
 
     @Test
+    void aGateOfFiveBySevenHoldsOneCoreEightNodesAndSevenMore() {
+        ScanResult result = scan(draw(Plane.XY,
+                ".NNN.",
+                "N...N",
+                "N...N",
+                "N...F",
+                "F...F",
+                "F...I",
+                ".FCF."));
+        assertEquals(Status.OK, result.status());
+        assertEquals(15, result.shape().area());
+        assertEquals(16, result.shape().blocks().size());
+    }
+
+    @Test
     void cornerBlocksDoNotCount() {
         Map<Pos, Cell> world = draw(Plane.XY,
                 "NNNNC",

@@ -635,7 +635,8 @@ instead. AE2 must not be a mandatory dependency.
 
 ### 13.1 Camouflage
 
-On the Java loaders the borrowing and drawing of looks is Astra Fabrica's, which is therefore required. There is no
+On the Java loaders the borrowing and drawing of looks is Astra Fabrica's, which is therefore required. The Node and the
+Console are also crafted from its Logic Board and Power Cell. There is no
 second implementation; Astra Porta only remembers the unlit and lit look of each block (§13.2).
 
 Every construction block must allow changing its look individually, on the principle of Elevator Mod: a player uses
