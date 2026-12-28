@@ -1,17 +1,52 @@
-// The rules are the Rust library in native/. Every jar carries it, for the system it was built on.
+// The rules are the Rust library in native/. A jar carries it for every system it can be built for: the one the build
+// runs on with plain Cargo, and Linux and macOS as well when the cross-compiling tools are in .local-artifacts/tools
+// (README.md, "Build and test"). -PrequireAllPlatforms fails the build when they are not.
 def crate = new File(buildscript.sourceFile.parentFile, "native")
 def os = System.getProperty("os.name").toLowerCase()
 def system = os.startsWith("windows") ? "windows" : os.startsWith("mac") ? "macos" : "linux"
 def arch = System.getProperty("os.arch")
-def platform = system + "-" + (arch == "amd64" ? "x86_64" : arch)
+def host = system + "-" + (arch == "amd64" ? "x86_64" : arch)
 
-def cargoBuild = tasks.register("cargoBuild", Exec) {
-    commandLine "cargo", "build", "--release", "--manifest-path", new File(crate, "Cargo.toml")
+def tools = new File(buildscript.sourceFile.parentFile, "../../.local-artifacts/tools")
+def windows = system == "windows"
+def zigbuild = new File(tools, "zigbuild/bin/cargo-zigbuild" + (windows ? ".exe" : ""))
+def zig = new File(tools, windows ? "zig/Lib/site-packages/ziglang/zig.exe" : "zig/bin/zig")
+// Folder in the jar: Rust target, what it is built against and the file it makes. Linux from glibc 2.17 on.
+def others = [
+        "linux-x86_64" : ["x86_64-unknown-linux-gnu", ".2.17", "libastrafabrica_native.so"],
+        "linux-aarch64": ["aarch64-unknown-linux-gnu", ".2.17", "libastrafabrica_native.so"],
+        "macos-x86_64" : ["x86_64-apple-darwin", "", "libastrafabrica_native.dylib"],
+        "macos-aarch64": ["aarch64-apple-darwin", "", "libastrafabrica_native.dylib"]]
+others.remove(host)
+def cross = zigbuild.exists() && zig.exists()
+if (!cross) {
+    if (project.hasProperty("requireAllPlatforms")) {
+        throw new GradleException("No cross-compiling tools in " + tools)
+    }
+    logger.warn("Astra Fabrica: the rules library is built for " + host + " only; do not release this jar.")
+    others = [:]
+}
+
+def manifest = new File(crate, "Cargo.toml")
+def builds = [tasks.register("cargoBuild", Exec) {
+    commandLine "cargo", "build", "--release", "--manifest-path", manifest
+}]
+others.each { folder, made ->
+    builds << tasks.register("cargoBuild-" + folder, Exec) {
+        commandLine zigbuild.absolutePath, "zigbuild", "--release", "--manifest-path", manifest,
+                "--target", made[0] + made[1]
+        environment "CARGO_ZIGBUILD_ZIG_PATH", zig.absolutePath
+    }
 }
 
 tasks.named("processResources", ProcessResources).configure {
-    dependsOn cargoBuild
+    dependsOn builds
     from(new File(crate, "target/release/" + System.mapLibraryName("astrafabrica_native"))) {
-        into "astrafabrica/native/" + platform
+        into "astrafabrica/native/" + host
+    }
+    others.each { folder, made ->
+        from(new File(crate, "target/" + made[0] + "/release/" + made[2])) {
+            into "astrafabrica/native/" + folder
+        }
     }
 }
