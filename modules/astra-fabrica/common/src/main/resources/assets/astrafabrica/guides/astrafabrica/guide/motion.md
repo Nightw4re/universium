@@ -43,7 +43,7 @@ blocks, doors, beds, tall plants and blocks that hang on others. Buttons and lev
 
 <RecipeFor id="astrafabrica:motion_controller" />
 
-<RecipeFor id="astrafabrica:assembly_drill" />
+**Assembly Drill** (fabricator, card N): 1 × Reinforced Frame, 1 × Control Servo, 1 × Power Cell, 1 × Prism Chip → 1.
 
 ## Hiding and replacing
 

@@ -34,7 +34,8 @@ The whole assignment 0.2, on branch `feat/astra-fabrica-1.1`, one commit a miles
   loaded recipe asks for and this lab has not found are given. Eight fields: Flight takes asterium instead of Navis's
   Caelium (override `data/astrafabrica/recipe/research_flight.json`). Orbital physics (Q, R) and Megastructures (S, T)
   take only Navis's materials and are left to it. Not done: the optional prototype mode; the archive's knowledge (7).
-- [ ] 6. The existing table recipes move to the machines of the assignment
+- [x] 6. p13, p16, p17, p24, p26, p28, p30, p55, b16, b17 and b19 are made in the fabricator with their cards, as
+  the assignment gives them. The recipe test checks that every recipe and card can be reached without other mods.
 - [ ] 7. Archive b12 and repeater b35
 - [ ] 8. Suits
 - [ ] 9. Stellar generator b32

@@ -54,10 +54,10 @@ class RecipesTest {
             Map.entry("pressure_vessel", new Recipe(2, Map.of("astrafabrica:trinium_plate", 2, "minecraft:glass", 1, "astrafabrica:sealed_gasket", 1))),
             Map.entry("memory_matrix", new Recipe(2, Map.of("astrafabrica:memory_shard", 2, "astrafabrica:prism_chip", 1, "astrafabrica:blank_data_card", 1))),
             Map.entry("navigation_processor", new Recipe(1, Map.of("astrafabrica:memory_matrix", 2, "astrafabrica:prism_chip", 1, "astrafabrica:field_lens", 1))),
-            Map.entry("field_coil", new Recipe(2, Map.of("astrafabrica:copper_coil", 1, "astrafabrica:trinium_plate", 1, "minecraft:honey_bottle", 1))),
-            Map.entry("oxygen_membrane", new Recipe(2, Map.of("astrafabrica:pressure_pearl", 1, "astrafabrica:sealed_gasket", 1, "minecraft:honey_bottle", 1))),
+            Map.entry("field_coil", new Recipe(2, Map.of("astrafabrica:copper_coil", 1, "astrafabrica:trinium_plate", 1, "astrafabrica:dielectric_resin", 250))),
+            Map.entry("oxygen_membrane", new Recipe(2, Map.of("astrafabrica:pressure_pearl", 1, "astrafabrica:sealed_gasket", 1, "astrafabrica:dielectric_resin", 250))),
             Map.entry("servo_motor", new Recipe(4, Map.of("astrafabrica:ferrite_ingot", 2, "astrafabrica:copper_coil", 1, "astrafabrica:control_chip", 1))),
-            Map.entry("crystal_oscillator", new Recipe(2, Map.of("astrafabrica:prism_chip", 1, "minecraft:quartz", 1, "minecraft:amethyst_shard", 1))),
+            Map.entry("crystal_oscillator", new Recipe(2, Map.of("astrafabrica:prism_chip", 1, "astrafabrica:prism_quartz", 1, "minecraft:amethyst_shard", 1))),
             Map.entry("oxygen_generator", new Recipe(1, Map.of("astrafabrica:reinforced_frame", 1, "astrafabrica:oxygen_membrane", 2, "astrafabrica:pressure_vessel", 1, "astrafabrica:copper_coil", 2))),
             Map.entry("containment_shield", new Recipe(1, Map.of("astrafabrica:reinforced_frame", 2, "astrafabrica:field_coil", 2, "astrafabrica:oxygen_membrane", 1, "astrafabrica:power_cell", 1))),
             Map.entry("thermal_dynamo", new Recipe(1, Map.of("astrafabrica:machine_casing", 1, "astrafabrica:copper_coil", 1,
@@ -106,31 +106,57 @@ class RecipesTest {
 
     @Test
     void everythingCraftedGoesBackToTheGame() throws IOException {
-        Map<String, Recipe> all = new TreeMap<>();
+        // What each file asks for and what having it gives: an item of its name, or cards.
+        Map<String, Set<String>> needs = new TreeMap<>();
+        Map<String, Set<String>> gives = new TreeMap<>();
         try (Stream<Path> files = Files.list(RECIPES)) {
             for (Path file : files.toList()) {
-                // A field of research makes nothing that another recipe takes.
-                if (Files.readString(file).contains("\"astrafabrica:research\"")) {
-                    continue;
+                String id = "astrafabrica:" + file.getFileName().toString().replace(".json", "");
+                String text = Files.readString(file);
+                Set<String> need = new HashSet<>();
+                Set<String> give = new HashSet<>();
+                Matcher card = Pattern.compile("\"(?:card|technology|astrafabrica:technology)\"\\s*:\\s*\"([a-z0-9_.:]+)\"")
+                        .matcher(text);
+                boolean research = text.contains("\"astrafabrica:research\"");
+                boolean scan = text.contains("\"astrafabrica:scanning\"");
+                while (card.find()) {
+                    (research || scan ? give : need).add("card " + card.group(1));
                 }
-                all.put("astrafabrica:" + file.getFileName().toString().replace(".json", ""), read(file));
+                if (research) {
+                    Matcher sample = Pattern.compile("\"(?:item|fluid)\"\\s*:\\s*\"([a-z0-9_.:]+)\"").matcher(text);
+                    while (sample.find()) {
+                        need.add(sample.group(1));
+                    }
+                    need.addAll(List.of("astrafabrica:research_laboratory", "astrafabrica:lab_sample",
+                            "astrafabrica:blank_data_card"));
+                } else {
+                    need.addAll(read(file).inputs().keySet());
+                    if (scan) {
+                        need.add("astrafabrica:data_scanner");
+                    } else {
+                        give.add(id);
+                    }
+                }
+                needs.put(id, need);
+                gives.put(id, give);
             }
         }
         Set<String> had = new HashSet<>();
+        Set<String> done = new HashSet<>();
         boolean more = true;
         while (more) {
             more = false;
-            for (var one : all.entrySet()) {
-                if (one.getValue().inputs().keySet().stream()
-                        .allMatch(input -> input.startsWith("minecraft:") || FOUND.contains(input)
-                        || had.contains(input))) {
-                    more |= had.add(one.getKey());
+            for (var one : needs.entrySet()) {
+                if (one.getValue().stream().allMatch(input -> input.startsWith("minecraft:") || FOUND.contains(input)
+                        || had.contains(input)) && done.add(one.getKey())) {
+                    had.addAll(gives.get(one.getKey()));
+                    more = true;
                 }
             }
         }
-        List<String> never = new ArrayList<>(all.keySet());
-        never.removeAll(had);
-        assertEquals(List.of(), never);
+        List<String> never = new ArrayList<>(needs.keySet());
+        never.removeAll(done);
+        assertEquals(List.of(), never, "no way to these in a world without other mods");
     }
 
     /** Reads a shaped or shapeless recipe whose ingredients are single items. */

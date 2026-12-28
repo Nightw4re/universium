@@ -13,7 +13,7 @@ item_ids:
   <BlockImage id="astrafabrica:oxygen_generator" scale="4" />
 </Row>
 
-<RecipeFor id="astrafabrica:oxygen_generator" />
+**Oxygen Generator** (fabricator, card H): 1 × Reinforced Frame, 2 × Oxygen Membrane, 1 × Pressure Vessel, 2 × Copper Coil → 1.
 
 Fills the sealed room around it with warm air, up to 500 blocks, while a powered energy interface or an energy source
 touches it. It takes 1 FE a tick for every block of the room. Aboard a ship it takes 10 power a second.

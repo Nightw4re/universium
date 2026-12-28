@@ -1,13 +1,26 @@
 {
-  "type": "minecraft:crafting_shapeless",
-  "category": "misc",
-  "ingredients": [
-    "astrafabrica:prism_chip",
-    "minecraft:quartz",
-    "minecraft:amethyst_shard"
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:prism_chip",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:prism_quartz",
+      "count": 1
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 1
+    }
   ],
-  "result": {
-    "id": "astrafabrica:crystal_oscillator",
-    "count": 2
-  }
+  "results": [
+    {
+      "id": "astrafabrica:crystal_oscillator",
+      "count": 2
+    }
+  ],
+  "card": "astrafabrica:c",
+  "power": 100,
+  "time": 100
 }

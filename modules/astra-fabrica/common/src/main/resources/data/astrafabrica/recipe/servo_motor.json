@@ -1,14 +1,26 @@
 {
-  "type": "minecraft:crafting_shapeless",
-  "category": "misc",
-  "ingredients": [
-    "astrafabrica:ferrite_ingot",
-    "astrafabrica:ferrite_ingot",
-    "astrafabrica:copper_coil",
-    "astrafabrica:control_chip"
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:ferrite_ingot",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:copper_coil",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:control_chip",
+      "count": 1
+    }
   ],
-  "result": {
-    "id": "astrafabrica:servo_motor",
-    "count": 4
-  }
+  "results": [
+    {
+      "id": "astrafabrica:servo_motor",
+      "count": 4
+    }
+  ],
+  "card": "astrafabrica:a",
+  "power": 100,
+  "time": 100
 }

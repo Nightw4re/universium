@@ -17,5 +17,5 @@ Blocks of the Astra family that work on their own: power, and air to breathe.
 - [Energy Shield](energy-shield.md)
 - [Turrets](turret.md)
 
-All blocks but the creative energy source can be crafted; all are in the Astra Fabrica tab of creative mode. With
+All blocks but the creative energy source can be made, some only in a machine with a [technology card](fabricator.md); all are in the Astra Fabrica tab of creative mode. With
 Astra Navis they also work as parts of a ship.

@@ -87,7 +87,7 @@ Made in the Alloy Press from: 2 Sand + 1 Glass → 2.
 
 Controller, drill, oxygen generator and ammunition store.
 
-<RecipeFor id="astrafabrica:servo_motor" />
+**Control Servo** (fabricator, card A): 2 × Ferrite Ingot, 1 × Copper Coil, 1 × Logic Board → 4.
 
 ## Gun Barrel
 
@@ -129,23 +129,23 @@ Made in the Alloy Press from: 2 Structural Plate + 2 Ferrite Ingot + 1 Obsidian 
 
 Made in the Alloy Press from: 1 Raw Trinium + 1 Ferrite Ingot → 1.
 
-<RecipeFor id="astrafabrica:trinium_plate" />
+**Trinium Plate** (fabricator, card E): 2 × Trinium Ingot, 1 × Structural Plate → 2.
 
 <ItemImage id="astrafabrica:sealed_gasket" scale="2" />
 
 Made in the Alloy Press from: 1 Slimeball + 1 Leather → 4.
 
-<RecipeFor id="astrafabrica:pressure_vessel" />
+**Pressure Vessel** (fabricator, card A): 2 × Trinium Plate, 1 × Glass, 1 × Sealed Gasket → 2.
 
-<RecipeFor id="astrafabrica:memory_matrix" />
+**Memory Matrix** (fabricator, card I): 2 × Memory Shard, 1 × Prism Chip, 1 × Blank Data Card → 2.
 
-<RecipeFor id="astrafabrica:navigation_processor" />
+**Navigation Processor** (fabricator, card I): 2 × Memory Matrix, 1 × Prism Chip, 1 × Precision Lens → 1.
 
-<RecipeFor id="astrafabrica:field_coil" />
+**Field Coil** (fabricator, card E): 1 × Copper Coil, 1 × Trinium Plate, 250 mB Dielectric Resin → 2.
 
-<RecipeFor id="astrafabrica:oxygen_membrane" />
+**Oxygen Membrane** (fabricator, card H): 1 × Pressure Pearl, 1 × Sealed Gasket, 250 mB Dielectric Resin → 2.
 
-<RecipeFor id="astrafabrica:crystal_oscillator" />
+**Crystal Oscillator** (fabricator, card C): 1 × Prism Chip, 1 × Prism Quartz, 1 × Amethyst Shard → 2.
 
 ## Alloy Press
 

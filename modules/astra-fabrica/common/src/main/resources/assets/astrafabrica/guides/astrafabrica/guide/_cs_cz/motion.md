@@ -43,7 +43,7 @@ postelemi, vysokými rostlinami a bloky přichycenými na jiných. Tlačítky a 
 
 <RecipeFor id="astrafabrica:motion_controller" />
 
-<RecipeFor id="astrafabrica:assembly_drill" />
+**Montážní vrtačka** (fabrikátor, karta N): 1 × Zesílený rám, 1 × Řídicí servo, 1 × Energetický článek, 1 × Prizmatický čip → 1.
 
 ## Schování a nahrazení
 

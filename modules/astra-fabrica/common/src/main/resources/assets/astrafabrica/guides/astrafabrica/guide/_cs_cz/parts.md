@@ -87,7 +87,7 @@ Vyrábí se ve slitinovém lisu z: 2 písek + 1 sklo → 2.
 
 Ovladač, vrtačka, generátor kyslíku a zásobník munice.
 
-<RecipeFor id="astrafabrica:servo_motor" />
+**Řídicí servo** (fabrikátor, karta A): 2 × Feritový ingot, 1 × Měděná cívka, 1 × Logická deska → 4.
 
 ## Hlaveň
 
@@ -129,23 +129,23 @@ Vyrábí se ve slitinovém lisu z: 2 konstrukční plát + 2 feritový ingot + 1
 
 Vyrábí se ve slitinovém lisu z: 1 surové trinium + 1 feritový ingot → 1.
 
-<RecipeFor id="astrafabrica:trinium_plate" />
+**Triniový plát** (fabrikátor, karta E): 2 × Triniový ingot, 1 × Konstrukční plát → 2.
 
 <ItemImage id="astrafabrica:sealed_gasket" scale="2" />
 
 Vyrábí se ve slitinovém lisu z: 1 slimeball + 1 kůže → 4.
 
-<RecipeFor id="astrafabrica:pressure_vessel" />
+**Tlaková nádoba** (fabrikátor, karta A): 2 × Triniový plát, 1 × Glass, 1 × Těsnění → 2.
 
-<RecipeFor id="astrafabrica:memory_matrix" />
+**Paměťová matice** (fabrikátor, karta I): 2 × Paměťový střep, 1 × Prizmatický čip, 1 × Prázdná datová karta → 2.
 
-<RecipeFor id="astrafabrica:navigation_processor" />
+**Navigační procesor** (fabrikátor, karta I): 2 × Paměťová matice, 1 × Prizmatický čip, 1 × Přesná čočka → 1.
 
-<RecipeFor id="astrafabrica:field_coil" />
+**Polní cívka** (fabrikátor, karta E): 1 × Měděná cívka, 1 × Triniový plát, 250 mB Dielektrická pryskyřice → 2.
 
-<RecipeFor id="astrafabrica:oxygen_membrane" />
+**Kyslíková membrána** (fabrikátor, karta H): 1 × Tlaková perla, 1 × Těsnění, 250 mB Dielektrická pryskyřice → 2.
 
-<RecipeFor id="astrafabrica:crystal_oscillator" />
+**Krystalový oscilátor** (fabrikátor, karta C): 1 × Prizmatický čip, 1 × Hranolový křemen, 1 × Amethyst Shard → 2.
 
 ## Slitinový lis
 

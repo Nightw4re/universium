@@ -13,7 +13,7 @@ item_ids:
   <BlockImage id="astrafabrica:containment_shield" scale="4" />
 </Row>
 
-<RecipeFor id="astrafabrica:containment_shield" />
+**Containment Shield** (fabricator, card H): 2 × Reinforced Frame, 2 × Field Coil, 1 × Oxygen Membrane, 1 × Power Cell → 1.
 
 Holds a ball of warm air of 8 blocks around it, with no walls, under water too, while a powered energy interface or an
 energy source touches it. It takes 1 FE a tick for every block of the surface of the ball, 804 in all. Aboard a ship

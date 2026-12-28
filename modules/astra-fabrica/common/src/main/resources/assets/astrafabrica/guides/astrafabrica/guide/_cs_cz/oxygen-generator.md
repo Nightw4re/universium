@@ -13,7 +13,7 @@ item_ids:
   <BlockImage id="astrafabrica:oxygen_generator" scale="4" />
 </Row>
 
-<RecipeFor id="astrafabrica:oxygen_generator" />
+**Generátor kyslíku** (fabrikátor, karta H): 1 × Zesílený rám, 2 × Kyslíková membrána, 1 × Tlaková nádoba, 2 × Měděná cívka → 1.
 
 Naplní uzavřenou místnost kolem sebe teplým vzduchem, nejvýš 500 bloků, pokud se ho dotýká nabitý energetický vstup
 nebo zdroj energie. Bere 1 FE za tik za každý blok místnosti. Na lodi bere 10 energie za sekundu.

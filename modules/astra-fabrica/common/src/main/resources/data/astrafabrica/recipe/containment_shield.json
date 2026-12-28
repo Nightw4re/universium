@@ -1,16 +1,30 @@
 {
-  "type": "minecraft:crafting_shapeless",
-  "category": "misc",
-  "ingredients": [
-    "astrafabrica:reinforced_frame",
-    "astrafabrica:reinforced_frame",
-    "astrafabrica:field_coil",
-    "astrafabrica:field_coil",
-    "astrafabrica:oxygen_membrane",
-    "astrafabrica:power_cell"
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:reinforced_frame",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:field_coil",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:oxygen_membrane",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:power_cell",
+      "count": 1
+    }
   ],
-  "result": {
-    "id": "astrafabrica:containment_shield",
-    "count": 1
-  }
+  "results": [
+    {
+      "id": "astrafabrica:containment_shield",
+      "count": 1
+    }
+  ],
+  "card": "astrafabrica:h",
+  "power": 240,
+  "time": 180
 }

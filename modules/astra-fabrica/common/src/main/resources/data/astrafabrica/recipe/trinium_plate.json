@@ -1,13 +1,22 @@
 {
-  "type": "minecraft:crafting_shapeless",
-  "category": "misc",
-  "ingredients": [
-    "astrafabrica:trinium_ingot",
-    "astrafabrica:trinium_ingot",
-    "astrafabrica:structural_plate"
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:trinium_ingot",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:structural_plate",
+      "count": 1
+    }
   ],
-  "result": {
-    "id": "astrafabrica:trinium_plate",
-    "count": 2
-  }
+  "results": [
+    {
+      "id": "astrafabrica:trinium_plate",
+      "count": 2
+    }
+  ],
+  "card": "astrafabrica:e",
+  "power": 100,
+  "time": 80
 }
