@@ -1,0 +1,165 @@
+apply plugin: "net.neoforged.moddev"
+
+def target = rootProject.astraPortaTarget
+def common = project(":common").projectDir
+def core = project(":core").projectDir
+
+// The shared code is compiled into the mod, against the NeoForge version of Minecraft.
+sourceSets {
+    main {
+        java.srcDirs(rootProject.astraPortaSources(core, "main", "java"))
+        java.srcDirs(rootProject.astraPortaSources(common, "main", "java"))
+        java.srcDirs(rootProject.astraPortaSources(projectDir, "main", "java"))
+        resources.srcDirs(rootProject.astraPortaSources(common, "main", "resources"))
+    }
+}
+
+// Game tests build and use gates in a running server; they are not part of the jar.
+def gametest = sourceSets.create("gametest") {
+    java.setSrcDirs(rootProject.astraPortaSources(common, name, "java") + rootProject.astraPortaSources(projectDir, name, "java"))
+    resources.setSrcDirs(rootProject.astraPortaSources(common, name, "resources"))
+    compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+}
+
+// AE2 is optional: compiled against, and in the development runs only with -PwithAe2.
+dependencies {
+    implementation files(rootProject.astraFabricaJar("neoforge"))
+    compileOnly("org.appliedenergistics:appliedenergistics2:${target.ae2}") {
+        transitive = false
+    }
+    gametestCompileOnly("org.appliedenergistics:appliedenergistics2:${target.ae2}") {
+        transitive = false
+    }
+    if (providers.gradleProperty("withAe2").present) {
+        runtimeOnly("org.appliedenergistics:appliedenergistics2:${target.ae2}")
+    }
+}
+
+// Immersive Portals Reforged is optional and exists for 26.3 only: it draws the view through a gate.
+def vision = target.minecraft == "26.3"
+// Its successor for later versions is Immersive Portals Continued (Apache-2.0), on CurseForge.
+if (!vision) {
+    sourceSets.main.java.srcDir(new File(common, "src/portals/java"))
+}
+repositories {
+    maven {
+        url = "https://cursemaven.com"
+        content { includeGroup "curse.maven" }
+    }
+    maven {
+        url = "https://nightsult.github.io/Immersive-Portals-Reforged/maven"
+        content { includeModule "net.night", "ipreforged-neoforge-26.3" }
+    }
+    maven {
+        url = "https://nightsult.github.io/NightLib/maven"
+        content { includeModule "net.night", "NightLib-neoforge-26.3" }
+    }
+    maven {
+        url = "https://maven.architectury.dev/"
+        content { includeModule "dev.architectury", "architectury-neoforge" }
+    }
+}
+dependencies {
+    if (!vision) {
+        compileOnly("curse.maven:ipc-1851377:10506455") {
+            transitive = false
+        }
+        if (providers.gradleProperty("withIpr").present) {
+            runtimeOnly("curse.maven:ipc-1851377:10506455") {
+                transitive = false
+            }
+        }
+    }
+    if (vision) {
+        compileOnly("net.night:ipreforged-neoforge-26.3:0.1.0-alpha.1") {
+            transitive = false
+        }
+        if (providers.gradleProperty("withIpr").present) {
+            runtimeOnly("net.night:ipreforged-neoforge-26.3:0.1.0-alpha.1") {
+                transitive = false
+            }
+            runtimeOnly("dev.architectury:architectury-neoforge:22.1.7") {
+                transitive = false
+            }
+            runtimeOnly("net.night:NightLib-neoforge-26.3:1.3.0") {
+                transitive = false
+            }
+        }
+    }
+}
+
+// JEI is optional: the look slots of a Core accept blocks dragged from it.
+repositories {
+    maven {
+        url = "https://maven.blamejared.com"
+        content { includeGroup "mezz.jei" }
+    }
+}
+dependencies {
+    def jei = target.minecraft == "26.3" ? "31.24.0.132" : "32.5.0.18"
+    compileOnly("mezz.jei:jei-${target.minecraft}-neoforge-api:${jei}")
+}
+
+base {
+    archivesName = "astra-porta"
+}
+
+neoForge {
+    version = target.neoForge
+    addModdingDependenciesTo(sourceSets.gametest)
+    mods {
+        astraporta {
+            sourceSet sourceSets.main
+            // For the development runs only; the jar holds main alone.
+            sourceSet sourceSets.gametest
+        }
+    }
+    unitTest {
+        enable()
+        testedMod = mods.astraporta
+    }
+    runs {
+        client {
+            client()
+        }
+        server {
+            server()
+        }
+        // Plays the client once by itself and writes SMOKE PASSED or FAILED to the log.
+        clientSmoke {
+            client()
+            sourceSet = sourceSets.gametest
+            systemProperty "astraporta.smoke", "true"
+        }
+        gameTestServer {
+            type = "gameTestServer"
+            sourceSet = sourceSets.gametest
+            systemProperty "neoforge.enabledGameTestNamespaces", "astraporta"
+        }
+    }
+}
+
+testing {
+    suites {
+        test {
+            useJUnitJupiter("5.10.2")
+        }
+    }
+}
+
+tasks.named("jar", Jar).configure {
+    archiveClassifier = "neoforge-${target.minecraft}"
+    from(rootProject.file("LICENSE")) {
+        into "META-INF"
+    }
+}
+
+tasks.named("processResources", ProcessResources).configure {
+    def metadata = [mod_version: project.version.toString(), minecraft_version: target.minecraft,
+                    neo_version: target.neoForge]
+    inputs.properties(metadata)
+    filesMatching("META-INF/neoforge.mods.toml") {
+        expand(metadata)
+    }
+}

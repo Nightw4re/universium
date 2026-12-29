@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "MCM",
+    "CRC",
+    "MCM"
+  ],
+  "key": {
+    "M": "minecraft:diamond",
+    "C": "astraporta:capacitor_advanced",
+    "R": "minecraft:redstone_block"
+  },
+  "result": {
+    "id": "astraporta:capacitor_elite",
+    "count": 1
+  }
+}

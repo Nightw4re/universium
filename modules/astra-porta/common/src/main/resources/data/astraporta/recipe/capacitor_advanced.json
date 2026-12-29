@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "MCM",
+    "CRC",
+    "MCM"
+  ],
+  "key": {
+    "M": "minecraft:gold_ingot",
+    "C": "astraporta:capacitor_basic",
+    "R": "minecraft:redstone_block"
+  },
+  "result": {
+    "id": "astraporta:capacitor_advanced",
+    "count": 1
+  }
+}

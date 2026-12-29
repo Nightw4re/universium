@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    "LEP"
+  ],
+  "key": {
+    "G": "minecraft:glass",
+    "L": "astrafabrica:control_chip",
+    "E": "minecraft:ender_pearl",
+    "P": "astrafabrica:power_cell"
+  },
+  "result": {
+    "id": "astraporta:dialing_console",
+    "count": 1
+  }
+}

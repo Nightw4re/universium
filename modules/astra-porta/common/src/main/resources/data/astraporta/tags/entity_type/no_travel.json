@@ -1,0 +1,12 @@
+{
+  "values": [
+    {
+      "id": "immersive_portals:portal",
+      "required": false
+    },
+    {
+      "id": "ipreforged:portal",
+      "required": false
+    }
+  ]
+}

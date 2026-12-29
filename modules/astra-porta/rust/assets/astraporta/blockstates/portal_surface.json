@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "astraporta:block/portal_surface_x"
+    },
+    "axis=y": {
+      "model": "astraporta:block/portal_surface_y"
+    },
+    "axis=z": {
+      "model": "astraporta:block/portal_surface_z"
+    }
+  }
+}
