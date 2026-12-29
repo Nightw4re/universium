@@ -38,10 +38,29 @@ repositories {
     }
 }
 
+// JEI is optional: compiled against and not shipped; -Pjei puts it into the runs.
+def jei = minecraftVersion == "26.3" ? "31.25.0.136" : "32.5.0.18"
+repositories {
+    maven {
+        url = "https://maven.blamejared.com"
+        content {
+            includeGroup "mezz.jei"
+            includeGroup "net.mezzdev.config"
+        }
+    }
+}
+dependencies {
+    compileOnly "mezz.jei:jei-${minecraftVersion}-common-api:${jei}"
+    if (project.hasProperty("jei")) {
+        runtimeOnly "mezz.jei:jei-${minecraftVersion}-fabric:${jei}"
+    }
+}
+
 sourceSets {
     main {
         java.setSrcDirs(sources(new File(module, "core"), "main", "java")
                 + sources(new File(module, "common"), "main", "java")
+                + sources(new File(module, "common"), "jei", "java")
                 + sources(projectDir, "main", "java"))
         resources.setSrcDirs(sources(new File(module, "common"), "main", "resources")
                 + sources(projectDir, "main", "resources"))

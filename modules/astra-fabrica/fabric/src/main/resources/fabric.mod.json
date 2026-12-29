@@ -11,7 +11,8 @@
   "mixins": ["astrafabrica.mixins.json"],
   "entrypoints": {
     "main": ["com.universium.astrafabrica.fabric.AstraFabricaFabric"],
-    "client": ["com.universium.astrafabrica.fabric.client.AstraFabricaFabricClient"]
+    "client": ["com.universium.astrafabrica.fabric.client.AstraFabricaFabricClient"],
+    "jei_mod_plugin": ["com.universium.astrafabrica.jei.AstraFabricaJei"]
   },
   "depends": {
     "fabricloader": ">=0.20.1",

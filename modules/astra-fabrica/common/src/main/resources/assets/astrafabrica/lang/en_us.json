@@ -392,5 +392,10 @@
   "block.astrafabrica.small_voltaic_crystal_bud": "Small Voltaic Crystal Bud",
   "block.astrafabrica.medium_voltaic_crystal_bud": "Medium Voltaic Crystal Bud",
   "block.astrafabrica.large_voltaic_crystal_bud": "Large Voltaic Crystal Bud",
-  "block.astrafabrica.voltaic_crystal_cluster": "Voltaic Crystal Cluster"
+  "block.astrafabrica.voltaic_crystal_cluster": "Voltaic Crystal Cluster",
+  "jei.astrafabrica.kept": "Stays in the machine",
+  "jei.astrafabrica.cost": "%s FE, %s s",
+  "jei.astrafabrica.card": "Card: %s",
+  "jei.astrafabrica.chance": "Succeeds in %s %% of attempts",
+  "jei.astrafabrica.fuel": "%s FE/t for %s s"
 }

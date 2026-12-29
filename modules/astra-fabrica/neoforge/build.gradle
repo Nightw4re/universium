@@ -11,6 +11,8 @@ sourceSets {
         java.srcDirs(rootProject.astraFabricaSources(common, "main", "java"))
         java.srcDirs(rootProject.astraFabricaSources(projectDir, "main", "java"))
         resources.srcDirs(rootProject.astraFabricaSources(common, "main", "resources"))
+        // The pages of JEI, where there is a JEI; it is not there for Forge.
+        java.srcDirs(rootProject.astraFabricaSources(common, "jei", "java"))
     }
 }
 
@@ -39,6 +41,24 @@ dependencies {
     if (project.hasProperty("ae2")) {
         runtimeOnly "maven.modrinth:ae2:${ae2.ae2}"
         runtimeOnly "maven.modrinth:guideme:${ae2.guideme}"
+    }
+}
+
+// JEI is optional: compiled against and not shipped; -Pjei puts it into the runs.
+def jei = target.minecraft == "26.3" ? "31.25.0.136" : "32.5.0.18"
+repositories {
+    maven {
+        url = "https://maven.blamejared.com"
+        content {
+            includeGroup "mezz.jei"
+            includeGroup "net.mezzdev.config"
+        }
+    }
+}
+dependencies {
+    compileOnly "mezz.jei:jei-${target.minecraft}-common-api:${jei}"
+    if (project.hasProperty("jei")) {
+        runtimeOnly "mezz.jei:jei-${target.minecraft}-neoforge:${jei}"
     }
 }
 

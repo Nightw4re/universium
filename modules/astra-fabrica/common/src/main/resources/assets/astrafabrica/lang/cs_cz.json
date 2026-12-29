@@ -392,5 +392,10 @@
   "block.astrafabrica.small_voltaic_crystal_bud": "Malý pupen voltaických krystalů",
   "block.astrafabrica.medium_voltaic_crystal_bud": "Střední pupen voltaických krystalů",
   "block.astrafabrica.large_voltaic_crystal_bud": "Velký pupen voltaických krystalů",
-  "block.astrafabrica.voltaic_crystal_cluster": "Shluk voltaických krystalů"
+  "block.astrafabrica.voltaic_crystal_cluster": "Shluk voltaických krystalů",
+  "jei.astrafabrica.kept": "Zůstane ve stroji",
+  "jei.astrafabrica.cost": "%s FE, %s s",
+  "jei.astrafabrica.card": "Karta: %s",
+  "jei.astrafabrica.chance": "Úspěch v %s %% pokusů",
+  "jei.astrafabrica.fuel": "%s FE/t po dobu %s s"
 }
