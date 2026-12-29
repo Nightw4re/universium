@@ -22,4 +22,9 @@ public final class ServerCompat {
     public static java.nio.file.Path[] worldConfigDirs(java.nio.file.Path world) {
         return new java.nio.file.Path[]{world.resolve("serverconfig"), world.resolve("syncedconfig")};
     }
+
+    /** A setting that counts only when it comes from the world's own file, or {@code null}. */
+    public static String worldOnlyValue(java.nio.file.Path loaded, java.nio.file.Path worldFile, String key, String value) {
+        return worldFile.equals(loaded) ? value : null;
+    }
 }

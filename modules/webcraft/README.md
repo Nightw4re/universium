@@ -16,11 +16,11 @@ Minecraft 26.4.1 has NeoForge, Fabric and Forge builds; earlier versions have Ne
 | | NeoForge | Fabric | Forge |
 | --- | --- | --- | --- |
 | Needs installed | nothing else | Fabric API | nothing else |
-| Server settings | `config/`, a world's `syncedconfig/` overrides | `config/`, a world's `syncedconfig/` overrides | `config/` only |
+| Server settings | `config/`, a world's `syncedconfig/` overrides | `config/`, a world's `syncedconfig/` overrides | `config/`; a world's `serverconfig/` supplies instance settings and `worldStartTimestamp` only |
 | Machine recipes from JEI | yes | yes | no, JEI has no Forge build |
 | Custom armor models of other mods in exports | yes | no | yes |
 
-The Fabric and Forge JARs contain Forge Config API Port (MPL-2.0), which provides the configuration classes. They compile the NeoForge sources: `loader/shim` stands in for the NeoForge classes those sources name, and `fabric/` or `forge/` connects it to the loader. An add-on outside NeoForge registers with the same API classes and listens on `com.universium.webcraft.loader.neoforge.common.NeoForge.EVENT_BUS`.
+The Fabric and Forge JARs contain Forge Config API Port (MPL-2.0), which provides the configuration classes. They compile the NeoForge sources: `loader/shim` stands in for the NeoForge classes those sources name, and `fabric/` or `forge/` connects it to the loader. An add-on outside NeoForge uses the same API classes. `RegisterWebCraftModulesEvent` arrives on the add-on's own bus, `com.universium.webcraft.loader.fml.ModList.get().getModContainerById("<id>").orElseThrow().modBus()`; the other API events arrive on `com.universium.webcraft.loader.neoforge.common.NeoForge.EVENT_BUS`. Register during the add-on's initialization, after calling `com.universium.webcraft.fabric.WebCraftFabric.initialize()` on Fabric.
 
 To check a server, install it in an empty folder, accept the EULA there and run `smoke/server-smoke.py --server <folder> --jar <core> --jar <essentials> -- java ... nogui`. It deletes that folder's world, configuration and mods. Files in `<folder>/loader-mods/` are installed with them, which is where Fabric API goes. `--previews <previews.zip>` also checks the routes that need a client export.
 

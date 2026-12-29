@@ -179,6 +179,8 @@ def main():
     finally:
         check("first start without any configuration", first.stop() == 0,
               "\n".join(line for line in first.lines if "Exception" in line)[:600])
+    # Where player data lives changed in 26.1, and 1.21.1 refuses a world that has the newer folder.
+    player_data = "world/playerdata" if (server_dir / "world/playerdata").is_dir() else "world/players/data"
     shutil.rmtree(server_dir / "world", ignore_errors=True)
 
     server_config = server_dir / "config/webcraft-server.toml"
@@ -191,15 +193,20 @@ def main():
     (server_dir / "config/webcraft-instance.toml").write_text(
         f'port = {api_port}\nviewerUuid = "{viewer}"\nserverName = "Smoke"\n', encoding="ascii")
     (server_dir / "config/webcraft-equipment.toml").write_text("allowOfflineEquipment = true\n", encoding="ascii")
-    # Where player data lives changed in 26.1; write both layouts.
-    for folder in ("world/playerdata", "world/players/data"):
-        (server_dir / folder).mkdir(parents=True)
-        (server_dir / folder / f"{viewer}.dat").write_bytes(saved_player())
+    (server_dir / player_data).mkdir(parents=True)
+    (server_dir / player_data / f"{viewer}.dat").write_bytes(saved_player())
     (server_dir / "usercache.json").write_text(json.dumps(
         [{"name": "SmokePlayer", "uuid": str(viewer), "expiresOn": "2099-01-01 00:00:00 +0000"}]), encoding="ascii")
 
     for feed in ("info", "status"):
-        (server_dir / f"config/webcraft-server-{feed}.toml").write_text("enabled = true\n", encoding="ascii")
+        (server_dir / f"config/webcraft-server-{feed}.toml").write_text(
+            "enabled = true\n" + ("publishWorldAge = true\n" if feed == "info" else ""), encoding="ascii")
+
+    # A world's own file supplies the start of the world; Forge reads serverconfig, the others also syncedconfig.
+    for folder in ("serverconfig", "syncedconfig"):
+        (server_dir / "world" / folder).mkdir(parents=True, exist_ok=True)
+        (server_dir / "world" / folder / "webcraft-server-info.toml").write_text(
+            'enabled = true\npublishWorldAge = true\nworldStartTimestamp = "2020-01-02T03:04:05Z"\n', encoding="ascii")
 
     base = f"http://127.0.0.1:{api_port}"
     server = Server(server_dir, args.launch, token)
@@ -221,7 +228,8 @@ def main():
         server.wait_for(r"WebCraft reloaded\. The API listener is active")
         check("/webcraft reload", True)
         server.command("webcraft link")
-        server.wait_for(r"A player is required")
+        # 1.21.1 hides the command from the console; later versions refuse it there.
+        server.wait_for(r"A player is required|Incorrect argument for command|Unknown or incomplete command")
         check("/webcraft link refuses the console", True)
 
         # Defaults: server info under the public prefix, server status under the internal one; both need the token.
@@ -247,6 +255,11 @@ def main():
             status, body = request(base, path, token)
             check("GET " + path, status < 500, f"{status} {body[:120]!r}")
 
+        status, body = request(base, "/api/v1/server-info", token)
+        age = json.loads(body).get("worldAgeDays", 0) if status == 200 else 0
+        # Only the world's file names a start; a fresh world would be zero days old.
+        check("the world's own start timestamp counts", age > 2000, f"{status} {body[:200]!r}")
+
         status, body = request(base, "/api/v1/internal/mod-attributions", token)
         report = json.loads(body) if status == 200 else {}
         report = report.get("data", report)
@@ -257,7 +270,9 @@ def main():
                       if any(issue["code"] == "unreadable_artifact" for issue in a.get("issues", []))]
         check("every mod file can be read", not unreadable, str(unreadable[:5]))
         license_of = attributed.get("webcraft_core", {}).get("metadata", {}).get("license", {})
-        check("WebCraft declares its license", license_of.get("declared") == "MIT", str(license_of)[:160])
+        # The 1.21.1 distributions keep their earlier license notice.
+        check("WebCraft declares its license", license_of.get("declared") in ("MIT", "All Rights Reserved"),
+              str(license_of)[:160])
 
         status, body = request(base, "/api/v1/internal/players/all", token)
         check("saved player is listed", b"SmokePlayer" in body, f"{body[:160]!r}")

@@ -25,4 +25,18 @@ public final class ServerCompat {
     public static java.nio.file.Path[] worldConfigDirs(java.nio.file.Path world) {
         return new java.nio.file.Path[]{world.resolve("serverconfig")};
     }
+
+    /**
+     * A setting that counts only when it comes from the world's own file, or {@code null}. Forge does not load that
+     * file over the common configuration, so it is read here.
+     */
+    public static String worldOnlyValue(java.nio.file.Path loaded, java.nio.file.Path worldFile, String key, String value) {
+        if (!java.nio.file.Files.isRegularFile(worldFile)) return null;
+        try (var reader = java.nio.file.Files.newBufferedReader(worldFile)) {
+            Object read = new com.electronwill.nightconfig.toml.TomlParser().parse(reader).get(key);
+            return read instanceof String text ? text : null;
+        } catch (java.io.IOException | RuntimeException exception) {
+            return null;
+        }
+    }
 }

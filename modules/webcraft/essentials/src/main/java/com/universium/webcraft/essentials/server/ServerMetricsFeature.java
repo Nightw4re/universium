@@ -148,12 +148,15 @@ public final class ServerMetricsFeature {
     }
 
     private Instant configuredWorldStart(MinecraftServer server) {
-        String value = infoSettings.worldStartTimestamp.get();
-        if (value.isBlank()) return null;
         var worldConfigPath = server.getWorldPath(LevelResource.ROOT)
                 .resolve(ServerCompat.WORLD_CONFIG_FOLDER).resolve(ServerInfoSettings.FILE_NAME).toAbsolutePath().normalize();
-        if (serverInfoConfig == null || !worldConfigPath.equals(serverInfoConfig.getFullPath().toAbsolutePath().normalize())) {
-            LOGGER.warn("Ignoring worldStartTimestamp outside the current world's WebCraft config: {}", worldConfigPath);
+        String configured = infoSettings.worldStartTimestamp.get();
+        var loaded = serverInfoConfig == null ? null : serverInfoConfig.getFullPath().toAbsolutePath().normalize();
+        String value = ServerCompat.worldOnlyValue(loaded, worldConfigPath, "worldStartTimestamp", configured);
+        if (value == null || value.isBlank()) {
+            if (!configured.isBlank()) {
+                LOGGER.warn("Ignoring worldStartTimestamp outside the current world's WebCraft config: {}", worldConfigPath);
+            }
             return null;
         }
         var start = WorldAgeData.parse(value).filter(timestamp -> !timestamp.isAfter(Instant.now()));

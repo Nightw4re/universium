@@ -13,4 +13,9 @@ public final class ServerCompat {
 
     /** The world folder whose files override the global server configuration. */
     public static final String WORLD_CONFIG_FOLDER = "serverconfig";
+
+    /** A setting that counts only when it comes from the world's own file, or {@code null}. */
+    public static String worldOnlyValue(java.nio.file.Path loaded, java.nio.file.Path worldFile, String key, String value) {
+        return worldFile.equals(loaded) ? value : null;
+    }
 }
