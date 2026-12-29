@@ -76,6 +76,9 @@ import com.universium.astrafabrica.turret.BulletItem;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.level.block.AmethystClusterBlock;
+import com.universium.astrafabrica.block.BuddingBlock;
+import com.universium.astrafabrica.worldgen.BuddingCrystalFeature;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.Blocks;
@@ -132,7 +135,9 @@ public final class Setup {
                 key -> new Item(new Item.Properties().setId(key)));
         for (String name : source.blocks()) {
             switch (source.form) {
-                case VEIN, RARE, CRYSTAL -> ore(name, name.equals(source.block)
+                case CRYSTAL -> {
+                }
+                case VEIN, RARE -> ore(name, name.equals(source.block)
                         ? source.item.equals(source.block) ? Blocks.PACKED_ICE : Blocks.IRON_ORE
                         : Blocks.DEEPSLATE_IRON_ORE);
                 case POCKET -> ore(name, source == Source.SILICA_SAND ? Blocks.SAND : Blocks.CALCITE);
@@ -145,8 +150,33 @@ public final class Setup {
                 }
             }
         }
+        if (source.form == Source.Form.CRYSTAL) {
+            crystal(source);
+        }
         if (item != null) {
             listed.add(item);
+        }
+    }
+
+    /** What grows a crystal and its four stages, each like the amethyst of the game at that stage. */
+    private void crystal(Source source) {
+        List<Supplier<Block>> stages = new ArrayList<>();
+        float[][] sizes = {{3, 8}, {4, 10}, {5, 10}, {7, 10}};
+        Block[] likes = {Blocks.SMALL_AMETHYST_BUD, Blocks.MEDIUM_AMETHYST_BUD, Blocks.LARGE_AMETHYST_BUD,
+                Blocks.AMETHYST_CLUSTER};
+        Supplier<Block> budding = registrar.add(Registries.BLOCK, source.budding(), key -> new BuddingBlock(stages,
+                BlockBehaviour.Properties.ofFullCopy(Blocks.BUDDING_AMETHYST).setId(key)));
+        listed.add(registrar.add(Registries.ITEM, source.budding(),
+                key -> new BlockItem(budding.get(), new Item.Properties().setId(key).useBlockDescriptionPrefix())));
+        for (int stage = 0; stage < sizes.length; stage++) {
+            String name = source.stages().get(stage);
+            float[] size = sizes[stage];
+            Block like = likes[stage];
+            Supplier<Block> block = registrar.add(Registries.BLOCK, name, key -> new AmethystClusterBlock(size[0],
+                    size[1], BlockBehaviour.Properties.ofFullCopy(like).requiresCorrectToolForDrops().setId(key)));
+            stages.add(block);
+            listed.add(registrar.add(Registries.ITEM, name,
+                    key -> new BlockItem(block.get(), new Item.Properties().setId(key).useBlockDescriptionPrefix())));
         }
     }
 
@@ -220,6 +250,10 @@ public final class Setup {
         }
         for (Source source : Source.values()) {
             source(source);
+        }
+        registrar.add(Registries.FEATURE_TYPE, "budding_crystal", key -> BuddingCrystalFeature.CODEC);
+        for (Storage storage : Storage.ALL) {
+            ore(storage.block(), storage.ofIngots() ? Blocks.IRON_BLOCK : Blocks.RAW_IRON_BLOCK);
         }
         Content.blankCard = registrar.add(Registries.ITEM, "blank_data_card",
                 key -> new Item(new Item.Properties().setId(key)));

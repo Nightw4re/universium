@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astrafabrica:voltaic_crystal_block"
+  ],
+  "result": {
+    "count": 9,
+    "id": "astrafabrica:voltaic_crystal"
+  }
+}

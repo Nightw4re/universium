@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astrafabrica:nyx_glass_block"
+  ],
+  "result": {
+    "count": 9,
+    "id": "astrafabrica:nyx_glass"
+  }
+}

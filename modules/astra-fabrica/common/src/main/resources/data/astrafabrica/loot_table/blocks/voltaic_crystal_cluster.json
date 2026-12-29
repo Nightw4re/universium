@@ -12,18 +12,43 @@
               "name": "astrafabrica:voltaic_crystal_cluster"
             },
             {
-              "type": "minecraft:item",
-              "modifier": [
+              "type": "minecraft:alternatives",
+              "children": [
                 {
-                  "type": "minecraft:apply_bonus",
-                  "enchantment": "minecraft:fortune",
-                  "formula": "minecraft:ore_drops"
+                  "type": "minecraft:item",
+                  "condition": {
+                    "type": "minecraft:match_tool",
+                    "predicate": {
+                      "items": "#minecraft:cluster_max_harvestables"
+                    }
+                  },
+                  "modifier": [
+                    {
+                      "type": "minecraft:set_count",
+                      "count": 4
+                    },
+                    {
+                      "type": "minecraft:apply_bonus",
+                      "enchantment": "minecraft:fortune",
+                      "formula": "minecraft:ore_drops"
+                    }
+                  ],
+                  "name": "astrafabrica:voltaic_crystal"
                 },
                 {
-                  "type": "minecraft:explosion_decay"
+                  "type": "minecraft:item",
+                  "modifier": [
+                    {
+                      "type": "minecraft:set_count",
+                      "count": 2
+                    },
+                    {
+                      "type": "minecraft:explosion_decay"
+                    }
+                  ],
+                  "name": "astrafabrica:voltaic_crystal"
                 }
-              ],
-              "name": "astrafabrica:voltaic_crystal"
+              ]
             }
           ]
         }

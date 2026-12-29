@@ -1,0 +1,21 @@
+{
+  "values": [
+    "astrafabrica:raw_ferrite_block",
+    "astrafabrica:raw_trinium_block",
+    "astrafabrica:raw_asterium_block",
+    "astrafabrica:ferrite_block",
+    "astrafabrica:trinium_block",
+    "astrafabrica:asterium_block",
+    "astrafabrica:prism_quartz_block",
+    "astrafabrica:cryonite_block",
+    "astrafabrica:resin_glob_block",
+    "astrafabrica:pyrite_flux_block",
+    "astrafabrica:pressure_pearl_block",
+    "astrafabrica:memory_shard_block",
+    "astrafabrica:dense_galena_block",
+    "astrafabrica:resonium_block",
+    "astrafabrica:nyx_glass_block",
+    "astrafabrica:voltaic_crystal_block",
+    "astrafabrica:iridium_nodule_block"
+  ]
+}

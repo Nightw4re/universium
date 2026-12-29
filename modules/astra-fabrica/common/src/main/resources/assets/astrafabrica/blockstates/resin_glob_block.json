@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "astrafabrica:block/resin_glob_block"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cross",
+  "textures": {
+    "cross": "astrafabrica:block/small_pyrite_flux_bud"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "values": [
+    "#c:storage_blocks/raw_ferrite",
+    "#c:storage_blocks/raw_trinium",
+    "#c:storage_blocks/raw_asterium",
+    "#c:storage_blocks/ferrite",
+    "#c:storage_blocks/trinium",
+    "#c:storage_blocks/asterium",
+    "#c:storage_blocks/prism_quartz",
+    "#c:storage_blocks/cryonite",
+    "#c:storage_blocks/resin_glob",
+    "#c:storage_blocks/pyrite_flux",
+    "#c:storage_blocks/pressure_pearl",
+    "#c:storage_blocks/memory_shard",
+    "#c:storage_blocks/dense_galena",
+    "#c:storage_blocks/resonium",
+    "#c:storage_blocks/nyx_glass",
+    "#c:storage_blocks/voltaic_crystal",
+    "#c:storage_blocks/iridium_nodule"
+  ]
+}

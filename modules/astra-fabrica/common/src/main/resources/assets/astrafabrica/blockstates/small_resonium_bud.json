@@ -1,0 +1,30 @@
+{
+  "variants": {
+    "facing=down": {
+      "model": "astrafabrica:block/small_resonium_bud",
+      "x": 180
+    },
+    "facing=east": {
+      "model": "astrafabrica:block/small_resonium_bud",
+      "x": 90,
+      "y": 90
+    },
+    "facing=north": {
+      "model": "astrafabrica:block/small_resonium_bud",
+      "x": 90
+    },
+    "facing=south": {
+      "model": "astrafabrica:block/small_resonium_bud",
+      "x": 90,
+      "y": 180
+    },
+    "facing=up": {
+      "model": "astrafabrica:block/small_resonium_bud"
+    },
+    "facing=west": {
+      "model": "astrafabrica:block/small_resonium_bud",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

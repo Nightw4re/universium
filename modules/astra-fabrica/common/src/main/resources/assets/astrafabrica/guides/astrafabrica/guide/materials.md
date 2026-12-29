@@ -18,21 +18,11 @@ item_ids:
   - astrafabrica:asterium_ore
   - astrafabrica:raw_asterium
   - astrafabrica:deepslate_asterium_ore
-  - astrafabrica:pyrite_flux_crystal
   - astrafabrica:pyrite_flux
-  - astrafabrica:deepslate_pyrite_flux_crystal
-  - astrafabrica:pressure_pearl_crystal
   - astrafabrica:pressure_pearl
-  - astrafabrica:deepslate_pressure_pearl_crystal
-  - astrafabrica:resonium_crystal
   - astrafabrica:resonium
-  - astrafabrica:deepslate_resonium_crystal
-  - astrafabrica:nyx_glass_crystal
   - astrafabrica:nyx_glass
-  - astrafabrica:deepslate_nyx_glass_crystal
-  - astrafabrica:voltaic_crystal_cluster
   - astrafabrica:voltaic_crystal
-  - astrafabrica:deepslate_voltaic_crystal_cluster
   - astrafabrica:comet_ice
   - astrafabrica:iridium_ore
   - astrafabrica:iridium_nodule
@@ -41,6 +31,48 @@ item_ids:
   - astrafabrica:resin_glob
   - astrafabrica:memory_wreck
   - astrafabrica:memory_shard
+  - astrafabrica:budding_pyrite_flux
+  - astrafabrica:small_pyrite_flux_bud
+  - astrafabrica:medium_pyrite_flux_bud
+  - astrafabrica:large_pyrite_flux_bud
+  - astrafabrica:pyrite_flux_cluster
+  - astrafabrica:budding_pressure_pearl
+  - astrafabrica:small_pressure_pearl_bud
+  - astrafabrica:medium_pressure_pearl_bud
+  - astrafabrica:large_pressure_pearl_bud
+  - astrafabrica:pressure_pearl_cluster
+  - astrafabrica:budding_resonium
+  - astrafabrica:small_resonium_bud
+  - astrafabrica:medium_resonium_bud
+  - astrafabrica:large_resonium_bud
+  - astrafabrica:resonium_cluster
+  - astrafabrica:budding_nyx_glass
+  - astrafabrica:small_nyx_glass_bud
+  - astrafabrica:medium_nyx_glass_bud
+  - astrafabrica:large_nyx_glass_bud
+  - astrafabrica:nyx_glass_cluster
+  - astrafabrica:budding_voltaic_crystal
+  - astrafabrica:small_voltaic_crystal_bud
+  - astrafabrica:medium_voltaic_crystal_bud
+  - astrafabrica:large_voltaic_crystal_bud
+  - astrafabrica:voltaic_crystal_cluster
+  - astrafabrica:raw_ferrite_block
+  - astrafabrica:raw_trinium_block
+  - astrafabrica:raw_asterium_block
+  - astrafabrica:ferrite_block
+  - astrafabrica:trinium_block
+  - astrafabrica:asterium_block
+  - astrafabrica:prism_quartz_block
+  - astrafabrica:cryonite_block
+  - astrafabrica:resin_glob_block
+  - astrafabrica:pyrite_flux_block
+  - astrafabrica:pressure_pearl_block
+  - astrafabrica:memory_shard_block
+  - astrafabrica:dense_galena_block
+  - astrafabrica:resonium_block
+  - astrafabrica:nyx_glass_block
+  - astrafabrica:voltaic_crystal_block
+  - astrafabrica:iridium_nodule_block
 ---
 
 # Materials
@@ -99,50 +131,59 @@ A vein in stone. For shielding.
 
 A vein in stone.
 
+## Growing Crystals
+
+Five crystals are not mined as ore. In the rock lies a budding block with buds around it; the buds grow through three stages into a cluster, as amethyst does, on any side that is free and holds air or water. The budding block never wears out and nothing makes it: take it home with Silk Touch and you have the crystal for good. A broken cluster gives crystals, four with a pickaxe and more with Fortune; a bud or a cluster itself comes away only with Silk Touch. All of them want a diamond pickaxe.
+
 ## Pyrite Flux
 
 <Row>
-  <BlockImage id="astrafabrica:pyrite_flux_crystal" scale="4" />
+  <BlockImage id="astrafabrica:budding_pyrite_flux" scale="4" />
+  <BlockImage id="astrafabrica:pyrite_flux_cluster" scale="4" />
   <ItemImage id="astrafabrica:pyrite_flux" scale="3" />
 </Row>
 
-Small clusters of crystals in stone. For thermal flux.
+A budding block in the rock grows it. For thermal flux.
 
 ## Pressure Pearl
 
 <Row>
-  <BlockImage id="astrafabrica:pressure_pearl_crystal" scale="4" />
+  <BlockImage id="astrafabrica:budding_pressure_pearl" scale="4" />
+  <BlockImage id="astrafabrica:pressure_pearl_cluster" scale="4" />
   <ItemImage id="astrafabrica:pressure_pearl" scale="3" />
 </Row>
 
-Small clusters in stone. For membranes against vacuum.
+A budding block in the rock grows it. For membranes against vacuum.
 
 ## Resonium
 
 <Row>
-  <BlockImage id="astrafabrica:resonium_crystal" scale="4" />
+  <BlockImage id="astrafabrica:budding_resonium" scale="4" />
+  <BlockImage id="astrafabrica:resonium_cluster" scale="4" />
   <ItemImage id="astrafabrica:resonium" scale="3" />
 </Row>
 
-Small clusters of crystals in stone.
+A budding block in the rock grows it.
 
 ## Nyx Glass
 
 <Row>
-  <BlockImage id="astrafabrica:nyx_glass_crystal" scale="4" />
+  <BlockImage id="astrafabrica:budding_nyx_glass" scale="4" />
+  <BlockImage id="astrafabrica:nyx_glass_cluster" scale="4" />
   <ItemImage id="astrafabrica:nyx_glass" scale="3" />
 </Row>
 
-Small clusters of crystals in stone.
+A budding block in the rock grows it.
 
 ## Voltaic Crystal
 
 <Row>
+  <BlockImage id="astrafabrica:budding_voltaic_crystal" scale="4" />
   <BlockImage id="astrafabrica:voltaic_crystal_cluster" scale="4" />
   <ItemImage id="astrafabrica:voltaic_crystal" scale="3" />
 </Row>
 
-Small clusters of crystals in stone.
+A budding block in the rock grows it.
 
 ## Comet Ice
 
@@ -178,3 +219,16 @@ Bulbs in forests, jungles and swamps. Use one to pick its glob: it has another t
 </Row>
 
 Wrecked transmitters on plains, deserts, badlands and savannas. Use one to take a shard: more work loose in twenty minutes.
+
+## Blocks of materials
+
+Nine raw materials, ingots or crystals make a block at a crafting table, and the block gives the nine back. The mod asks for none of these blocks: they are for building and for other mods.
+
+<Row>
+  <BlockImage id="astrafabrica:raw_ferrite_block" scale="3" />
+  <BlockImage id="astrafabrica:raw_trinium_block" scale="3" />
+  <BlockImage id="astrafabrica:raw_asterium_block" scale="3" />
+  <BlockImage id="astrafabrica:ferrite_block" scale="3" />
+  <BlockImage id="astrafabrica:trinium_block" scale="3" />
+  <BlockImage id="astrafabrica:asterium_block" scale="3" />
+</Row>

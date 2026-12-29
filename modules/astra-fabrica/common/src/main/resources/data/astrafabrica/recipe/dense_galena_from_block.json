@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astrafabrica:dense_galena_block"
+  ],
+  "result": {
+    "count": 9,
+    "id": "astrafabrica:dense_galena"
+  }
+}

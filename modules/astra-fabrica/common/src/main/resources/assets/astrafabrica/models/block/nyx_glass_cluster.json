@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cross",
+  "textures": {
+    "cross": "astrafabrica:block/nyx_glass_cluster"
+  }
+}

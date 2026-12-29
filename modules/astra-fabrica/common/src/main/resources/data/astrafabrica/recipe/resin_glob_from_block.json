@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astrafabrica:resin_glob_block"
+  ],
+  "result": {
+    "count": 9,
+    "id": "astrafabrica:resin_glob"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astrafabrica:resonium_block"
+  ],
+  "result": {
+    "count": 9,
+    "id": "astrafabrica:resonium"
+  }
+}

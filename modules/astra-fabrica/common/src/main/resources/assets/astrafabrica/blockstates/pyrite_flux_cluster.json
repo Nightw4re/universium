@@ -1,0 +1,30 @@
+{
+  "variants": {
+    "facing=down": {
+      "model": "astrafabrica:block/pyrite_flux_cluster",
+      "x": 180
+    },
+    "facing=east": {
+      "model": "astrafabrica:block/pyrite_flux_cluster",
+      "x": 90,
+      "y": 90
+    },
+    "facing=north": {
+      "model": "astrafabrica:block/pyrite_flux_cluster",
+      "x": 90
+    },
+    "facing=south": {
+      "model": "astrafabrica:block/pyrite_flux_cluster",
+      "x": 90,
+      "y": 180
+    },
+    "facing=up": {
+      "model": "astrafabrica:block/pyrite_flux_cluster"
+    },
+    "facing=west": {
+      "model": "astrafabrica:block/pyrite_flux_cluster",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

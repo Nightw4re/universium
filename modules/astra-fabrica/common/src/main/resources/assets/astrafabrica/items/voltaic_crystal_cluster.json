@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "astrafabrica:block/voltaic_crystal_cluster"
+    "model": "astrafabrica:item/voltaic_crystal_cluster"
   }
 }

@@ -1,0 +1,19 @@
+{
+  "values": [
+    "astrafabrica:small_pyrite_flux_bud",
+    "astrafabrica:medium_pyrite_flux_bud",
+    "astrafabrica:large_pyrite_flux_bud",
+    "astrafabrica:small_pressure_pearl_bud",
+    "astrafabrica:medium_pressure_pearl_bud",
+    "astrafabrica:large_pressure_pearl_bud",
+    "astrafabrica:small_resonium_bud",
+    "astrafabrica:medium_resonium_bud",
+    "astrafabrica:large_resonium_bud",
+    "astrafabrica:small_nyx_glass_bud",
+    "astrafabrica:medium_nyx_glass_bud",
+    "astrafabrica:large_nyx_glass_bud",
+    "astrafabrica:small_voltaic_crystal_bud",
+    "astrafabrica:medium_voltaic_crystal_bud",
+    "astrafabrica:large_voltaic_crystal_bud"
+  ]
+}

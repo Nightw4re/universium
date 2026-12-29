@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": "minecraft:tool/can_silk_touch",
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "astrafabrica:medium_pressure_pearl_bud"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "astrafabrica:blocks/medium_pressure_pearl_bud"
+}

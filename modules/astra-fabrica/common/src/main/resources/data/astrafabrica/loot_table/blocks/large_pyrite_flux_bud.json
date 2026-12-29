@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": "minecraft:tool/can_silk_touch",
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "astrafabrica:large_pyrite_flux_bud"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "astrafabrica:blocks/large_pyrite_flux_bud"
+}
