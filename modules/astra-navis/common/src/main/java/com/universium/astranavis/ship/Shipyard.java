@@ -26,6 +26,7 @@ import com.universium.astrafabrica.core.Rooms;
 import com.universium.astranavis.Content;
 import com.universium.astrafabrica.block.AirBlock;
 import com.universium.astrafabrica.block.CannonBlock;
+import com.universium.astranavis.ShipApi;
 import com.universium.astranavis.block.CityHelmBlock;
 import com.universium.astranavis.block.HelmBlock;
 import com.universium.astrafabrica.api.PlayerProperties;
@@ -633,6 +634,11 @@ public final class Shipyard {
 
     /** Puts the blocks connected to the helm at {@code helm} together into a ship. */
     public Result assemble(ServerLevel level, BlockPos helm) {
+        return assemble(level, helm, null);
+    }
+
+    /** As above, asked by a player, who may only take what they are allowed to; null asks nobody. */
+    public Result assemble(ServerLevel level, BlockPos helm, ServerPlayer asker) {
         BlockState helmState = level.getBlockState(helm);
         if (level.dimension() == Content.SHIPYARD || !(helmState.getBlock() instanceof HelmBlock)) {
             return Result.refused("no_helm");
@@ -674,6 +680,14 @@ public final class Shipyard {
         if (!stays.isEmpty()) {
             return Result.refused("not_portable",
                     ComponentUtils.formatList(stays, Component.literal(", ")));
+        }
+        if (asker != null) {
+            long kept = found.stream()
+                    .filter(cell -> !ShipApi.mayTake(asker, new BlockPos(cell.x(), cell.y(), cell.z())))
+                    .count();
+            if (kept > 0) {
+                return Result.refused("protected", kept);
+            }
         }
         SpeedLimits.Profile allowed = speeds.limits().profile();
         if (allowed.maxMass() > 0 && found.size() > allowed.maxMass()) {

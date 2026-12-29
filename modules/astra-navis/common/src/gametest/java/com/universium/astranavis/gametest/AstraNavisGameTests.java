@@ -1530,6 +1530,14 @@ public final class AstraNavisGameTests {
         BlockState bank = BuiltInRegistries.BLOCK.getValue(Content.id("ship_power_bank")).defaultBlockState();
         level.setBlockAndUpdate(helm.offset(-1, 0, 0), bank.setValue(PowerBankBlock.CHARGE, 10));
         Shipyard yard = Shipyard.of(level.getServer());
+        // A mod that keeps the deck to itself stops whoever asks.
+        ServerPlayer asker = helper.makeMockServerPlayerInLevel();
+        BlockPos kept = helm.below().immutable();
+        ShipApi.protect((player, pos) -> player != asker || !pos.equals(kept));
+        Shipyard.Result refused = yard.assemble(level, helm, asker);
+        check(helper, !refused.done() && ShipApi.mayTake(asker, helm) && !ShipApi.mayTake(asker, kept),
+                "protected: " + refused.message().getString());
+        asker.discard();
         Shipyard.Result made = assemble(yard, level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
         double step = 500_000 / 10.0;

@@ -21,7 +21,7 @@ public class HelmBlock extends ModuleBlock {
                                                BlockHitResult hit) {
         if (level instanceof ServerLevel server && player instanceof ServerPlayer one) {
             Shipyard yard = Shipyard.of(server.getServer());
-            Shipyard.Result result = yard.assemble(server, pos);
+            Shipyard.Result result = yard.assemble(server, pos, one);
             player.sendOverlayMessage(result.message());
             if (result.done()) {
                 yard.own(result.ship(), one.getUUID());
