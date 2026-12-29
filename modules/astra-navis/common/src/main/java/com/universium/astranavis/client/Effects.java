@@ -1,6 +1,7 @@
 package com.universium.astranavis.client;
 
 import com.universium.astrafabrica.shield.ShieldBlock;
+import com.universium.astranavis.Content;
 import com.universium.astranavis.ship.ShipEntity;
 import com.universium.astranavis.ship.Thrust;
 import java.util.HashMap;
@@ -88,8 +89,8 @@ public final class Effects {
 
     /** Whether a shield aboard is set to show itself. */
     private static boolean shown(ShipEntity ship) {
-        return ship.parts().stream().anyMatch(part -> part.state().getBlock() instanceof ShieldBlock
-                && part.state().getValue(ShieldBlock.SHOWN));
+        return ship.parts().stream().anyMatch(part -> part.state().is(Content.projector.get())
+                || part.state().getBlock() instanceof ShieldBlock && part.state().getValue(ShieldBlock.SHOWN));
     }
 
     private static void shield(ClientLevel level, ShipEntity ship) {

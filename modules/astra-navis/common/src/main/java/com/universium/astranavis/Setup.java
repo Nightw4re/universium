@@ -65,8 +65,12 @@ public final class Setup {
     }
 
     private void source(String name, String carried) {
+        source(name, carried, Blocks.IRON_ORE);
+    }
+
+    private void source(String name, String carried, Block like) {
         Supplier<Block> block = registrar.add(Registries.BLOCK, name,
-                key -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_ORE).setId(key)));
+                key -> new Block(BlockBehaviour.Properties.ofFullCopy(like).setId(key)));
         listed.add(registrar.add(Registries.ITEM, name,
                 key -> new BlockItem(block.get(), new Item.Properties().setId(key).useBlockDescriptionPrefix())));
         if (carried != null) {
@@ -106,13 +110,13 @@ public final class Setup {
         block("gravity_engine", properties -> new ModuleBlock(properties, ModuleBlock.Aim.LOOK));
         block("city_lift_engine", properties -> new ModuleBlock(properties, ModuleBlock.Aim.LOOK));
         block("city_helm", properties -> new CityHelmBlock(properties));
-        block("shield_projector", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
+        Content.projector = block("shield_projector", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         // What is mined or gathered, and what is carried away from it where that is not the block itself.
         source("caelium_ore", "raw_caelium");
         source("gravitite_crystal", "gravitite");
-        source("phase_salt", null);
+        source("phase_salt", null, Blocks.SAND);
         source("unobtanium_crystal", "raw_unobtanium");
-        source("origin_seed_pod", "origin_seed");
+        source("origin_seed_pod", "origin_seed", Blocks.PUMPKIN);
         source("meteoric_nickel_ore", "meteoric_nickel");
         source("void_geode", null);
         // The parts of the assignment that only ships use.

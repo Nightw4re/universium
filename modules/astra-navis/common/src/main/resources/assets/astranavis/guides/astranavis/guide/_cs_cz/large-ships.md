@@ -49,6 +49,6 @@ Kormidlo města, 500 FE/t. Modpack ho může vyhradit hráčům s vlastností (`
 
 <BlockImage id="astranavis:shield_projector" scale="3" />
 
-Štít pro základnu nebo město, 4 000 FE/t.
+Velký lodní štít, 4 000 FE/t. Jeho koule je vždy vidět a nepouští dovnitř tvory. Na zemi nedělá nic.
 
 - **1 × Projektor štítu** (molekulární fabrikátor, karta S, 1600 FE/t, 500 t): 1 × Kotva singularity, 4 × Zadržovací prstenec, 4 × Bouřkový kondenzátor, 1 × Fázová spojka

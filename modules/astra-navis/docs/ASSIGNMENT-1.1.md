@@ -40,11 +40,11 @@ assignment's; the names are proposals until registered.
 | covered | b26 | Autopilot | block | part of the helm |
 | yes | b27 | Orbital Drive | block | travel_drive, with the recipe of the Orbital Drive |
 | yes | b28 | Gravity Engine | block | gravity_engine |
-| no | b29 | Phase Relay | block | phase_relay: the assignment does not say what it relays |
+| no | b29 | Phase Relay | block | phase_relay: 100 kFE a signal between own terminals (vyzkum.md); what a terminal is, is open |
 | yes | b30 | City Lift Engine | block | city_lift_engine |
-| yes | b31 | City Helm | block | city_helm; the gene is Fabrica's property rules on the item |
-| yes | b34 | Shield Projector | block | shield_projector, a shield module of the ship |
-| no | b40 | Jump Beacon | block | jump_beacon: the assignment gives only its recipe |
+| partly | b31 | City Helm | block | city_helm; the gene (Fabrica's property rules) is asked only when it assembles by hand |
+| partly | b34 | Shield Projector | block | shield_projector: aboard only; the shield of a base on the ground is open |
+| no | b40 | Jump Beacon | block | jump_beacon: marks a safe landing for the own ships, keeping access rights (vyzkum.md) |
 
 ## Behaviour
 

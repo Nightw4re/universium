@@ -22,6 +22,8 @@ public final class Content {
     public static Supplier<Block> helm;
     public static Supplier<MenuType<UpgradeMenu>> upgradeMenu;
     public static Supplier<EntityType<ShipEntity>> ship;
+    /** Aboard, a shield that is always shown and keeps creatures out. */
+    public static Supplier<Block> projector;
     public static final Map<ShipFluid, Supplier<Fluid>> fluids = new EnumMap<>(ShipFluid.class);
 
     /** Blocks that stay behind when a ship is put together: the ground and what grows or flows on it. */

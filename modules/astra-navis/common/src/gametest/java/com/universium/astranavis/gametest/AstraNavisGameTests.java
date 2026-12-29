@@ -1354,7 +1354,8 @@ public final class AstraNavisGameTests {
                 "astranavis:raw_unobtanium", "astranavis:origin_seed", "astranavis:meteoric_nickel",
                 "astranavis:void_geode", "astrafabrica:orbital_cpu"));
         for (String needed : new String[] {"astranavis:helm", "astranavis:engine", "astrafabrica:thermal_dynamo",
-                "astrafabrica:energy_interface", "astrafabrica:assembly_drill"}) {
+                "astrafabrica:energy_interface", "astrafabrica:assembly_drill", "astranavis:ship_power_bank",
+                "astranavis:travel_drive", "astrafabrica:oxygen_generator"}) {
             check(helper, early.contains(needed), "early enough: " + needed);
         }
         helper.succeed();
@@ -1519,22 +1520,27 @@ public final class AstraNavisGameTests {
     private static void banked(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 170, 0)), Direction.SOUTH);
+        // Nothing else gives it energy.
+        level.setBlockAndUpdate(helm.offset(1, 0, 0), Blocks.OAK_PLANKS.defaultBlockState());
         BlockState bank = BuiltInRegistries.BLOCK.getValue(Content.id("ship_power_bank")).defaultBlockState();
         level.setBlockAndUpdate(helm.offset(-1, 0, 0), bank.setValue(PowerBankBlock.CHARGE, 10));
         Shipyard yard = Shipyard.of(level.getServer());
         Shipyard.Result made = assemble(yard, level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
-        double unit = 500_000 / 10.0;
+        double step = 500_000 / 10.0;
         double held = yard.status(made.ship()).energy();
-        check(helper, held > 9 * unit, "the bank filled the ship: " + held);
+        check(helper, held > 9 * step && held <= 10 * step, "the bank filled the ship: " + held);
         helper.startSequence()
-                .thenIdle(10)
+                .thenIdle(60)
                 .thenExecute(() -> {
+                    double flown = yard.status(made.ship()).energy();
+                    check(helper, flown < held, "flying takes it: " + held + " " + flown);
                     Shipyard.Result down = yard.disassemble(made.ship());
                     check(helper, down.done(), "set down: " + down.message().getString());
                     BlockState left = level.getBlockState(helm.offset(-1, 0, 0));
                     check(helper, left.getBlock() instanceof PowerBankBlock
-                            && left.getValue(PowerBankBlock.CHARGE) >= 9, "the bank kept it: " + left);
+                                    && left.getValue(PowerBankBlock.CHARGE) == (int) (flown / step),
+                            "the bank has what was left, " + flown + ": " + left);
                 })
                 .thenSucceed();
     }

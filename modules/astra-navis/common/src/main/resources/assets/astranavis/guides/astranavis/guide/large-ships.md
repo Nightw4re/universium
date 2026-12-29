@@ -49,6 +49,6 @@ The helm of a city, 500 FE/t. A pack may keep it to players with a property (`pr
 
 <BlockImage id="astranavis:shield_projector" scale="3" />
 
-A shield for a base or a city, 4 000 FE/t.
+A large shield for a ship, 4 000 FE/t. Its ball is always shown and keeps creatures out. It does nothing on the ground.
 
 - **1 × Shield Projector** (molecular fabricator, card S, 1600 FE/t, 500 t): 1 × Singularity Anchor, 4 × Containment Ring, 4 × Storm Capacitor, 1 × Phase Coupler
