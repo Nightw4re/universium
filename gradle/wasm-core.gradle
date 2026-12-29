@@ -32,7 +32,15 @@ dependencies {
     wasmRuntime "com.dylibso.chicory:runtime:${chicory}"
 }
 
+// Panic messages name source files. Without this a released JAR would carry the builder's folders and user name.
+def cargoHome = System.getenv("CARGO_HOME") ?: new File(System.getProperty("user.home"), ".cargo").path
+def remaps = [(System.getProperty("user.home")): "home", (cargoHome): "cargo",
+              (shared.parentFile.parentFile.path): "universium"]
+
 def compileWasm = tasks.register("compileWasm", Exec) {
+    def flags = remaps.collect { from, to -> "--remap-path-prefix=${from}=${to}" }.join("\u001f")
+    inputs.property("rustflags", flags)
+    environment "CARGO_ENCODED_RUSTFLAGS", flags
     inputs.files(fileTree(new File(settings.module, "rust")) { exclude "target/**" })
     inputs.files(fileTree(new File(settings.module, "wasm")) { exclude "target/**" })
     outputs.file(cargoOutput.map { it.file("wasm32-unknown-unknown/release/${settings.library}.wasm") })
