@@ -1,4 +1,5 @@
 {
+  "astraporta.fail.no_property": "Na tuto cílovou bránu nemáte oprávnění",
   "block.astraporta.gate_battery": "Baterie brány",
   "block.astraporta.damaged_portal_core": "Poškozené jádro portálu",
   "item.astraporta.gate_stabilizer": "Stabilizátor brány",

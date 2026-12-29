@@ -112,6 +112,10 @@ There are two ways to a Core. A **Damaged Portal Core** lies in one of four ches
 rare things on a crafting table it is a new Core with its own address. Later, Astra Fabrica's Molecular Fabricator
 builds a new one with the technology card L, which the Research Laboratory finds.
 
+A destination of a data pack can ask a property of the player (`"property": "mod:name"` in its file), which another
+mod gives out. Only a player who has it can dial there; machines cannot, unless the server allows it
+(`connections.automationDialsProtected`). Without a mod that gives the property, nobody has it.
+
 ## Moving a gate
 
 Mine the Core and place it in a new ring. **The address, energy and modules come with it.** The Core always drops;

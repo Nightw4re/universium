@@ -1,6 +1,11 @@
 package com.universium.astraporta.gametest;
 
+import com.universium.astrafabrica.api.PlayerProperties;
 import com.universium.astraporta.Content;
+import com.universium.astraporta.api.GateAddresses;
+import com.universium.astraporta.connection.Connections;
+import com.universium.astraporta.gate.GateRegistry;
+import com.universium.astraporta.world.ReservedGates;
 import com.universium.astraporta.block.BatteryEntity;
 import com.universium.astraporta.gate.GateRecord;
 import net.minecraft.core.BlockPos;
@@ -9,6 +14,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
@@ -16,11 +22,66 @@ import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
 
 /** What assignment 0.2 asks of the mod. */
 final class AssignmentGameTests {
     private AssignmentGameTests() {
+    }
+
+    /** A destination that asks a property opens only to a player who has it, and to no machine. */
+    static void protectedDialing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var server = level.getServer();
+        GateRecord record = AstraPortaGameTests.gate(helper, 0);
+        record.energy.add(record.energy.capacity());
+        GateRegistry registry = GateRegistry.get(server);
+        Identifier key = Identifier.parse("astraporta_test:protected");
+        Identifier property = Identifier.parse("astraporta_test:clearance");
+        List<ReservedGates.Definition> before = ReservedGates.definitions();
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        Set<ServerPlayer> holders = new HashSet<>();
+        PlayerProperties.Provider provider = new PlayerProperties.Provider() {
+            @Override
+            public boolean knows(Identifier asked) {
+                return asked.equals(property);
+            }
+
+            @Override
+            public boolean has(ServerPlayer who, Identifier asked) {
+                return holders.contains(who);
+            }
+        };
+        PlayerProperties.provide(provider);
+        try {
+            ReservedGates.define(Stream.concat(before.stream(), Stream.of(new ReservedGates.Definition(key.toString(),
+                    "minecraft:overworld", new BlockPos(9_000, 64, 9_000), "xy",
+                    List.of(" NNN ", "N...N", "N...N", "N...F", " FCF "), List.of(), 0, "", "", "", 1, 0, "", "", "",
+                    property.toString()))).toList());
+            String address = GateAddresses.address(server, key).orElseThrow();
+            helper.assertTrue(address.equals(GateAddresses.address(server, key).orElseThrow())
+                    && GateAddresses.verify(server, key, address), "one lasting address");
+            helper.assertTrue(!GateAddresses.verify(server, key, record.address)
+                    && GateAddresses.address(server, Identifier.parse("astraporta_test:none")).isEmpty(),
+                    "never another gate");
+            Connections connections = registry.connections(server);
+            helper.assertTrue(connections.dial(record, address, null) == Connections.Result.NO_PROPERTY,
+                    "a machine holds no property");
+            helper.assertTrue(connections.dial(record, address, player) == Connections.Result.NO_PROPERTY,
+                    "a player without it is refused");
+            holders.add(player);
+            helper.assertTrue(connections.dial(record, address, player) == Connections.Result.OK,
+                    "the holder dials");
+            connections.close(record);
+            registry.delete(registry.byAddress(address));
+        } finally {
+            ReservedGates.define(before);
+            PlayerProperties.withdraw(provider);
+        }
+        helper.succeed();
     }
 
     /** A broken Core and its parts make one new Core, and the bottle of the breath comes back. */

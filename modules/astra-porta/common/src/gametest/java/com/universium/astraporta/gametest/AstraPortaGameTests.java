@@ -146,6 +146,7 @@ public final class AstraPortaGameTests {
         test("rebuilding_again_and_again", 100, AstraPortaGameTests::rebuilding);
         test("a_broken_core_is_repaired", 100, AssignmentGameTests::repair);
         test("a_gate_battery_feeds_the_gate_it_touches", 100, AssignmentGameTests::battery);
+        test("a_protected_destination_asks_the_player", 100, AssignmentGameTests::protectedDialing);
         test("identity_survives_mining", 100, AstraPortaGameTests::identity);
         test("a_gate_taken_apart_is_only_unavailable", 900, AstraPortaGameTests::takenApart);
         test("a_generated_gate_is_made_again_and_the_old_core_revoked", 900, AstraPortaGameTests::restoredMined);
@@ -2601,7 +2602,7 @@ public final class AstraPortaGameTests {
         List<String> rows = java.util.stream.Stream.of(RECTANGLE).map(r -> r.replaceFirst("^\\.", " ")
                 .replaceFirst("N", "F")).toList();
         ReservedGates.define(List.of(new ReservedGates.Definition("astraporta:broken", "minecraft:overworld", origin,
-                "xy", rows, List.of(), 0, "BROKEN1", "", "", 1, 0, "", "", "")));
+                "xy", rows, List.of(), 0, "BROKEN1", "", "", 1, 0, "", "", "", "")));
         GateRegistry registry = GateRegistry.get(level.getServer());
         ReservedGates.register(level.getServer(), registry);
         ReservedGates.define(shipped);
@@ -2820,7 +2821,7 @@ public final class AstraPortaGameTests {
         List<ReservedGates.Definition> shipped = ReservedGates.definitions();
         ReservedGates.define(List.of(new ReservedGates.Definition("astraporta:test", "minecraft:overworld", origin,
                 "xy", List.of(RECTANGLE).stream().map(r -> r.replaceFirst("^\\.", " ")).toList(), List.of(), 7,
-                "OUTPOST", "", "", 1, 2, "", "", "")));
+                "OUTPOST", "", "", 1, 2, "", "", "", "")));
         GateRegistry registry = GateRegistry.get(level.getServer());
         ReservedGates.register(level.getServer(), registry);
         GateRecord to = registry.byAddress("OUTPOST");

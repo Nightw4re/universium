@@ -1,5 +1,6 @@
 package com.universium.astraporta.connection;
 
+import com.universium.astrafabrica.api.PlayerProperties;
 import com.universium.astraporta.gate.Appearance;
 import com.universium.astraporta.ui.GateControl;
 import com.universium.astraporta.AstraPorta;
@@ -48,7 +49,7 @@ import org.jspecify.annotations.Nullable;
 public final class Connections {
     public enum Result {
         OK, BUSY, BAD_ADDRESS, UNKNOWN_ADDRESS, NOT_A_GATE, BLOCKED, NO_ENERGY, UNAVAILABLE, LIMIT, NOT_CONNECTED,
-        NOT_YET, PROTECTED
+        NOT_YET, PROTECTED, NO_PROPERTY
     }
 
     private static final int LOAD_TIMEOUT = 600;
@@ -137,6 +138,9 @@ public final class Connections {
         if (sessions.size() >= AstraPorta.settings().maxConnections()) {
             return Result.LIMIT;
         }
+        if (!mayDial(address, actor)) {
+            return Result.NO_PROPERTY;
+        }
         CoreCheck.settle(server, origin);
         if (origin.state() != GateRecord.State.PLACED) {
             return Result.UNAVAILABLE;
@@ -153,6 +157,24 @@ public final class Connections {
         session.nodes = scan.shape().nodes().stream().map(Gates::block).sorted().toList();
         sessions.put(origin.id, session);
         return Result.OK;
+    }
+
+    /**
+     * Whether whoever dials has the property a destination asks for. It comes on top of the gates' own permissions,
+     * never instead of them; a machine holds no property of anyone.
+     */
+    private boolean mayDial(String address, @Nullable ServerPlayer actor) {
+        GateRecord destination = registry.byAddress(address);
+        ReservedGates.Definition definition = destination == null ? null
+                : ReservedGates.definition(destination.definition);
+        if (definition == null || definition.property().isEmpty()) {
+            return true;
+        }
+        if (actor == null) {
+            return AstraPorta.settings().automationDialsProtected();
+        }
+        Identifier property = Identifier.tryParse(definition.property());
+        return property != null && PlayerProperties.has(actor, property);
     }
 
     /** The origin may always close; the destination only after a real player came through. */

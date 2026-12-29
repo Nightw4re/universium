@@ -28,9 +28,10 @@ public record Settings(
         boolean generatedEditable,
         long zeroPointPerSecond,
         long batteryCapacity,
-        long batteryTransfer) {
+        long batteryTransfer,
+        boolean automationDialsProtected) {
 
     public static final Settings DEFAULT = new Settings(new GateScanner.Limits(64, 2048, 512), 16, 2048, 1200, 6000,
             40, 50, Costs.DEFAULT, 50_000_000L, 1_000_000L, 8, 10_000_000L, 100_000L, 50_000L, 0.8, 16, 32, 3,
-            true, true, true, 100L, 8_000_000L, 4_096L);
+            true, true, true, 100L, 8_000_000L, 4_096L, false);
 }

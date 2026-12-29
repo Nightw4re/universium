@@ -37,7 +37,8 @@ public final class ReservedGates {
      */
     public record Definition(String id, String dimension, BlockPos origin, String plane, List<String> rows,
                              List<Upgrade> upgrades, long energy, String address, String description, String hint,
-                             int fragments, int room, String history, String warning, String puzzle) {
+                             int fragments, int room, String history, String warning, String puzzle,
+                             String property) {
         BlockPos at(int column, int row) {
             int up = rows.size() - 1 - row;
             return switch (plane) {
@@ -156,7 +157,7 @@ public final class ReservedGates {
             return definitions.get(record.definition);
         }
         return new Definition(record.definition, record.dimension(), record.pos().offset(-2, 0, 0), "xy",
-                DEFAULT_ROWS, List.of(), DEFAULT_ENERGY, "", "", "", 1, DEFAULT_ROOM, "", "", "");
+                DEFAULT_ROWS, List.of(), DEFAULT_ENERGY, "", "", "", 1, DEFAULT_ROOM, "", "", "", "");
     }
 
     /** The gate as its drawing has it, whatever players have made of it since it was built. */

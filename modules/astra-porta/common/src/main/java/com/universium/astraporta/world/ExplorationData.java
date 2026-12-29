@@ -33,7 +33,8 @@ public final class ExplorationData {
 
     private record Gate(String dimension, BlockPos origin, String plane, List<String> rows, List<String> upgrades,
                         long energy, String address, String description, String hint, int fragments, int room,
-                        String history, String warning, String puzzle) {
+                        String history, String warning, String puzzle,
+                        String property) {
         static final Codec<Gate> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.STRING.fieldOf("dimension").forGetter(Gate::dimension),
                 BlockPos.CODEC.fieldOf("origin").forGetter(Gate::origin),
@@ -48,7 +49,8 @@ public final class ExplorationData {
                 Codec.intRange(0, 16).optionalFieldOf("room", 0).forGetter(Gate::room),
                 Codec.STRING.optionalFieldOf("history", "").forGetter(Gate::history),
                 Codec.STRING.optionalFieldOf("warning", "").forGetter(Gate::warning),
-                Codec.STRING.optionalFieldOf("puzzle", "").forGetter(Gate::puzzle)).apply(i, Gate::new));
+                Codec.STRING.optionalFieldOf("puzzle", "").forGetter(Gate::puzzle),
+                Codec.STRING.optionalFieldOf("property", "").forGetter(Gate::property)).apply(i, Gate::new));
     }
 
     private static volatile Map<String, Costs.Point> points = Map.of();
@@ -92,7 +94,7 @@ public final class ExplorationData {
         List<Upgrade> upgrades = gate.upgrades().stream().map(Upgrade::byId).filter(u -> u != null).toList();
         return new ReservedGates.Definition(id.toString(), gate.dimension(), gate.origin(), gate.plane(), gate.rows(),
                 upgrades, gate.energy(), gate.address(), gate.description(), gate.hint(), gate.fragments(), gate.room(),
-                gate.history(), gate.warning(), gate.puzzle());
+                gate.history(), gate.warning(), gate.puzzle(), gate.property());
     }
 
     /** A dimension that no data pack places gets a point of its own near home, the same every time. */

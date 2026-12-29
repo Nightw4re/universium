@@ -47,6 +47,8 @@ public enum Option {
     TABLET("wireless", "tabletRange", Settings.DEFAULT.tabletRange(), 1, 512, "From a player with a tablet to a Core"),
     RECENT("wireless", "recentDestinations", Settings.DEFAULT.recentDestinations(), 1, 8,
             "Destinations a Core with a memory module offers again"),
+    AUTOMATION_PROTECTED("connections", "automationDialsProtected", 0, 0, 1,
+            "1: machines may dial destinations that ask a property of the player"),
     BREAKABLE("generated", "breakable", 1, 0, 1, "1: players can break gates the world made"),
     MOVABLE("generated", "coreMovable", 1, 0, 1, "1: the Core of such a gate works away from where the world put it"),
     EDITABLE("generated", "editable", 1, 0, 1,
@@ -97,6 +99,7 @@ public enum Option {
                 v.apply(REPEL).doubleValue(), v.apply(CONSOLE).intValue(), v.apply(TABLET).intValue(),
                 v.apply(RECENT).intValue(), v.apply(BREAKABLE).intValue() != 0, v.apply(MOVABLE).intValue() != 0,
                 v.apply(EDITABLE).intValue() != 0, v.apply(ZERO_POINT).longValue(),
-                v.apply(BATTERY_CAPACITY).longValue(), v.apply(BATTERY_TRANSFER).longValue());
+                v.apply(BATTERY_CAPACITY).longValue(), v.apply(BATTERY_TRANSFER).longValue(),
+                v.apply(AUTOMATION_PROTECTED).intValue() != 0);
     }
 }
