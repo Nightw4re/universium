@@ -1,8 +1,11 @@
 package com.universium.astranavis.gametest;
 
 import net.minecraft.world.entity.Mob;
+import java.util.HashMap;
 import java.util.Deque;
 import java.util.ArrayDeque;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.universium.astranavis.ship.SpeedLimits;
 import com.universium.astranavis.menu.UpgradeMenu;
@@ -1316,6 +1319,45 @@ public final class AstraNavisGameTests {
         helper.succeed();
     }
 
+    /** A recipe and its file, to see what it asks for. */
+    private record Made(Identifier recipe, JsonObject json) {
+    }
+
+    /** By item, one recipe that gives it: the one named after it where there is one. */
+    private static Map<Identifier, Made> makers(MinecraftServer server) {
+        Map<Identifier, Made> makers = new HashMap<>();
+        server.getResourceManager().listResources("recipe", path -> path.getPath().endsWith(".json"))
+                .forEach((file, resource) -> {
+                    Identifier name = Identifier.fromNamespaceAndPath(file.getNamespace(),
+                            file.getPath().substring("recipe/".length(), file.getPath().length() - ".json".length()));
+                    try (var reader = resource.openAsReader()) {
+                        JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
+                        List<JsonElement> results = new ArrayList<>();
+                        if (json.has("result")) {
+                            results.add(json.get("result"));
+                        }
+                        if (json.has("results")) {
+                            json.getAsJsonArray("results").forEach(results::add);
+                        }
+                        for (JsonElement result : results) {
+                            if (result.isJsonObject() && !result.getAsJsonObject().has("id")) {
+                                continue;
+                            }
+                            Identifier item = Identifier.parse(result.isJsonObject()
+                                    ? result.getAsJsonObject().get("id").getAsString() : result.getAsString());
+                            if (name.equals(item)) {
+                                makers.put(item, new Made(name, json));
+                            } else {
+                                makers.putIfAbsent(item, new Made(name, json));
+                            }
+                        }
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+        return makers;
+    }
+
     /** Every item of the mod has a recipe, and so does everything of ours that any of them asks for. */
     private static void makeable(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
@@ -1327,37 +1369,37 @@ public final class AstraNavisGameTests {
             }
         }
         Set<Identifier> seen = new HashSet<>(wanted);
+        Map<Identifier, Made> makers = makers(server);
         while (!wanted.isEmpty()) {
             Identifier id = wanted.poll();
             check(helper, !id.getPath().startsWith("creative"), "nothing needs " + id);
-            // A raw material is mined: its ore has to be in the world.
-            if (id.getPath().startsWith("raw_")) {
-                check(helper, server.getResourceManager().getResource(Identifier.fromNamespaceAndPath(id.getNamespace(),
-                        "worldgen/placed_feature/ore_" + id.getPath().substring(4) + ".json")).isPresent(),
-                        "an ore of " + id);
+            // What is mined needs no recipe, but it has to be in the world: an ore, or a source of Astra Fabrica.
+            String feature = id.getPath().startsWith("raw_") ? "ore_" + id.getPath().substring(4)
+                    : "source_" + id.getPath();
+            if (server.getResourceManager().getResource(Identifier.fromNamespaceAndPath(id.getNamespace(),
+                    "worldgen/placed_feature/" + feature + ".json")).isPresent()) {
                 continue;
             }
-            check(helper, server.getRecipeManager().byKey(ResourceKey.create(Registries.RECIPE, id)).isPresent(),
-                    "a recipe of " + id);
-            var file = server.getResourceManager().getResource(
-                    Identifier.fromNamespaceAndPath(id.getNamespace(), "recipe/" + id.getPath() + ".json"));
-            check(helper, file.isPresent(), "a recipe file of " + id);
-            try (var reader = file.get().openAsReader()) {
-                var recipe = JsonParser.parseReader(reader).getAsJsonObject();
-                List<String> asked = new ArrayList<>();
-                if (recipe.has("key")) {
-                    recipe.getAsJsonObject("key").entrySet().forEach(e -> asked.add(e.getValue().getAsString()));
-                } else {
-                    recipe.getAsJsonArray("ingredients").forEach(e -> asked.add(e.getAsString()));
+            Made made = makers.get(id);
+            check(helper, made != null, "a recipe of " + id);
+            check(helper, server.getRecipeManager().byKey(ResourceKey.create(Registries.RECIPE, made.recipe()))
+                    .isPresent(), "the recipe " + made.recipe() + " loads");
+            JsonObject recipe = made.json();
+            List<String> asked = new ArrayList<>();
+            if (recipe.has("key")) {
+                recipe.getAsJsonObject("key").entrySet().forEach(e -> asked.add(e.getValue().getAsString()));
+            } else if (recipe.has("ingredients")) {
+                recipe.getAsJsonArray("ingredients").forEach(e -> asked.add(e.getAsString()));
+            } else if (recipe.has("items")) {
+                // The machines of Astra Fabrica.
+                recipe.getAsJsonArray("items")
+                        .forEach(e -> asked.add(e.getAsJsonObject().get("item").getAsString()));
+            }
+            for (String name : asked) {
+                Identifier part = Identifier.parse(name);
+                if (!part.getNamespace().equals("minecraft") && seen.add(part)) {
+                    wanted.add(part);
                 }
-                for (String name : asked) {
-                    Identifier part = Identifier.parse(name);
-                    if (!part.getNamespace().equals("minecraft") && seen.add(part)) {
-                        wanted.add(part);
-                    }
-                }
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
             }
         }
         // And what powers the ship can be made too.
