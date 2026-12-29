@@ -1,21 +1,10 @@
 {
-  "type": "minecraft:ore",
-  "discard_chance_on_air_exposure": 0.0,
-  "size": 5,
-  "targets": [
-    {
-      "state": "astrafabrica:nyx_glass_crystal",
-      "target": {
-        "predicate_type": "minecraft:tag_match",
-        "tag": "minecraft:stone_ore_replaceables"
-      }
-    },
-    {
-      "state": "astrafabrica:deepslate_nyx_glass_crystal",
-      "target": {
-        "predicate_type": "minecraft:tag_match",
-        "tag": "minecraft:deepslate_ore_replaceables"
-      }
-    }
+  "type": "astrafabrica:budding_crystal",
+  "budding": "astrafabrica:budding_nyx_glass",
+  "stages": [
+    "astrafabrica:small_nyx_glass_bud",
+    "astrafabrica:medium_nyx_glass_bud",
+    "astrafabrica:large_nyx_glass_bud",
+    "astrafabrica:nyx_glass_cluster"
   ]
 }

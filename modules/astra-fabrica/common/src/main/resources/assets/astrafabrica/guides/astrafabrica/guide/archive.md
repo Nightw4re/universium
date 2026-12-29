@@ -1,8 +1,9 @@
 ---
 navigation:
-  title: Archive
+  title: "Blueprint Archive"
   icon: astrafabrica:blueprint_archive
-  position: 11
+  position: 7
+  parent: machines.md
 item_ids:
   - astrafabrica:blueprint_archive
   - astrafabrica:archive_repeater

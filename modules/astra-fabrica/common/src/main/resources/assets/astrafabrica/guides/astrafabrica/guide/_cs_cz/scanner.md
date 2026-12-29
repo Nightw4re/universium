@@ -1,13 +1,14 @@
 ---
 navigation:
-  title: Skener
+  title: "Skener dat"
   icon: astrafabrica:data_scanner
-  position: 9
+  position: 5
+  parent: machines.md
 item_ids:
   - astrafabrica:data_scanner
 ---
 
-# Datový skener
+# Skener dat
 
 <Row>
   <BlockImage id="astrafabrica:data_scanner" scale="4" />

@@ -16,7 +16,7 @@
   ],
   "fluids": [
     {
-      "fluid": "astrafabrica:resonant_fluid",
+      "fluid": "#c:resonant_fluid",
       "amount": 250
     }
   ],

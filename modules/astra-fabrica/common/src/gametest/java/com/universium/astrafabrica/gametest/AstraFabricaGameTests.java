@@ -30,7 +30,12 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import net.minecraft.tags.TagKey;
 import com.universium.astrafabrica.block.RegrowingBlock;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import com.universium.astrafabrica.Source;
+import com.universium.astrafabrica.Storage;
+import net.minecraft.world.level.block.AmethystClusterBlock;
+import net.minecraft.world.item.enchantment.Enchantments;
 import java.util.Arrays;
 import com.universium.astrafabrica.machine.MachineBlockEntity;
 import net.minecraft.world.level.biome.Biomes;
@@ -1284,6 +1289,13 @@ public final class AstraFabricaGameTests {
                     id + " crafts " + found.map(one -> one.id().identifier().toString()).orElse("nothing"));
             crafted++;
         }
+        for (Storage storage : Storage.ALL) {
+            CraftingInput one = CraftingInput.of(1, 1, List.of(stack("astrafabrica:" + storage.block())));
+            var back = level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, one, level)
+                    .map(found -> found.value().assemble(one)).orElse(ItemStack.EMPTY);
+            check(helper, back.getCount() == 9 && back.is(stack("astrafabrica:" + storage.item()).getItem()),
+                    storage.block() + " gives back " + back);
+        }
         check(helper, crafted > 20, "recipes: " + crafted);
         helper.succeed();
     }
@@ -1387,6 +1399,10 @@ public final class AstraFabricaGameTests {
             if (source.form == Source.Form.REGROWS) {
                 grown(helper, level, placed.get().value(), source);
             }
+            if (source.form == Source.Form.CRYSTAL) {
+                crystal(helper, level, placed.get().value(), source);
+                continue;
+            }
             for (String name : source.blocks()) {
                 level.setBlockAndUpdate(at, BuiltInRegistries.BLOCK.getValue(Content.id(name)).defaultBlockState());
                 var drops = Block.getDrops(level.getBlockState(at), level, at, null, null, pick);
@@ -1396,6 +1412,59 @@ public final class AstraFabricaGameTests {
         }
         level.removeBlock(at, false);
         helper.succeed();
+    }
+
+    /**
+     * Its feature lays a budding block in rock with something on it, which grows to the cluster; what each gives.
+     */
+    private static void crystal(GameTestHelper helper, ServerLevel level, PlacedFeature placed, Source source) {
+        BlockPos at = helper.absolutePos(new BlockPos(0, 100, 0));
+        for (BlockPos pos : BlockPos.betweenClosed(at.offset(-2, -2, -2), at.offset(2, 2, 2))) {
+            level.setBlock(pos, Blocks.STONE.defaultBlockState(), 2);
+        }
+        check(helper, placed.feature().value().place(level, level.getChunkSource().getGenerator(),
+                RandomSource.create(1), at), "nothing placed for " + source.key);
+        Block budding = block(source.budding());
+        List<Block> stages = source.stages().stream().map(AstraFabricaGameTests::block).toList();
+        check(helper, level.getBlockState(at).is(budding), "no budding block for " + source.key);
+        check(helper, Arrays.stream(Direction.values())
+                        .anyMatch(side -> stages.contains(level.getBlockState(at.relative(side)).getBlock())),
+                "nothing grows on " + source.key);
+        for (Direction side : Direction.values()) {
+            level.setBlock(at.relative(side), Blocks.AIR.defaultBlockState(), 2);
+        }
+        RandomSource chance = RandomSource.create(2);
+        for (int tick = 0; tick < 2000; tick++) {
+            level.getBlockState(at).randomTick(level, at, chance);
+        }
+        for (Direction side : Direction.values()) {
+            BlockState grown = level.getBlockState(at.relative(side));
+            check(helper, grown.is(stages.get(3)) && grown.getValue(AmethystClusterBlock.FACING) == side,
+                    "a cluster on every side: " + grown);
+        }
+        check(helper, level.getBlockState(at).is(budding), "the budding block stays");
+
+        ItemStack pick = new ItemStack(Items.NETHERITE_PICKAXE);
+        ItemStack silk = pick.copy();
+        silk.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(Enchantments.SILK_TOUCH), 1);
+        check(helper, Block.getDrops(level.getBlockState(at), level, at, null, null, pick).isEmpty(),
+                "a budding block gives nothing to a plain pickaxe");
+        var whole = Block.getDrops(level.getBlockState(at), level, at, null, null, silk);
+        check(helper, whole.size() == 1 && whole.get(0).is(budding.asItem()), "silk takes it: " + whole);
+        for (Block stage : stages) {
+            BlockState state = stage.defaultBlockState();
+            var drops = Block.getDrops(state, level, at, null, null, silk);
+            check(helper, drops.size() == 1 && drops.get(0).is(stage.asItem()), "silk takes a stage: " + drops);
+            drops = Block.getDrops(state, level, at, null, null, pick);
+            check(helper, stage == stages.get(3)
+                    ? drops.size() == 1 && drops.get(0).is(stack("astrafabrica:" + source.item).getItem())
+                            && drops.get(0).getCount() == 4
+                    : drops.isEmpty(), "what a pickaxe gets of " + stage + ": " + drops);
+        }
+        for (BlockPos pos : BlockPos.betweenClosed(at.offset(-2, -2, -2), at.offset(2, 2, 2))) {
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+        }
     }
 
     /** The placement itself finds ground for the block: a tag that names nothing would leave the world bare. */
@@ -1747,6 +1816,10 @@ public final class AstraFabricaGameTests {
         Pig pig = pig(level, floor.getX() + 0.5, floor.getY() + 1, floor.getZ() + 0.5);
         ItemStack mask = stack("astrafabrica:portable_respirator");
         ItemStack expedition = stack("astrafabrica:expedition_suit");
+        ItemAttributeModifiers armour = expedition.get(DataComponents.ATTRIBUTE_MODIFIERS);
+        check(helper, armour != null && armour.compute(Attributes.ARMOR, 0, EquipmentSlot.CHEST) == 7
+                && armour.compute(Attributes.ARMOR, 0, EquipmentSlot.HEAD) == 0 && !expedition.isDamageableItem(),
+                "a suit is armour on the chest and does not wear out: " + armour);
         SuitItem respirator = (SuitItem) mask.getItem();
         SuitItem suit = (SuitItem) expedition.getItem();
         check(helper, respirator.air(mask) == 12_000 && !mask.isBarVisible(), "new and full");

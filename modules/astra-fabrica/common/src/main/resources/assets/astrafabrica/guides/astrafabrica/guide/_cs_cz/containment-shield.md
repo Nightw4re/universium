@@ -1,13 +1,14 @@
 ---
 navigation:
-  title: Zádržný štít
+  title: "Zadržovací štít"
   icon: astrafabrica:containment_shield
-  position: 30
+  position: 2
+  parent: air.md
 item_ids:
   - astrafabrica:containment_shield
 ---
 
-# Zádržný štít
+# Zadržovací štít
 
 <Row>
   <BlockImage id="astrafabrica:containment_shield" scale="4" />

@@ -9,6 +9,7 @@ import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
+import com.universium.astrafabrica.SyncedRecipes;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper;
@@ -68,6 +69,7 @@ public final class AstraFabricaNeoForge {
         };
         NeoForge.EVENT_BUS.addListener(ServerStartedEvent.class, event -> PlayerProperties.read(event.getServer()));
         NeoForge.EVENT_BUS.addListener(OnDatapackSyncEvent.class, event -> {
+            event.sendRecipes(SyncedRecipes.types());
             // Without a player it is a reload.
             if (event.getPlayer() == null) {
                 PlayerProperties.read(event.getPlayerList().getServer());

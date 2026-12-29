@@ -1,8 +1,9 @@
 ---
 navigation:
-  title: Ammunition Store
+  title: "Ammunition Store"
   icon: astrafabrica:ammunition_store
-  position: 12
+  position: 5
+  parent: turret.md
 item_ids:
   - astrafabrica:ammunition_store
 ---

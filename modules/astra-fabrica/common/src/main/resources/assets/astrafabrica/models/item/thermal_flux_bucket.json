@@ -1,6 +1,7 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "astrafabrica:item/thermal_flux_bucket"
+    "layer0": "minecraft:item/bucket",
+    "layer1": "astrafabrica:item/thermal_flux_bucket"
   }
 }

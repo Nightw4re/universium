@@ -1,6 +1,9 @@
 {
   "values": [
     "astrafabrica:raw_ferrite",
-    "astrafabrica:raw_trinium"
+    "astrafabrica:raw_trinium",
+    "#c:raw_materials/ferrite",
+    "#c:raw_materials/trinium",
+    "#c:raw_materials/asterium"
   ]
 }

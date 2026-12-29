@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cross",
+  "textures": {
+    "cross": "astrafabrica:block/pyrite_flux_cluster"
+  }
+}

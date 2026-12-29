@@ -1,8 +1,9 @@
 ---
 navigation:
-  title: Oxygen Generator
+  title: "Oxygen Generator"
   icon: astrafabrica:oxygen_generator
-  position: 20
+  position: 1
+  parent: air.md
 item_ids:
   - astrafabrica:oxygen_generator
 ---

@@ -1,8 +1,9 @@
 ---
 navigation:
-  title: Scanner
+  title: "Data Scanner"
   icon: astrafabrica:data_scanner
-  position: 9
+  position: 5
+  parent: machines.md
 item_ids:
   - astrafabrica:data_scanner
 ---

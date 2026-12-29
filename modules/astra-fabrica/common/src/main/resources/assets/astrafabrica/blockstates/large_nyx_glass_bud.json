@@ -1,0 +1,30 @@
+{
+  "variants": {
+    "facing=down": {
+      "model": "astrafabrica:block/large_nyx_glass_bud",
+      "x": 180
+    },
+    "facing=east": {
+      "model": "astrafabrica:block/large_nyx_glass_bud",
+      "x": 90,
+      "y": 90
+    },
+    "facing=north": {
+      "model": "astrafabrica:block/large_nyx_glass_bud",
+      "x": 90
+    },
+    "facing=south": {
+      "model": "astrafabrica:block/large_nyx_glass_bud",
+      "x": 90,
+      "y": 180
+    },
+    "facing=up": {
+      "model": "astrafabrica:block/large_nyx_glass_bud"
+    },
+    "facing=west": {
+      "model": "astrafabrica:block/large_nyx_glass_bud",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

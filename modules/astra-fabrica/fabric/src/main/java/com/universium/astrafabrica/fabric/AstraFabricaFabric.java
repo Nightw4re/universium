@@ -37,6 +37,8 @@ import com.universium.astrafabrica.AstraFabrica;
 import com.universium.astrafabrica.Content;
 import com.universium.astrafabrica.Registrar;
 import com.universium.astrafabrica.Setup;
+import com.universium.astrafabrica.SyncedRecipes;
+import net.fabricmc.fabric.api.recipe.v1.sync.RecipeSynchronization;
 import com.universium.astrafabrica.air.Breathing;
 import java.util.List;
 import java.util.function.Function;
@@ -78,6 +80,8 @@ public final class AstraFabricaFabric implements ModInitializer {
     @Override
     public void onInitialize() {
         Setup.register(new Registration());
+        // A client is told the recipes of the machines, for a recipe viewer.
+        SyncedRecipes.serializers().forEach(RecipeSynchronization::synchronizeRecipeSerializer);
         // NeoForge and Forge read the same from their biome_modifier files.
         for (String ore : new String[] {"ferrite", "trinium"}) {
             BiomeModifications.addFeature(

@@ -16,6 +16,8 @@ modules/astra-fabrica/fabric/gradlew -p modules/astra-fabrica/fabric -Pminecraft
 modules/astra-fabrica/forge/gradlew -p modules/astra-fabrica/forge -PminecraftVersion=26.3 build runGameTestServer
 ```
 
+On NeoForge and Fabric, [JEI](https://modrinth.com/mod/jei) shows the recipes of the machines, research and stellar fuels; it is optional and not shipped, and `-Pjei` puts it into the runs. There is none for Forge.
+
 ## Horizon (Rust)
 
 Java mods do not run on [Horizon](https://github.com/horizon-rust/horizon), so `rust/` is a mod of its own. The rules in `rust/src/rules/` are written once: the Horizon mod compiles them, and `wasm/` builds the same files into WebAssembly that `core/` calls from Java (charge, what a shield spends and where a shot meets it; the other rules are still in both languages). [`scenarios/rules.txt`](scenarios/rules.txt) holds what both have to answer.

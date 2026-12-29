@@ -7,7 +7,7 @@
     }
   ],
   "fluid": {
-    "fluid": "astrafabrica:thermal_flux",
+    "fluid": "#c:thermal_flux",
     "amount": 250
   },
   "cards": [

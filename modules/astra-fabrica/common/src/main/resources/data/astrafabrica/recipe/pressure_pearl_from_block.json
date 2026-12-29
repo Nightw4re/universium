@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astrafabrica:pressure_pearl_block"
+  ],
+  "result": {
+    "count": 9,
+    "id": "astrafabrica:pressure_pearl"
+  }
+}

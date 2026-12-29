@@ -139,7 +139,7 @@ class RecipesTest {
         try (Stream<Path> files = Files.list(RECIPES)) {
             for (Path file : files.toList()) {
                 String id = "astrafabrica:" + file.getFileName().toString().replace(".json", "");
-                String text = Files.readString(file);
+                String text = own(Files.readString(file));
                 // A fuel makes energy and nothing that a recipe takes.
                 if (text.contains("\"astrafabrica:stellar_fuel\"")) {
                     continue;
@@ -190,9 +190,23 @@ class RecipesTest {
         assertEquals(List.of(), never, "no way to these in a world without other mods");
     }
 
+    /** A recipe asks a shared tag, so that the same thing of another mod does; what of ours is in it. */
+    private static String own(String text) throws IOException {
+        Matcher tag = Pattern.compile("\"#c:([a-z0-9_/]+)\"").matcher(text);
+        StringBuilder read = new StringBuilder();
+        while (tag.find()) {
+            String kind = tag.group(1).startsWith("dusts/") ? "item" : "fluid";
+            Path file = RECIPES.resolve("../../c/tags/" + kind + "/" + tag.group(1) + ".json").normalize();
+            Matcher ours = Pattern.compile("\"(astrafabrica:[a-z0-9_]+)\"").matcher(Files.readString(file));
+            assertTrue(ours.find(), "nothing of ours is in " + file);
+            tag.appendReplacement(read, "\"" + ours.group(1) + "\"");
+        }
+        return tag.appendTail(read).toString();
+    }
+
     /** Reads a shaped or shapeless recipe whose ingredients are single items. */
     private static Recipe read(Path file) throws IOException {
-        String text = Files.readString(file);
+        String text = own(Files.readString(file));
         Map<String, Integer> inputs = new TreeMap<>();
         Matcher pattern = Pattern.compile("\"pattern\"\\s*:\\s*\\[(.*?)]", Pattern.DOTALL).matcher(text);
         if (pattern.find()) {

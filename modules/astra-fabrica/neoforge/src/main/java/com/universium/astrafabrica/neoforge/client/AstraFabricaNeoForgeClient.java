@@ -9,6 +9,9 @@ import net.neoforged.neoforge.common.NeoForge;
 import com.universium.astrafabrica.camo.CamoLooks;
 import com.universium.astrafabrica.AstraFabrica;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RecipesReceivedEvent;
+import net.neoforged.bus.api.EventPriority;
+import com.universium.astrafabrica.SyncedRecipes;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 
@@ -16,6 +19,9 @@ import net.neoforged.fml.common.Mod;
 public final class AstraFabricaNeoForgeClient {
     public AstraFabricaNeoForgeClient(IEventBus modBus) {
         ControllerRendering.register(modBus);
+        // Before the viewers of recipes hear of them.
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, RecipesReceivedEvent.class,
+                event -> SyncedRecipes.receive(event.getRecipeMap().values()));
         FluidLooks.register(modBus);
         modBus.addListener(RegisterClientPayloadHandlersEvent.class,
                 event -> {

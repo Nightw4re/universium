@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astrafabrica:trinium_block"
+  ],
+  "result": {
+    "count": 9,
+    "id": "astrafabrica:trinium_ingot"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": "minecraft:tool/can_silk_touch",
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "astrafabrica:budding_voltaic_crystal"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "astrafabrica:blocks/budding_voltaic_crystal"
+}

@@ -2,7 +2,7 @@
   "type": "astrafabrica:processing",
   "items": [
     {
-      "item": "astrafabrica:halite",
+      "item": "#c:dusts/salt",
       "count": 2
     }
   ],

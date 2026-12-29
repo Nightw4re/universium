@@ -6,6 +6,10 @@ import com.universium.astrafabrica.stellar.StellarGeneratorBlockEntity;
 import com.universium.astrafabrica.core.Suit;
 import com.universium.astrafabrica.suit.SuitItem;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.item.equipment.EquipmentAsset;
 import net.minecraft.world.item.equipment.EquipmentAssets;
@@ -76,6 +80,9 @@ import com.universium.astrafabrica.turret.BulletItem;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.level.block.AmethystClusterBlock;
+import com.universium.astrafabrica.block.BuddingBlock;
+import com.universium.astrafabrica.worldgen.BuddingCrystalFeature;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.Blocks;
@@ -132,7 +139,9 @@ public final class Setup {
                 key -> new Item(new Item.Properties().setId(key)));
         for (String name : source.blocks()) {
             switch (source.form) {
-                case VEIN, RARE, CRYSTAL -> ore(name, name.equals(source.block)
+                case CRYSTAL -> {
+                }
+                case VEIN, RARE -> ore(name, name.equals(source.block)
                         ? source.item.equals(source.block) ? Blocks.PACKED_ICE : Blocks.IRON_ORE
                         : Blocks.DEEPSLATE_IRON_ORE);
                 case POCKET -> ore(name, source == Source.SILICA_SAND ? Blocks.SAND : Blocks.CALCITE);
@@ -145,15 +154,53 @@ public final class Setup {
                 }
             }
         }
+        if (source.form == Source.Form.CRYSTAL) {
+            crystal(source);
+        }
         if (item != null) {
             listed.add(item);
         }
     }
 
-    private void suit(String name, Suit suit, EquipmentSlot slot) {
+    /** What grows a crystal and its four stages, each like the amethyst of the game at that stage. */
+    private void crystal(Source source) {
+        List<Supplier<Block>> stages = new ArrayList<>();
+        float[][] sizes = {{3, 8}, {4, 10}, {5, 10}, {7, 10}};
+        Block[] likes = {Blocks.SMALL_AMETHYST_BUD, Blocks.MEDIUM_AMETHYST_BUD, Blocks.LARGE_AMETHYST_BUD,
+                Blocks.AMETHYST_CLUSTER};
+        Supplier<Block> budding = registrar.add(Registries.BLOCK, source.budding(), key -> new BuddingBlock(stages,
+                BlockBehaviour.Properties.ofFullCopy(Blocks.BUDDING_AMETHYST).setId(key)));
+        listed.add(registrar.add(Registries.ITEM, source.budding(),
+                key -> new BlockItem(budding.get(), new Item.Properties().setId(key).useBlockDescriptionPrefix())));
+        for (int stage = 0; stage < sizes.length; stage++) {
+            String name = source.stages().get(stage);
+            float[] size = sizes[stage];
+            Block like = likes[stage];
+            Supplier<Block> block = registrar.add(Registries.BLOCK, name, key -> new AmethystClusterBlock(size[0],
+                    size[1], BlockBehaviour.Properties.ofFullCopy(like).requiresCorrectToolForDrops().setId(key)));
+            stages.add(block);
+            listed.add(registrar.add(Registries.ITEM, name,
+                    key -> new BlockItem(block.get(), new Item.Properties().setId(key).useBlockDescriptionPrefix())));
+        }
+    }
+
+    /** As armour, without wearing out: the game takes durability from armour, and a suit is not to be lost so. */
+    private static ItemAttributeModifiers protects(String name, EquipmentSlot slot, int armour, int toughness) {
+        EquipmentSlotGroup worn = EquipmentSlotGroup.bySlot(slot);
+        ItemAttributeModifiers.Builder builder = ItemAttributeModifiers.builder().add(Attributes.ARMOR,
+                new AttributeModifier(Content.id(name), armour, AttributeModifier.Operation.ADD_VALUE), worn);
+        if (toughness > 0) {
+            builder.add(Attributes.ARMOR_TOUGHNESS,
+                    new AttributeModifier(Content.id(name), toughness, AttributeModifier.Operation.ADD_VALUE), worn);
+        }
+        return builder.build();
+    }
+
+    private void suit(String name, Suit suit, EquipmentSlot slot, int armour, int toughness) {
         ResourceKey<EquipmentAsset> looks = ResourceKey.create(EquipmentAssets.ROOT_ID, Content.id(name));
         listed.add(registrar.add(Registries.ITEM, name, key -> new SuitItem(new Item.Properties().setId(key).stacksTo(1)
-                .component(DataComponents.EQUIPPABLE, Equippable.builder(slot).setAsset(looks).build()), suit)));
+                .component(DataComponents.EQUIPPABLE, Equippable.builder(slot).setAsset(looks).build())
+                .attributes(protects(name, slot, armour, toughness)), suit)));
     }
 
     /** A machine that works recipes: its block, what it keeps, its window and its kind of recipe. */
@@ -221,6 +268,10 @@ public final class Setup {
         for (Source source : Source.values()) {
             source(source);
         }
+        registrar.add(Registries.FEATURE_TYPE, "budding_crystal", key -> BuddingCrystalFeature.CODEC);
+        for (Storage storage : Storage.ALL) {
+            ore(storage.block(), storage.ofIngots() ? Blocks.IRON_BLOCK : Blocks.RAW_IRON_BLOCK);
+        }
         Content.blankCard = registrar.add(Registries.ITEM, "blank_data_card",
                 key -> new Item(new Item.Properties().setId(key)));
         listed.add(Content.blankCard);
@@ -261,11 +312,11 @@ public final class Setup {
         Content.suitEnergy = registrar.add(Registries.DATA_COMPONENT_TYPE, "suit_energy",
                 key -> DataComponentType.<Integer>builder().persistent(Codec.INT)
                         .networkSynchronized(ByteBufCodecs.VAR_INT).build());
-        suit("portable_respirator", Suit.RESPIRATOR, EquipmentSlot.HEAD);
-        suit("thermal_mantle", Suit.THERMAL_MANTLE, EquipmentSlot.CHEST);
-        suit("shielded_suit", Suit.SHIELDED, EquipmentSlot.CHEST);
-        suit("flight_suit", Suit.FLIGHT, EquipmentSlot.CHEST);
-        suit("expedition_suit", Suit.EXPEDITION, EquipmentSlot.CHEST);
+        suit("portable_respirator", Suit.RESPIRATOR, EquipmentSlot.HEAD, 1, 0);
+        suit("thermal_mantle", Suit.THERMAL_MANTLE, EquipmentSlot.CHEST, 3, 0);
+        suit("shielded_suit", Suit.SHIELDED, EquipmentSlot.CHEST, 6, 1);
+        suit("flight_suit", Suit.FLIGHT, EquipmentSlot.CHEST, 4, 0);
+        suit("expedition_suit", Suit.EXPEDITION, EquipmentSlot.CHEST, 7, 2);
         Supplier<Block> stellar = block("stellar_generator", StellarGeneratorBlock::new);
         Content.stellarGenerator = registrar.add(Registries.BLOCK_ENTITY_TYPE, "stellar_generator",
                 key -> new BlockEntityType<>(StellarGeneratorBlockEntity::new, Set.of(stellar.get())));

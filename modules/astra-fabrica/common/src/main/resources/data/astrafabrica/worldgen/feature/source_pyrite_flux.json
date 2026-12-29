@@ -1,21 +1,10 @@
 {
-  "type": "minecraft:ore",
-  "discard_chance_on_air_exposure": 0.0,
-  "size": 5,
-  "targets": [
-    {
-      "state": "astrafabrica:pyrite_flux_crystal",
-      "target": {
-        "predicate_type": "minecraft:tag_match",
-        "tag": "minecraft:stone_ore_replaceables"
-      }
-    },
-    {
-      "state": "astrafabrica:deepslate_pyrite_flux_crystal",
-      "target": {
-        "predicate_type": "minecraft:tag_match",
-        "tag": "minecraft:deepslate_ore_replaceables"
-      }
-    }
+  "type": "astrafabrica:budding_crystal",
+  "budding": "astrafabrica:budding_pyrite_flux",
+  "stages": [
+    "astrafabrica:small_pyrite_flux_bud",
+    "astrafabrica:medium_pyrite_flux_bud",
+    "astrafabrica:large_pyrite_flux_bud",
+    "astrafabrica:pyrite_flux_cluster"
   ]
 }

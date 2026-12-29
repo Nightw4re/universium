@@ -1,5 +1,6 @@
 package com.universium.astrafabrica;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -12,13 +13,13 @@ public enum Source {
     SILICA_SAND("silica_sand", "silica_sand", "silica_sand", Form.POCKET),
     CRYONITE("cryonite", "cryonite_ore", "cryonite", Form.VEIN),
     RESIN_GLOB("resin_glob", "resin_bulb", "resin_glob", Form.REGROWS),
-    PYRITE_FLUX("pyrite_flux", "pyrite_flux_crystal", "pyrite_flux", Form.CRYSTAL),
-    PRESSURE_PEARL("pressure_pearl", "pressure_pearl_crystal", "pressure_pearl", Form.CRYSTAL),
+    PYRITE_FLUX("pyrite_flux", "pyrite_flux_cluster", "pyrite_flux", Form.CRYSTAL),
+    PRESSURE_PEARL("pressure_pearl", "pressure_pearl_cluster", "pressure_pearl", Form.CRYSTAL),
     MEMORY_SHARD("memory_shard", "memory_wreck", "memory_shard", Form.REGROWS),
     DENSE_GALENA("dense_galena", "dense_galena_ore", "dense_galena", Form.VEIN),
     ASTERIUM("asterium", "asterium_ore", "raw_asterium", Form.VEIN),
-    RESONIUM("resonium", "resonium_crystal", "resonium", Form.CRYSTAL),
-    NYX_GLASS("nyx_glass", "nyx_glass_crystal", "nyx_glass", Form.CRYSTAL),
+    RESONIUM("resonium", "resonium_cluster", "resonium", Form.CRYSTAL),
+    NYX_GLASS("nyx_glass", "nyx_glass_cluster", "nyx_glass", Form.CRYSTAL),
     VOLTAIC_CRYSTAL("voltaic_crystal", "voltaic_crystal_cluster", "voltaic_crystal", Form.CRYSTAL),
     COMET_ICE("comet_ice", "comet_ice", "comet_ice", Form.RARE),
     IRIDIUM("iridium", "iridium_ore", "iridium_nodule", Form.RARE);
@@ -27,7 +28,7 @@ public enum Source {
     public enum Form {
         /** A vein in stone, like any ore. */
         VEIN,
-        /** A small cluster of crystals in stone. */
+        /** A budding block in the rock, which grows its crystal again and again. */
         CRYSTAL,
         /** A rarer vein, of what mostly comes from asteroids. */
         RARE,
@@ -53,11 +54,26 @@ public enum Source {
 
     /** Whether the block stands in stone and so has one of deepslate beside it. */
     public boolean inStone() {
-        return form == Form.VEIN || form == Form.CRYSTAL || form == Form.RARE && !block.equals(item);
+        return form == Form.VEIN || form == Form.RARE && !block.equals(item);
+    }
+
+    /** The name of the block that grows a crystal. */
+    public String budding() {
+        return "budding_" + key;
+    }
+
+    /** The names of what grows on it, smallest first; the last is {@link #block}. */
+    public List<String> stages() {
+        return List.of("small_" + key + "_bud", "medium_" + key + "_bud", "large_" + key + "_bud", block);
     }
 
     /** The names of its blocks. */
     public List<String> blocks() {
+        if (form == Form.CRYSTAL) {
+            List<String> all = new ArrayList<>(stages());
+            all.add(0, budding());
+            return all;
+        }
         return inStone() ? List.of(block, "deepslate_" + block) : List.of(block);
     }
 }

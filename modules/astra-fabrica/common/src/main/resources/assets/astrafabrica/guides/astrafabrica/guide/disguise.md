@@ -1,8 +1,8 @@
 ---
 navigation:
-  title: Disguise
-  icon: minecraft:bookshelf
-  position: 8
+  title: "Disguise"
+  icon: astrafabrica:motion_controller
+  position: 9
 ---
 
 # Disguise

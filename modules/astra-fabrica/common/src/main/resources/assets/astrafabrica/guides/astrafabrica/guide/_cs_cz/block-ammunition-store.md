@@ -1,13 +1,14 @@
 ---
 navigation:
-  title: Zásobník munice
+  title: "Sklad munice"
   icon: astrafabrica:ammunition_store
-  position: 12
+  position: 5
+  parent: turret.md
 item_ids:
   - astrafabrica:ammunition_store
 ---
 
-# Zásobník munice
+# Sklad munice
 
 <Row>
   <BlockImage id="astrafabrica:ammunition_store" scale="4" />
