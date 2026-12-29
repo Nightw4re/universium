@@ -8,6 +8,9 @@ import java.util.ArrayDeque;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.universium.astrafabrica.shield.ShieldBlockEntity;
+import net.minecraft.world.item.component.ItemContainerContents;
+import com.universium.astranavis.item.ShipShieldCard;
 import com.universium.astranavis.ship.SpeedLimits;
 import com.universium.astranavis.menu.UpgradeMenu;
 import com.universium.astranavis.item.UpgradeCard;
@@ -163,6 +166,8 @@ public final class AstraNavisGameTests {
         BODIES.put("a_budding_block_grows_its_crystal", AstraNavisGameTests::grows);
         BODIES.put("a_server_and_a_city_say_who_flies_what", AstraNavisGameTests::allowed);
         BODIES.put("only_an_engine_takes_the_strongest_cards", AstraNavisGameTests::strongCards);
+        BODIES.put("cards_of_a_shield_count_aboard", AstraNavisGameTests::shieldCardsAboard);
+        BODIES.put("a_shield_shot_off_keeps_its_card", AstraNavisGameTests::shieldShotOff);
         BODIES.put("a_strong_engine_is_fast_in_space", AstraNavisGameTests::fast);
         BODIES.put("speed_limits_go_by_dimension_group_and_tier", AstraNavisGameTests::limited);
         BODIES.put("the_autopilot_holds_and_lands", AstraNavisGameTests::autopilot);
@@ -245,6 +250,98 @@ public final class AstraNavisGameTests {
         player.closeContainer();
         player.discard();
         helper.succeed();
+    }
+
+    /** A shield aboard is as strong as its cards make it, also when they are moved in flight. */
+    private static void shieldCardsAboard(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 140, 0)), Direction.SOUTH);
+        BlockPos shield = new BlockPos(-1, 0, 0);
+        level.setBlockAndUpdate(helm.offset(shield), BuiltInRegistries.BLOCK
+                .getValue(com.universium.astrafabrica.Content.id("energy_shield")).defaultBlockState());
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = assemble(yard, level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        float[] room = new float[1];
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        // As a player does it: the window of the shield, and the first place in it, which is for capacity.
+        Consumer<ItemStack> put = stack -> {
+            player.containerMenu.getSlot(0).setByPlayer(stack);
+            player.containerMenu.broadcastChanges();
+        };
+        helper.startSequence()
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    room[0] = yard.status(made.ship()).shieldCapacity();
+                    check(helper, room[0] == 100, "a shield without cards: " + room[0]);
+                    ShipEntity ship = yard.entity(made.ship());
+                    player.snapTo(ship.getX(), ship.getY() + 1, ship.getZ());
+                    check(helper, yard.open(player, ship.getId(), shield)
+                            && player.containerMenu instanceof ShieldMenu, "the window of the shield opens");
+                    put.accept(card("netherite_capacity_card", "astrafabrica"));
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    room[0] = yard.status(made.ship()).shieldCapacity();
+                    check(helper, room[0] > 100, "a card of Fabrica counts: " + room[0]);
+                    put.accept(card("ship_shield_card", "astranavis"));
+                })
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    ShipStatus now = yard.status(made.ship());
+                    check(helper, now.shieldCapacity() == 100_000 && now.shield() > 100, "the card of a large ship: "
+                            + now.shield() + "/" + now.shieldCapacity());
+                    put.accept(ItemStack.EMPTY);
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    ShipStatus now = yard.status(made.ship());
+                    check(helper, now.shieldCapacity() == 100 && now.shield() <= 100, "and no more than that without: "
+                            + now.shield() + "/" + now.shieldCapacity());
+                    put.accept(card("ship_shield_card", "astranavis"));
+                    player.closeContainer();
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    check(helper, yard.disassemble(made.ship()).done(), "set down");
+                    check(helper, level.getBlockEntity(helm.offset(shield)) instanceof ShieldBlockEntity down
+                            && down.cards().getItem(0).getItem() instanceof ShipShieldCard,
+                            "a shield set down keeps its card");
+                    player.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** A shield shot off a ship lies there with its card in it. */
+    private static void shieldShotOff(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 150, 0)), Direction.SOUTH);
+        BlockPos shield = new BlockPos(-1, 0, 0);
+        level.setBlockAndUpdate(helm.offset(shield), BuiltInRegistries.BLOCK
+                .getValue(com.universium.astrafabrica.Content.id("energy_shield")).defaultBlockState());
+        ((ShieldBlockEntity) level.getBlockEntity(helm.offset(shield))).cards()
+                .setItem(0, card("ship_shield_card", "astranavis"));
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = assemble(yard, level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        helper.startSequence()
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    check(helper, yard.status(made.ship()).shieldCapacity() == 100_000, "it came aboard with the card");
+                    BlockPos at = yard.entity(made.ship()).blockPosition();
+                    yard.hit(made.ship(), shield);
+                    check(helper, level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(12)).stream()
+                            .anyMatch(item -> item.getItem().getOrDefault(DataComponents.CONTAINER,
+                                    ItemContainerContents.EMPTY).nonEmptyItemCopyStream()
+                                    .anyMatch(one -> one.getItem() instanceof ShipShieldCard)),
+                            "a shield shot off keeps its card");
+                })
+                .thenSucceed();
+    }
+
+    private static ItemStack card(String name, String mod) {
+        return new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(mod, name)));
     }
 
     private static BlockState module(String name, Direction facing) {

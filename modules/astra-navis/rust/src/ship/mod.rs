@@ -863,6 +863,9 @@ fn steer(
                 } else if memory.shield < capacity {
                     let share = draw(&mut energy, power * TICK);
                     memory.shield = (memory.shield + recharge * TICK * share).min(capacity);
+                } else {
+                    // A card taken out leaves a smaller shield, which holds no more than it now can.
+                    memory.shield = capacity;
                 }
             }
             Kind::Engine { thrust, ramp, power } => {

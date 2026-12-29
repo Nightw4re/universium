@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/orientable",
-  "textures": {
-    "front": "astranavis:block/shield_projector",
-    "side": "astranavis:block/shield_projector_side",
-    "top": "astranavis:block/hull"
-  }
-}

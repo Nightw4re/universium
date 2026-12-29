@@ -6,7 +6,7 @@ navigation:
 item_ids:
   - astranavis:ship_power_bank
   - astranavis:jump_beacon
-  - astranavis:shield_projector
+  - astranavis:ship_shield_card
 ---
 
 # Velké lodě a města
@@ -23,13 +23,13 @@ Drží lodi 32 MFE, plní se z jejích rozhraní pro energii. Co zbyde po posaze
 
 Velká loď i město létají se stejným [motorem](block-engine.md) a stejným kormidlem jako každá jiná. Motor bere [karty síly V a VI](upgrades.md): V jede a unese asi 25 000 bloků, VI unese asi 150 000 a bere šestkrát víc energie než V. Na otáčení velké váhy jsou [gyroskopy](block-gyroscope.md). Modpack může kormidlo vyhradit hráčům s vlastností (`property_rules` Astra Fabriky).
 
-## Projektor štítu
+## Lodní štíty
 
-<BlockImage id="astranavis:shield_projector" scale="3" />
+<ItemImage id="astranavis:ship_shield_card" scale="3" />
 
-Velký lodní štít, 4 000 FE/t. Jeho koule je vždy vidět a nepouští dovnitř tvory. Na zemi nedělá nic.
+Na lodi je Energetický štít Astra Fabriky štítem lodi a jeho okno určuje, co nepustí. Karty kapacity a dobíjení tam platí jako na zemi. S **kartou lodního štítu** na místě karty kapacity pohltí tolik, co potřebuje velká loď, a bere mnohem víc energie.
 
-- **1 × Projektor štítu** (molekulární fabrikátor, karta S, 1600 FE/t, 500 t): 1 × Kotva singularity, 4 × Zadržovací prstenec, 4 × Bouřkový kondenzátor, 1 × Fázová spojka
+- **1 × Karta lodního štítu** (molekulární fabrikátor, karta S, 1600 FE/t, 500 t): 1 × Kotva singularity, 4 × Zadržovací prstenec, 4 × Bouřkový kondenzátor, 1 × Fázová spojka
 
 ## Skokový maják
 

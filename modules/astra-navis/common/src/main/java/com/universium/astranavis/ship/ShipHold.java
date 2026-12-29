@@ -1,7 +1,6 @@
 package com.universium.astranavis.ship;
 
 import com.universium.astrafabrica.shield.ShieldBlock;
-import com.universium.astranavis.Content;
 import com.universium.astranavis.core.ShipWorld;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -39,10 +38,6 @@ final class ShipHold {
         boolean out = false;
         for (ShipBlocks.Part part : ship.parts()) {
             BlockState state = part.state();
-            if (state.is(Content.projector.get())) {
-                creatures = in = out = true;
-                continue;
-            }
             if (!(state.getBlock() instanceof ShieldBlock)
                     || state.getValue(ShieldBlock.KEEPS) == ShieldBlock.Keeps.SHOTS) {
                 continue;

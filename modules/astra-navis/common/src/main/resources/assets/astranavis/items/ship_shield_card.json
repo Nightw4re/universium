@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "astranavis:block/shield_projector"
+    "model": "astranavis:item/ship_shield_card"
   }
 }

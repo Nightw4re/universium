@@ -1,5 +1,8 @@
 package com.universium.astranavis;
 
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.ItemLore;
+import com.universium.astranavis.item.ShipShieldCard;
 import com.universium.astranavis.block.HeavyBlock;
 import net.minecraft.world.level.block.AmethystClusterBlock;
 import com.universium.astranavis.block.BuddingCrystalBlock;
@@ -137,7 +140,9 @@ public final class Setup {
         }
         // The modules only the larger ships use.
         block("ship_power_bank", properties -> new PowerBankBlock(properties));
-        Content.projector = block("shield_projector", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
+        listed.add(registrar.add(Registries.ITEM, "ship_shield_card", key -> new ShipShieldCard(new Item.Properties()
+                .setId(key).stacksTo(16).component(DataComponents.LORE, new ItemLore(List.of(
+                        Component.translatable("item.astranavis.ship_shield_card.use")))))));
         block("jump_beacon", JumpBeaconBlock::new);
         // Nine of a thing, to keep and to build with.
         block("gravitite_block", Block::new);

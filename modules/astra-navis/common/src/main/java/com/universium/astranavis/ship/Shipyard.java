@@ -23,6 +23,12 @@ import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.player.Player;
 import com.universium.astrafabrica.core.Rooms;
+import com.universium.astrafabrica.air.Breathing;
+import com.universium.astrafabrica.shield.ShieldBlockEntity;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+import net.minecraft.world.item.Item;
+import com.universium.astranavis.item.ShipShieldCard;
 import com.universium.astranavis.Content;
 import com.universium.astrafabrica.block.AirBlock;
 import com.universium.astrafabrica.block.CannonBlock;
@@ -556,7 +562,7 @@ public final class Shipyard {
         return new ShipBlocks.Part(local, state, look == null ? state : look);
     }
 
-    private static BlockPos plot(int id) {
+    public static BlockPos plot(int id) {
         return new BlockPos(id * PLOT, PLOT_HEIGHT, 0);
     }
 
@@ -969,6 +975,7 @@ public final class Shipyard {
         history.remove(ship.id);
         resting.remove(ship.id);
         holders.remove(ship.id);
+        shieldCards.remove(ship.id);
         inlets.remove(ship.id);
         walls.forget(ship.id);
         helm.remove(ship.id);
@@ -1729,6 +1736,7 @@ public final class Shipyard {
             ShipRecords.Ship ship = record(open.ship());
             if (ship != null) {
                 refresh(ship, open.cells().getFirst());
+                cardsMoved(ship, open.cells().getFirst());
             }
             if (!still) {
                 opened.remove(entry.getKey(), open);
@@ -1794,7 +1802,7 @@ public final class Shipyard {
         if (modules == null || ticks % 20 == 0) {
             modules = ModuleData.read(server);
         }
-        ModuleKind kind = Upgrades.kind(modules, state);
+        ModuleKind kind = module(modules, state, shield(shipyard, entity, local));
         ShieldBlock.State works = module > 0 && world.powered(id, module)
                 ? ShieldBlock.State.WORKING : ShieldBlock.State.NO_POWER;
         long blocks = 0;
@@ -1848,6 +1856,67 @@ public final class Shipyard {
         return true;
     }
 
+    /** The cards in the energy shields of each ship when it was last tuned. */
+    private final Map<Integer, List<Item>> shieldCards = new HashMap<>();
+
+    /**
+     * What a module of a ship is, with what is in it. The cards of an energy shield raise what it takes in and how fast
+     * it fills, by as much as on the ground; the card of a large ship puts other numbers in their place.
+     */
+    private ModuleKind module(Map<Identifier, ModuleKind> modules, BlockState state, BlockEntity kept) {
+        ModuleKind kind = Upgrades.kind(modules, state);
+        if (!(kind instanceof ModuleKind.Shield shield) || !(kept instanceof ShieldBlockEntity emitter)) {
+            return kind;
+        }
+        Breathing breathing = Breathing.of(server);
+        double capacity = (double) emitter.capacity(breathing) / Math.max(1, breathing.shieldCharge(0));
+        double recharge = (double) emitter.recharge(breathing) / Math.max(1, breathing.shieldRecharge(0));
+        Identifier large = BuiltInRegistries.BLOCK.getKey(state.getBlock()).withSuffix("/ship");
+        if (cards(emitter).anyMatch(card -> card instanceof ShipShieldCard)
+                && modules.get(large) instanceof ModuleKind.Shield ship) {
+            // It sits where a capacity card would, so there is nothing else to raise the capacity by.
+            shield = ship;
+            capacity = 1;
+        }
+        return new ModuleKind.Shield(shield.capacity() * capacity, shield.recharge() * recharge,
+                shield.power() * recharge);
+    }
+
+    private static Stream<Item> cards(ShieldBlockEntity emitter) {
+        return IntStream.range(0, emitter.cards().getContainerSize())
+                .mapToObj(slot -> emitter.cards().getItem(slot))
+                .filter(stack -> !stack.isEmpty())
+                .map(ItemStack::getItem);
+    }
+
+    /**
+     * The block of an energy shield aboard, else null. Only those are asked for in the shipyard: asking reads its chunk.
+     */
+    private static BlockEntity shield(ServerLevel shipyard, ShipEntity ship, BlockPos at) {
+        BlockState state = ship.blocks().get(at);
+        return state != null && state.getBlock() instanceof ShieldBlock
+                ? shipyard.getBlockEntity(plot(ship.ship()).offset(at)) : null;
+    }
+
+    /** The cards in the energy shields of a ship. */
+    private static List<Item> held(ServerLevel shipyard, ShipRecords.Ship ship, ShipEntity entity) {
+        return ship.fitted.stream()
+                .map(at -> shield(shipyard, entity, at))
+                .filter(kept -> kept instanceof ShieldBlockEntity)
+                .flatMap(kept -> cards((ShieldBlockEntity) kept))
+                .toList();
+    }
+
+    /** A card moved in the window of a shield changes no block, so the cards are compared with those last seen. */
+    private void cardsMoved(ShipRecords.Ship ship, BlockPos at) {
+        ShipEntity entity = awake.get(ship.id);
+        ServerLevel shipyard = server.getLevel(Content.SHIPYARD);
+        if (entity != null && shipyard != null && shield(shipyard, entity, at) != null
+                && !held(shipyard, ship, entity).equals(shieldCards.get(ship.id))) {
+            tune(ship, entity);
+        }
+    }
+
     /**
      * Tells the physics what the modules of a ship are now: with their cards, on or off as redstone has them, and how
      * fast the best of its engines may take it where it is.
@@ -1860,7 +1929,8 @@ public final class Shipyard {
         for (int i = 0; i < ship.fitted.size(); i++) {
             BlockPos at = ship.fitted.get(i);
             BlockState state = entity.blocks().get(at);
-            ModuleKind kind = state == null ? null : Upgrades.kind(modules, state);
+            ModuleKind kind = state == null ? null
+                    : module(modules, state, shield(shipyard, entity, at));
             if (kind == null) {
                 continue;
             }
@@ -1872,6 +1942,7 @@ public final class Shipyard {
             }
             listen(ship, shipyard, at, state);
         }
+        shieldCards.put(ship.id, held(shipyard, ship, entity));
         world.setTopSpeed(ship.id, speeds.limits().limit(ship.dimension.identifier().toString(),
                 Content.weightless(ship.dimension), best));
     }

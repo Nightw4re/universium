@@ -6,7 +6,7 @@ navigation:
 item_ids:
   - astranavis:ship_power_bank
   - astranavis:jump_beacon
-  - astranavis:shield_projector
+  - astranavis:ship_shield_card
 ---
 
 # Large ships and cities
@@ -23,13 +23,13 @@ Holds 32 MFE for a flying ship, filled from its energy interfaces. What is left 
 
 A large ship or a city flies with the same [engine](block-engine.md) and the same helm as any other. It takes [strength cards V and VI](upgrades.md): V drives and holds about 25 000 blocks, VI holds about 150 000 and takes six times the power of V. Turning a great weight takes [gyroscopes](block-gyroscope.md). A pack may keep the helm to players with a property (`property_rules` of Astra Fabrica).
 
-## Shield Projector
+## Ship shields
 
-<BlockImage id="astranavis:shield_projector" scale="3" />
+<ItemImage id="astranavis:ship_shield_card" scale="3" />
 
-A large shield for a ship, 4 000 FE/t. Its ball is always shown and keeps creatures out. It does nothing on the ground.
+Aboard a ship the Energy Shield of Astra Fabrica is the shield of the ship, and its window says what it keeps out. Capacity and recharge cards count there as on the ground. With the **ship shield card** in place of a capacity card it takes in as much as a large ship needs and draws far more power.
 
-- **1 × Shield Projector** (molecular fabricator, card S, 1600 FE/t, 500 t): 1 × Singularity Anchor, 4 × Containment Ring, 4 × Storm Capacitor, 1 × Phase Coupler
+- **1 × Ship shield card** (molecular fabricator, card S, 1600 FE/t, 500 t): 1 × Singularity Anchor, 4 × Containment Ring, 4 × Storm Capacitor, 1 × Phase Coupler
 
 ## Jump Beacon
 
