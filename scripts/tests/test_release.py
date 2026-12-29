@@ -348,7 +348,7 @@ class BranchMods(unittest.TestCase):
 
     def test_loader_metadata_is_checked(self):
         projects = release_loaders.specialize(release.load_projects(self.repo), "fabric", "26.3")
-        project = projects["astra-navis"]
+        project = {**projects["astra-navis"], "nativeDirectory": "astranavis/native/"}
         jar = self.repo / "astra-navis-1.0.0-fabric-26.3.jar"
         metadata = {"id": "astranavis", "version": "1.0.0", "license": "MIT",
                     "depends": {"minecraft": "26.3", "astrafabrica": "*"}}
