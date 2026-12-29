@@ -104,7 +104,7 @@ subprojects {
     tasks.named("jar", Jar).configure {
         archiveClassifier = "forge-${minecraftVersion}"
         from(nestedLibraries)
-        from(new File(repository, "licenses/WebCraft-MIT.txt")) { into "META-INF" }
+        from(new File(repository, "licenses/WebCraft-MIT.txt")) { into "META-INF"; rename { "LICENSE" } }
         manifest.attributes(MixinConfigs: project.name == "webcraft-core"
                 ? "webcraft_loader.mixins.json,webcraft_exporter.mixins.json" : "webcraft_essentials.mixins.json")
     }
