@@ -33,7 +33,7 @@ The control panel. A ship has exactly one.
 
 ## Crafting
 
-<RecipeFor id="astranavis:helm" />
-<RecipeFor id="astranavis:flight_recorder" />
+- **1 × Helm** (molecular fabricator, card N, 240 FE/t, 200 t): 1 × Reinforced Frame, 1 × Navigation Processor, 2 × Control Servo, 1 × Flight Recorder
+- **2 × Flight Recorder** (molecular fabricator, card I, 200 FE/t, 120 t): 1 × Memory Matrix, 1 × Blank Data Card, 1 × Crystal Oscillator
 
 The flight recorder is a part of the helm, made from parts of Astra Fabrica.

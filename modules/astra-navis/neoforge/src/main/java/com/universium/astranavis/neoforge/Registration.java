@@ -1,5 +1,8 @@
 package com.universium.astranavis.neoforge;
 
+import com.universium.astranavis.fluid.ShipFluid;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.material.Fluid;
 import com.universium.astranavis.AstraNavis;
 import com.universium.astranavis.Registrar;
 import com.universium.astranavis.Setup;
@@ -12,7 +15,6 @@ import net.minecraft.core.Registry;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -20,11 +22,19 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 /** Registers through the deferred registers of NeoForge. */
 final class Registration implements Registrar {
     private final Map<ResourceKey<?>, DeferredRegister<?>> registers = new LinkedHashMap<>();
+    private final NeoFluids fluids = new NeoFluids();
 
     static void register(IEventBus modBus) {
         Registration registration = new Registration();
+        registration.fluids.prepare(registration);
         Setup.register(registration);
         registration.registers.values().forEach(register -> register.register(modBus));
+    }
+
+    /** A fluid is made differently by each version of the loader, see {@link NeoFluids}. */
+    @Override
+    public Fluid fluid(ShipFluid kind, Supplier<Item> bucket) {
+        return fluids.create(kind, bucket);
     }
 
     @Override

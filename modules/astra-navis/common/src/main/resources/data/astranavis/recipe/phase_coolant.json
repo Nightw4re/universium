@@ -1,0 +1,21 @@
+{
+  "type": "astrafabrica:processing",
+  "items": [
+    {
+      "item": "astranavis:phase_salt",
+      "count": 2
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "#c:cryogel",
+      "amount": 1000
+    }
+  ],
+  "fluid_result": {
+    "fluid": "astranavis:phase_coolant",
+    "amount": 1000
+  },
+  "power": 240,
+  "time": 120
+}

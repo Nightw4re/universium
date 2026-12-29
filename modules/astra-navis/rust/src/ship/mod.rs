@@ -2,12 +2,16 @@
 //! side gives a world its ships, solid ground and orders, and takes back where the ships are and what
 //! happened. One unit is one block. Compiled into the Horizon mod and into the library Java loads.
 
+pub mod around;
 pub mod fill;
 pub mod modules;
+pub mod pilot;
+pub mod warnings;
 mod save;
 #[cfg(test)]
 mod tests;
 
+use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
 use rapier3d_f64::prelude::*;
@@ -16,6 +20,13 @@ pub use modules::{Facing, Kind, Module};
 
 /// The game runs twenty ticks a second.
 pub const TICK: f64 = 1.0 / 20.0;
+/// The damage of one shot, and what breaks one block.
+const SHOT: f64 = 10.0;
+/// The speed a ship may lose at once without harm, the damage of each block a second over it, and the most blocks one
+/// blow takes.
+const SAFE: f64 = 12.0;
+const CRASH: f64 = 5.0;
+const MOST_BROKEN: usize = 16;
 /// The fewest physics steps in a tick.
 const SUBSTEPS: u32 = 4;
 /// The furthest the fastest ship goes in one step, so that nothing passes through a wall.
@@ -143,6 +154,8 @@ struct Memory {
 struct Cargo {
     // Ordered maps, so that the order parts were added in changes nothing.
     blocks: BTreeMap<[i32; 3], f64>,
+    /// The blocks as they are saved, kept until one changes: a ship is saved every second.
+    saved_blocks: OnceCell<Vec<u8>>,
     modules: BTreeMap<u32, (Module, Memory)>,
     energy: f64,
     input: Input,
@@ -240,6 +253,21 @@ impl World {
         other.insert(id, cargo, pose)
     }
 
+    /// Takes speed off a ship for one tick, as the strength of its engines allows: at least 5 blocks a second each
+    /// second and at most `most`. False when it has no power or no engine to do it with.
+    pub fn brake(&mut self, id: u32, most: f64) -> bool {
+        let (Some(report), Some(state)) = (self.report(id), self.state(id)) else { return false };
+        let strength = report.drive + report.lift;
+        if report.energy <= 0.0 || strength <= 0.0 {
+            return false;
+        }
+        let speed = state.pose.velocity.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let taken = (strength / report.mass.max(1.0)).clamp(5.0, most) / 20.0;
+        let scale = if speed <= taken { 0.0 } else { (speed - taken) / speed };
+        self.set_pose(id, Pose6 { velocity: state.pose.velocity.map(|v| v * scale), ..state.pose });
+        true
+    }
+
     /// Puts a ship somewhere else in this world.
     pub fn set_pose(&mut self, id: u32, pose: Pose6) {
         let Some(ship) = self.ships.get(&id) else { return };
@@ -254,6 +282,7 @@ impl World {
     pub fn set_block(&mut self, id: u32, at: [i32; 3], mass: f64) {
         if let Some(ship) = self.ships.get_mut(&id) {
             ship.cargo.blocks.insert(at, mass.max(0.001));
+            ship.cargo.saved_blocks.take();
         }
     }
 
@@ -261,6 +290,7 @@ impl World {
     pub fn remove_block(&mut self, id: u32, at: [i32; 3]) {
         if let Some(ship) = self.ships.get_mut(&id) {
             ship.cargo.blocks.remove(&at);
+            ship.cargo.saved_blocks.take();
             ship.cargo.modules.retain(|_, (module, _)| module.at != at);
         }
     }
@@ -449,11 +479,15 @@ impl World {
         let mut out = save::Writer::start();
         pose.position.iter().chain(&pose.rotation).chain(&pose.velocity).chain(&pose.spin).for_each(|&v| out.f64(v));
         out.f64(cargo.energy);
-        out.u32(cargo.blocks.len() as u32);
-        for (at, &mass) in &cargo.blocks {
-            at.iter().for_each(|&v| out.i32(v));
-            out.f64(mass);
-        }
+        out.0.extend_from_slice(cargo.saved_blocks.get_or_init(|| {
+            let mut part = save::Writer(Vec::with_capacity(4 + cargo.blocks.len() * 20));
+            part.u32(cargo.blocks.len() as u32);
+            for (at, &mass) in &cargo.blocks {
+                at.iter().for_each(|&v| part.i32(v));
+                part.f64(mass);
+            }
+            part.0
+        }));
         out.u32(cargo.modules.len() as u32);
         for (module, memory) in cargo.modules.values() {
             out.module(module);
@@ -537,6 +571,71 @@ impl World {
             }
         }
         Some(report)
+    }
+
+    /// A shot that meets the hull: true when it gets through the shields and the block is to break.
+    pub fn strike(&mut self, id: u32) -> bool {
+        self.damage(id, SHOT) > 0.0
+    }
+
+    /// The blocks a blast breaks, nearest first: `at` is its middle in the ship's grid. Shields take it first. A charge
+    /// of the ship's own (`all`) takes everything within what is left of its reach; another blast the nearest few.
+    pub fn blast(&mut self, id: u32, at: [f64; 3], radius: f64, all: bool) -> Vec<[i32; 3]> {
+        let Some(ship) = self.ships.get(&id) else { return Vec::new() };
+        let square = |cell: &[i32; 3]| (0..3).map(|i| (f64::from(cell[i]) + 0.5 - at[i]).powi(2)).sum::<f64>();
+        // Only the slice of the ship the blast reaches along x is looked through.
+        let (low, high) = ((at[0] - radius).floor() as i32 - 1, (at[0] + radius).ceil() as i32);
+        let slice = ship.cargo.blocks.range([low, i32::MIN, i32::MIN]..=[high, i32::MAX, i32::MAX]);
+        let mut near: Vec<(f64, [i32; 3])> =
+            slice.map(|(cell, _)| (square(cell), *cell)).filter(|(far, _)| *far <= radius * radius).collect();
+        if near.is_empty() {
+            return Vec::new();
+        }
+        near.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let left = self.damage(id, radius * SHOT);
+        if left <= 0.0 {
+            return Vec::new();
+        }
+        let reach = left / SHOT;
+        let count = if all {
+            near.iter().take_while(|(far, _)| *far <= reach * reach).count()
+        } else {
+            near.len().min(MOST_BROKEN.min(reach.ceil() as usize))
+        };
+        near.into_iter().take(count).map(|(_, cell)| cell).collect()
+    }
+
+    /// The blocks that break when a ship runs into something at this speed: the furthest towards `side`, which is in
+    /// the ship's grid. Shields take it first, and a slow touch breaks nothing.
+    pub fn crash(&mut self, id: u32, speed: f64, side: [f64; 3]) -> Vec<[i32; 3]> {
+        let left = self.damage(id, (speed - SAFE) * CRASH);
+        let Some(ship) = self.ships.get(&id) else { return Vec::new() };
+        if left <= 0.0 {
+            return Vec::new();
+        }
+        let towards = |cell: &[i32; 3]| (0..3).map(|i| f64::from(cell[i]) * side[i]).sum::<f64>();
+        let most = MOST_BROKEN.min((left / SHOT).ceil() as usize);
+        // One pass keeping the few furthest: a ship may have a great many blocks. Of equals the first stays.
+        let mut kept: Vec<(f64, [i32; 3])> = Vec::with_capacity(most + 1);
+        for cell in ship.cargo.blocks.keys() {
+            let far = towards(cell);
+            if kept.len() < most || kept.last().is_some_and(|&(least, _)| far > least) {
+                let place = kept.partition_point(|&(other, _)| other >= far);
+                kept.insert(place, (far, *cell));
+                kept.truncate(most);
+            }
+        }
+        kept.into_iter().map(|(_, cell)| cell).collect()
+    }
+
+    /// Takes off the speed of a ship what is over `top` blocks a second.
+    pub fn limit_speed(&mut self, id: u32, top: f64) {
+        let Some(state) = self.state(id) else { return };
+        let speed = state.pose.velocity.iter().map(|v| v * v).sum::<f64>().sqrt();
+        if speed > top {
+            let velocity = state.pose.velocity.map(|v| v * (top / speed));
+            self.set_pose(id, Pose6 { velocity, ..state.pose });
+        }
     }
 
     /// Lets a ship's shields take damage and returns what reaches its hull.
@@ -764,6 +863,9 @@ fn steer(
                 } else if memory.shield < capacity {
                     let share = draw(&mut energy, power * TICK);
                     memory.shield = (memory.shield + recharge * TICK * share).min(capacity);
+                } else {
+                    // A card taken out leaves a smaller shield, which holds no more than it now can.
+                    memory.shield = capacity;
                 }
             }
             Kind::Engine { thrust, ramp, power } => {

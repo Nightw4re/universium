@@ -5,6 +5,7 @@ import com.universium.astranavis.menu.UpgradeMenu;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -24,11 +25,19 @@ import net.minecraft.world.phys.BlockHitResult;
  * it are part of its state, so that they travel with a ship like the block itself.
  */
 public class UpgradeBlock extends ModuleBlock {
-    public static final IntegerProperty STRENGTH = IntegerProperty.create("strength", 0, 4);
+    public static final IntegerProperty STRENGTH = IntegerProperty.create("strength", 0, 6);
     public static final IntegerProperty EFFICIENCY = IntegerProperty.create("efficiency", 0, 3);
 
-    public UpgradeBlock(Properties properties, Aim aim) {
+    private final int strongest;
+
+    /** {@code strongest} is the highest tier of strength the module has numbers for. */
+    public UpgradeBlock(Properties properties, Aim aim, int strongest) {
         super(properties, aim);
+        this.strongest = strongest;
+    }
+
+    public boolean takes(UpgradeCard card) {
+        return card.kind() != UpgradeCard.Kind.STRENGTH || card.tier() <= strongest;
     }
 
     @Override
@@ -55,6 +64,12 @@ public class UpgradeBlock extends ModuleBlock {
                                           InteractionHand hand, BlockHitResult hit) {
         if (!(stack.getItem() instanceof UpgradeCard card)) {
             return super.useItemOn(stack, state, level, pos, player, hand, hit);
+        }
+        if (!takes(card)) {
+            if (player instanceof ServerPlayer one) {
+                one.sendOverlayMessage(Component.translatable("astranavis.upgrade.engine_only"));
+            }
+            return InteractionResult.CONSUME;
         }
         int before = state.getValue(card.kind().property());
         if (before == card.tier()) {

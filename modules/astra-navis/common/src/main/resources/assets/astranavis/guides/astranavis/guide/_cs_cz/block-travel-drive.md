@@ -30,4 +30,4 @@ Při nedostatku energie se nabíjí pomaleji. Když klávesy pustíš, nabití s
 
 ## Výroba
 
-<RecipeFor id="astranavis:travel_drive" />
+- **1 × Cestovní pohon** (molekulární fabrikátor, karta N, 480 FE/t, 240 t): 2 × Vztlaková komora, 2 × Iontová tryska, 2 × Navigační procesor, 1 × Zadržovací prstenec, 2 × Supravodič

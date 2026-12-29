@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astranavis:gravitite_block"
+  ],
+  "result": {
+    "id": "astranavis:gravitite",
+    "count": 9
+  }
+}

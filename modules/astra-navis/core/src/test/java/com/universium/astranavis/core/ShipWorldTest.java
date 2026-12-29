@@ -20,7 +20,7 @@ class ShipWorldTest {
     @BeforeAll
     static void load() {
         // The same way the game does it: from the resources, which the build fills.
-        library = ShipWorld.Library.bundled();
+        library = ShipWorld.Library.load();
     }
 
     private static ShipWorld space() {
@@ -35,6 +35,30 @@ class ShipWorldTest {
         world.fit(7, 2, new ModuleKind.Helm(500, 500, 1), 0, 0, 1, SOUTH);
         world.rebuild(7);
         return world;
+    }
+
+    @Test
+    void theRulesOfPilotAndShieldCross() {
+        ShipWorld.Pose pose = new ShipWorld.Pose(0, 101, 0, 0, 0, 0, 1, 0, 0, 8, 0, 0, 0);
+        ShipWorld.Bounds box = new ShipWorld.Bounds(-2, 100, -2, 2, 103, 2);
+        double[] pilot = library.holding(pose, 0);
+        ShipWorld.Input orders = library.steer(pilot, pose, box, 0, 5, (x, y, z) -> y < 50 || z > 4);
+        assertEquals(-1, orders.forward(), 1e-9);
+        assertEquals(1, orders.vertical(), 1e-9);
+        assertFalse(library.takenOver(pilot, ShipWorld.Input.NONE));
+        assertTrue(library.takenOver(pilot, new ShipWorld.Input(1, 0, 0, 0, false, false)));
+        assertTrue(library.crossed(new double[]{6, 0, 0}, new double[]{3, 0, 0}, new double[3], 5, true, false));
+    }
+
+    @Test
+    void theRulesOfDamageCross() {
+        try (ShipWorld world = space()) {
+            assertEquals(List.of(new ShipWorld.Cell(1, 0, 0)), world.blast(7, 2.5, 0.5, 0.5, 1.2, false));
+            assertEquals(3, world.crash(7, 18, 1, 0, 0).size());
+            assertTrue(world.strike(7));
+            // Powered, but with no engine: nothing holds it up or drives it.
+            assertEquals(8 | 64, world.warnings(7, false, false) & (1 | 8 | 64));
+        }
     }
 
     @Test

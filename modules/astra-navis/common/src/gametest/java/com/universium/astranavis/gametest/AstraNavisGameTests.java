@@ -1,12 +1,22 @@
 package com.universium.astranavis.gametest;
 
+import java.util.stream.Stream;
 import net.minecraft.world.entity.Mob;
+import java.util.HashMap;
 import java.util.Deque;
 import java.util.ArrayDeque;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.universium.astrafabrica.shield.ShieldBlockEntity;
+import net.minecraft.world.item.component.ItemContainerContents;
+import com.universium.astranavis.item.ShipShieldCard;
 import com.universium.astranavis.ship.SpeedLimits;
 import com.universium.astranavis.menu.UpgradeMenu;
 import com.universium.astranavis.item.UpgradeCard;
+import com.universium.astranavis.ship.Upgrades;
+import com.universium.astranavis.ship.ModuleData;
+import com.universium.astranavis.core.ModuleKind;
 import com.universium.astranavis.block.UpgradeBlock;
 import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -28,6 +38,9 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import com.universium.astranavis.Content;
+import net.minecraft.world.item.enchantment.Enchantments;
+import com.universium.astrafabrica.api.PlayerProperties;
+import com.universium.astranavis.block.PowerBankBlock;
 import com.universium.astrafabrica.air.Breathing;
 import com.universium.astrafabrica.block.AirBlock;
 import com.universium.astrafabrica.block.EnergyInterfaceBlockEntity;
@@ -76,6 +89,8 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.tags.TagKey;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -147,6 +162,12 @@ public final class AstraNavisGameTests {
         BODIES.put("a_dynamo_aboard_powers_the_ship", AstraNavisGameTests::dynamo);
         BODIES.put("networks_and_gates_stay_on_the_ground", AstraNavisGameTests::networks);
         BODIES.put("everything_of_a_ship_can_be_made_in_survival", AstraNavisGameTests::makeable);
+        BODIES.put("a_power_bank_keeps_what_the_ship_had", AstraNavisGameTests::banked);
+        BODIES.put("a_budding_block_grows_its_crystal", AstraNavisGameTests::grows);
+        BODIES.put("a_server_and_a_city_say_who_flies_what", AstraNavisGameTests::allowed);
+        BODIES.put("only_an_engine_takes_the_strongest_cards", AstraNavisGameTests::strongCards);
+        BODIES.put("cards_of_a_shield_count_aboard", AstraNavisGameTests::shieldCardsAboard);
+        BODIES.put("a_shield_shot_off_keeps_its_card", AstraNavisGameTests::shieldShotOff);
         BODIES.put("a_strong_engine_is_fast_in_space", AstraNavisGameTests::fast);
         BODIES.put("speed_limits_go_by_dimension_group_and_tier", AstraNavisGameTests::limited);
         BODIES.put("the_autopilot_holds_and_lands", AstraNavisGameTests::autopilot);
@@ -196,6 +217,131 @@ public final class AstraNavisGameTests {
     private static Block block(String name) {
         return BuiltInRegistries.BLOCK.getValue(name.endsWith("cannon")
                 ? com.universium.astrafabrica.Content.id(name) : Join.id(name));
+    }
+
+    /** Strength V and VI were blocks of their own: an engine takes them, the other modules do not. */
+    private static void strongCards(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos engine = helper.absolutePos(new BlockPos(1, 2, 1));
+        BlockPos gyroscope = helper.absolutePos(new BlockPos(3, 2, 1));
+        level.setBlockAndUpdate(engine, module("engine", Direction.UP));
+        level.setBlockAndUpdate(gyroscope, module("gyroscope", Direction.UP));
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        for (BlockPos at : new BlockPos[] {engine, gyroscope}) {
+            player.setItemInHand(InteractionHand.MAIN_HAND, UpgradeCard.stack(UpgradeCard.Kind.STRENGTH, 6));
+            level.getBlockState(at).useItemOn(player.getMainHandItem(), level, player, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false));
+        }
+        check(helper, level.getBlockState(engine).getValue(UpgradeBlock.STRENGTH) == 6, "the engine takes VI");
+        check(helper, level.getBlockState(gyroscope).getValue(UpgradeBlock.STRENGTH) == 0
+                && !player.getMainHandItem().isEmpty(), "the gyroscope does not, and the card stays in the hand");
+        ItemStack five = UpgradeCard.stack(UpgradeCard.Kind.STRENGTH, 5);
+        UpgradeMenu.open(player, level, gyroscope, level.getBlockState(gyroscope).getBlock());
+        check(helper, !((UpgradeMenu) player.containerMenu).getSlot(0).mayPlace(five), "nor through its window");
+        UpgradeMenu.open(player, level, engine, level.getBlockState(engine).getBlock());
+        check(helper, ((UpgradeMenu) player.containerMenu).getSlot(0).mayPlace(five), "the window of an engine does");
+        Map<Identifier, ModuleKind> modules = ModuleData.cached(level.getServer());
+        BlockState plain = module("engine", Direction.UP);
+        check(helper, Upgrades.kind(modules, plain.setValue(UpgradeBlock.STRENGTH, 5)) instanceof ModuleKind.Engine v
+                && v.thrust() == 250_000 && v.hover() == 250_000, "V is what the gravity engine was");
+        check(helper, Upgrades.kind(modules, plain.setValue(UpgradeBlock.STRENGTH, 6)) instanceof ModuleKind.Engine vi
+                && vi.thrust() == 400_000 && vi.hover() == 1_500_000, "VI lifts what the city engine did");
+        player.closeContainer();
+        player.discard();
+        helper.succeed();
+    }
+
+    /** A shield aboard is as strong as its cards make it, also when they are moved in flight. */
+    private static void shieldCardsAboard(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 140, 0)), Direction.SOUTH);
+        BlockPos shield = new BlockPos(-1, 0, 0);
+        level.setBlockAndUpdate(helm.offset(shield), BuiltInRegistries.BLOCK
+                .getValue(com.universium.astrafabrica.Content.id("energy_shield")).defaultBlockState());
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = assemble(yard, level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        float[] room = new float[1];
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        // As a player does it: the window of the shield, and the first place in it, which is for capacity.
+        Consumer<ItemStack> put = stack -> {
+            player.containerMenu.getSlot(0).setByPlayer(stack);
+            player.containerMenu.broadcastChanges();
+        };
+        helper.startSequence()
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    room[0] = yard.status(made.ship()).shieldCapacity();
+                    check(helper, room[0] == 100, "a shield without cards: " + room[0]);
+                    ShipEntity ship = yard.entity(made.ship());
+                    player.snapTo(ship.getX(), ship.getY() + 1, ship.getZ());
+                    check(helper, yard.open(player, ship.getId(), shield)
+                            && player.containerMenu instanceof ShieldMenu, "the window of the shield opens");
+                    put.accept(card("netherite_capacity_card", "astrafabrica"));
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    room[0] = yard.status(made.ship()).shieldCapacity();
+                    check(helper, room[0] > 100, "a card of Fabrica counts: " + room[0]);
+                    put.accept(card("ship_shield_card", "astranavis"));
+                })
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    ShipStatus now = yard.status(made.ship());
+                    check(helper, now.shieldCapacity() == 100_000 && now.shield() > 100, "the card of a large ship: "
+                            + now.shield() + "/" + now.shieldCapacity());
+                    put.accept(ItemStack.EMPTY);
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    ShipStatus now = yard.status(made.ship());
+                    check(helper, now.shieldCapacity() == 100 && now.shield() <= 100, "and no more than that without: "
+                            + now.shield() + "/" + now.shieldCapacity());
+                    put.accept(card("ship_shield_card", "astranavis"));
+                    player.closeContainer();
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    check(helper, yard.disassemble(made.ship()).done(), "set down");
+                    check(helper, level.getBlockEntity(helm.offset(shield)) instanceof ShieldBlockEntity down
+                            && down.cards().getItem(0).getItem() instanceof ShipShieldCard,
+                            "a shield set down keeps its card");
+                    player.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** A shield shot off a ship lies there with its card in it. */
+    private static void shieldShotOff(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 150, 0)), Direction.SOUTH);
+        BlockPos shield = new BlockPos(-1, 0, 0);
+        level.setBlockAndUpdate(helm.offset(shield), BuiltInRegistries.BLOCK
+                .getValue(com.universium.astrafabrica.Content.id("energy_shield")).defaultBlockState());
+        ((ShieldBlockEntity) level.getBlockEntity(helm.offset(shield))).cards()
+                .setItem(0, card("ship_shield_card", "astranavis"));
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = assemble(yard, level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        helper.startSequence()
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    check(helper, yard.status(made.ship()).shieldCapacity() == 100_000, "it came aboard with the card");
+                    BlockPos at = yard.entity(made.ship()).blockPosition();
+                    yard.hit(made.ship(), shield);
+                    check(helper, level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(12)).stream()
+                            .anyMatch(item -> item.getItem().getOrDefault(DataComponents.CONTAINER,
+                                    ItemContainerContents.EMPTY).nonEmptyItemCopyStream()
+                                    .anyMatch(one -> one.getItem() instanceof ShipShieldCard)),
+                            "a shield shot off keeps its card");
+                })
+                .thenSucceed();
+    }
+
+    private static ItemStack card(String name, String mod) {
+        return new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(mod, name)));
     }
 
     private static BlockState module(String name, Direction facing) {
@@ -1306,6 +1452,11 @@ public final class AstraNavisGameTests {
         check(helper, set.limit("astramundis:mars", false, 4) == 30, "a dimension before its group");
         check(helper, set.limit("minecraft:the_end", false, 0) == 40, "else the default");
         check(helper, set.limit("astramundis:space", true, 1) == 200, "and weightless ones");
+        check(helper, standard.profile().maxMass() == 0 && set.profile().travelReserve() == 0, "no limits unasked");
+        SpeedLimits.Profile profile = SpeedLimits.parse("""
+                {"top_speed": {}, "ship": {"max_mass": 500, "travel_reserve": 6000000}}""").profile();
+        check(helper, profile.maxMass() == 500 && profile.maxEngines() == 0 && profile.travelReserve() == 6_000_000,
+                "the profile of a server: " + profile);
         BlockPos at = new BlockPos(1, 2, 1);
         for (Block barrier : new Block[] {Blocks.BEDROCK, Blocks.REINFORCED_DEEPSLATE, Blocks.END_PORTAL_FRAME}) {
             helper.setBlock(at, barrier);
@@ -1316,57 +1467,174 @@ public final class AstraNavisGameTests {
         helper.succeed();
     }
 
-    /** Every item of the mod has a recipe, and so does everything of ours that any of them asks for. */
+    /**
+     * Everything of this mod can be got in survival: starting from the things of the game and what grows or lies in the
+     * world, recipe after recipe, with the machine, the card and the fluids each of them asks for. A recipe that needs
+     * its own product along the way never becomes possible, so this finds cycles too.
+     */
     private static void makeable(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        Deque<Identifier> wanted = new ArrayDeque<>();
-        for (Identifier id : BuiltInRegistries.ITEM.keySet()) {
-            // The heavy ones are only what old worlds still hold.
-            if (id.getNamespace().equals("astranavis") && !id.getPath().startsWith("heavy_")) {
-                wanted.add(id);
-            }
-        }
-        Set<Identifier> seen = new HashSet<>(wanted);
-        while (!wanted.isEmpty()) {
-            Identifier id = wanted.poll();
-            check(helper, !id.getPath().startsWith("creative"), "nothing needs " + id);
-            // A raw material is mined: its ore has to be in the world.
-            if (id.getPath().startsWith("raw_")) {
-                check(helper, server.getResourceManager().getResource(Identifier.fromNamespaceAndPath(id.getNamespace(),
-                        "worldgen/placed_feature/ore_" + id.getPath().substring(4) + ".json")).isPresent(),
-                        "an ore of " + id);
-                continue;
-            }
-            check(helper, server.getRecipeManager().byKey(ResourceKey.create(Registries.RECIPE, id)).isPresent(),
-                    "a recipe of " + id);
-            var file = server.getResourceManager().getResource(
-                    Identifier.fromNamespaceAndPath(id.getNamespace(), "recipe/" + id.getPath() + ".json"));
-            check(helper, file.isPresent(), "a recipe file of " + id);
-            try (var reader = file.get().openAsReader()) {
-                var recipe = JsonParser.parseReader(reader).getAsJsonObject();
-                List<String> asked = new ArrayList<>();
-                if (recipe.has("key")) {
-                    recipe.getAsJsonObject("key").entrySet().forEach(e -> asked.add(e.getValue().getAsString()));
-                } else {
-                    recipe.getAsJsonArray("ingredients").forEach(e -> asked.add(e.getAsString()));
-                }
-                for (String name : asked) {
-                    Identifier part = Identifier.parse(name);
-                    if (!part.getNamespace().equals("minecraft") && seen.add(part)) {
-                        wanted.add(part);
+        List<JsonObject> recipes = new ArrayList<>();
+        server.getResourceManager().listResources("recipe", path -> path.getPath().endsWith(".json"))
+                .forEach((file, resource) -> {
+                    if (!file.getNamespace().startsWith("astra")) {
+                        return;
                     }
-                }
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
+                    try (var reader = resource.openAsReader()) {
+                        recipes.add(JsonParser.parseReader(reader).getAsJsonObject());
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+        Set<String> all = reachable(server, recipes, Set.of());
+        for (Identifier id : BuiltInRegistries.ITEM.keySet()) {
+            // The heavy ones are only what old worlds still hold; the ores and crystals are placed by a pack.
+            if (id.getNamespace().equals("astranavis") && !id.getPath().startsWith("heavy_")
+                    && !PLACED_BY_PACK.contains(id.getPath())) {
+                check(helper, all.contains(id.toString()), "a way to " + id);
             }
         }
-        // And what powers the ship can be made too.
-        for (String needed : new String[] {"astrafabrica:thermal_dynamo", "astrafabrica:energy_interface",
-                "astrafabrica:assembly_drill"}) {
-            check(helper, server.getRecipeManager()
-                    .byKey(ResourceKey.create(Registries.RECIPE, Identifier.parse(needed))).isPresent(), needed);
+        // The first ship asks for nothing from the asteroids or the far planets, and no orbital processor.
+        Set<String> early = reachable(server, recipes, Set.of("astranavis:gravitite", "astranavis:phase_salt",
+                "astranavis:raw_unobtanium", "astranavis:origin_seed", "astranavis:meteoric_nickel",
+                "astranavis:void_geode", "astrafabrica:orbital_cpu"));
+        for (String needed : new String[] {"astranavis:helm", "astranavis:engine", "astrafabrica:thermal_dynamo",
+                "astrafabrica:energy_interface", "astrafabrica:assembly_drill", "astranavis:ship_power_bank",
+                "astranavis:travel_drive", "astrafabrica:oxygen_generator"}) {
+            check(helper, early.contains(needed), "early enough: " + needed);
         }
         helper.succeed();
+    }
+
+    private static final Set<String> PLACED_BY_PACK = Set.of("budding_gravitite", "budding_unobtanium", "caelium_ore", "gravitite_crystal", "phase_salt",
+            "unobtanium_crystal", "origin_seed_pod", "meteoric_nickel_ore", "void_geode");
+
+    /** The items, fluids and technologies that can be got without ever having one of {@code without}. */
+    private static Set<String> reachable(MinecraftServer server, List<JsonObject> recipes, Set<String> without) {
+        Set<String> got = new HashSet<>();
+        // What Astra Fabrica puts into the world itself.
+        for (Identifier id : BuiltInRegistries.ITEM.keySet()) {
+            String path = id.getPath();
+            String bare = path.replaceFirst("^raw_", "").replaceFirst("_nodule$", "");
+            if (id.getNamespace().equals("astrafabrica") && Stream.of("source_" + path, "source_" + bare, "ore_" + bare)
+                    .anyMatch(feature -> server.getResourceManager().getResource(Identifier.fromNamespaceAndPath(
+                            "astrafabrica", "worldgen/placed_feature/" + feature + ".json")).isPresent())) {
+                got.add(id.toString());
+            }
+        }
+        boolean more = true;
+        while (more) {
+            more = false;
+            for (JsonObject recipe : recipes) {
+                if (asked(recipe).allMatch(name -> name.startsWith(FLUID_TAG) ? anyFluid(name, got)
+                        : name.startsWith("minecraft:") || name.startsWith("#") || got.contains(name))) {
+                    for (String made : given(recipe)) {
+                        more |= !without.contains(made) && got.add(made);
+                    }
+                }
+            }
+        }
+        return got;
+    }
+
+    private static final String FLUID_TAG = "fluid#";
+
+    /** Whether one of the fluids of a tag can be had; a tag that holds nothing never can. */
+    private static boolean anyFluid(String name, Set<String> got) {
+        TagKey<Fluid> tag = TagKey.create(Registries.FLUID, Identifier.parse(name.substring(FLUID_TAG.length())));
+        for (var holder : BuiltInRegistries.FLUID.getTagOrEmpty(tag)) {
+            Identifier id = BuiltInRegistries.FLUID.getKey(holder.value());
+            if (id.getNamespace().equals("minecraft") || got.contains(id.toString())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Stream<String> asked(JsonObject recipe) {
+        List<String> asked = new ArrayList<>();
+        String type = recipe.get("type").getAsString().replaceFirst("^[a-z0-9_]+:", "");
+        if (recipe.has("key")) {
+            recipe.getAsJsonObject("key").entrySet().forEach(e -> asked.add(one(e.getValue())));
+        }
+        if (recipe.has("ingredients")) {
+            recipe.getAsJsonArray("ingredients").forEach(e -> asked.add(one(e)));
+        }
+        // The machines of Astra Fabrica.
+        for (String list : new String[] {"items", "samples"}) {
+            if (recipe.has(list)) {
+                recipe.getAsJsonArray(list)
+                        .forEach(e -> asked.add(e.getAsJsonObject().get("item").getAsString()));
+            }
+        }
+        if (recipe.has("fluids")) {
+            recipe.getAsJsonArray("fluids").forEach(e -> {
+                String fluid = e.getAsJsonObject().get("fluid").getAsString();
+                asked.add(fluid.startsWith("#") ? FLUID_TAG + fluid.substring(1) : fluid);
+            });
+        }
+        if (recipe.has("card")) {
+            asked.add("technology " + recipe.get("card").getAsString());
+        }
+        String machine = switch (type) {
+            case "processing" -> "fluid_processor";
+            case "pressing" -> "alloy_press";
+            case "fabricating" -> "molecular_fabricator";
+            case "scanning" -> "data_scanner";
+            case "research" -> "research_laboratory";
+            default -> null;
+        };
+        if (machine != null) {
+            asked.add("astrafabrica:" + machine);
+        }
+        if (type.equals("research")) {
+            asked.add("astrafabrica:lab_sample");
+            asked.add("astrafabrica:blank_data_card");
+        }
+        return asked.stream();
+    }
+
+    /** An ingredient that is a single name, or the first of those it may be. */
+    private static String one(JsonElement ingredient) {
+        return (ingredient.isJsonArray() ? ingredient.getAsJsonArray().get(0) : ingredient).getAsString();
+    }
+
+    private static List<String> given(JsonObject recipe) {
+        List<JsonElement> results = new ArrayList<>();
+        if (recipe.has("result")) {
+            results.add(recipe.get("result"));
+        }
+        if (recipe.has("results")) {
+            recipe.getAsJsonArray("results").forEach(results::add);
+        }
+        List<String> given = new ArrayList<>();
+        for (JsonElement result : results) {
+            if (!result.isJsonObject()) {
+                given.add(result.getAsString());
+                continue;
+            }
+            JsonObject made = result.getAsJsonObject();
+            if (made.has("id")) {
+                given.add(made.get("id").getAsString());
+            }
+            if (made.has("components")
+                    && made.getAsJsonObject("components").has("astrafabrica:technology")) {
+                given.add("technology "
+                        + made.getAsJsonObject("components").get("astrafabrica:technology").getAsString());
+            }
+        }
+        if (recipe.has("fluid_result")) {
+            given.add(recipe.getAsJsonObject("fluid_result").get("fluid").getAsString());
+        }
+        if (recipe.has("cards")) {
+            recipe.getAsJsonArray("cards").forEach(
+                    e -> given.add("technology " + e.getAsJsonObject().get("technology").getAsString()));
+        }
+        // A bucket holds what it was filled with.
+        given.stream().filter(name -> name.startsWith("astranavis:") && BuiltInRegistries.FLUID
+                        .containsKey(Identifier.parse(name))).toList()
+                .forEach(fluid -> given.add(fluid + "_bucket"));
+        return given;
     }
 
     /** A block of a network or a gate keeps the ship on the ground, and is named. */
@@ -1410,7 +1678,140 @@ public final class AstraNavisGameTests {
                 .thenSucceed();
     }
 
-    /** A vindicator that walks into a shield set against creatures is thrown back; one set against shots lets it by. */
+    /** What a flying ship has left is in its bank when it is set down, and in the ship again when it goes up. */
+    private static void banked(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 170, 0)), Direction.SOUTH);
+        // Nothing else gives it energy.
+        level.setBlockAndUpdate(helm.offset(1, 0, 0), Blocks.OAK_PLANKS.defaultBlockState());
+        BlockState bank = BuiltInRegistries.BLOCK.getValue(Content.id("ship_power_bank")).defaultBlockState();
+        level.setBlockAndUpdate(helm.offset(-1, 0, 0), bank.setValue(PowerBankBlock.CHARGE, 10));
+        Shipyard yard = Shipyard.of(level.getServer());
+        // A mod that keeps the deck to itself stops whoever asks.
+        ServerPlayer asker = helper.makeMockServerPlayerInLevel();
+        BlockPos kept = helm.below().immutable();
+        ShipApi.protect((player, pos) -> player != asker || !pos.equals(kept));
+        Shipyard.Result refused = yard.assemble(level, helm, asker);
+        check(helper, !refused.done() && ShipApi.mayTake(asker, helm) && !ShipApi.mayTake(asker, kept),
+                "protected: " + refused.message().getString());
+        asker.discard();
+        Shipyard.Result made = assemble(yard, level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        double step = 500_000 / 10.0;
+        double held = yard.status(made.ship()).energy();
+        check(helper, held > 9 * step && held <= 10 * step, "the bank filled the ship: " + held);
+        helper.startSequence()
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    double flown = yard.status(made.ship()).energy();
+                    check(helper, flown < held, "flying takes it: " + held + " " + flown);
+                    Shipyard.Result down = yard.disassemble(made.ship());
+                    check(helper, down.done(), "set down: " + down.message().getString());
+                    BlockState left = level.getBlockState(helm.offset(-1, 0, 0));
+                    check(helper, left.getBlock() instanceof PowerBankBlock
+                                    && left.getValue(PowerBankBlock.CHARGE) == (int) (flown / step),
+                            "the bank has what was left, " + flown + ": " + left);
+                })
+                .thenSucceed();
+    }
+
+    /** Random ticks grow a crystal from bud to bud, and the geodes of the End are there to be placed. */
+    private static void grows(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = new BlockPos(2, 3, 2);
+        for (String name : new String[] {"gravitite", "unobtanium"}) {
+            helper.setBlock(at, BuiltInRegistries.BLOCK.getValue(Content.id("budding_" + name)));
+            BlockPos pos = helper.absolutePos(at);
+            for (int tick = 0; tick < 2000; tick++) {
+                level.getBlockState(pos).randomTick(level, pos, level.getRandom());
+            }
+            for (Direction side : Direction.values()) {
+                BlockState there = level.getBlockState(pos.relative(side));
+                check(helper, there.is(BuiltInRegistries.BLOCK.getValue(Content.id(name + "_crystal"))),
+                        side + " has grown: " + there);
+                level.setBlockAndUpdate(pos.relative(side), Blocks.AIR.defaultBlockState());
+            }
+            check(helper, level.registryAccess().lookupOrThrow(Registries.PLACED_FEATURE)
+                    .containsKey(Content.id("geode_" + name))
+                    && level.registryAccess().lookupOrThrow(Registries.PLACED_FEATURE)
+                    .containsKey(Content.id("geode_" + name + "_deep")), "geodes of " + name);
+            // Only Silk Touch takes the budding block.
+            ItemStack pick = new ItemStack(Items.DIAMOND_PICKAXE);
+            check(helper, Block.getDrops(level.getBlockState(pos), level, pos, null, null, pick).isEmpty(),
+                    "a plain pickaxe breaks it");
+            pick.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                    .getOrThrow(Enchantments.SILK_TOUCH), 1);
+            List<ItemStack> taken = Block.getDrops(level.getBlockState(pos), level, pos, null, null, pick);
+            check(helper, taken.size() == 1 && taken.get(0).is(level.getBlockState(pos).getBlock().asItem()),
+                    "Silk Touch takes it: " + taken);
+        }
+        helper.succeed();
+    }
+
+    /** The limits of a server, the helm of a city and a beacon. */
+    private static void allowed(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 210, 0)), Direction.SOUTH);
+        Shipyard yard = Shipyard.of(level.getServer());
+        Join.all(level, helm);
+        yard.allow(new SpeedLimits.Profile(5, 0, 0));
+        Shipyard.Result heavy = yard.assemble(level, helm);
+        yard.allow(new SpeedLimits.Profile(0, 1, 0));
+        Shipyard.Result many = yard.assemble(level, helm);
+        yard.allow(null);
+        check(helper, !heavy.done() && !many.done(), "over the limits: " + heavy.message().getString() + " "
+                + many.message().getString());
+
+        BlockState city = Content.helm.get().defaultBlockState()
+                .setValue(ModuleBlock.FACING, Direction.SOUTH);
+        level.setBlockAndUpdate(helm, city);
+        ServerPlayer one = helper.makeMockServerPlayerInLevel();
+        one.teleportTo(helm.getX() + 0.5, helm.getY() + 1, helm.getZ() + 0.5);
+        Set<UUID> heirs = new HashSet<>();
+        Identifier gene = Content.id("heir");
+        PlayerProperties.Provider provider = new PlayerProperties.Provider() {
+            @Override
+            public boolean knows(Identifier property) {
+                return property.equals(gene);
+            }
+
+            @Override
+            public boolean has(ServerPlayer player, Identifier property) {
+                return heirs.contains(player.getUUID());
+            }
+        };
+        PlayerProperties.provide(provider);
+        PlayerProperties.take(Map.of(Content.id("test"),
+                JsonParser.parseString("{\"use_product\": {\"astranavis:helm\": \"astranavis:heir\"}}")
+                        .getAsJsonObject()));
+        try {
+            city.useWithoutItem(level, one, new BlockHitResult(Vec3.atCenterOf(helm), Direction.UP, helm, false));
+            check(helper, level.getBlockState(helm).is(Content.helm.get()), "a stranger assembles nothing");
+            heirs.add(one.getUUID());
+            Join.all(level, helm);
+            city.useWithoutItem(level, one, new BlockHitResult(Vec3.atCenterOf(helm), Direction.UP, helm, false));
+            check(helper, level.getBlockState(helm).isAir(), "an heir does: " + level.getBlockState(helm));
+            heirs.clear();
+            check(helper, !yard.move(yard.aboard(one) == null ? 1 : yard.aboard(one), one,
+                    level.getServer().getLevel(Level.NETHER), one.position()), "a stranger takes it nowhere");
+        } finally {
+            PlayerProperties.take(Map.of());
+            PlayerProperties.withdraw(provider);
+        }
+
+        // Only its owner calls a ship to a beacon.
+        BlockPos mark = helm.offset(20, 0, 0);
+        level.setBlockAndUpdate(mark, BuiltInRegistries.BLOCK.getValue(Content.id("jump_beacon")).defaultBlockState());
+        yard.mark(level, mark, one.getUUID());
+        ServerPlayer other = helper.makeMockServerPlayerInLevel();
+        check(helper, yard.call(1, other, level, mark).getString()
+                .equals(Component.translatable("astranavis.beacon.not_yours").getString()), "not for others");
+        one.discard();
+        other.discard();
+        helper.succeed();
+    }
+
+    /** A creature that walks into a shield set against creatures is thrown back; one set against shots lets it by. */
     private static void keepsOut(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 130, 0)), Direction.SOUTH);
@@ -1418,6 +1819,12 @@ public final class AstraNavisGameTests {
                 .getValue(com.universium.astrafabrica.Content.id("energy_shield")).defaultBlockState();
         level.setBlockAndUpdate(helm.offset(-1, 0, 0),
                 shield.setValue(ShieldBlock.KEEPS, ShieldBlock.Keeps.MOBS));
+        // The creature stands beside the ship, maybe over the edge of a chunk that nobody has loaded.
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) {
+                level.setChunkForced((helm.getX() >> 4) + x, (helm.getZ() >> 4) + z, true);
+            }
+        }
         Shipyard yard = Shipyard.of(level.getServer());
         Shipyard.Result made = assemble(yard, level, helm);
         check(helper, made.done(), "assembled: " + made.message().getString());
@@ -1430,7 +1837,7 @@ public final class AstraNavisGameTests {
                     check(helper, ship.shield() > 0, "charged: " + ship.shield());
                     Vec3 middle = ship.toWorld(ship.middle(), ship.position(), ship.turning());
                     outside[0] = middle.add(ship.radius() + 2.5, 0, 0);
-                    one[0] = (Mob) BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.withDefaultNamespace("vindicator"))
+                    one[0] = (Mob) BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.withDefaultNamespace("cow"))
                             .create(level, EntitySpawnReason.COMMAND);
                     one[0].setNoAi(true);
                     one[0].snapTo(outside[0].x, outside[0].y, outside[0].z);
@@ -1441,7 +1848,7 @@ public final class AstraNavisGameTests {
                 .thenIdle(2)
                 .thenExecute(() -> {
                     check(helper, one[0].position().distanceTo(outside[0]) < 1, "thrown back: "
-                            + one[0].position().distanceTo(outside[0]));
+                            + one[0].position().distanceTo(outside[0]) + ", removed: " + one[0].getRemovalReason());
                     one[0].discard();
                     yard.hit(made.ship(), BlockPos.ZERO);
                 })
@@ -1935,6 +2342,12 @@ public final class AstraNavisGameTests {
                 .thenExecute(() -> {
                     check(helper, ShipApi.isAboard(pilot) && ShipApi.steers(pilot), "aboard and steering");
                     check(helper, ShipApi.isAboard(passenger) && !ShipApi.steers(passenger), "the other one stands");
+                    yard.allow(new SpeedLimits.Profile(0, 0, Long.MAX_VALUE));
+                    check(helper, !ShipApi.move(pilot, space, there), "too little energy to leave");
+                    yard.allow(null);
+                })
+                .thenIdle(105)
+                .thenExecute(() -> {
                     check(helper, ShipApi.move(pilot, space, there), "moved");
                 })
                 .thenIdle(60)
@@ -1949,6 +2362,12 @@ public final class AstraNavisGameTests {
                     check(helper, Math.abs(state.pose().vy()) < 0.2, "it does not fall: " + state.pose());
                     check(helper, passenger.level() == space && ShipApi.isAboard(passenger),
                             "the passenger is left behind: " + passenger.level().dimension() + passenger.position());
+                    // Something stands where it would arrive: it comes out higher.
+                    for (int x = -2; x <= 2; x++) {
+                        for (int z = -3; z <= 3; z++) {
+                            level.setBlockAndUpdate(helm.offset(x, 2, z), Blocks.STONE.defaultBlockState());
+                        }
+                    }
                     check(helper, ShipApi.move(pilot, level, Vec3.atCenterOf(helm).add(0, 2, 0)), "moved back");
                 })
                 .thenIdle(60)
@@ -1956,6 +2375,7 @@ public final class AstraNavisGameTests {
                     ShipEntity back = yard.entity(made.ship());
                     check(helper, back != null && back.level() == level, "the ship is back: " + back);
                     check(helper, pilot.getVehicle() == back, "with the pilot at the helm");
+                    check(helper, pilot.getY() > helm.getY() + 6, "above what was there: " + pilot.position());
                     check(helper, passenger.level() == level && ShipApi.isAboard(passenger), "and the passenger");
                     passenger.discard();
                     pilot.stopRiding();

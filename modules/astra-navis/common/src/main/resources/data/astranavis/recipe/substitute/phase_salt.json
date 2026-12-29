@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astrafabrica:halite",
+    "astrafabrica:halite",
+    "minecraft:ender_pearl"
+  ],
+  "result": {
+    "id": "astranavis:phase_salt",
+    "count": 2
+  }
+}

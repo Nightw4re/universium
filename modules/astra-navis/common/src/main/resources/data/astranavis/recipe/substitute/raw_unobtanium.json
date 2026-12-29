@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:netherite_scrap",
+    "astrafabrica:nyx_glass",
+    "minecraft:echo_shard"
+  ],
+  "result": {
+    "id": "astranavis:raw_unobtanium",
+    "count": 2
+  }
+}

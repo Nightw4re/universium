@@ -1,19 +1,30 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "misc",
-  "pattern": [
-    " R ",
-    "SNS",
-    " P "
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:reinforced_frame",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:navigation_processor",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:servo_motor",
+      "count": 2
+    },
+    {
+      "item": "astranavis:flight_recorder",
+      "count": 1
+    }
   ],
-  "key": {
-    "R": "astranavis:flight_recorder",
-    "S": "astrafabrica:servo_motor",
-    "N": "astrafabrica:navigation_processor",
-    "P": "astrafabrica:reinforced_frame"
-  },
-  "result": {
-    "id": "astranavis:helm",
-    "count": 1
-  }
+  "results": [
+    {
+      "id": "astranavis:helm",
+      "count": 1
+    }
+  ],
+  "card": "astrafabrica:n",
+  "power": 240,
+  "time": 200
 }

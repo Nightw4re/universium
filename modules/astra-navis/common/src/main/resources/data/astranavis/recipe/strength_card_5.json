@@ -1,0 +1,30 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astranavis:gravity_lattice",
+      "count": 4
+    },
+    {
+      "item": "astranavis:inertial_damper",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:reactor_bus",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:fusion_injector",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "id": "astranavis:strength_card_5",
+      "count": 1
+    }
+  ],
+  "card": "astrafabrica:q",
+  "power": 1200,
+  "time": 400
+}

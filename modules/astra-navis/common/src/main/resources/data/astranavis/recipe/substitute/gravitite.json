@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astrafabrica:raw_asterium",
+    "minecraft:shulker_shell",
+    "minecraft:obsidian"
+  ],
+  "result": {
+    "id": "astranavis:gravitite",
+    "count": 2
+  }
+}

@@ -21,6 +21,7 @@ public final class AstraNavisForge {
         var modBus = context.getModBusGroup();
         AstraNavis.init();
         Registration registration = new Registration();
+        registration.fluidTypes();
         Setup.register(registration);
         registration.register(modBus);
         Network.register();

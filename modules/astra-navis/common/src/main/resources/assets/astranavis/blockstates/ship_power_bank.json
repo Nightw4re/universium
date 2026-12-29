@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "astranavis:block/ship_power_bank"
+    },
+    "facing=south": {
+      "model": "astranavis:block/ship_power_bank",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "astranavis:block/ship_power_bank",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "astranavis:block/ship_power_bank",
+      "y": 90
+    },
+    "facing=up": {
+      "model": "astranavis:block/ship_power_bank",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "astranavis:block/ship_power_bank",
+      "x": 90
+    }
+  }
+}

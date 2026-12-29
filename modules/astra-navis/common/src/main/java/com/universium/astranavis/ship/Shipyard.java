@@ -23,10 +23,20 @@ import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.player.Player;
 import com.universium.astrafabrica.core.Rooms;
+import com.universium.astrafabrica.air.Breathing;
+import com.universium.astrafabrica.shield.ShieldBlockEntity;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+import net.minecraft.world.item.Item;
+import com.universium.astranavis.item.ShipShieldCard;
 import com.universium.astranavis.Content;
 import com.universium.astrafabrica.block.AirBlock;
 import com.universium.astrafabrica.block.CannonBlock;
+import com.universium.astranavis.ShipApi;
 import com.universium.astranavis.block.HelmBlock;
+import com.universium.astranavis.block.JumpBeaconBlock;
+import com.universium.astrafabrica.api.PlayerProperties;
+import com.universium.astranavis.block.PowerBankBlock;
 import com.universium.astranavis.block.HeavyBlock;
 import com.universium.astranavis.block.UpgradeBlock;
 import com.universium.astranavis.block.ModuleBlock;
@@ -108,13 +118,17 @@ import org.joml.Vector3d;
 public final class Shipyard {
     /** The most blocks in one ship. */
     public static final int MOST_BLOCKS = 300_000;
+    /** How far from where a ship would arrive a beacon of its owner takes it over, in blocks. */
+    private static final int BEACON_REACH = 512;
+    private SpeedLimits.Profile allowed;
+    /** Not before this tick is a ship that could not leave tried again. */
+    private final Map<Integer, Long> stuck = new HashMap<>();
     /** Past this much ground among what hangs together, the ship is taken to stand on the world. */
     private static final int MOST_GROUND = 20_000;
+    /** The warnings of {@code rust/src/ship/warnings.rs}, in the order of their bits. */
+    private static final String[] WARNINGS = {"no_power", "weak_power", "no_charge", "no_upright",
+            "upright_one_sided", "too_heavy", "no_drive", "drive_one_sided", "overpowered"};
     private static final double GRAVITY = 9.81;
-    /** The speed a ship can lose at once without harm, and the damage for each block a second above it. */
-    private static final double SAFE = 12;
-    private static final double CRASH = 5;
-    private static final int MOST_BROKEN = 16;
     /** How long a ship lies fallen over before it is set down, in ticks. */
     private static final int FALLEN = 100;
     /** How many block places may be looked at to find room for a ship. */
@@ -126,8 +140,6 @@ public final class Shipyard {
                     + at.getY() * at.getY()).thenComparingInt(at -> -at.getY()))
             .toList();
     private static final double DRAG = 0.5;
-    /** How far a shot goes, what it takes from shields, and how large a hole it blows in the ground. */
-    private static final double SHOT = 10;
     /** The most speed braking takes off a ship, in blocks a second each second. */
     private static final double BRAKES = 20;
     /** For how many ticks after a use changes are looked for, and how far from the block that was used. */
@@ -181,8 +193,10 @@ public final class Shipyard {
     private final Cushions cushions = new Cushions();
     private final Guns guns = new Guns();
     private final ShipTurrets turrets = new ShipTurrets(guns);
+    /** The ships of this game, in one memory: they move between its dimensions. */
+    private final ShipWorld.Library physics = ShipWorld.Library.load();
     private final ShieldWalls walls = new ShieldWalls();
-    private final ShipHold hold = new ShipHold();
+    private final ShipHold hold = new ShipHold(physics);
     /** The window of a block of a ship that each player has open. */
     private final Map<UUID, Aboard.Open> opened = new HashMap<>();
     /** By ship, where a block of it was used lately. */
@@ -269,7 +283,7 @@ public final class Shipyard {
     }
 
     private Space space(ResourceKey<Level> dimension) {
-        return spaces.computeIfAbsent(dimension, key -> new Space(new ShipWorld(ShipWorld.Library.bundled(),
+        return spaces.computeIfAbsent(dimension, key -> new Space(new ShipWorld(physics,
                 Content.weightless(key) ? 0 : GRAVITY, Content.weightless(key) ? 0 : DRAG)));
     }
 
@@ -520,13 +534,23 @@ public final class Shipyard {
     private void keepCharge(int id, ServerLevel shipyard) {
         Inlets found = inlets.get(id);
         ShipWorld.State state = state(id);
-        if (found == null || state == null) {
+        if (state == null) {
             return;
         }
         long left = (long) (state.energy() * EnergyInterfaceBlockEntity.PER_SHIP_UNIT);
-        for (BlockPos at : found.ports()) {
+        for (BlockPos at : found == null ? List.<BlockPos>of() : found.ports()) {
             if (shipyard.getBlockEntity(at) instanceof EnergyInterfaceBlockEntity port) {
                 left -= port.insert(left);
+            }
+        }
+        // Then the banks, which keep what they hold in their state.
+        for (BlockPos cell : record(id).cells) {
+            BlockPos at = plot(id).offset(cell);
+            BlockState there = shipyard.getBlockState(at);
+            if (there.getBlock() instanceof PowerBankBlock) {
+                int steps = (int) Math.clamp(left / PowerBankBlock.STEP, 0, PowerBankBlock.STEPS);
+                left -= (long) steps * PowerBankBlock.STEP;
+                shipyard.setBlock(at, there.setValue(PowerBankBlock.CHARGE, steps), Block.UPDATE_CLIENTS);
             }
         }
     }
@@ -538,14 +562,14 @@ public final class Shipyard {
         return new ShipBlocks.Part(local, state, look == null ? state : look);
     }
 
-    private static BlockPos plot(int id) {
+    public static BlockPos plot(int id) {
         return new BlockPos(id * PLOT, PLOT_HEIGHT, 0);
     }
 
-    private static List<ShipWorld.Cell> connected(ServerLevel level, BlockPos helm, boolean[] unloaded,
+    private List<ShipWorld.Cell> connected(ServerLevel level, BlockPos helm, boolean[] unloaded,
                                                   Predicate<BlockPos> takes) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        return ShipWorld.Library.bundled().connected(helm.getX(), helm.getY(), helm.getZ(), MOST_BLOCKS, (x, y, z) -> {
+        return physics.connected(helm.getX(), helm.getY(), helm.getZ(), MOST_BLOCKS, (x, y, z) -> {
             pos.set(x, y, z);
             if (level.isOutsideBuildHeight(pos)) {
                 return false;
@@ -562,7 +586,7 @@ public final class Shipyard {
      * The helm and the joined blocks that hang together with it, with the other halves of doors and beds. Empty when
      * there are too many.
      */
-    private static List<ShipWorld.Cell> joined(ServerLevel level, BlockPos helm, boolean[] unloaded) {
+    private List<ShipWorld.Cell> joined(ServerLevel level, BlockPos helm, boolean[] unloaded) {
         Marks marks = Marks.of(level);
         List<ShipWorld.Cell> found = connected(level, helm, unloaded, pos -> pos.equals(helm)
                 || marks.has(pos) && AssemblyDrill.joins(level, pos));
@@ -592,39 +616,25 @@ public final class Shipyard {
         if (ship == null) {
             return List.of();
         }
-        ShipWorld.Report report = space(ship.dimension).world.report(id);
-        // Told against the weight on a planet, wherever the ship is.
-        double weight = report.mass() * 9.81;
+        ShipWorld world = space(ship.dimension).world;
+        ShipWorld.Report report = world.report(id);
         List<Component> lines = new ArrayList<>();
         lines.add(Component.translatable("astranavis.report.mass", Math.round(report.mass()),
                 Math.round(report.lift() / 9.81)));
         Inlets found = inlets.getOrDefault(id, new Inlets(List.of(), Set.of()));
         ServerLevel shipyard = server.getLevel(Content.SHIPYARD);
-        if (report.storage() == 0) {
-            lines.add(warning("no_power"));
-        } else if (found.ports().isEmpty()) {
-            if (report.supply() < report.need()) {
-                lines.add(warning("weak_power", Math.round(report.need()), Math.round(report.supply())));
-            }
-        } else if (report.supply() == 0 && report.energy() == 0 && shipyard != null && found.ports().stream()
+        boolean empty = shipyard != null && found.ports().stream()
                 .allMatch(at -> !(shipyard.getBlockEntity(at) instanceof EnergyInterfaceBlockEntity port)
-                        || port.stored() == 0)) {
-            lines.add(warning("no_charge"));
-        }
-        if (report.upright() == 0) {
-            lines.add(warning("no_upright"));
-        } else if (report.uprightOneSided()) {
-            lines.add(warning("upright_one_sided"));
-        } else if (report.lift() < weight) {
-            lines.add(warning("too_heavy"));
-        }
-        if (report.drive() == 0 && !report.driveOneSided()) {
-            lines.add(warning("no_drive"));
-        } else if (report.driveOneSided()) {
-            lines.add(warning("drive_one_sided"));
-        }
-        if (report.drive() > report.mass() * 15 * 3) {
-            lines.add(Component.translatable("astranavis.report.overpowered").withStyle(ChatFormatting.GRAY));
+                        || port.stored() == 0);
+        int wrong = world.warnings(id, !found.ports().isEmpty(), empty);
+        for (int i = 0; i < WARNINGS.length; i++) {
+            if ((wrong & 1 << i) != 0) {
+                lines.add(WARNINGS[i].equals("weak_power")
+                        ? warning(WARNINGS[i], Math.round(report.need()), Math.round(report.supply()))
+                        : WARNINGS[i].equals("overpowered")
+                        ? Component.translatable("astranavis.report.overpowered").withStyle(ChatFormatting.GRAY)
+                        : warning(WARNINGS[i]));
+            }
         }
         return lines;
     }
@@ -635,6 +645,11 @@ public final class Shipyard {
 
     /** Puts the blocks connected to the helm at {@code helm} together into a ship. */
     public Result assemble(ServerLevel level, BlockPos helm) {
+        return assemble(level, helm, null);
+    }
+
+    /** As above, asked by a player, who may only take what they are allowed to; null asks nobody. */
+    public Result assemble(ServerLevel level, BlockPos helm, ServerPlayer asker) {
         BlockState helmState = level.getBlockState(helm);
         if (level.dimension() == Content.SHIPYARD || !(helmState.getBlock() instanceof HelmBlock)) {
             return Result.refused("no_helm");
@@ -676,6 +691,28 @@ public final class Shipyard {
         if (!stays.isEmpty()) {
             return Result.refused("not_portable",
                     ComponentUtils.formatList(stays, Component.literal(", ")));
+        }
+        if (asker != null) {
+            long kept = found.stream()
+                    .filter(cell -> !ShipApi.mayTake(asker, new BlockPos(cell.x(), cell.y(), cell.z())))
+                    .count();
+            if (kept > 0) {
+                return Result.refused("protected", kept);
+            }
+        }
+        SpeedLimits.Profile allowed = profile();
+        if (allowed.maxMass() > 0 && found.size() > allowed.maxMass()) {
+            return Result.refused("over_mass", found.size(), allowed.maxMass());
+        }
+        if (allowed.maxEngines() > 0) {
+            var all = ModuleData.read(server);
+            long engines = found.stream()
+                    .map(cell -> level.getBlockState(new BlockPos(cell.x(), cell.y(), cell.z())))
+                    .filter(state -> Upgrades.kind(all, Upgrades.upgraded(state)) instanceof ModuleKind.Engine)
+                    .count();
+            if (engines > allowed.maxEngines()) {
+                return Result.refused("too_many_engines", engines, allowed.maxEngines());
+            }
         }
         // A heavy module of an earlier version goes aboard as what it is now.
         for (ShipWorld.Cell cell : found) {
@@ -742,6 +779,12 @@ public final class Shipyard {
             }
         }
         space.world.rebuild(id);
+        // What the banks were set down with goes back into the ship.
+        long banked = moves.stream().filter(move -> move.state().getBlock() instanceof PowerBankBlock)
+                .mapToLong(move -> (long) move.state().getValue(PowerBankBlock.CHARGE) * PowerBankBlock.STEP).sum();
+        if (banked > 0) {
+            space.world.charge(id, (double) banked / EnergyInterfaceBlockEntity.PER_SHIP_UNIT);
+        }
         space.world.setPose(id, new ShipWorld.Pose(helm.getX() + 0.5 - middle.x, helm.getY() + 0.5 - middle.y,
                 helm.getZ() + 0.5 - middle.z, 0, rotation.y, 0, rotation.w, 0, 0, 0, 0, 0, 0));
         ShipRecords.Ship ship = new ShipRecords.Ship(id, level.dimension(), cells, space.world.save(id));
@@ -932,6 +975,7 @@ public final class Shipyard {
         history.remove(ship.id);
         resting.remove(ship.id);
         holders.remove(ship.id);
+        shieldCards.remove(ship.id);
         inlets.remove(ship.id);
         walls.forget(ship.id);
         helm.remove(ship.id);
@@ -1013,21 +1057,9 @@ public final class Shipyard {
                 continue;
             }
             Vec3 at = ship.toShip(center);
-            List<BlockPos> near = ship.blocks().keySet().stream()
-                    .filter(block -> Vec3.atCenterOf(block).distanceTo(at) <= radius)
-                    .sorted(java.util.Comparator.comparingDouble(block -> Vec3.atCenterOf(block).distanceToSqr(at)))
-                    .toList();
-            if (near.isEmpty()) {
-                continue;
-            }
-            // Shields take it first.
-            double left = space(record(id).dimension).world.damage(id, radius * SHOT);
-            if (left > 0) {
-                // An electronic block takes all within its reach, less what the shields held; others the nearest few.
-                double reach = left / SHOT;
-                List<BlockPos> broken = charged
-                        ? near.stream().filter(block -> Vec3.atCenterOf(block).distanceTo(at) <= reach).toList()
-                        : near.subList(0, Math.min(near.size(), Math.min(MOST_BROKEN, (int) Math.ceil(reach))));
+            List<BlockPos> broken = space(record(id).dimension).world.blast(id, at.x, at.y, at.z, radius, charged)
+                    .stream().map(cell -> new BlockPos(cell.x(), cell.y(), cell.z())).toList();
+            if (!broken.isEmpty()) {
                 blowUp(id, broken, explosiveShot ? SPARK_OF_A_BLAST : SPARK);
             }
         }
@@ -1136,7 +1168,7 @@ public final class Shipyard {
         BlockState state = ship.blocks().get(local);
         ShipRecords.Ship record = record(ship.ship());
         if (state != null && state.is(Content.VOLATILE) && record != null
-                && space(record.dimension).world.damage(record.id, SHOT) > 0) {
+                && space(record.dimension).world.strike(record.id)) {
             blowUp(record.id, List.of(local), SPARK);
         }
     }
@@ -1152,17 +1184,13 @@ public final class Shipyard {
         if (ship == null || entity == null) {
             return;
         }
-        double left = space(ship.dimension).world.damage(id, (impact.x() - SAFE) * CRASH);
-        if (left <= 0) {
-            return;
-        }
         Vector3d side = new Quaterniond(entity.turning()).conjugate()
                 .transform(new Vector3d(impact.dx(), impact.dy(), impact.dz()));
-        List<BlockPos> struck = ship.cells.stream()
-                .sorted(java.util.Comparator.<BlockPos>comparingDouble(
-                        at -> -(at.getX() * side.x + at.getY() * side.y + at.getZ() * side.z)))
-                .limit(Math.min(MOST_BROKEN, (int) Math.ceil(left / SHOT)))
-                .toList();
+        List<BlockPos> struck = space(ship.dimension).world.crash(id, impact.x(), side.x, side.y, side.z).stream()
+                .map(cell -> new BlockPos(cell.x(), cell.y(), cell.z())).toList();
+        if (struck.isEmpty()) {
+            return;
+        }
         server.getLevel(ship.dimension).playSound(null, entity.blockPosition(), SoundEvents.ANVIL_LAND,
                 SoundSource.BLOCKS, 1.0F, 0.6F);
         hit(id, struck);
@@ -1708,6 +1736,7 @@ public final class Shipyard {
             ShipRecords.Ship ship = record(open.ship());
             if (ship != null) {
                 refresh(ship, open.cells().getFirst());
+                cardsMoved(ship, open.cells().getFirst());
             }
             if (!still) {
                 opened.remove(entry.getKey(), open);
@@ -1773,7 +1802,7 @@ public final class Shipyard {
         if (modules == null || ticks % 20 == 0) {
             modules = ModuleData.read(server);
         }
-        ModuleKind kind = Upgrades.kind(modules, state);
+        ModuleKind kind = module(modules, state, shield(shipyard, entity, local));
         ShieldBlock.State works = module > 0 && world.powered(id, module)
                 ? ShieldBlock.State.WORKING : ShieldBlock.State.NO_POWER;
         long blocks = 0;
@@ -1827,6 +1856,67 @@ public final class Shipyard {
         return true;
     }
 
+    /** The cards in the energy shields of each ship when it was last tuned. */
+    private final Map<Integer, List<Item>> shieldCards = new HashMap<>();
+
+    /**
+     * What a module of a ship is, with what is in it. The cards of an energy shield raise what it takes in and how fast
+     * it fills, by as much as on the ground; the card of a large ship puts other numbers in their place.
+     */
+    private ModuleKind module(Map<Identifier, ModuleKind> modules, BlockState state, BlockEntity kept) {
+        ModuleKind kind = Upgrades.kind(modules, state);
+        if (!(kind instanceof ModuleKind.Shield shield) || !(kept instanceof ShieldBlockEntity emitter)) {
+            return kind;
+        }
+        Breathing breathing = Breathing.of(server);
+        double capacity = (double) emitter.capacity(breathing) / Math.max(1, breathing.shieldCharge(0));
+        double recharge = (double) emitter.recharge(breathing) / Math.max(1, breathing.shieldRecharge(0));
+        Identifier large = BuiltInRegistries.BLOCK.getKey(state.getBlock()).withSuffix("/ship");
+        if (cards(emitter).anyMatch(card -> card instanceof ShipShieldCard)
+                && modules.get(large) instanceof ModuleKind.Shield ship) {
+            // It sits where a capacity card would, so there is nothing else to raise the capacity by.
+            shield = ship;
+            capacity = 1;
+        }
+        return new ModuleKind.Shield(shield.capacity() * capacity, shield.recharge() * recharge,
+                shield.power() * recharge);
+    }
+
+    private static Stream<Item> cards(ShieldBlockEntity emitter) {
+        return IntStream.range(0, emitter.cards().getContainerSize())
+                .mapToObj(slot -> emitter.cards().getItem(slot))
+                .filter(stack -> !stack.isEmpty())
+                .map(ItemStack::getItem);
+    }
+
+    /**
+     * The block of an energy shield aboard, else null. Only those are asked for in the shipyard: asking reads its chunk.
+     */
+    private static BlockEntity shield(ServerLevel shipyard, ShipEntity ship, BlockPos at) {
+        BlockState state = ship.blocks().get(at);
+        return state != null && state.getBlock() instanceof ShieldBlock
+                ? shipyard.getBlockEntity(plot(ship.ship()).offset(at)) : null;
+    }
+
+    /** The cards in the energy shields of a ship. */
+    private static List<Item> held(ServerLevel shipyard, ShipRecords.Ship ship, ShipEntity entity) {
+        return ship.fitted.stream()
+                .map(at -> shield(shipyard, entity, at))
+                .filter(kept -> kept instanceof ShieldBlockEntity)
+                .flatMap(kept -> cards((ShieldBlockEntity) kept))
+                .toList();
+    }
+
+    /** A card moved in the window of a shield changes no block, so the cards are compared with those last seen. */
+    private void cardsMoved(ShipRecords.Ship ship, BlockPos at) {
+        ShipEntity entity = awake.get(ship.id);
+        ServerLevel shipyard = server.getLevel(Content.SHIPYARD);
+        if (entity != null && shipyard != null && shield(shipyard, entity, at) != null
+                && !held(shipyard, ship, entity).equals(shieldCards.get(ship.id))) {
+            tune(ship, entity);
+        }
+    }
+
     /**
      * Tells the physics what the modules of a ship are now: with their cards, on or off as redstone has them, and how
      * fast the best of its engines may take it where it is.
@@ -1839,7 +1929,8 @@ public final class Shipyard {
         for (int i = 0; i < ship.fitted.size(); i++) {
             BlockPos at = ship.fitted.get(i);
             BlockState state = entity.blocks().get(at);
-            ModuleKind kind = state == null ? null : Upgrades.kind(modules, state);
+            ModuleKind kind = state == null ? null
+                    : module(modules, state, shield(shipyard, entity, at));
             if (kind == null) {
                 continue;
             }
@@ -1851,6 +1942,7 @@ public final class Shipyard {
             }
             listen(ship, shipyard, at, state);
         }
+        shieldCards.put(ship.id, held(shipyard, ship, entity));
         world.setTopSpeed(ship.id, speeds.limits().limit(ship.dimension.identifier().toString(),
                 Content.weightless(ship.dimension), best));
     }
@@ -1929,8 +2021,17 @@ public final class Shipyard {
     /** Called by the entry point of the loader when a client asks for the autopilot. */
     public static void auto(ServerPlayer player, ShipAuto asked) {
         Shipyard yard = of(player.level().getServer());
+        int called = asked.what() == ShipAuto.RECALL
+                ? Math.max(ShipCompass.ship(player.getMainHandItem()), ShipCompass.ship(player.getOffhandItem()))
+                : player.getVehicle() instanceof ShipEntity ridden ? ridden.ship() : 0;
+        // Stopping is always allowed.
+        if (asked.what() != ShipAuto.STOP && yard.awake.get(called) != null
+                && !yard.obeys(yard.awake.get(called), player)) {
+            player.sendOverlayMessage(Component.translatable("astranavis.ship.helm_refused"));
+            return;
+        }
         if (asked.what() == ShipAuto.RECALL) {
-            int id = Math.max(ShipCompass.ship(player.getMainHandItem()), ShipCompass.ship(player.getOffhandItem()));
+            int id = called;
             player.sendOverlayMessage(Component.translatable("astranavis.auto." + yard.recall(id, player)));
         } else if (player.getVehicle() instanceof ShipEntity entity && entity.pilot() == player) {
             player.sendOverlayMessage(Component.translatable("astranavis.auto."
@@ -1938,12 +2039,86 @@ public final class Shipyard {
         }
     }
 
+    /** Whether the property rules let the player give the helm of the ship orders. */
+    private boolean obeys(ShipEntity ship, ServerPlayer player) {
+        // Within the ship its helm is at the origin.
+        BlockState helmState = ship.blocks().get(BlockPos.ZERO);
+        return helmState == null
+                || PlayerProperties.mayUse(player, new ItemStack(helmState.getBlock()));
+    }
+
+    /** Whether nothing stands where the blocks of the ship would be with its middle there. */
+    private static boolean free(ServerLevel level, ShipEntity ship, Vec3 at, ShipWorld.Pose pose) {
+        Quaterniond turned = new Quaterniond(pose.qx(), pose.qy(), pose.qz(), pose.qw());
+        Vector3d point = new Vector3d();
+        for (BlockPos cell : ship.blocks().keySet()) {
+            turned.transform(point.set(cell.getX() + 0.5, cell.getY() + 0.5, cell.getZ() + 0.5));
+            BlockPos there = BlockPos.containing(at.x + point.x, at.y + point.y, at.z + point.z);
+            if (!level.getBlockState(there).getCollisionShape(level, there).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Puts a beacon down for its owner. */
+    public void mark(ServerLevel level, BlockPos pos, UUID owner) {
+        records.beacons.removeIf(one -> one.dimension() == level.dimension() && one.pos().equals(pos));
+        records.beacons.add(new ShipRecords.Beacon(level.dimension(), pos.immutable(), owner));
+        records.setDirty();
+    }
+
+    /** Calls a ship to a beacon, for who owns both. Returns what to tell them. */
+    public Component call(int id, ServerPlayer player, ServerLevel level, BlockPos pos) {
+        boolean own = records.beacons.stream().anyMatch(one -> one.dimension() == level.dimension()
+                && one.pos().equals(pos) && one.owner().equals(player.getUUID()));
+        if (!own) {
+            return Component.translatable("astranavis.beacon.not_yours");
+        }
+        if (awake.get(id) != null && !obeys(awake.get(id), player)) {
+            return Component.translatable("astranavis.ship.helm_refused");
+        }
+        return Component.translatable("astranavis.auto." + recall(id, player, Vec3.atBottomCenterOf(pos.above())));
+    }
+
+    /** The nearest beacon of the owner within reach of a place; those that are gone are forgotten. */
+    private BlockPos beacon(ServerLevel level, UUID owner, Vec3 near) {
+        BlockPos found = null;
+        for (var each = records.beacons.iterator(); each.hasNext(); ) {
+            ShipRecords.Beacon one = each.next();
+            if (one.dimension() != level.dimension() || !one.owner().equals(owner)) {
+                continue;
+            }
+            double away = Math.hypot(one.pos().getX() - near.x, one.pos().getZ() - near.z);
+            if (away > BEACON_REACH || found != null
+                    && away >= Math.hypot(found.getX() - near.x, found.getZ() - near.z)) {
+                continue;
+            }
+            if (level.getBlockState(one.pos()).getBlock() instanceof JumpBeaconBlock) {
+                found = one.pos();
+            } else {
+                each.remove();
+                records.setDirty();
+            }
+        }
+        return found;
+    }
+
+    /** Takes the place of the limits of the file until it is given null; for tests. */
+    public void allow(SpeedLimits.Profile profile) {
+        allowed = profile;
+    }
+
+    private SpeedLimits.Profile profile() {
+        return allowed != null ? allowed : speeds.limits().profile();
+    }
+
     /** Brings a ship to a standstill, whatever it was doing, until it stands or its pilot steers again. */
     public String stop(int id) {
         if (!awake.containsKey(id)) {
             return "off";
         }
-        autos.put(id, Autopilot.stop());
+        autos.put(id, Autopilot.stop(physics));
         return "stop";
     }
 
@@ -1952,18 +2127,7 @@ public final class Shipyard {
      * engines cannot.
      */
     private boolean brake(int id, ShipWorld world) {
-        ShipWorld.Report report = world.report(id);
-        double strength = report.drive() + report.lift();
-        if (report.energy() <= 0 || strength <= 0) {
-            return false;
-        }
-        ShipWorld.Pose pose = world.state(id).pose();
-        double speed = Math.sqrt(pose.vx() * pose.vx() + pose.vy() * pose.vy() + pose.vz() * pose.vz());
-        double taken = Math.clamp(strength / Math.max(1, report.mass()), 5, BRAKES) / 20;
-        double scale = speed <= taken ? 0 : (speed - taken) / speed;
-        world.setPose(id, new ShipWorld.Pose(pose.x(), pose.y(), pose.z(), pose.qx(), pose.qy(), pose.qz(), pose.qw(),
-                pose.vx() * scale, pose.vy() * scale, pose.vz() * scale, pose.spinX(), pose.spinY(), pose.spinZ()));
-        return true;
+        return world.brake(id, BRAKES);
     }
 
     /** Puts who assembled a ship down as the one who may call it. */
@@ -1991,7 +2155,7 @@ public final class Shipyard {
         }
         Autopilot now = autos.get(id);
         if (now == null) {
-            autos.put(id, Autopilot.hold(space(record(id).dimension).world.state(id).pose(),
+            autos.put(id, Autopilot.hold(physics, space(record(id).dimension).world.state(id).pose(),
                     Hull.yaw(entity.turning())));
             return "hold";
         }
@@ -2005,6 +2169,10 @@ public final class Shipyard {
 
     /** Sends a ship without a pilot to whoever calls it. Returns what comes of it. */
     public String recall(int id, ServerPlayer player) {
+        return recall(id, player, player.position());
+    }
+
+    private String recall(int id, ServerPlayer player, Vec3 target) {
         ShipRecords.Ship ship = record(id);
         if (ship == null) {
             return "no_compass";
@@ -2023,7 +2191,7 @@ public final class Shipyard {
         autos.entrySet().removeIf(other -> other.getValue().mode != Autopilot.Mode.HOLD
                 && record(other.getKey()) != null && player.getUUID().equals(record(other.getKey()).owner)
                 && (awake.get(other.getKey()) == null || awake.get(other.getKey()).pilot() == null));
-        autos.put(id, Autopilot.come(player.position(), entity == null ? 0 : Hull.yaw(entity.turning())));
+        autos.put(id, Autopilot.come(physics, target, entity == null ? 0 : Hull.yaw(entity.turning())));
         return "coming";
     }
 
@@ -2031,6 +2199,10 @@ public final class Shipyard {
     private ShipWorld.Input orders(int id, ShipEntity entity) {
         ShipWorld.Input keys = entity.pilot() instanceof ServerPlayer ? orders(entity)
                 : helm.getOrDefault(id, ShipWorld.Input.NONE);
+        if (entity.pilot() instanceof ServerPlayer one && !obeys(entity, one)) {
+            // Whoever the helm of a city no longer answers to can still bring it down.
+            keys = new ShipWorld.Input(0, 0, Math.min(0, keys.vertical()), 0, false, false);
+        }
         Autopilot auto = autos.get(id);
         if (auto == null) {
             return keys;
@@ -2144,9 +2316,16 @@ public final class Shipyard {
      * way and speed, once the pilot sits again.
      */
     public boolean move(int id, ServerPlayer player, ServerLevel level, Vec3 at) {
+        // One step of one tick: the ship is in one dimension or the other in whatever is saved.
         ShipRecords.Ship ship = record(id);
         ShipEntity old = awake.get(id);
-        if (ship == null || old == null || ship.dimension == level.dimension()) {
+        if (ship == null || old == null || ship.dimension == level.dimension()
+                || ticks < stuck.getOrDefault(id, 0L)) {
+            return false;
+        }
+        if (!obeys(old, player)) {
+            player.sendOverlayMessage(Component.translatable("astranavis.ship.helm_refused"));
+            stuck.put(id, ticks + 100L);
             return false;
         }
         ShipWorld from = space(ship.dimension).world;
@@ -2155,6 +2334,30 @@ public final class Shipyard {
         Vec3 shift = at.subtract(player.position());
         // Above the build limit is fine, as ships fly there; below the floor of the world is not.
         double y = Math.max(level.getMinY() + pose.y() - box.minY() + 1, pose.y() + shift.y);
+        shift = new Vec3(shift.x, y - pose.y(), shift.z);
+        long reserve = profile().travelReserve();
+        if (from.state(id).energy() * EnergyInterfaceBlockEntity.PER_SHIP_UNIT < reserve) {
+            player.sendOverlayMessage(Component.translatable("astranavis.travel.reserve", reserve));
+            stuck.put(id, ticks + 100L);
+            return false;
+        }
+        // A beacon of the owner nearby is where the ship arrives.
+        BlockPos beacon = ship.owner == null ? null : beacon(level, ship.owner, at);
+        if (beacon != null) {
+            y = beacon.getY() + 2 + pose.y() - box.minY();
+            shift = new Vec3(beacon.getX() + 0.5 - pose.x(), y - pose.y(), beacon.getZ() + 0.5 - pose.z());
+        }
+        // Not into what stands there: higher up, where there is room.
+        double lift = 0;
+        while (!free(level, old, new Vec3(pose.x() + shift.x, y + lift, pose.z() + shift.z), pose)) {
+            lift += 8;
+            if (lift > 256) {
+                player.sendOverlayMessage(Component.translatable("astranavis.travel.no_room"));
+                stuck.put(id, ticks + 100L);
+                return false;
+            }
+        }
+        y += lift;
         shift = new Vec3(shift.x, y - pose.y(), shift.z);
         byte[] state = from.save(id);
         ShipWorld target = space(level.dimension()).world;
@@ -2242,15 +2445,7 @@ public final class Shipyard {
             if (limit == null || !awake.containsKey(ship.id)) {
                 continue;
             }
-            ShipWorld world = space(ship.dimension).world;
-            ShipWorld.Pose pose = world.state(ship.id).pose();
-            double speed = Math.sqrt(pose.vx() * pose.vx() + pose.vy() * pose.vy() + pose.vz() * pose.vz());
-            if (speed > limit) {
-                double scale = limit / speed;
-                world.setPose(ship.id, new ShipWorld.Pose(pose.x(), pose.y(), pose.z(), pose.qx(), pose.qy(),
-                        pose.qz(), pose.qw(), pose.vx() * scale, pose.vy() * scale, pose.vz() * scale,
-                        pose.spinX(), pose.spinY(), pose.spinZ()));
-            }
+            space(ship.dimension).world.limitSpeed(ship.id, limit);
         }
     }
 

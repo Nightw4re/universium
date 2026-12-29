@@ -18,5 +18,5 @@ Postav loď z libovolných bloků, přidej kormidlo, napájení a motory a leť,
 - [Bloky](blocks.md)
 - [Když něco nejde](problems.md)
 
-Když míříš na blok modu a podržíš klávesu příručky, otevře se jeho stránka i s receptem. Všechno se vyrábí na
-pracovním stole; energii dodá [tepelné dynamo](block-energy.md).
+Když míříš na blok modu a podržíš klávesu příručky, otevře se jeho stránka i s receptem. Kormidlo, motor a cestovní
+pohon se vyrábějí ve strojích Astra Fabriky (viz [Materiály a díly](materials.md)), ostatní na pracovním stole; energii dodá [tepelné dynamo](block-energy.md).

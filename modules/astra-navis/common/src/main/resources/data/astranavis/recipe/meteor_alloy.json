@@ -1,0 +1,21 @@
+{
+  "type": "astrafabrica:pressing",
+  "items": [
+    {
+      "item": "astranavis:meteoric_nickel",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:trinium_plate",
+      "count": 2
+    }
+  ],
+  "results": [
+    {
+      "id": "astranavis:meteor_alloy",
+      "count": 4
+    }
+  ],
+  "power": 240,
+  "time": 120
+}

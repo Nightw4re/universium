@@ -1,0 +1,26 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:reinforced_frame",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:power_relay",
+      "count": 4
+    },
+    {
+      "item": "astrafabrica:power_cell",
+      "count": 4
+    }
+  ],
+  "results": [
+    {
+      "id": "astranavis:ship_power_bank",
+      "count": 1
+    }
+  ],
+  "card": "astrafabrica:e",
+  "power": 160,
+  "time": 180
+}

@@ -1,7 +1,10 @@
 package com.universium.astranavis;
 
 import com.universium.astranavis.menu.UpgradeMenu;
+import com.universium.astranavis.fluid.ShipFluid;
 import com.universium.astranavis.ship.ShipEntity;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.function.Supplier;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -11,6 +14,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 
 /** What the mod adds, once the loader has registered it. */
@@ -18,6 +22,7 @@ public final class Content {
     public static Supplier<Block> helm;
     public static Supplier<MenuType<UpgradeMenu>> upgradeMenu;
     public static Supplier<EntityType<ShipEntity>> ship;
+    public static final Map<ShipFluid, Supplier<Fluid>> fluids = new EnumMap<>(ShipFluid.class);
 
     /** Blocks that stay behind when a ship is put together: the ground and what grows or flows on it. */
     /** Blocks of networks and gates that would lose what they are by being taken along. */

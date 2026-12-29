@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#astranavis:has_unobtanium_deep",
+  "features": "astranavis:geode_unobtanium_deep",
+  "step": "local_modifications"
+}

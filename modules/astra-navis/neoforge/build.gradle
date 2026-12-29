@@ -1,6 +1,7 @@
 apply plugin: "net.neoforged.moddev"
 
 def target = rootProject.astraNavisTarget
+def module = { String path -> rootProject.file(path) }
 def common = project(":common").projectDir
 def core = project(":core").projectDir
 
@@ -23,7 +24,14 @@ def gametest = sourceSets.create("gametest") {
     runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
 }
 
-apply from: rootProject.file("native.gradle")
+apply from: rootProject.file("rules.gradle")
+
+// The client test makes a world of its own each time; the ones before it go.
+tasks.matching { it.name == "runClientSmoke" }.configureEach {
+    doFirst {
+        delete rootProject.fileTree("run/neoforge/saves") { include "smoke-*/**", "big-*/**" }
+    }
+}
 
 // The blocks that work without ships are a mod of their own, which this one needs. Build it first.
 // Fabrica has a version of its own.
@@ -53,6 +61,10 @@ neoForge {
         }
     }
     runs {
+        // Worlds and settings of the development runs, outside build/ so that a clean keeps them.
+        configureEach {
+            gameDirectory = module("run/neoforge")
+        }
         client {
             client()
         }
@@ -68,27 +80,24 @@ neoForge {
             if (providers.gradleProperty("schematic").present) {
                 systemProperty "astranavis.schematic", providers.gradleProperty("schematic").get()
             }
-            jvmArgument "--enable-native-access=ALL-UNNAMED"
         }
         // Joins a running server as one of the players of ServerSmoke: -Prole=Pilot -Pserver=127.0.0.1:25599
         join {
             client()
             sourceSet = sourceSets.gametest
             def role = providers.gradleProperty("role").getOrElse("Pilot")
-            gameDirectory = project.file("run/join-$role")
+            gameDirectory = module("run/neoforge/join-$role")
             systemProperty "astranavis.role", role
             if (providers.gradleProperty("ship").present) {
                 systemProperty "astranavis.ship", providers.gradleProperty("ship").get()
             }
             programArguments.addAll "--username", providers.gradleProperty("name").getOrElse(role),
                     "--quickPlayMultiplayer", providers.gradleProperty("server").getOrElse("127.0.0.1:25599")
-            jvmArgument "--enable-native-access=ALL-UNNAMED"
         }
         gameTestServer {
             type = "gameTestServer"
             sourceSet = sourceSets.gametest
             systemProperty "neoforge.enabledGameTestNamespaces", "astranavis"
-            jvmArgument "--enable-native-access=ALL-UNNAMED"
         }
     }
 }

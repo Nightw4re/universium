@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "astranavis:block/ship_power_bank"
+  }
+}

@@ -16,7 +16,7 @@ final class Join {
     static void all(ServerLevel level, BlockPos helm) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         Marks marks = Marks.of(level);
-        ShipWorld.Library.bundled().connected(helm.getX(), helm.getY(), helm.getZ(), 300_000, (x, y, z) -> {
+        ShipWorld.Library.load().connected(helm.getX(), helm.getY(), helm.getZ(), 300_000, (x, y, z) -> {
             pos.set(x, y, z);
             if (level.isOutsideBuildHeight(pos) || !level.isLoaded(pos)) {
                 return false;
