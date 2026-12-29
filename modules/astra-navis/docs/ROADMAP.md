@@ -10,7 +10,7 @@
 
 ## Stages
 
-The order is a proposal.
+What is open for 1.1.0 is in [Assignment](ASSIGNMENT-1.1.md). The order below is a proposal.
 
 - [x] Repository skeleton for NeoForge, Fabric, Forge and Horizon
 - [x] Physics and modules outside the game, reached from Rust and from Java
