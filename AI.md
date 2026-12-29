@@ -13,7 +13,7 @@
 - Use Gradle from the repository root. [settings.gradle](settings.gradle) lists the active projects, and module-local `gradle.properties` files own versioning. Keep module versions there.
 - Use `gradle :<project>:test` for an affected module and `gradle :<project>:build` when its artifact is affected. Use `gradle test` for broad Java verification.
 - Use `gradle runClient` or `gradle runServer` for WebCraft development. See [WebCraft](modules/webcraft/README.md) for settings. The [frontend guide](modules/webcraft/frontend/README.md) owns the preview and static bundle commands.
-- Use existing repository entrypoints for the [preview exporter](modules/webcraft/exports.md#run-a-curseforge-export-from-the-command-line) and [Graphify](docs/graphify.md).
+- Use the existing repository entrypoint for the [preview exporter](modules/webcraft/exports.md#run-a-curseforge-export-from-the-command-line).
 
 ## Local workflows and artifacts
 
@@ -23,7 +23,7 @@
   - `modules/<module>/build/`: the one current build. Apply [single-build.gradle](gradle/single-build.gradle), so each successful `jar` deletes the module's earlier JARs, keeping one JAR per Minecraft target. Do not copy or back up builds elsewhere.
   - `modules/<module>/run/`: game directories and exports that must survive `clean`. It is ignored by Git.
   - Logs, captures and verification reports are temporary. Write them outside the repository and delete them when the check is done.
-- Release files go to `releases/output/<mod>/<version>/<commit>/`, the one place where versions and commits name folders, because publishing reuses those preserved files. Graphify graphs go to `graphify-out/`. The one exception is the Astra build tools that their READMEs and `native.gradle` keep in `.local-artifacts/tools/`, until Astra moves to this layout.
+- Release files go to `releases/output/<mod>/<version>/<commit>/`, the one place where versions and commits name folders, because publishing reuses those preserved files. The one exception is the Astra build tools that their READMEs and `native.gradle` keep in `.local-artifacts/tools/`, until Astra moves to this layout.
 - Keep the last good output and at most one compact failure bundle. Remove the bundle after a successful rerun. Preserve active runs, user data, diagnostic evidence, and release or rollback material. The [WebCraft requirements](modules/webcraft/AGENTS.md#exports) cover export retention per pack configuration.
 
 ## Commit format

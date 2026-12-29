@@ -13,7 +13,6 @@ modules/*/run/
 /releases/tools/
 /release.local.json
 /release.local.properties
-graphify-out/
 *.tsbuildinfo
 
 # WebCraft runtime and build artifacts
