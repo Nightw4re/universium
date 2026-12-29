@@ -285,7 +285,7 @@ charged storage (§8.5).
   Without Astra Mundis the damaged Core comes from the chests of Porta's own ruins, one chest in four.
 - The Gate Battery is a block of its own (8 million FE, 4,096 FE/t, direct contact), not one more capacitor. It only
   feeds Cores and Interfaces it touches and never makes energy; cables can also draw from it.
-- Astra Fabrica 1.1.0-alpha.1 or newer is required, for the recipes of its machines.
+- Astra Fabrica 1.1.0-beta.1 or newer is required, for the recipes of its machines.
 - A destination file may name a `property`; dialing there asks Astra Fabrica's `PlayerProperties`. It guards dialing
   only: passage, administration and the way back stay as they were, and no shipped destination asks for one.
 - Other mods get the address of a destination from `api.GateAddresses` by the id of its file.

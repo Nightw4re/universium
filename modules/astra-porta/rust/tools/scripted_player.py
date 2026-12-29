@@ -200,7 +200,7 @@ class Bot:
                 else:
                     offer.write_bytes(body[1 + body[0]:])
                     return
-                self.send(2, string("horizon:mod_list") + varint(1) + string("astraporta") + string("1.1.0-alpha.1"))
+                self.send(2, string("horizon:mod_list") + varint(1) + string("astraporta") + string("1.1.0-beta.1"))
         elif packet == 15:
             self.send(7, varint(0))
         elif packet == 4:
