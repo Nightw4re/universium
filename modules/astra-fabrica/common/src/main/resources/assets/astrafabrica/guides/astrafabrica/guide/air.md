@@ -1,8 +1,8 @@
 ---
 navigation:
-  title: Air and cold
+  title: "Air and cold"
   icon: astrafabrica:oxygen_generator
-  position: 40
+  position: 5
 ---
 
 # Air and cold
@@ -15,3 +15,10 @@ Air held by a generator or a shield is warm.
 In space of Astra Mundis their air protects as well as a space suit does.
 
 The server owner can set which dimensions and biomes have air and which are cold in `config/astrafabrica.json`.
+
+- [Oxygen Generator](oxygen-generator.md)
+- [Containment Shield](containment-shield.md)
+- [Protective Suits](suits.md)
+- [Respirator and Mantle](suit-basic.md)
+- [Shielded and Flight Suit](suit-middle.md)
+- [Expedition Suit and Seal](suit-expedition.md)

@@ -1,8 +1,9 @@
 ---
 navigation:
-  title: Generátor kyslíku
+  title: "Generátor kyslíku"
   icon: astrafabrica:oxygen_generator
-  position: 20
+  position: 1
+  parent: air.md
 item_ids:
   - astrafabrica:oxygen_generator
 ---

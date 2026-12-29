@@ -1,8 +1,8 @@
 ---
 navigation:
-  title: Maskování
-  icon: minecraft:bookshelf
-  position: 8
+  title: "Maskování"
+  icon: astrafabrica:motion_controller
+  position: 9
 ---
 
 # Maskování

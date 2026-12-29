@@ -1,8 +1,9 @@
 ---
 navigation:
-  title: Hvězdný generátor
+  title: "Hvězdný generátor"
   icon: astrafabrica:stellar_generator
-  position: 13
+  position: 3
+  parent: power.md
 item_ids:
   - astrafabrica:stellar_generator
 ---

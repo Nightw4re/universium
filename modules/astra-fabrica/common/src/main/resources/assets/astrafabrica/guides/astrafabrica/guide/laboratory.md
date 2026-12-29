@@ -1,8 +1,9 @@
 ---
 navigation:
-  title: Laboratory
+  title: "Research Laboratory"
   icon: astrafabrica:research_laboratory
-  position: 10
+  position: 6
+  parent: machines.md
 item_ids:
   - astrafabrica:research_laboratory
 ---
