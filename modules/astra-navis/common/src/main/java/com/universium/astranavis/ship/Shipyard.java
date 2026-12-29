@@ -27,7 +27,6 @@ import com.universium.astranavis.Content;
 import com.universium.astrafabrica.block.AirBlock;
 import com.universium.astrafabrica.block.CannonBlock;
 import com.universium.astranavis.ShipApi;
-import com.universium.astranavis.block.CityHelmBlock;
 import com.universium.astranavis.block.HelmBlock;
 import com.universium.astranavis.block.JumpBeaconBlock;
 import com.universium.astrafabrica.api.PlayerProperties;
@@ -1957,7 +1956,7 @@ public final class Shipyard {
         // Stopping is always allowed.
         if (asked.what() != ShipAuto.STOP && yard.awake.get(called) != null
                 && !yard.obeys(yard.awake.get(called), player)) {
-            player.sendOverlayMessage(Component.translatable("astranavis.ship.city_helm_refused"));
+            player.sendOverlayMessage(Component.translatable("astranavis.ship.helm_refused"));
             return;
         }
         if (asked.what() == ShipAuto.RECALL) {
@@ -1969,11 +1968,11 @@ public final class Shipyard {
         }
     }
 
-    /** Whether the helm of the ship takes orders from the player: only that of a city asks who they are. */
+    /** Whether the property rules let the player give the helm of the ship orders. */
     private boolean obeys(ShipEntity ship, ServerPlayer player) {
         // Within the ship its helm is at the origin.
         BlockState helmState = ship.blocks().get(BlockPos.ZERO);
-        return helmState == null || !(helmState.getBlock() instanceof CityHelmBlock)
+        return helmState == null
                 || PlayerProperties.mayUse(player, new ItemStack(helmState.getBlock()));
     }
 
@@ -2006,7 +2005,7 @@ public final class Shipyard {
             return Component.translatable("astranavis.beacon.not_yours");
         }
         if (awake.get(id) != null && !obeys(awake.get(id), player)) {
-            return Component.translatable("astranavis.ship.city_helm_refused");
+            return Component.translatable("astranavis.ship.helm_refused");
         }
         return Component.translatable("astranavis.auto." + recall(id, player, Vec3.atBottomCenterOf(pos.above())));
     }
@@ -2254,7 +2253,7 @@ public final class Shipyard {
             return false;
         }
         if (!obeys(old, player)) {
-            player.sendOverlayMessage(Component.translatable("astranavis.ship.city_helm_refused"));
+            player.sendOverlayMessage(Component.translatable("astranavis.ship.helm_refused"));
             stuck.put(id, ticks + 100L);
             return false;
         }

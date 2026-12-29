@@ -1,7 +1,8 @@
 package com.universium.astranavis;
 
-import com.universium.astranavis.block.CityHelmBlock;
 import com.universium.astranavis.block.HeavyBlock;
+import net.minecraft.world.level.block.AmethystClusterBlock;
+import com.universium.astranavis.block.BuddingCrystalBlock;
 import com.universium.astranavis.block.JumpBeaconBlock;
 import com.universium.astranavis.block.PowerBankBlock;
 import com.universium.astranavis.fluid.ShipFluid;
@@ -79,6 +80,33 @@ public final class Setup {
         }
     }
 
+    /**
+     * A crystal that grows: the budding block, which cannot be taken along, three buds and the grown crystal, which
+     * drops what is carried.
+     */
+    private void crystal(String name, String carried) {
+        List<Supplier<Block>> stages = new ArrayList<>();
+        stages.add(stage("small_" + name + "_bud", 3, 8, Blocks.SMALL_AMETHYST_BUD, false));
+        stages.add(stage("medium_" + name + "_bud", 4, 10, Blocks.MEDIUM_AMETHYST_BUD, false));
+        stages.add(stage("large_" + name + "_bud", 5, 10, Blocks.LARGE_AMETHYST_BUD, false));
+        stages.add(stage(name + "_crystal", 7, 10, Blocks.AMETHYST_CLUSTER, true));
+        Supplier<Block> budding = registrar.add(Registries.BLOCK, "budding_" + name, key -> new BuddingCrystalBlock(
+                BlockBehaviour.Properties.ofFullCopy(Blocks.BUDDING_AMETHYST).setId(key), stages));
+        listed.add(registrar.add(Registries.ITEM, "budding_" + name,
+                key -> new BlockItem(budding.get(), new Item.Properties().setId(key).useBlockDescriptionPrefix())));
+        listed.add(registrar.add(Registries.ITEM, name + "_crystal", key -> new BlockItem(stages.get(3).get(),
+                new Item.Properties().setId(key).useBlockDescriptionPrefix())));
+        item(carried);
+    }
+
+    private Supplier<Block> stage(String name, float height, float width, Block like, boolean grown) {
+        return registrar.add(Registries.BLOCK, name, key -> {
+            BlockBehaviour.Properties properties = BlockBehaviour.Properties.ofFullCopy(like).setId(key);
+            return new AmethystClusterBlock(height, width,
+                    grown ? properties.requiresCorrectToolForDrops() : properties.noLootTable());
+        });
+    }
+
     /** A fluid and its bucket. It lives in tanks and buckets only. */
     private void fluid(ShipFluid kind) {
         // The two ask for each other: the bucket is registered after the fluid and looked up when asked.
@@ -95,7 +123,8 @@ public final class Setup {
         Content.helm = block("helm", HelmBlock::new);
         for (String name : new String[] {"engine", "travel_drive", "gyroscope", "stabiliser"}) {
             ModuleBlock.Aim aim = name.equals("engine") ? ModuleBlock.Aim.LOOK : ModuleBlock.Aim.UP;
-            Supplier<Block> plain = block(name, properties -> new UpgradeBlock(properties, aim));
+            Supplier<Block> plain = block(name, properties -> new UpgradeBlock(properties, aim,
+                    name.equals("engine") ? 6 : 4));
             // Kept so that what was built with them is not lost, and offered to nobody.
             unlisted("heavy_" + name, properties -> new HeavyBlock(properties.randomTicks(), aim, plain));
         }
@@ -108,16 +137,21 @@ public final class Setup {
         }
         // The modules only the larger ships use.
         block("ship_power_bank", properties -> new PowerBankBlock(properties));
-        block("gravity_engine", properties -> new ModuleBlock(properties, ModuleBlock.Aim.LOOK));
-        block("city_lift_engine", properties -> new ModuleBlock(properties, ModuleBlock.Aim.LOOK));
-        block("city_helm", properties -> new CityHelmBlock(properties));
         Content.projector = block("shield_projector", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         block("jump_beacon", JumpBeaconBlock::new);
+        // Nine of a thing, to keep and to build with.
+        block("gravitite_block", Block::new);
+        block("raw_caelium_block", Block::new);
+        block("raw_unobtanium_block", Block::new);
+        block("meteoric_nickel_block", Block::new);
+        block("caelium_block", Block::new);
+        block("unobtanium_block", Block::new);
+        block("meteor_alloy_block", Block::new);
         // What is mined or gathered, and what is carried away from it where that is not the block itself.
         source("caelium_ore", "raw_caelium");
-        source("gravitite_crystal", "gravitite");
+        crystal("gravitite", "gravitite");
         source("phase_salt", null, Blocks.SAND);
-        source("unobtanium_crystal", "raw_unobtanium");
+        crystal("unobtanium", "raw_unobtanium");
         source("origin_seed_pod", "origin_seed", Blocks.PUMPKIN);
         source("meteoric_nickel_ore", "meteoric_nickel");
         source("void_geode", null);

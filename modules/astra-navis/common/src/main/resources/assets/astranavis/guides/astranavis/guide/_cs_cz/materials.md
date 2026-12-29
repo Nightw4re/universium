@@ -73,3 +73,10 @@ na pracovním stole (modpack může tyto recepty odebrat):
 - **1000 mB Vztlaková kapalina** (procesor kapalin, 160 FE/t, 120 t): 1 × Surové caelium, 1000 mB Kryogel
 - **1000 mB Fázové chladivo** (procesor kapalin, 240 FE/t, 120 t): 2 × Fázová sůl, 1000 mB Kryogel
 - **2000 mB Kondenzát prázdnoty** (procesor kapalin, 400 FE/t, 200 t): 1 × Prázdnotová geoda, 1000 mB Rezonanční kapalina
+
+## Rostoucí krystaly
+
+Gravitit a unobtanium rostou na pučících blocích, které jsou v geodách hluboko v Overworldu a ve vnějším Endu. Pučící
+blok se neopotřebovává. Vezme ho jen krumpáč se Silk Touch a pak roste, kamkoli ho dáš. Vyrobit ho nejde.
+
+Devět kusů suroviny dá na pracovním stole její blok a blok vrátí devět kusů.

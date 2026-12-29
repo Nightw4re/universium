@@ -12,7 +12,7 @@
   ],
   "fluids": [
     {
-      "fluid": "astranavis:void_condensate",
+      "fluid": "#c:void_condensate",
       "amount": 500
     }
   ],

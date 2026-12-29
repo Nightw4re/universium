@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "astranavis:block/gravitite_crystal"
+    "model": "astranavis:item/gravitite_crystal"
   }
 }

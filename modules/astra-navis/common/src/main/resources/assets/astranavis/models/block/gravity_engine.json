@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/orientable",
-  "textures": {
-    "front": "astranavis:block/gravity_engine",
-    "side": "astranavis:block/gravity_engine_side",
-    "top": "astranavis:block/hull"
-  }
-}

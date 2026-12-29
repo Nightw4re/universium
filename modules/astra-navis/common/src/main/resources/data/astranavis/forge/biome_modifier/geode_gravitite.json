@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#astranavis:has_gravitite",
+  "features": "astranavis:geode_gravitite",
+  "step": "local_modifications"
+}

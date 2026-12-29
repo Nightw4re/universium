@@ -1,6 +1,6 @@
 {
-  "parent": "minecraft:block/cube_all",
+  "parent": "minecraft:block/cross",
   "textures": {
-    "all": "astranavis:block/gravitite_crystal"
+    "cross": "astranavis:block/gravitite_crystal"
   }
 }

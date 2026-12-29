@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "astranavis:block/unobtanium_crystal"
+    "model": "astranavis:item/unobtanium_crystal"
   }
 }

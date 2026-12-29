@@ -5,13 +5,21 @@
       "rolls": 1,
       "entries": [
         {
-          "type": "minecraft:item",
-          "name": "astranavis:gravitite"
-        }
-      ],
-      "conditions": [
-        {
-          "condition": "minecraft:survives_explosion"
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "astranavis:gravitite_crystal",
+              "condition": "minecraft:tool/can_silk_touch"
+            },
+            {
+              "type": "minecraft:item",
+              "name": "astranavis:gravitite",
+              "condition": {
+                "type": "minecraft:survives_explosion"
+              }
+            }
+          ]
         }
       ]
     }

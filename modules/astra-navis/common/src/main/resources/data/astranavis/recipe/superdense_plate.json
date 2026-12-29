@@ -12,7 +12,7 @@
   ],
   "fluids": [
     {
-      "fluid": "astranavis:phase_coolant",
+      "fluid": "#c:phase_coolant",
       "amount": 500
     }
   ],

@@ -6,6 +6,13 @@
     "astranavis:unobtanium_crystal",
     "astranavis:origin_seed_pod",
     "astranavis:meteoric_nickel_ore",
-    "astranavis:void_geode"
+    "astranavis:void_geode",
+    "astranavis:gravitite_block",
+    "astranavis:raw_caelium_block",
+    "astranavis:raw_unobtanium_block",
+    "astranavis:meteoric_nickel_block",
+    "astranavis:caelium_block",
+    "astranavis:unobtanium_block",
+    "astranavis:meteor_alloy_block"
   ]
 }

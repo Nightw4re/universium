@@ -1,7 +1,30 @@
 {
   "variants": {
-    "": {
+    "facing=up": {
       "model": "astranavis:block/unobtanium_crystal"
+    },
+    "facing=down": {
+      "model": "astranavis:block/unobtanium_crystal",
+      "x": 180
+    },
+    "facing=north": {
+      "model": "astranavis:block/unobtanium_crystal",
+      "x": 90
+    },
+    "facing=south": {
+      "model": "astranavis:block/unobtanium_crystal",
+      "x": 90,
+      "y": 180
+    },
+    "facing=west": {
+      "model": "astranavis:block/unobtanium_crystal",
+      "x": 90,
+      "y": 270
+    },
+    "facing=east": {
+      "model": "astranavis:block/unobtanium_crystal",
+      "x": 90,
+      "y": 90
     }
   }
 }

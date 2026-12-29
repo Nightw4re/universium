@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#astranavis:has_unobtanium",
+  "features": "astranavis:geode_unobtanium",
+  "step": "local_modifications"
+}

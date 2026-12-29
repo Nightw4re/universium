@@ -17,7 +17,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The most ships fly in each dimension, from {@code config/astranavis-server.json}. A limit is one number, or a list
- * by the tier of the best engine: without a card, then I to IV. It is set for a dimension, for a group of dimensions
+ * by the tier of the best engine: without a card, then I to VI. It is set for a dimension, for a group of dimensions
  * named in the file, for {@code weightless} ones or as the {@code default}; the first of these that says something
  * wins, in that order.
  */
@@ -75,7 +75,7 @@ public final class SpeedLimits {
         }
         Map<String, double[]> limits = new HashMap<>();
         for (Map.Entry<String, JsonElement> entry : json.getAsJsonObject("top_speed").entrySet()) {
-            double[] tiers = new double[5];
+            double[] tiers = new double[7];
             for (int tier = 0; tier < tiers.length; tier++) {
                 JsonElement value = entry.getValue();
                 // A shorter list goes on as it ended.
@@ -119,7 +119,7 @@ public final class SpeedLimits {
             found = limits.get("weightless");
         }
         if (found == null) {
-            found = limits.getOrDefault("default", new double[] {50, 50, 50, 50, 50});
+            found = limits.getOrDefault("default", new double[] {50, 50, 50, 50, 50, 50, 50});
         }
         return found[Math.clamp(tier, 0, found.length - 1)];
     }

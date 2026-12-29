@@ -1,0 +1,30 @@
+{
+  "variants": {
+    "facing=up": {
+      "model": "astranavis:block/small_gravitite_bud"
+    },
+    "facing=down": {
+      "model": "astranavis:block/small_gravitite_bud",
+      "x": 180
+    },
+    "facing=north": {
+      "model": "astranavis:block/small_gravitite_bud",
+      "x": 90
+    },
+    "facing=south": {
+      "model": "astranavis:block/small_gravitite_bud",
+      "x": 90,
+      "y": 180
+    },
+    "facing=west": {
+      "model": "astranavis:block/small_gravitite_bud",
+      "x": 90,
+      "y": 270
+    },
+    "facing=east": {
+      "model": "astranavis:block/small_gravitite_bud",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

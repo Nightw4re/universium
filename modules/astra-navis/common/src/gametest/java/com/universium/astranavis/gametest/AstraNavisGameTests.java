@@ -11,6 +11,9 @@ import com.google.gson.JsonParser;
 import com.universium.astranavis.ship.SpeedLimits;
 import com.universium.astranavis.menu.UpgradeMenu;
 import com.universium.astranavis.item.UpgradeCard;
+import com.universium.astranavis.ship.Upgrades;
+import com.universium.astranavis.ship.ModuleData;
+import com.universium.astranavis.core.ModuleKind;
 import com.universium.astranavis.block.UpgradeBlock;
 import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -32,8 +35,8 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import com.universium.astranavis.Content;
+import net.minecraft.world.item.enchantment.Enchantments;
 import com.universium.astrafabrica.api.PlayerProperties;
-import com.universium.astranavis.block.CityHelmBlock;
 import com.universium.astranavis.block.PowerBankBlock;
 import com.universium.astrafabrica.air.Breathing;
 import com.universium.astrafabrica.block.AirBlock;
@@ -83,6 +86,8 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.tags.TagKey;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -155,7 +160,9 @@ public final class AstraNavisGameTests {
         BODIES.put("networks_and_gates_stay_on_the_ground", AstraNavisGameTests::networks);
         BODIES.put("everything_of_a_ship_can_be_made_in_survival", AstraNavisGameTests::makeable);
         BODIES.put("a_power_bank_keeps_what_the_ship_had", AstraNavisGameTests::banked);
+        BODIES.put("a_budding_block_grows_its_crystal", AstraNavisGameTests::grows);
         BODIES.put("a_server_and_a_city_say_who_flies_what", AstraNavisGameTests::allowed);
+        BODIES.put("only_an_engine_takes_the_strongest_cards", AstraNavisGameTests::strongCards);
         BODIES.put("a_strong_engine_is_fast_in_space", AstraNavisGameTests::fast);
         BODIES.put("speed_limits_go_by_dimension_group_and_tier", AstraNavisGameTests::limited);
         BODIES.put("the_autopilot_holds_and_lands", AstraNavisGameTests::autopilot);
@@ -205,6 +212,39 @@ public final class AstraNavisGameTests {
     private static Block block(String name) {
         return BuiltInRegistries.BLOCK.getValue(name.endsWith("cannon")
                 ? com.universium.astrafabrica.Content.id(name) : Join.id(name));
+    }
+
+    /** Strength V and VI were blocks of their own: an engine takes them, the other modules do not. */
+    private static void strongCards(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos engine = helper.absolutePos(new BlockPos(1, 2, 1));
+        BlockPos gyroscope = helper.absolutePos(new BlockPos(3, 2, 1));
+        level.setBlockAndUpdate(engine, module("engine", Direction.UP));
+        level.setBlockAndUpdate(gyroscope, module("gyroscope", Direction.UP));
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        for (BlockPos at : new BlockPos[] {engine, gyroscope}) {
+            player.setItemInHand(InteractionHand.MAIN_HAND, UpgradeCard.stack(UpgradeCard.Kind.STRENGTH, 6));
+            level.getBlockState(at).useItemOn(player.getMainHandItem(), level, player, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false));
+        }
+        check(helper, level.getBlockState(engine).getValue(UpgradeBlock.STRENGTH) == 6, "the engine takes VI");
+        check(helper, level.getBlockState(gyroscope).getValue(UpgradeBlock.STRENGTH) == 0
+                && !player.getMainHandItem().isEmpty(), "the gyroscope does not, and the card stays in the hand");
+        ItemStack five = UpgradeCard.stack(UpgradeCard.Kind.STRENGTH, 5);
+        UpgradeMenu.open(player, level, gyroscope, level.getBlockState(gyroscope).getBlock());
+        check(helper, !((UpgradeMenu) player.containerMenu).getSlot(0).mayPlace(five), "nor through its window");
+        UpgradeMenu.open(player, level, engine, level.getBlockState(engine).getBlock());
+        check(helper, ((UpgradeMenu) player.containerMenu).getSlot(0).mayPlace(five), "the window of an engine does");
+        Map<Identifier, ModuleKind> modules = ModuleData.cached(level.getServer());
+        BlockState plain = module("engine", Direction.UP);
+        check(helper, Upgrades.kind(modules, plain.setValue(UpgradeBlock.STRENGTH, 5)) instanceof ModuleKind.Engine v
+                && v.thrust() == 250_000 && v.hover() == 250_000, "V is what the gravity engine was");
+        check(helper, Upgrades.kind(modules, plain.setValue(UpgradeBlock.STRENGTH, 6)) instanceof ModuleKind.Engine vi
+                && vi.thrust() == 400_000 && vi.hover() == 1_500_000, "VI lifts what the city engine did");
+        player.closeContainer();
+        player.discard();
+        helper.succeed();
     }
 
     private static BlockState module(String name, Direction facing) {
@@ -1369,7 +1409,7 @@ public final class AstraNavisGameTests {
         helper.succeed();
     }
 
-    private static final Set<String> PLACED_BY_PACK = Set.of("caelium_ore", "gravitite_crystal", "phase_salt",
+    private static final Set<String> PLACED_BY_PACK = Set.of("budding_gravitite", "budding_unobtanium", "caelium_ore", "gravitite_crystal", "phase_salt",
             "unobtanium_crystal", "origin_seed_pod", "meteoric_nickel_ore", "void_geode");
 
     /** The items, fluids and technologies that can be got without ever having one of {@code without}. */
@@ -1389,8 +1429,8 @@ public final class AstraNavisGameTests {
         while (more) {
             more = false;
             for (JsonObject recipe : recipes) {
-                if (asked(recipe).allMatch(name -> name.startsWith("minecraft:") || name.startsWith("#")
-                        || got.contains(name))) {
+                if (asked(recipe).allMatch(name -> name.startsWith(FLUID_TAG) ? anyFluid(name, got)
+                        : name.startsWith("minecraft:") || name.startsWith("#") || got.contains(name))) {
                     for (String made : given(recipe)) {
                         more |= !without.contains(made) && got.add(made);
                     }
@@ -1398,6 +1438,20 @@ public final class AstraNavisGameTests {
             }
         }
         return got;
+    }
+
+    private static final String FLUID_TAG = "fluid#";
+
+    /** Whether one of the fluids of a tag can be had; a tag that holds nothing never can. */
+    private static boolean anyFluid(String name, Set<String> got) {
+        TagKey<Fluid> tag = TagKey.create(Registries.FLUID, Identifier.parse(name.substring(FLUID_TAG.length())));
+        for (var holder : BuiltInRegistries.FLUID.getTagOrEmpty(tag)) {
+            Identifier id = BuiltInRegistries.FLUID.getKey(holder.value());
+            if (id.getNamespace().equals("minecraft") || got.contains(id.toString())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static Stream<String> asked(JsonObject recipe) {
@@ -1417,7 +1471,10 @@ public final class AstraNavisGameTests {
             }
         }
         if (recipe.has("fluids")) {
-            recipe.getAsJsonArray("fluids").forEach(e -> asked.add(e.getAsJsonObject().get("fluid").getAsString()));
+            recipe.getAsJsonArray("fluids").forEach(e -> {
+                String fluid = e.getAsJsonObject().get("fluid").getAsString();
+                asked.add(fluid.startsWith("#") ? FLUID_TAG + fluid.substring(1) : fluid);
+            });
         }
         if (recipe.has("card")) {
             asked.add("technology " + recipe.get("card").getAsString());
@@ -1561,6 +1618,39 @@ public final class AstraNavisGameTests {
                 .thenSucceed();
     }
 
+    /** Random ticks grow a crystal from bud to bud, and the geodes of the End are there to be placed. */
+    private static void grows(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = new BlockPos(2, 3, 2);
+        for (String name : new String[] {"gravitite", "unobtanium"}) {
+            helper.setBlock(at, BuiltInRegistries.BLOCK.getValue(Content.id("budding_" + name)));
+            BlockPos pos = helper.absolutePos(at);
+            for (int tick = 0; tick < 2000; tick++) {
+                level.getBlockState(pos).randomTick(level, pos, level.getRandom());
+            }
+            for (Direction side : Direction.values()) {
+                BlockState there = level.getBlockState(pos.relative(side));
+                check(helper, there.is(BuiltInRegistries.BLOCK.getValue(Content.id(name + "_crystal"))),
+                        side + " has grown: " + there);
+                level.setBlockAndUpdate(pos.relative(side), Blocks.AIR.defaultBlockState());
+            }
+            check(helper, level.registryAccess().lookupOrThrow(Registries.PLACED_FEATURE)
+                    .containsKey(Content.id("geode_" + name))
+                    && level.registryAccess().lookupOrThrow(Registries.PLACED_FEATURE)
+                    .containsKey(Content.id("geode_" + name + "_deep")), "geodes of " + name);
+            // Only Silk Touch takes the budding block.
+            ItemStack pick = new ItemStack(Items.DIAMOND_PICKAXE);
+            check(helper, Block.getDrops(level.getBlockState(pos), level, pos, null, null, pick).isEmpty(),
+                    "a plain pickaxe breaks it");
+            pick.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                    .getOrThrow(Enchantments.SILK_TOUCH), 1);
+            List<ItemStack> taken = Block.getDrops(level.getBlockState(pos), level, pos, null, null, pick);
+            check(helper, taken.size() == 1 && taken.get(0).is(level.getBlockState(pos).getBlock().asItem()),
+                    "Silk Touch takes it: " + taken);
+        }
+        helper.succeed();
+    }
+
     /** The limits of a server, the helm of a city and a beacon. */
     private static void allowed(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -1575,7 +1665,7 @@ public final class AstraNavisGameTests {
         check(helper, !heavy.done() && !many.done(), "over the limits: " + heavy.message().getString() + " "
                 + many.message().getString());
 
-        BlockState city = BuiltInRegistries.BLOCK.getValue(Content.id("city_helm")).defaultBlockState()
+        BlockState city = Content.helm.get().defaultBlockState()
                 .setValue(ModuleBlock.FACING, Direction.SOUTH);
         level.setBlockAndUpdate(helm, city);
         ServerPlayer one = helper.makeMockServerPlayerInLevel();
@@ -1595,11 +1685,11 @@ public final class AstraNavisGameTests {
         };
         PlayerProperties.provide(provider);
         PlayerProperties.take(Map.of(Content.id("test"),
-                JsonParser.parseString("{\"use_product\": {\"astranavis:city_helm\": \"astranavis:heir\"}}")
+                JsonParser.parseString("{\"use_product\": {\"astranavis:helm\": \"astranavis:heir\"}}")
                         .getAsJsonObject()));
         try {
             city.useWithoutItem(level, one, new BlockHitResult(Vec3.atCenterOf(helm), Direction.UP, helm, false));
-            check(helper, level.getBlockState(helm).getBlock() instanceof CityHelmBlock, "a stranger assembles nothing");
+            check(helper, level.getBlockState(helm).is(Content.helm.get()), "a stranger assembles nothing");
             heirs.add(one.getUUID());
             Join.all(level, helm);
             city.useWithoutItem(level, one, new BlockHitResult(Vec3.atCenterOf(helm), Direction.UP, helm, false));

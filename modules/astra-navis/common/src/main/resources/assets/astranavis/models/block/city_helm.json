@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/orientable",
-  "textures": {
-    "front": "astranavis:block/city_helm",
-    "side": "astranavis:block/city_helm_side",
-    "top": "astranavis:block/hull"
-  }
-}

@@ -20,7 +20,7 @@
   ],
   "fluids": [
     {
-      "fluid": "astranavis:lift_fluid",
+      "fluid": "#c:lift_fluid",
       "amount": 500
     }
   ],

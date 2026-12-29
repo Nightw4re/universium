@@ -15,7 +15,8 @@ final class FluidLooks {
     static void register(IEventBus modBus) {
         modBus.addListener(RegisterFluidModelsEvent.class, event -> Content.fluids.forEach((kind, fluid) -> {
             Material still = new Material(Content.id("block/" + kind.id));
-            event.register(new FluidModel.Unbaked(still, still, null, (BlockTintSource) null), fluid.get());
+            Material flow = new Material(Content.id("block/" + kind.id + "_flow"));
+            event.register(new FluidModel.Unbaked(still, flow, null, (BlockTintSource) null), fluid.get());
         }));
     }
 }

@@ -1,5 +1,11 @@
 package com.universium.astranavis.fabric;
 
+import net.minecraft.world.level.levelgen.GenerationStep;
+import net.minecraft.tags.TagKey;
+import net.minecraft.core.registries.Registries;
+import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
+import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
+import com.universium.astranavis.Content;
 import com.universium.astranavis.AstraNavis;
 import com.universium.astranavis.Registrar;
 import com.universium.astranavis.Setup;
@@ -55,6 +61,13 @@ public final class AstraNavisFabric implements ModInitializer {
     public void onInitialize() {
         AstraNavis.init();
         Setup.register(new Registration());
+        // NeoForge and Forge read the same from their biome_modifier files.
+        for (String crystal : new String[] {"gravitite", "unobtanium", "gravitite_deep", "unobtanium_deep"}) {
+            BiomeModifications.addFeature(
+                    BiomeSelectors.tag(TagKey.create(Registries.BIOME, Content.id("has_" + crystal))),
+                    GenerationStep.Decoration.LOCAL_MODIFICATIONS,
+                    ResourceKey.create(Registries.PLACED_FEATURE, Content.id("geode_" + crystal)));
+        }
         PayloadTypeRegistry.clientboundPlay().register(ShipBlocks.TYPE, ShipBlocks.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ShipStatus.TYPE, ShipStatus.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ShipKeys.TYPE, ShipKeys.CODEC);

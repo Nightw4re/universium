@@ -15,12 +15,18 @@
     "astranavis:meteoric_nickel_ore",
     "astranavis:void_geode",
     "astranavis:ship_power_bank",
-    "astranavis:gravity_engine",
-    "astranavis:city_lift_engine",
-    "astranavis:city_helm",
     "astranavis:shield_projector",
     "astranavis:phase_salt",
     "astranavis:origin_seed_pod",
-    "astranavis:jump_beacon"
+    "astranavis:jump_beacon",
+    "astranavis:budding_gravitite",
+    "astranavis:budding_unobtanium",
+    "astranavis:gravitite_block",
+    "astranavis:raw_caelium_block",
+    "astranavis:raw_unobtanium_block",
+    "astranavis:meteoric_nickel_block",
+    "astranavis:caelium_block",
+    "astranavis:unobtanium_block",
+    "astranavis:meteor_alloy_block"
   ]
 }

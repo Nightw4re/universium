@@ -16,9 +16,6 @@
     "astrafabrica:motion_controller",
     "astrafabrica:motion_receiver",
     "astranavis:ship_power_bank",
-    "astranavis:gravity_engine",
-    "astranavis:city_lift_engine",
-    "astranavis:city_helm",
     "astranavis:shield_projector",
     "astranavis:jump_beacon"
   ]

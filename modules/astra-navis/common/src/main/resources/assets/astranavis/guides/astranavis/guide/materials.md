@@ -73,3 +73,11 @@ are made at the crafting table (a pack can remove these recipes):
 - **1000 mB Lift Fluid** (fluid processor, 160 FE/t, 120 t): 1 × Raw Caelium, 1000 mB Cryogel
 - **1000 mB Phase Coolant** (fluid processor, 240 FE/t, 120 t): 2 × Phase Salt, 1000 mB Cryogel
 - **2000 mB Void Condensate** (fluid processor, 400 FE/t, 200 t): 1 × Void Geode, 1000 mB Resonant Fluid
+
+## Growing crystals
+
+Gravitite and unobtanium grow on their budding blocks, found in geodes deep in the Overworld and in the outer End. A
+budding block never wears out. Only a pickaxe with Silk Touch takes it, and then it grows wherever it is put. It cannot
+be crafted.
+
+Nine pieces of a material make a block of it in a crafting table, and the block gives the nine back.

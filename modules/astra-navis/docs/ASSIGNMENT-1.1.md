@@ -39,10 +39,10 @@ assignment's; the names are proposals until registered.
 | covered | b25 | Pulse Cannon | block | Fabrica's turret blocks do it |
 | covered | b26 | Autopilot | block | part of the helm |
 | yes | b27 | Orbital Drive | block | travel_drive, with the recipe of the Orbital Drive |
-| yes | b28 | Gravity Engine | block | gravity_engine |
+| yes | b28 | Gravity Engine | card | strength_card_5: an engine with this card, not a block of its own |
 | no | b29 | Phase Relay | block | phase_relay: 100 kFE a signal between own terminals (vyzkum.md); what a terminal is, is open |
-| yes | b30 | City Lift Engine | block | city_lift_engine |
-| partly | b31 | City Helm | block | city_helm: Fabrica's property rules are asked for assembling, driving, calling and travel; the owner's consent for another heir is open |
+| yes | b30 | City Lift Engine | card | strength_card_6: an engine with this card, not a block of its own |
+| partly | b31 | City Helm | block | part of helm, the only helm: Fabrica's property rules are asked for assembling, driving, calling and travel; the owner's consent for another heir is open |
 | partly | b34 | Shield Projector | block | shield_projector: aboard only; the shield of a base on the ground is open |
 | yes | b40 | Jump Beacon | block | jump_beacon: ships of its owner arrive above it when travelling within 512 blocks, their compass calls them to it |
 

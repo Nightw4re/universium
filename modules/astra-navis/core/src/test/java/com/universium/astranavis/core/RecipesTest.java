@@ -25,7 +25,10 @@ class RecipesTest {
                 continue;
             }
             String[] row = line.split("\\|", -1);
-            String text = Files.readString(RECIPES.resolve(row[0] + ".json"));
+            // A recipe asks the shared tag of a fluid; the table names the fluid of ours that is in it.
+            String text = Files.readString(RECIPES.resolve(row[0] + ".json"))
+                    .replaceAll("(\"fluid\":\\s*)\"#c:(lift_fluid|phase_coolant|void_condensate)\"", "$1\"astranavis:$2\"")
+                    .replaceAll("(\"fluid\":\\s*)\"#c:", "$1\"astrafabrica:");
             int made = text.contains("\"fluid_result\"") ? text.indexOf("\"fluid_result\"") : text.indexOf("\"results\"");
             List<String> takes = new ArrayList<>();
             Matcher found = AMOUNT.matcher(text.substring(0, made));
