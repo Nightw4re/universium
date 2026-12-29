@@ -148,6 +148,6 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 - [x] Damaged Portal Core and its repair (with Sculk Shriekers instead of Echo Shards)
 - [x] Portal Core made in the fabricator, Gate Stabilizer, Gate Battery
 - [x] Server interface for the address of a destination by a lasting key, and the archive entry that leads to it
-- [ ] Separate switches for generated gates, archaeology, fishing and addresses in loot
-- [ ] A safe return point for each traveller
+- [x] Separate switches for generated gates, archaeology, fishing and addresses in loot
+- [x] A safe return point for each traveller
 - [x] Protected dialing tied to a property of the player

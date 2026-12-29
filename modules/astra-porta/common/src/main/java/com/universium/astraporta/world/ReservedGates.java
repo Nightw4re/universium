@@ -95,8 +95,10 @@ public final class ReservedGates {
 
     /** Gives every definition that has none yet its record and address. */
     public static void register(MinecraftServer server, GateRegistry registry) {
+        boolean whole = AstraPorta.settings().generatedGates();
         for (Definition definition : definitions.values()) {
-            if (definition.core() == null
+            // The gates this mod brings are finished gates; those of other data are the profile's own choice.
+            if (!whole && definition.id().startsWith(AstraPorta.MOD_ID + ":") || definition.core() == null
                     || registry.all().stream().anyMatch(g -> g.definition.equals(definition.id()))) {
                 continue;
             }
@@ -109,7 +111,7 @@ public final class ReservedGates {
             record.place(definition.dimension(), definition.core());
             record.state(GateRecord.State.RESERVED);
         }
-        for (ServerLevel level : server.getAllLevels()) {
+        for (ServerLevel level : whole ? server.getAllLevels() : List.<ServerLevel>of()) {
             String dimension = level.dimension().identifier().toString();
             String id = DEFAULT + dimension;
             if (definitions.values().stream().anyMatch(d -> d.dimension().equals(dimension))

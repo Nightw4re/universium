@@ -116,6 +116,15 @@ A destination of a data pack can ask a property of the player (`"property": "mod
 mod gives out. Only a player who has it can dial there; machines cannot, unless the server allows it
 (`connections.automationDialsProtected`). Without a mod that gives the property, nobody has it.
 
+## The emergency return
+
+Where the server offers it (`connections.emergencyReturn`, off by default), `/astraporta return` brings you back beside
+the gate you last went through. It dials nothing and tells no address. When that gate is gone, broken or shielded
+against you, you come to your own spawn point.
+
+A server can also switch off finished gates (`generated.gates`; the ruins and their chests stay) and each way writings
+are found: `found.inLoot`, `found.byFishing`, `found.byArchaeology`.
+
 ## Moving a gate
 
 Mine the Core and place it in a new ring. **The address, energy and modules come with it.** The Core always drops;

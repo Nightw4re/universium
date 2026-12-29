@@ -12,6 +12,7 @@ import com.universium.astraporta.core.geometry.GateShape;
 import com.universium.astraporta.core.geometry.Passage;
 import com.universium.astraporta.core.geometry.Vec;
 import com.universium.astraporta.gate.GateRecord;
+import com.universium.astraporta.gate.GateRegistry;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -145,6 +146,11 @@ final class Transit {
         arrived.needsSync = true;
         arrived.syncVelocity = true;
         session.link.transit(now, real);
+        for (Entity traveller : group) {
+            if (traveller instanceof ServerPlayer player && AstraPorta.platform().isRealPlayer(player)) {
+                GateRegistry.get(to.getServer()).remember(player.getUUID(), session.origin);
+            }
+        }
         from.playSound(null, vec3(crossing.point()).x, crossing.point().y(), crossing.point().z(),
                 SoundEvents.PORTAL_TRAVEL, SoundSource.BLOCKS, 0.2F, 2.0F);
         return true;

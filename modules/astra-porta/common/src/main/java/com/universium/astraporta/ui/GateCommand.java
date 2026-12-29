@@ -1,9 +1,12 @@
 package com.universium.astraporta.ui;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.universium.astraporta.AstraPorta;
+import com.universium.astraporta.world.WayBack;
 import com.universium.astraporta.gate.GateRecord;
 import com.universium.astraporta.gate.GateRegistry;
 import com.universium.astraporta.world.ReservedGates;
+import java.util.Locale;
 import java.util.Comparator;
 import java.util.List;
 import net.minecraft.commands.CommandSourceStack;
@@ -26,6 +29,18 @@ public final class GateCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         // From 26.4 a node may require a permission only, so who may list addresses is asked when it is run.
         dispatcher.register(Commands.literal("astraporta")
+                .then(Commands.literal("return").executes(context -> {
+                    var player = context.getSource().getPlayerOrException();
+                    if (!AstraPorta.settings().emergencyReturn()) {
+                        context.getSource().sendFailure(Component.translatable("astraporta.command.return.off"));
+                        return 0;
+                    }
+                    WayBack.Result result = WayBack.go(player);
+                    Component said = Component.translatable(
+                            "astraporta.command.return." + result.name().toLowerCase(Locale.ROOT));
+                    context.getSource().sendSuccess(() -> said, false);
+                    return result == WayBack.Result.NONE ? 0 : 1;
+                }))
                 .then(Commands.literal("stats")
                         .requires(Commands.hasPermission(CommandPermission.GAMEMASTERS))
                         .executes(context -> {

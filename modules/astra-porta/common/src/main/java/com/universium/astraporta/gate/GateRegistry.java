@@ -29,6 +29,8 @@ public final class GateRegistry extends SavedData {
     private final Map<UUID, GateRecord> gates = new LinkedHashMap<>();
     private final Map<String, GateRecord> addresses = new HashMap<>();
     private final SecureRandom random = new SecureRandom();
+    /** Each traveller's way back: the gate they last went through. */
+    private final Map<UUID, UUID> returns = new HashMap<>();
     /** The connections of this server; they are not saved, so a restart closes all of them. */
     private Connections connections;
 
@@ -93,6 +95,16 @@ public final class GateRegistry extends SavedData {
         setDirty();
     }
 
+    public UUID returnOf(UUID player) {
+        return returns.get(player);
+    }
+
+    public void remember(UUID player, UUID gate) {
+        if (!gate.equals(returns.put(player, gate))) {
+            setDirty();
+        }
+    }
+
     public SecureRandom random() {
         return random;
     }
@@ -107,6 +119,9 @@ public final class GateRegistry extends SavedData {
         gates.values().forEach(gate -> list.add(gate.save()));
         CompoundTag tag = new CompoundTag();
         tag.put("gates", list);
+        CompoundTag back = new CompoundTag();
+        returns.forEach((player, gate) -> back.putString(player.toString(), gate.toString()));
+        tag.put("returns", back);
         return tag;
     }
 
@@ -115,6 +130,9 @@ public final class GateRegistry extends SavedData {
         for (Tag entry : tag.getListOrEmpty("gates")) {
             entry.asCompound().ifPresent(gate -> registry.add(GateRecord.load(gate, registry::setDirty)));
         }
+        CompoundTag back = tag.getCompoundOrEmpty("returns");
+        back.keySet().forEach(player -> back.getString(player).ifPresent(
+                gate -> registry.returns.put(UUID.fromString(player), UUID.fromString(gate))));
         return registry;
     }
 }

@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.universium.astraporta.AstraPorta;
+import com.universium.astraporta.world.FoundCondition;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.Optional;
 import net.minecraft.core.Holder;
@@ -47,7 +48,7 @@ final class FindModifier extends LootModifier {
 
     @Override
     protected ObjectArrayList<ItemStack> doApply(ObjectArrayList<ItemStack> loot, LootContext context) {
-        if (context.getRandom().nextFloat() < chance) {
+        if (FoundCondition.allows("archaeology") && context.getRandom().nextFloat() < chance) {
             loot.clear();
             loot.add(new ItemStack(item.value()));
         }

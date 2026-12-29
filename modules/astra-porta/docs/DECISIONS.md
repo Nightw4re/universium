@@ -289,3 +289,8 @@ charged storage (§8.5).
 - A destination file may name a `property`; dialing there asks Astra Fabrica's `PlayerProperties`. It guards dialing
   only: passage, administration and the way back stay as they were, and no shipped destination asks for one.
 - Other mods get the address of a destination from `api.GateAddresses` by the id of its file.
+- Finished gates, and writings in chests, by fishing and by archaeology each have a switch, all on by default. Without
+  finished gates the ruins stand without their gate, and the gates this mod brings by data are not reserved; gates of
+  other data packs are.
+- The emergency return is a command, off by default because a standalone world never had a free way home; the profile
+  of a pack turns it on. It does not dial and does not pass a shield the traveller may not switch.

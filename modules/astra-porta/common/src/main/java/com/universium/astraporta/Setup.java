@@ -24,6 +24,8 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
+import com.universium.astraporta.world.FinishedGates;
+import com.universium.astraporta.world.FoundCondition;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
@@ -116,6 +118,8 @@ public final class Setup {
         Content.gateRef = registrar.add(Registries.DATA_COMPONENT_TYPE, "gate",
                 key -> DataComponentType.<GateRef>builder()
                         .persistent(GateRef.CODEC).networkSynchronized(GateRef.STREAM_CODEC).build());
+        registrar.add(Registries.LOOT_CONDITION_TYPE, "found", key -> FoundCondition.CODEC);
+        registrar.add(Registries.STRUCTURE_PROCESSOR, "finished_gates", key -> FinishedGates.CODEC);
         Content.ticket = registrar.add(Registries.TICKET_TYPE, "connection",
                 key -> new TicketType(TicketType.NO_TIMEOUT, TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION
                         | TicketType.FLAG_KEEP_DIMENSION_ACTIVE));

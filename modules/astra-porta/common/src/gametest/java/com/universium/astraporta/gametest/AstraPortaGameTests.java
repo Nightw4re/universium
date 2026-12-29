@@ -147,6 +147,8 @@ public final class AstraPortaGameTests {
         test("a_broken_core_is_repaired", 100, AssignmentGameTests::repair);
         test("a_gate_battery_feeds_the_gate_it_touches", 100, AssignmentGameTests::battery);
         test("a_protected_destination_asks_the_player", 100, AssignmentGameTests::protectedDialing);
+        test("switches_keep_writings_and_gates_out", 100, helper -> AssignmentGameTests.switches(helper, loader));
+        test("each_traveller_has_a_way_back", 100, AssignmentGameTests::wayBack);
         test("identity_survives_mining", 100, AstraPortaGameTests::identity);
         test("a_gate_taken_apart_is_only_unavailable", 900, AstraPortaGameTests::takenApart);
         test("a_generated_gate_is_made_again_and_the_old_core_revoked", 900, AstraPortaGameTests::restoredMined);

@@ -1,4 +1,8 @@
 {
+  "astraporta.command.return.off": "The server does not offer the emergency return",
+  "astraporta.command.return.gate": "Back at the gate you came from",
+  "astraporta.command.return.spawn": "That gate is closed to you now; you are at your spawn point",
+  "astraporta.command.return.none": "You have not gone through a gate yet",
   "astraporta.fail.no_property": "You lack what this destination asks for",
   "block.astraporta.gate_battery": "Gate Battery",
   "block.astraporta.damaged_portal_core": "Damaged Portal Core",

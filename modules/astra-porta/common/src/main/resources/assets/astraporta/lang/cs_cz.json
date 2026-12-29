@@ -1,4 +1,8 @@
 {
+  "astraporta.command.return.off": "Server nouzový návrat nenabízí",
+  "astraporta.command.return.gate": "Jsi zpět u brány, ze které jsi přišel",
+  "astraporta.command.return.spawn": "Ta brána už tě nepustí; jsi na svém místě oživení",
+  "astraporta.command.return.none": "Zatím jsi žádnou bránou neprošel",
   "astraporta.fail.no_property": "Na tuto cílovou bránu nemáte oprávnění",
   "block.astraporta.gate_battery": "Baterie brány",
   "block.astraporta.damaged_portal_core": "Poškozené jádro portálu",

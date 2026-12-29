@@ -47,13 +47,14 @@ public final class Finds {
         Find find = table.getNamespace().equals("minecraft") ? FINDS.get(table.getPath()) : null;
         return find == null ? null : LootPool.lootPool()
                 .when(LootItemRandomChanceCondition.randomChance(find.chance()))
+                .when(() -> new FoundCondition(table.getPath().startsWith("gameplay/fishing") ? "fishing" : "loot"))
                 .add(LootItem.lootTableItem(BuiltInRegistries.ITEM.getValue(
                         Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, find.item()))));
     }
 
     public static void dig(Identifier table, RandomSource random, List<ItemStack> drops) {
         Find find = table.getNamespace().equals("minecraft") ? DIGS.get(table.getPath()) : null;
-        if (find != null && random.nextFloat() < find.chance()) {
+        if (find != null && FoundCondition.allows("archaeology") && random.nextFloat() < find.chance()) {
             drops.clear();
             drops.add(new ItemStack(BuiltInRegistries.ITEM.getValue(
                     Identifier.fromNamespaceAndPath(AstraPorta.MOD_ID, find.item()))));

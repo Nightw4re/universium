@@ -7,17 +7,29 @@
         {
           "type": "minecraft:item",
           "name": "astraporta:address_scroll",
-          "weight": 3
+          "weight": 3,
+          "condition": {
+            "type": "astraporta:found",
+            "source": "loot"
+          }
         },
         {
           "type": "minecraft:item",
           "name": "astraporta:expedition_journal",
-          "weight": 2
+          "weight": 2,
+          "condition": {
+            "type": "astraporta:found",
+            "source": "loot"
+          }
         },
         {
           "type": "minecraft:item",
           "name": "astraporta:data_crystal",
-          "weight": 1
+          "weight": 1,
+          "condition": {
+            "type": "astraporta:found",
+            "source": "loot"
+          }
         }
       ]
     },
@@ -27,7 +39,11 @@
         {
           "type": "minecraft:item",
           "name": "astraporta:address_fragment",
-          "weight": 2
+          "weight": 2,
+          "condition": {
+            "type": "astraporta:found",
+            "source": "loot"
+          }
         },
         {
           "type": "minecraft:item",

@@ -2,6 +2,10 @@ package com.universium.astraporta.gametest;
 
 import com.universium.astrafabrica.api.PlayerProperties;
 import com.universium.astraporta.Content;
+import com.universium.astraporta.Option;
+import com.universium.astraporta.item.WritingItem;
+import com.universium.astraporta.world.FinishedGates;
+import com.universium.astraporta.world.WayBack;
 import com.universium.astraporta.api.GateAddresses;
 import com.universium.astraporta.connection.Connections;
 import com.universium.astraporta.gate.GateRegistry;
@@ -21,6 +25,12 @@ import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.HashSet;
 import java.util.List;
@@ -81,6 +91,65 @@ final class AssignmentGameTests {
             ReservedGates.define(before);
             PlayerProperties.withdraw(provider);
         }
+        helper.succeed();
+    }
+
+    /** Writings stay out of chests and the gate stays out of ruins when the server says so. */
+    static void switches(GameTestHelper helper, TestLoader loader) {
+        ServerLevel level = helper.getLevel();
+        var table = level.getServer().reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE,
+                Identifier.parse("astraporta:chests/ruined_gate")));
+        LootParams params = new LootParams.Builder(level)
+                .withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(helper.absolutePos(BlockPos.ZERO)))
+                .create(LootContextParamSets.CHEST);
+        Runnable back = loader.option(Option.IN_LOOT, 0);
+        try {
+            for (int roll = 0; roll < 64; roll++) {
+                helper.assertTrue(table.getRandomItems(params).stream().noneMatch(AssignmentGameTests::writing),
+                        "no writings in chests");
+            }
+        } finally {
+            back.run();
+        }
+        boolean found = false;
+        for (int roll = 0; roll < 64; roll++) {
+            found |= table.getRandomItems(params).stream().anyMatch(AssignmentGameTests::writing);
+        }
+        helper.assertTrue(found, "and writings again when allowed");
+        var core = new StructureTemplate.StructureBlockInfo(BlockPos.ZERO, Content.core.get().defaultBlockState(), null);
+        back = loader.option(Option.WHOLE, 0);
+        try {
+            helper.assertTrue(FinishedGates.INSTANCE.processBlock(level, BlockPos.ZERO, BlockPos.ZERO, BlockPos.ZERO,
+                    core, new StructurePlaceSettings()).state().isAir(), "a ruin without its gate");
+        } finally {
+            back.run();
+        }
+        helper.assertTrue(FinishedGates.INSTANCE.processBlock(level, BlockPos.ZERO, BlockPos.ZERO, BlockPos.ZERO, core,
+                new StructurePlaceSettings()) == core, "the gate as before");
+        helper.succeed();
+    }
+
+    private static boolean writing(ItemStack stack) {
+        return stack.getItem() instanceof WritingItem;
+    }
+
+    /** Each traveller comes back to the gate they left, or to their spawn point once it is gone. */
+    static void wayBack(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GateRegistry registry = GateRegistry.get(level.getServer());
+        GateRecord record = AstraPortaGameTests.gate(helper, 0);
+        for (BlockPos floor : BlockPos.betweenClosed(record.pos().offset(-2, -1, -2), record.pos().offset(2, -1, 2))) {
+            level.setBlock(floor, Blocks.STONE.defaultBlockState(), 3);
+        }
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer other = helper.makeMockServerPlayerInLevel();
+        helper.assertTrue(WayBack.go(player) == WayBack.Result.NONE, "no way back before a journey");
+        registry.remember(player.getUUID(), record.id);
+        helper.assertTrue(WayBack.go(other) == WayBack.Result.NONE, "each has their own");
+        helper.assertTrue(WayBack.go(player) == WayBack.Result.GATE
+                && player.blockPosition().closerThan(record.pos(), 4), "back beside the gate");
+        level.setBlock(record.pos(), Blocks.AIR.defaultBlockState(), 3);
+        helper.assertTrue(WayBack.go(player) == WayBack.Result.SPAWN, "to the spawn point without the gate");
         helper.succeed();
     }
 

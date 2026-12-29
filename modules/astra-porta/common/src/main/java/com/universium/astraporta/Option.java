@@ -49,6 +49,13 @@ public enum Option {
             "Destinations a Core with a memory module offers again"),
     AUTOMATION_PROTECTED("connections", "automationDialsProtected", 0, 0, 1,
             "1: machines may dial destinations that ask a property of the player"),
+    WHOLE("generated", "gates", 1, 0, 1,
+            "0: the world makes no finished gates; ruins and their chests stay, without the gate"),
+    IN_LOOT("found", "inLoot", 1, 0, 1, "0: chests hold no writings with addresses"),
+    BY_FISHING("found", "byFishing", 1, 0, 1, "0: nothing is fished out"),
+    BY_ARCHAEOLOGY("found", "byArchaeology", 1, 0, 1, "0: nothing is brushed out"),
+    RETURN("connections", "emergencyReturn", 0, 0, 1,
+            "1: players may use /astraporta return to get back to the gate they last went through"),
     BREAKABLE("generated", "breakable", 1, 0, 1, "1: players can break gates the world made"),
     MOVABLE("generated", "coreMovable", 1, 0, 1, "1: the Core of such a gate works away from where the world put it"),
     EDITABLE("generated", "editable", 1, 0, 1,
@@ -82,6 +89,7 @@ public enum Option {
             case "connections" -> "Connections";
             case "energy" -> "Energy, in FE";
             case "shield" -> "Energy shield";
+            case "found" -> "Where writings about gates are found";
             case "generated" -> "Gates made by the world, such as ruins";
             default -> "Wireless control, in blocks";
         };
@@ -100,6 +108,9 @@ public enum Option {
                 v.apply(RECENT).intValue(), v.apply(BREAKABLE).intValue() != 0, v.apply(MOVABLE).intValue() != 0,
                 v.apply(EDITABLE).intValue() != 0, v.apply(ZERO_POINT).longValue(),
                 v.apply(BATTERY_CAPACITY).longValue(), v.apply(BATTERY_TRANSFER).longValue(),
-                v.apply(AUTOMATION_PROTECTED).intValue() != 0);
+                v.apply(AUTOMATION_PROTECTED).intValue() != 0,
+                v.apply(WHOLE).intValue() != 0, v.apply(IN_LOOT).intValue() != 0,
+                v.apply(BY_FISHING).intValue() != 0, v.apply(BY_ARCHAEOLOGY).intValue() != 0,
+                v.apply(RETURN).intValue() != 0);
     }
 }
