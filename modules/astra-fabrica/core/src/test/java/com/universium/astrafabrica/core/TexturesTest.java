@@ -36,4 +36,13 @@ class TexturesTest {
         }
         assertEquals(List.of(), missing);
     }
+
+    /** Shaders take a texture that ends so for the normals or the shine of another, and it is gone from the game. */
+    @Test
+    void noTextureIsNamedAsAMapOfShaders() throws IOException {
+        try (Stream<Path> textures = Files.walk(ASSETS.resolve("textures"))) {
+            assertEquals(List.of(), textures.map(texture -> texture.getFileName().toString())
+                    .filter(name -> name.endsWith("_n.png") || name.endsWith("_s.png")).toList());
+        }
+    }
 }

@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "astrafabrica:item/technology_card_o"
+    "layer0": "astrafabrica:item/technology_card/o"
   }
 }
