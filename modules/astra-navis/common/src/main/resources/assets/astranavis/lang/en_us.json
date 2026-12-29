@@ -161,5 +161,9 @@
   "block.astranavis.city_lift_engine": "City Lift Engine",
   "block.astranavis.city_helm": "City Helm",
   "block.astranavis.shield_projector": "Shield Projector",
-  "astranavis.ship.city_helm_refused": "This helm does not answer to you."
+  "astranavis.ship.city_helm_refused": "This helm does not answer to you.",
+  "astranavis.ship.over_mass": "The ship has %s blocks; this server allows %s.",
+  "astranavis.ship.too_many_engines": "The ship has %s engines; this server allows %s.",
+  "astranavis.travel.reserve": "Too little energy to travel: keep at least %s FE.",
+  "astranavis.travel.no_room": "There is no room for the ship there."
 }

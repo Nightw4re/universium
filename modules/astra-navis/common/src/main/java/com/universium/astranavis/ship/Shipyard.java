@@ -26,7 +26,9 @@ import com.universium.astrafabrica.core.Rooms;
 import com.universium.astranavis.Content;
 import com.universium.astrafabrica.block.AirBlock;
 import com.universium.astrafabrica.block.CannonBlock;
+import com.universium.astranavis.block.CityHelmBlock;
 import com.universium.astranavis.block.HelmBlock;
+import com.universium.astrafabrica.api.PlayerProperties;
 import com.universium.astranavis.block.PowerBankBlock;
 import com.universium.astranavis.block.HeavyBlock;
 import com.universium.astranavis.block.UpgradeBlock;
@@ -672,6 +674,20 @@ public final class Shipyard {
         if (!stays.isEmpty()) {
             return Result.refused("not_portable",
                     ComponentUtils.formatList(stays, Component.literal(", ")));
+        }
+        SpeedLimits.Profile allowed = speeds.limits().profile();
+        if (allowed.maxMass() > 0 && found.size() > allowed.maxMass()) {
+            return Result.refused("over_mass", found.size(), allowed.maxMass());
+        }
+        if (allowed.maxEngines() > 0) {
+            var all = ModuleData.read(server);
+            long engines = found.stream()
+                    .map(cell -> level.getBlockState(new BlockPos(cell.x(), cell.y(), cell.z())))
+                    .filter(state -> Upgrades.kind(all, Upgrades.upgraded(state)) instanceof ModuleKind.Engine)
+                    .count();
+            if (engines > allowed.maxEngines()) {
+                return Result.refused("too_many_engines", engines, allowed.maxEngines());
+            }
         }
         // A heavy module of an earlier version goes aboard as what it is now.
         for (ShipWorld.Cell cell : found) {
@@ -1915,13 +1931,44 @@ public final class Shipyard {
     /** Called by the entry point of the loader when a client asks for the autopilot. */
     public static void auto(ServerPlayer player, ShipAuto asked) {
         Shipyard yard = of(player.level().getServer());
+        int called = asked.what() == ShipAuto.RECALL
+                ? Math.max(ShipCompass.ship(player.getMainHandItem()), ShipCompass.ship(player.getOffhandItem()))
+                : player.getVehicle() instanceof ShipEntity ridden ? ridden.ship() : 0;
+        // Stopping is always allowed.
+        if (asked.what() != ShipAuto.STOP && yard.awake.get(called) != null
+                && !yard.obeys(yard.awake.get(called), player)) {
+            player.sendOverlayMessage(Component.translatable("astranavis.ship.city_helm_refused"));
+            return;
+        }
         if (asked.what() == ShipAuto.RECALL) {
-            int id = Math.max(ShipCompass.ship(player.getMainHandItem()), ShipCompass.ship(player.getOffhandItem()));
+            int id = called;
             player.sendOverlayMessage(Component.translatable("astranavis.auto." + yard.recall(id, player)));
         } else if (player.getVehicle() instanceof ShipEntity entity && entity.pilot() == player) {
             player.sendOverlayMessage(Component.translatable("astranavis.auto."
                     + (asked.what() == ShipAuto.STOP ? yard.stop(entity.ship()) : yard.cycle(entity.ship()))));
         }
+    }
+
+    /** Whether the helm of the ship takes orders from the player: only that of a city asks who they are. */
+    private boolean obeys(ShipEntity ship, ServerPlayer player) {
+        // Within the ship its helm is at the origin.
+        BlockState helmState = ship.blocks().get(BlockPos.ZERO);
+        return helmState == null || !(helmState.getBlock() instanceof CityHelmBlock)
+                || PlayerProperties.mayUse(player, new ItemStack(helmState.getBlock()));
+    }
+
+    /** Whether nothing stands where the blocks of the ship would be with its middle there. */
+    private static boolean free(ServerLevel level, ShipEntity ship, Vec3 at, ShipWorld.Pose pose) {
+        Quaterniond turned = new Quaterniond(pose.qx(), pose.qy(), pose.qz(), pose.qw());
+        Vector3d point = new Vector3d();
+        for (BlockPos cell : ship.blocks().keySet()) {
+            turned.transform(point.set(cell.getX() + 0.5, cell.getY() + 0.5, cell.getZ() + 0.5));
+            BlockPos there = BlockPos.containing(at.x + point.x, at.y + point.y, at.z + point.z);
+            if (!level.getBlockState(there).getCollisionShape(level, there).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Brings a ship to a standstill, whatever it was doing, until it stands or its pilot steers again. */
@@ -2006,6 +2053,10 @@ public final class Shipyard {
     private ShipWorld.Input orders(int id, ShipEntity entity) {
         ShipWorld.Input keys = entity.pilot() instanceof ServerPlayer ? orders(entity)
                 : helm.getOrDefault(id, ShipWorld.Input.NONE);
+        if (entity.pilot() instanceof ServerPlayer one && !obeys(entity, one)) {
+            // Whoever the helm of a city no longer answers to can still bring it down.
+            keys = new ShipWorld.Input(0, 0, Math.min(0, keys.vertical()), 0, false, false);
+        }
         Autopilot auto = autos.get(id);
         if (auto == null) {
             return keys;
@@ -2119,6 +2170,7 @@ public final class Shipyard {
      * way and speed, once the pilot sits again.
      */
     public boolean move(int id, ServerPlayer player, ServerLevel level, Vec3 at) {
+        // One step of one tick: the ship is in one dimension or the other in whatever is saved.
         ShipRecords.Ship ship = record(id);
         ShipEntity old = awake.get(id);
         if (ship == null || old == null || ship.dimension == level.dimension()) {
@@ -2130,6 +2182,22 @@ public final class Shipyard {
         Vec3 shift = at.subtract(player.position());
         // Above the build limit is fine, as ships fly there; below the floor of the world is not.
         double y = Math.max(level.getMinY() + pose.y() - box.minY() + 1, pose.y() + shift.y);
+        shift = new Vec3(shift.x, y - pose.y(), shift.z);
+        long reserve = speeds.limits().profile().travelReserve();
+        if (from.state(id).energy() * EnergyInterfaceBlockEntity.PER_SHIP_UNIT < reserve) {
+            player.sendOverlayMessage(Component.translatable("astranavis.travel.reserve", reserve));
+            return false;
+        }
+        // Not into what stands there: higher up, where there is room.
+        double lift = 0;
+        while (!free(level, old, new Vec3(pose.x() + shift.x, y + lift, pose.z() + shift.z), pose)) {
+            lift += 8;
+            if (lift > 256) {
+                player.sendOverlayMessage(Component.translatable("astranavis.travel.no_room"));
+                return false;
+            }
+        }
+        y += lift;
         shift = new Vec3(shift.x, y - pose.y(), shift.z);
         byte[] state = from.save(id);
         ShipWorld target = space(level.dimension()).world;

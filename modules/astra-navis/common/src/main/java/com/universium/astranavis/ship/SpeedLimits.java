@@ -32,12 +32,30 @@ public final class SpeedLimits {
                 "default": 50,
                 "planets": 50,
                 "weightless": [50, 70, 90, 120, 150]
+              },
+              "ship": {
+                "max_mass": 0,
+                "max_engines": 0,
+                "travel_reserve": 0
               }
             }
             """;
 
     private final Map<String, double[]> limits;
     private final Map<String, List<String>> groups;
+
+    /**
+     * What a server allows a ship, 0 for no limit: the most blocks and engines it is put together from, and the energy
+     * in FE it has to hold to leave a dimension.
+     */
+    public record Profile(int maxMass, int maxEngines, long travelReserve) {
+    }
+
+    private Profile profile = new Profile(0, 0, 0);
+
+    public Profile profile() {
+        return profile;
+    }
 
     private SpeedLimits(Map<String, double[]> limits, Map<String, List<String>> groups) {
         this.limits = limits;
@@ -69,7 +87,21 @@ public final class SpeedLimits {
             }
             limits.put(entry.getKey(), tiers);
         }
-        return new SpeedLimits(limits, groups);
+        SpeedLimits read = new SpeedLimits(limits, groups);
+        if (json.has("ship")) {
+            JsonObject ship = json.getAsJsonObject("ship");
+            read.profile = new Profile((int) number(ship, "max_mass"), (int) number(ship, "max_engines"),
+                    number(ship, "travel_reserve"));
+        }
+        return read;
+    }
+
+    private static long number(JsonObject json, String name) {
+        long value = json.has(name) ? json.get(name).getAsLong() : 0;
+        if (value < 0) {
+            throw new IllegalArgumentException(name + " is 0 or more");
+        }
+        return value;
     }
 
     public static SpeedLimits standard() {

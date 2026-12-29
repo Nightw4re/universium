@@ -1312,6 +1312,11 @@ public final class AstraNavisGameTests {
         check(helper, set.limit("astramundis:mars", false, 4) == 30, "a dimension before its group");
         check(helper, set.limit("minecraft:the_end", false, 0) == 40, "else the default");
         check(helper, set.limit("astramundis:space", true, 1) == 200, "and weightless ones");
+        check(helper, standard.profile().maxMass() == 0 && set.profile().travelReserve() == 0, "no limits unasked");
+        SpeedLimits.Profile profile = SpeedLimits.parse("""
+                {"top_speed": {}, "ship": {"max_mass": 500, "travel_reserve": 6000000}}""").profile();
+        check(helper, profile.maxMass() == 500 && profile.maxEngines() == 0 && profile.travelReserve() == 6_000_000,
+                "the profile of a server: " + profile);
         BlockPos at = new BlockPos(1, 2, 1);
         for (Block barrier : new Block[] {Blocks.BEDROCK, Blocks.REINFORCED_DEEPSLATE, Blocks.END_PORTAL_FRAME}) {
             helper.setBlock(at, barrier);
@@ -2090,6 +2095,12 @@ public final class AstraNavisGameTests {
                     check(helper, Math.abs(state.pose().vy()) < 0.2, "it does not fall: " + state.pose());
                     check(helper, passenger.level() == space && ShipApi.isAboard(passenger),
                             "the passenger is left behind: " + passenger.level().dimension() + passenger.position());
+                    // Something stands where it would arrive: it comes out higher.
+                    for (int x = -2; x <= 2; x++) {
+                        for (int z = -3; z <= 3; z++) {
+                            level.setBlockAndUpdate(helm.offset(x, 2, z), Blocks.STONE.defaultBlockState());
+                        }
+                    }
                     check(helper, ShipApi.move(pilot, level, Vec3.atCenterOf(helm).add(0, 2, 0)), "moved back");
                 })
                 .thenIdle(60)
@@ -2097,6 +2108,7 @@ public final class AstraNavisGameTests {
                     ShipEntity back = yard.entity(made.ship());
                     check(helper, back != null && back.level() == level, "the ship is back: " + back);
                     check(helper, pilot.getVehicle() == back, "with the pilot at the helm");
+                    check(helper, pilot.getY() > helm.getY() + 6, "above what was there: " + pilot.position());
                     check(helper, passenger.level() == level && ShipApi.isAboard(passenger), "and the passenger");
                     passenger.discard();
                     pilot.stopRiding();

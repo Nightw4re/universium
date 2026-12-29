@@ -161,5 +161,9 @@
   "block.astranavis.city_lift_engine": "Městský zdvihový motor",
   "block.astranavis.city_helm": "Městské kormidlo",
   "block.astranavis.shield_projector": "Projektor štítu",
-  "astranavis.ship.city_helm_refused": "Toto kormidlo tě neposlechne."
+  "astranavis.ship.city_helm_refused": "Toto kormidlo tě neposlechne.",
+  "astranavis.ship.over_mass": "Loď má %s bloků, tento server povoluje %s.",
+  "astranavis.ship.too_many_engines": "Loď má %s motorů, tento server povoluje %s.",
+  "astranavis.travel.reserve": "Na cestu je málo energie: je potřeba aspoň %s FE.",
+  "astranavis.travel.no_room": "Pro loď tam není místo."
 }

@@ -63,3 +63,15 @@ Server nastavuje stropy v `config/astranavis-server.json`: pro dimenzi, pro skup
 <RecipeFor id="astranavis:efficiency_card_1" />
 <RecipeFor id="astranavis:efficiency_card_2" />
 <RecipeFor id="astranavis:efficiency_card_3" />
+
+## Co server lodi dovolí
+
+Stejný soubor může omezit, co se složí a co opustí dimenzi; 0 nebo nic znamená bez omezení. `max_mass` je nejvíc bloků
+lodi, `max_engines` nejvíc motorů, `travel_reserve` energie v FE, kterou loď musí mít, aby mohla do jiné dimenze.
+
+```json
+"ship": { "max_mass": 0, "max_engines": 0, "travel_reserve": 0 }
+```
+
+Loď, která by se objevila uvnitř něčeho, se objeví výš. Kormidlo města poslechne jen toho, koho pustí pravidla
+vlastností: ostatní ho mohou zastavit a nechat klesnout, ale ne řídit ani přivolat.

@@ -64,3 +64,16 @@ ones or as the `default`; one number, or five by the card, from 1 to 200. A chan
 <RecipeFor id="astranavis:efficiency_card_1" />
 <RecipeFor id="astranavis:efficiency_card_2" />
 <RecipeFor id="astranavis:efficiency_card_3" />
+
+## What a server allows a ship
+
+The same file may limit what is put together and what leaves a dimension; 0 or nothing is no limit. `max_mass` is the
+most blocks of a ship, `max_engines` the most engines, `travel_reserve` the energy in FE a ship has to hold to travel
+to another dimension.
+
+```json
+"ship": { "max_mass": 0, "max_engines": 0, "travel_reserve": 0 }
+```
+
+A ship that would arrive inside something comes out higher up. The helm of a city answers only to who the property
+rules allow: others can stop it and let it sink, but not drive or call it.
