@@ -51,4 +51,4 @@ All upright engines on one side. The ship goes down, that side first. See
 
 ## Crafting
 
-<RecipeFor id="astranavis:engine" />
+- **1 × Engine** (molecular fabricator, card M, 320 FE/t, 200 t): 1 × Lift Chamber, 1 × Ion Nozzle, 1 × Field Coil, 1 × Control Servo, 500 mB Lift Fluid

@@ -1,0 +1,28 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astranavis:caelium_ingot",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:pressure_vessel",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "astranavis:lift_fluid",
+      "amount": 500
+    }
+  ],
+  "results": [
+    {
+      "id": "astranavis:lift_chamber",
+      "count": 2
+    }
+  ],
+  "card": "astrafabrica:m",
+  "power": 200,
+  "time": 160
+}

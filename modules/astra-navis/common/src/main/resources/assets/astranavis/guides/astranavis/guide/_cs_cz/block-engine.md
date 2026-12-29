@@ -51,4 +51,4 @@ Všechny svislé motory na jedné straně. Loď klesá, tou stranou napřed. Viz
 
 ## Výroba
 
-<RecipeFor id="astranavis:engine" />
+- **1 × Motor** (molekulární fabrikátor, karta M, 320 FE/t, 200 t): 1 × Vztlaková komora, 1 × Iontová tryska, 1 × Polní cívka, 1 × Řídicí servo, 500 mB Vztlaková kapalina

@@ -1,0 +1,21 @@
+{
+  "type": "astrafabrica:processing",
+  "items": [
+    {
+      "item": "astranavis:void_geode",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "astrafabrica:resonant_fluid",
+      "amount": 1000
+    }
+  ],
+  "fluid_result": {
+    "fluid": "astranavis:void_condensate",
+    "amount": 2000
+  },
+  "power": 400,
+  "time": 200
+}

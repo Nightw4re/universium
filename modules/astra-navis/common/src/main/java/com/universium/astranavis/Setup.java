@@ -1,6 +1,7 @@
 package com.universium.astranavis;
 
 import com.universium.astranavis.block.HeavyBlock;
+import com.universium.astranavis.fluid.ShipFluid;
 import com.universium.astranavis.block.HelmBlock;
 import com.universium.astranavis.block.ModuleBlock;
 import com.universium.astranavis.block.UpgradeBlock;
@@ -19,9 +20,13 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
@@ -53,6 +58,32 @@ public final class Setup {
         return block;
     }
 
+    private void item(String name) {
+        listed.add(registrar.add(Registries.ITEM, name, key -> new Item(new Item.Properties().setId(key))));
+    }
+
+    private void source(String name, String carried) {
+        Supplier<Block> block = registrar.add(Registries.BLOCK, name,
+                key -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_ORE).setId(key)));
+        listed.add(registrar.add(Registries.ITEM, name,
+                key -> new BlockItem(block.get(), new Item.Properties().setId(key).useBlockDescriptionPrefix())));
+        if (carried != null) {
+            item(carried);
+        }
+    }
+
+    /** A fluid and its bucket. It lives in tanks and buckets only. */
+    private void fluid(ShipFluid kind) {
+        // The two ask for each other: the bucket is registered after the fluid and looked up when asked.
+        List<Supplier<Item>> bucket = new ArrayList<>(1);
+        Supplier<Fluid> fluid = registrar.add(Registries.FLUID, kind.id,
+                key -> registrar.fluid(kind, () -> bucket.get(0).get()));
+        Content.fluids.put(kind, fluid);
+        bucket.add(registrar.add(Registries.ITEM, kind.id + "_bucket", key -> new BucketItem(fluid.get(),
+                new Item.Properties().setId(key).craftRemainder(Items.BUCKET).stacksTo(1))));
+        listed.add(bucket.get(0));
+    }
+
     private void all() {
         Content.helm = block("helm", HelmBlock::new);
         for (String name : new String[] {"engine", "travel_drive", "gyroscope", "stabiliser"}) {
@@ -68,9 +99,24 @@ public final class Setup {
                         new Item.Properties().setId(key).stacksTo(16), kind, of)));
             }
         }
-        // What the helm is made of, after the assignment's parts.
-        listed.add(registrar.add(Registries.ITEM, "flight_recorder",
-                key -> new Item(new Item.Properties().setId(key))));
+        // What is mined or gathered, and what is carried away from it where that is not the block itself.
+        source("caelium_ore", "raw_caelium");
+        source("gravitite_crystal", "gravitite");
+        source("phase_salt", null);
+        source("unobtanium_crystal", "raw_unobtanium");
+        source("origin_seed_pod", "origin_seed");
+        source("meteoric_nickel_ore", "meteoric_nickel");
+        source("void_geode", null);
+        // The parts of the assignment that only ships use.
+        for (String part : new String[] {"flight_recorder", "caelium_ingot", "lift_chamber", "hull_segment",
+                "gravity_lattice", "phase_coupler", "unobtanium_ingot", "singularity_anchor", "meteor_alloy",
+                "void_prism", "city_bearing", "drive_segment", "jump_circuit", "inertial_damper",
+                "superdense_plate"}) {
+            item(part);
+        }
+        for (ShipFluid kind : ShipFluid.values()) {
+            fluid(kind);
+        }
         Content.upgradeMenu = registrar.add(Registries.MENU, "upgrade",
                 key -> new MenuType<>(UpgradeMenu::new, FeatureFlags.DEFAULT_FLAGS));
         Content.ship = registrar.add(Registries.ENTITY_TYPE, "ship",

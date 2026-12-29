@@ -1,0 +1,32 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astranavis:unobtanium_ingot",
+      "count": 2
+    },
+    {
+      "item": "astranavis:gravity_lattice",
+      "count": 2
+    },
+    {
+      "item": "astranavis:void_prism",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "astranavis:void_condensate",
+      "amount": 1000
+    }
+  ],
+  "results": [
+    {
+      "id": "astranavis:singularity_anchor",
+      "count": 1
+    }
+  ],
+  "card": "astrafabrica:s",
+  "power": 1200,
+  "time": 400
+}

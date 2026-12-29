@@ -1,0 +1,32 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astranavis:phase_salt",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:resonance_matrix",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:field_coil",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "astranavis:phase_coolant",
+      "amount": 500
+    }
+  ],
+  "results": [
+    {
+      "id": "astranavis:phase_coupler",
+      "count": 2
+    }
+  ],
+  "card": "astrafabrica:r",
+  "power": 400,
+  "time": 200
+}

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astrafabrica:raw_asterium",
+    "astrafabrica:raw_asterium",
+    "minecraft:phantom_membrane",
+    "minecraft:feather"
+  ],
+  "result": {
+    "id": "astranavis:raw_caelium",
+    "count": 2
+  }
+}

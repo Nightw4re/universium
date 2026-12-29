@@ -30,4 +30,4 @@ With too little power it charges more slowly. Letting go of the keys loses the c
 
 ## Crafting
 
-<RecipeFor id="astranavis:travel_drive" />
+- **1 × Travel Drive** (molecular fabricator, card N, 480 FE/t, 240 t): 2 × Lift Chamber, 2 × Ion Nozzle, 2 × Navigation Processor, 1 × Containment Ring, 2 × Superconductor

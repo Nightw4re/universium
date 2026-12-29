@@ -1,7 +1,7 @@
 ---
 navigation:
   parent: blocks.md
-  title: Montání vrtaèka
+  title: MontÃ¡Å¾nÃ­ vrtaÄka
   icon: astrafabrica:assembly_drill
   position: 0
 categories:
@@ -10,24 +10,24 @@ item_ids:
   - astrafabrica:assembly_drill
 ---
 
-# Montání vrtaèka
+# MontÃ¡Å¾nÃ­ vrtaÄka
 
 <ItemImage id="astrafabrica:assembly_drill" scale="4" />
 
-Spojuje bloky, ze kterıch je loï. Kormidlo vezme jen spojené bloky, které s ním souvisí, take strom nebo dùm, kterého
-se loï dotıká, zùstane na místì.
+Spojuje bloky, ze kterÃ½ch je loÄ. Kormidlo vezme jen spojenÃ© bloky, kterÃ© s nÃ­m souvisÃ­, takÅ¾e strom nebo dÅ¯m, kterÃ©ho
+se loÄ dotÃ½kÃ¡, zÅ¯stane na mÃ­stÄ›.
 
-| Udìláš | Co se stane |
+| UdÄ›lÃ¡Å¡ | Co se stane |
 | --- | --- |
-| Pouiješ ji na blok | Urèí první roh; druhé pouití spojí všechny bloky v kvádru mezi nimi. |
-| Pøi druhém pouití se plííš | Kvádr se zase odebere. |
-| Pouiješ ji do vzduchu | Urèí roh ètyøi bloky pøed tebou, pro rohy, kde nic není. |
-| Plííš se a pouiješ do vzduchu | První roh se zapomene. |
-| Pouiješ ji na kormidlo | Sestaví loï, pokud neèeká ádnı roh. |
+| PouÅ¾ijeÅ¡ ji na blok | UrÄÃ­ prvnÃ­ roh; druhÃ© pouÅ¾itÃ­ spojÃ­ vÅ¡echny bloky v kvÃ¡dru mezi nimi. |
+| PÅ™i druhÃ©m pouÅ¾itÃ­ se plÃ­Å¾Ã­Å¡ | KvÃ¡dr se zase odebere. |
+| PouÅ¾ijeÅ¡ ji do vzduchu | UrÄÃ­ roh ÄtyÅ™i bloky pÅ™ed tebou, pro rohy, kde nic nenÃ­. |
+| PlÃ­Å¾Ã­Å¡ se a pouÅ¾ijeÅ¡ do vzduchu | PrvnÃ­ roh se zapomene. |
+| PouÅ¾ijeÅ¡ ji na kormidlo | SestavÃ­ loÄ, pokud neÄekÃ¡ Å¾Ã¡dnÃ½ roh. |
 
-Dokud vrtaèku dríš, luté teèky ukazují, co je kolem tebe spojené. Kvádr mùe mít nejvıš 500 000 míst; víc kvádrù se
-sèítá.
+Dokud vrtaÄku drÅ¾Ã­Å¡, Å¾lutÃ© teÄky ukazujÃ­, co je kolem tebe spojenÃ©. KvÃ¡dr mÅ¯Å¾e mÃ­t nejvÃ½Å¡ 500 000 mÃ­st; vÃ­c kvÃ¡drÅ¯ se
+sÄÃ­tÃ¡.
 
-Co postavíš na spojenı blok, spojí se samo. Loï, kterou posadíš, zùstane spojená.
+Co postavÃ­Å¡ na spojenÃ½ blok, spojÃ­ se samo. LoÄ, kterou posadÃ­Å¡, zÅ¯stane spojenÃ¡.
 
-Dokud drÅ¾Ã­Å¡ vrtaÄku, bÃ­lÃ© hrany ohraniÄujÃ­, co je poblÃ­Å¾ spojenÃ©.
+Dokud drÄ¹Ä¾Ä‚Â­Ä¹Ë‡ vrtaÃ„Å¤ku, bÄ‚Â­lÄ‚Â© hrany ohraniÃ„Å¤ujÄ‚Â­, co je poblÄ‚Â­Ä¹Ä¾ spojenÄ‚Â©.

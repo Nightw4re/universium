@@ -1,0 +1,27 @@
+{
+  "type": "astrafabrica:pressing",
+  "items": [
+    {
+      "item": "astranavis:raw_unobtanium",
+      "count": 2
+    },
+    {
+      "item": "astranavis:meteor_alloy",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "astranavis:void_condensate",
+      "amount": 500
+    }
+  ],
+  "results": [
+    {
+      "id": "astranavis:unobtanium_ingot",
+      "count": 2
+    }
+  ],
+  "power": 640,
+  "time": 300
+}

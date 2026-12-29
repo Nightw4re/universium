@@ -1,0 +1,22 @@
+# recipe|machine|makes|card|FE a tick|ticks|takes
+helm|fabricating|1|astrafabrica:n|240|200|astrafabrica:navigation_processor*1 astrafabrica:reinforced_frame*1 astrafabrica:servo_motor*2 astranavis:flight_recorder*1
+engine|fabricating|1|astrafabrica:m|320|200|astrafabrica:field_coil*1 astrafabrica:ion_nozzle*1 astrafabrica:servo_motor*1 astranavis:lift_chamber*1 astranavis:lift_fluid*500
+travel_drive|fabricating|1|astrafabrica:n|480|240|astrafabrica:containment_ring*1 astrafabrica:ion_nozzle*2 astrafabrica:navigation_processor*2 astrafabrica:superconductor*2 astranavis:lift_chamber*2
+lift_fluid|processing|1000||160|120|astrafabrica:cryogel*1000 astranavis:raw_caelium*1
+phase_coolant|processing|1000||240|120|astrafabrica:cryogel*1000 astranavis:phase_salt*2
+void_condensate|processing|2000||400|200|astrafabrica:resonant_fluid*1000 astranavis:void_geode*1
+caelium_ingot|pressing|2||200|140|astrafabrica:thermal_flux*250 astrafabrica:trinium_ingot*1 astranavis:raw_caelium*2
+lift_chamber|fabricating|2|astrafabrica:m|200|160|astrafabrica:pressure_vessel*1 astranavis:caelium_ingot*2 astranavis:lift_fluid*500
+hull_segment|fabricating|8|astrafabrica:e|100|140|astrafabrica:reinforced_frame*1 astrafabrica:sealed_gasket*1 astrafabrica:trinium_plate*2
+gravity_lattice|fabricating|2|astrafabrica:q|400|240|astrafabrica:spatial_plate*1 astranavis:gravitite*2 astranavis:lift_chamber*1 astranavis:lift_fluid*500
+phase_coupler|fabricating|2|astrafabrica:r|400|200|astrafabrica:field_coil*1 astrafabrica:resonance_matrix*1 astranavis:phase_coolant*500 astranavis:phase_salt*1
+unobtanium_ingot|pressing|2||640|300|astranavis:meteor_alloy*1 astranavis:raw_unobtanium*2 astranavis:void_condensate*500
+singularity_anchor|fabricating|1|astrafabrica:s|1200|400|astranavis:gravity_lattice*2 astranavis:unobtanium_ingot*2 astranavis:void_condensate*1000 astranavis:void_prism*1
+meteor_alloy|pressing|4||240|120|astrafabrica:trinium_plate*2 astranavis:meteoric_nickel*2
+void_prism|fabricating|2|astrafabrica:s|480|200|astrafabrica:field_lens*1 astranavis:void_condensate*500 astranavis:void_geode*1
+city_bearing|fabricating|2|astrafabrica:q|640|240|astrafabrica:precision_actuator*1 astranavis:gravity_lattice*2 astranavis:meteor_alloy*2
+drive_segment|fabricating|2|astrafabrica:s|1200|400|astrafabrica:reactor_bus*1 astranavis:city_bearing*1 astranavis:phase_coupler*1 astranavis:unobtanium_ingot*1
+jump_circuit|fabricating|2|astrafabrica:r|480|200|astrafabrica:iridium_contact*1 astrafabrica:orbital_cpu*1 astranavis:phase_coupler*1
+inertial_damper|fabricating|2|astrafabrica:q|600|180|astrafabrica:comet_cell*1 astrafabrica:precision_actuator*1 astranavis:gravity_lattice*1
+superdense_plate|fabricating|4|astrafabrica:s|800|240|astranavis:meteor_alloy*1 astranavis:phase_coolant*500 astranavis:unobtanium_ingot*2
+flight_recorder|fabricating|2|astrafabrica:i|200|120|astrafabrica:blank_data_card*1 astrafabrica:crystal_oscillator*1 astrafabrica:memory_matrix*1

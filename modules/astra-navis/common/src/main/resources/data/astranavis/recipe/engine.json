@@ -1,19 +1,36 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "misc",
-  "pattern": [
-    " C ",
-    "IMI",
-    " F "
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astranavis:lift_chamber",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:ion_nozzle",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:field_coil",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:servo_motor",
+      "count": 1
+    }
   ],
-  "key": {
-    "C": "astrafabrica:copper_coil",
-    "I": "minecraft:iron_ingot",
-    "M": "astrafabrica:machine_casing",
-    "F": "minecraft:furnace"
-  },
-  "result": {
-    "id": "astranavis:engine",
-    "count": 1
-  }
+  "fluids": [
+    {
+      "fluid": "astranavis:lift_fluid",
+      "amount": 500
+    }
+  ],
+  "results": [
+    {
+      "id": "astranavis:engine",
+      "count": 1
+    }
+  ],
+  "card": "astrafabrica:m",
+  "power": 320,
+  "time": 200
 }

@@ -1,0 +1,21 @@
+{
+  "type": "astrafabrica:processing",
+  "items": [
+    {
+      "item": "astranavis:raw_caelium",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "astrafabrica:cryogel",
+      "amount": 1000
+    }
+  ],
+  "fluid_result": {
+    "fluid": "astranavis:lift_fluid",
+    "amount": 1000
+  },
+  "power": 160,
+  "time": 120
+}

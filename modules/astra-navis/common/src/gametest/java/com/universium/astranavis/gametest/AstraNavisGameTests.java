@@ -1,5 +1,6 @@
 package com.universium.astranavis.gametest;
 
+import java.util.stream.Stream;
 import net.minecraft.world.entity.Mob;
 import java.util.HashMap;
 import java.util.Deque;
@@ -1319,96 +1320,156 @@ public final class AstraNavisGameTests {
         helper.succeed();
     }
 
-    /** A recipe and its file, to see what it asks for. */
-    private record Made(Identifier recipe, JsonObject json) {
-    }
-
-    /** By item, one recipe that gives it: the one named after it where there is one. */
-    private static Map<Identifier, Made> makers(MinecraftServer server) {
-        Map<Identifier, Made> makers = new HashMap<>();
+    /**
+     * Everything of this mod can be got in survival: starting from the things of the game and what grows or lies in the
+     * world, recipe after recipe, with the machine, the card and the fluids each of them asks for. A recipe that needs
+     * its own product along the way never becomes possible, so this finds cycles too.
+     */
+    private static void makeable(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        List<JsonObject> recipes = new ArrayList<>();
         server.getResourceManager().listResources("recipe", path -> path.getPath().endsWith(".json"))
                 .forEach((file, resource) -> {
-                    Identifier name = Identifier.fromNamespaceAndPath(file.getNamespace(),
-                            file.getPath().substring("recipe/".length(), file.getPath().length() - ".json".length()));
+                    if (!file.getNamespace().startsWith("astra")) {
+                        return;
+                    }
                     try (var reader = resource.openAsReader()) {
-                        JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
-                        List<JsonElement> results = new ArrayList<>();
-                        if (json.has("result")) {
-                            results.add(json.get("result"));
-                        }
-                        if (json.has("results")) {
-                            json.getAsJsonArray("results").forEach(results::add);
-                        }
-                        for (JsonElement result : results) {
-                            if (result.isJsonObject() && !result.getAsJsonObject().has("id")) {
-                                continue;
-                            }
-                            Identifier item = Identifier.parse(result.isJsonObject()
-                                    ? result.getAsJsonObject().get("id").getAsString() : result.getAsString());
-                            if (name.equals(item)) {
-                                makers.put(item, new Made(name, json));
-                            } else {
-                                makers.putIfAbsent(item, new Made(name, json));
-                            }
-                        }
+                        recipes.add(JsonParser.parseReader(reader).getAsJsonObject());
                     } catch (IOException e) {
                         throw new UncheckedIOException(e);
                     }
                 });
-        return makers;
-    }
-
-    /** Every item of the mod has a recipe, and so does everything of ours that any of them asks for. */
-    private static void makeable(GameTestHelper helper) {
-        MinecraftServer server = helper.getLevel().getServer();
-        Deque<Identifier> wanted = new ArrayDeque<>();
+        Set<String> all = reachable(server, recipes, Set.of());
         for (Identifier id : BuiltInRegistries.ITEM.keySet()) {
-            // The heavy ones are only what old worlds still hold.
-            if (id.getNamespace().equals("astranavis") && !id.getPath().startsWith("heavy_")) {
-                wanted.add(id);
+            // The heavy ones are only what old worlds still hold; the ores and crystals are placed by a pack.
+            if (id.getNamespace().equals("astranavis") && !id.getPath().startsWith("heavy_")
+                    && !PLACED_BY_PACK.contains(id.getPath())) {
+                check(helper, all.contains(id.toString()), "a way to " + id);
             }
         }
-        Set<Identifier> seen = new HashSet<>(wanted);
-        Map<Identifier, Made> makers = makers(server);
-        while (!wanted.isEmpty()) {
-            Identifier id = wanted.poll();
-            check(helper, !id.getPath().startsWith("creative"), "nothing needs " + id);
-            // What is mined needs no recipe, but it has to be in the world: an ore, or a source of Astra Fabrica.
-            String feature = id.getPath().startsWith("raw_") ? "ore_" + id.getPath().substring(4)
-                    : "source_" + id.getPath();
-            if (server.getResourceManager().getResource(Identifier.fromNamespaceAndPath(id.getNamespace(),
-                    "worldgen/placed_feature/" + feature + ".json")).isPresent()) {
-                continue;
+        // The first ship asks for nothing from the asteroids or the far planets, and no orbital processor.
+        Set<String> early = reachable(server, recipes, Set.of("astranavis:gravitite", "astranavis:phase_salt",
+                "astranavis:raw_unobtanium", "astranavis:origin_seed", "astranavis:meteoric_nickel",
+                "astranavis:void_geode", "astrafabrica:orbital_cpu"));
+        for (String needed : new String[] {"astranavis:helm", "astranavis:engine", "astrafabrica:thermal_dynamo",
+                "astrafabrica:energy_interface", "astrafabrica:assembly_drill"}) {
+            check(helper, early.contains(needed), "early enough: " + needed);
+        }
+        helper.succeed();
+    }
+
+    private static final Set<String> PLACED_BY_PACK = Set.of("caelium_ore", "gravitite_crystal", "phase_salt",
+            "unobtanium_crystal", "origin_seed_pod", "meteoric_nickel_ore", "void_geode");
+
+    /** The items, fluids and technologies that can be got without ever having one of {@code without}. */
+    private static Set<String> reachable(MinecraftServer server, List<JsonObject> recipes, Set<String> without) {
+        Set<String> got = new HashSet<>();
+        // What Astra Fabrica puts into the world itself.
+        for (Identifier id : BuiltInRegistries.ITEM.keySet()) {
+            String path = id.getPath();
+            String bare = path.replaceFirst("^raw_", "").replaceFirst("_nodule$", "");
+            if (id.getNamespace().equals("astrafabrica") && Stream.of("source_" + path, "source_" + bare, "ore_" + bare)
+                    .anyMatch(feature -> server.getResourceManager().getResource(Identifier.fromNamespaceAndPath(
+                            "astrafabrica", "worldgen/placed_feature/" + feature + ".json")).isPresent())) {
+                got.add(id.toString());
             }
-            Made made = makers.get(id);
-            check(helper, made != null, "a recipe of " + id);
-            check(helper, server.getRecipeManager().byKey(ResourceKey.create(Registries.RECIPE, made.recipe()))
-                    .isPresent(), "the recipe " + made.recipe() + " loads");
-            JsonObject recipe = made.json();
-            List<String> asked = new ArrayList<>();
-            if (recipe.has("key")) {
-                recipe.getAsJsonObject("key").entrySet().forEach(e -> asked.add(e.getValue().getAsString()));
-            } else if (recipe.has("ingredients")) {
-                recipe.getAsJsonArray("ingredients").forEach(e -> asked.add(e.getAsString()));
-            } else if (recipe.has("items")) {
-                // The machines of Astra Fabrica.
-                recipe.getAsJsonArray("items")
-                        .forEach(e -> asked.add(e.getAsJsonObject().get("item").getAsString()));
-            }
-            for (String name : asked) {
-                Identifier part = Identifier.parse(name);
-                if (!part.getNamespace().equals("minecraft") && seen.add(part)) {
-                    wanted.add(part);
+        }
+        boolean more = true;
+        while (more) {
+            more = false;
+            for (JsonObject recipe : recipes) {
+                if (asked(recipe).allMatch(name -> name.startsWith("minecraft:") || name.startsWith("#")
+                        || got.contains(name))) {
+                    for (String made : given(recipe)) {
+                        more |= !without.contains(made) && got.add(made);
+                    }
                 }
             }
         }
-        // And what powers the ship can be made too.
-        for (String needed : new String[] {"astrafabrica:thermal_dynamo", "astrafabrica:energy_interface",
-                "astrafabrica:assembly_drill"}) {
-            check(helper, server.getRecipeManager()
-                    .byKey(ResourceKey.create(Registries.RECIPE, Identifier.parse(needed))).isPresent(), needed);
+        return got;
+    }
+
+    private static Stream<String> asked(JsonObject recipe) {
+        List<String> asked = new ArrayList<>();
+        String type = recipe.get("type").getAsString().replaceFirst("^[a-z0-9_]+:", "");
+        if (recipe.has("key")) {
+            recipe.getAsJsonObject("key").entrySet().forEach(e -> asked.add(one(e.getValue())));
         }
-        helper.succeed();
+        if (recipe.has("ingredients")) {
+            recipe.getAsJsonArray("ingredients").forEach(e -> asked.add(one(e)));
+        }
+        // The machines of Astra Fabrica.
+        for (String list : new String[] {"items", "samples"}) {
+            if (recipe.has(list)) {
+                recipe.getAsJsonArray(list)
+                        .forEach(e -> asked.add(e.getAsJsonObject().get("item").getAsString()));
+            }
+        }
+        if (recipe.has("fluids")) {
+            recipe.getAsJsonArray("fluids").forEach(e -> asked.add(e.getAsJsonObject().get("fluid").getAsString()));
+        }
+        if (recipe.has("card")) {
+            asked.add("technology " + recipe.get("card").getAsString());
+        }
+        String machine = switch (type) {
+            case "processing" -> "fluid_processor";
+            case "pressing" -> "alloy_press";
+            case "fabricating" -> "molecular_fabricator";
+            case "scanning" -> "data_scanner";
+            case "research" -> "research_laboratory";
+            default -> null;
+        };
+        if (machine != null) {
+            asked.add("astrafabrica:" + machine);
+        }
+        if (type.equals("research")) {
+            asked.add("astrafabrica:lab_sample");
+            asked.add("astrafabrica:blank_data_card");
+        }
+        return asked.stream();
+    }
+
+    /** An ingredient that is a single name, or the first of those it may be. */
+    private static String one(JsonElement ingredient) {
+        return (ingredient.isJsonArray() ? ingredient.getAsJsonArray().get(0) : ingredient).getAsString();
+    }
+
+    private static List<String> given(JsonObject recipe) {
+        List<JsonElement> results = new ArrayList<>();
+        if (recipe.has("result")) {
+            results.add(recipe.get("result"));
+        }
+        if (recipe.has("results")) {
+            recipe.getAsJsonArray("results").forEach(results::add);
+        }
+        List<String> given = new ArrayList<>();
+        for (JsonElement result : results) {
+            if (!result.isJsonObject()) {
+                given.add(result.getAsString());
+                continue;
+            }
+            JsonObject made = result.getAsJsonObject();
+            if (made.has("id")) {
+                given.add(made.get("id").getAsString());
+            }
+            if (made.has("components")
+                    && made.getAsJsonObject("components").has("astrafabrica:technology")) {
+                given.add("technology "
+                        + made.getAsJsonObject("components").get("astrafabrica:technology").getAsString());
+            }
+        }
+        if (recipe.has("fluid_result")) {
+            given.add(recipe.getAsJsonObject("fluid_result").get("fluid").getAsString());
+        }
+        if (recipe.has("cards")) {
+            recipe.getAsJsonArray("cards").forEach(
+                    e -> given.add("technology " + e.getAsJsonObject().get("technology").getAsString()));
+        }
+        // A bucket holds what it was filled with.
+        given.stream().filter(name -> name.startsWith("astranavis:") && BuiltInRegistries.FLUID
+                        .containsKey(Identifier.parse(name))).toList()
+                .forEach(fluid -> given.add(fluid + "_bucket"));
+        return given;
     }
 
     /** A block of a network or a gate keeps the ship on the ground, and is named. */

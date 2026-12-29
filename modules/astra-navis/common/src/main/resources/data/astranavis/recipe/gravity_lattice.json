@@ -1,0 +1,32 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astranavis:gravitite",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:spatial_plate",
+      "count": 1
+    },
+    {
+      "item": "astranavis:lift_chamber",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "astranavis:lift_fluid",
+      "amount": 500
+    }
+  ],
+  "results": [
+    {
+      "id": "astranavis:gravity_lattice",
+      "count": 2
+    }
+  ],
+  "card": "astrafabrica:q",
+  "power": 400,
+  "time": 240
+}

@@ -1,0 +1,27 @@
+{
+  "type": "astrafabrica:pressing",
+  "items": [
+    {
+      "item": "astranavis:raw_caelium",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:trinium_ingot",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "astrafabrica:thermal_flux",
+      "amount": 250
+    }
+  ],
+  "results": [
+    {
+      "id": "astranavis:caelium_ingot",
+      "count": 2
+    }
+  ],
+  "power": 200,
+  "time": 140
+}
