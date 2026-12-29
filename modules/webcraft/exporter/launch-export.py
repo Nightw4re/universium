@@ -34,6 +34,7 @@ EXPORTS = REPO / "modules" / "webcraft" / "run" / "exports"
 SUPPORTED_CLIENTS = {
     "1.21.1": (r"neoforge-21\.1\.\d+", 21),
     "26.1.2": (r"neoforge-26\.1\.2\.\d+", 25),
+    "26.4.1": (r"neoforge-26\.4\.1\.\d+(-beta)?", 25),
 }
 EXPORTER_ENTRYPOINT = "com/universium/webcraft/exporter/WebCraftExporterMod.class"
 
@@ -62,7 +63,7 @@ def versions(instance):
         version = profile.get("gameVersion")
         loader = (profile.get("baseModLoader") or {}).get("name")
     if version not in SUPPORTED_CLIENTS or not isinstance(loader, str) or not re.fullmatch(SUPPORTED_CLIENTS[version][0], loader):
-        raise ValueError("This launcher supports Minecraft 1.21.1 and 26.1.2 with matching NeoForge versions.")
+        raise ValueError("This launcher supports Minecraft 1.21.1, 26.1.2 and 26.4.1 with matching NeoForge versions.")
     return version, loader
 
 
@@ -102,7 +103,7 @@ def installation(install, minecraft, loader):
                 path = downloads["classifiers"][native.replace("${arch}", "64")]["path"]
                 natives.add(directory / path)
     # FML 11 starts from the inherited vanilla client JAR. A CurseForge copy under the loader ID is optional.
-    client = minecraft if minecraft == "26.1.2" else loader
+    client = minecraft if minecraft.startswith("26.") else loader
     classpath = [*libraries.values(), install / "versions" / client / f"{client}.jar"]
     asset_index = install / "assets" / "indexes" / (vanilla["assetIndex"]["id"] + ".json")
     for path in [*classpath, *sorted(natives), asset_index]:
@@ -182,7 +183,7 @@ def exporter_jar(minecraft):
     if not version:
         raise ValueError(f"Could not read the WebCraft version in {version_file}")
     build = REPO / "modules/webcraft/core/build"
-    if minecraft == "26.1.2":
+    if minecraft.startswith("26."):
         build /= f"mc{minecraft}"
     return build / "libs" / f"webcraft-{version[1]}.jar"
 
@@ -669,7 +670,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("instance", type=Path, help="CurseForge instance directory or the export run directory with --cancel")
     parser.add_argument("--install", type=Path, help="CurseForge Install directory when it is outside the default layout")
-    parser.add_argument("--java", help="A Java executable (Java 21 for Minecraft 1.21.1, Java 25 for Minecraft 26.1.2)")
+    parser.add_argument("--java", help="A Java executable (Java 21 for Minecraft 1.21.1, Java 25 for Minecraft 26.x)")
     parser.add_argument("--webcraft-jar", type=Path, help="Use a built WebCraft JAR instead of building the project")
     parser.add_argument("--heap-gb", default=8, type=int, help="Maximum client heap in GiB (default: 8)")
     parser.add_argument("--format", choices=("webp", "png"), default="webp")
@@ -737,10 +738,10 @@ def main():
         provided_jar = args.webcraft_jar.resolve(strict=True) if args.webcraft_jar else None
         if provided_jar is not None and not provided_jar.is_file():
             raise ValueError(f"Not a WebCraft JAR file: {provided_jar}")
-        if minecraft == "26.1.2":
+        if minecraft.startswith("26."):
             unsupported = set(args.sections or ()) - {"items", "recipes", "tooltips"}
             if unsupported or args.ponder_scenes:
-                raise ValueError("Minecraft 26.1.2 supports the items, recipes and tooltips export sections.")
+                raise ValueError("Minecraft 26.x supports the items, recipes and tooltips export sections.")
         if provided_jar is not None:
             verify_exporter_jar(provided_jar, minecraft)
         if args.dry_run:

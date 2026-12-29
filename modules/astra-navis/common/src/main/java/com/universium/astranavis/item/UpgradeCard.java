@@ -10,7 +10,7 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
 /** A card for a module of a ship, of one of its tiers. */
 public class UpgradeCard extends Item {
     public enum Kind {
-        STRENGTH("strength_card", 4), EFFICIENCY("efficiency_card", 3);
+        STRENGTH("strength_card", 6), EFFICIENCY("efficiency_card", 3);
 
         private final String name;
         private final int tiers;

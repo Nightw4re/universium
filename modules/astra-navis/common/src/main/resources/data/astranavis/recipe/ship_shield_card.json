@@ -1,0 +1,30 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astranavis:singularity_anchor",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:containment_ring",
+      "count": 4
+    },
+    {
+      "item": "astrafabrica:storm_capacitor",
+      "count": 4
+    },
+    {
+      "item": "astranavis:phase_coupler",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "id": "astranavis:ship_shield_card",
+      "count": 1
+    }
+  ],
+  "card": "astrafabrica:s",
+  "power": 1600,
+  "time": 500
+}

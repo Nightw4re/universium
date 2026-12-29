@@ -4,6 +4,7 @@ import com.universium.astrafabrica.api.Windows;
 import com.universium.astrafabrica.screen.Wide;
 import com.universium.astranavis.Content;
 import com.universium.astranavis.block.ModuleBlock;
+import com.universium.astranavis.block.UpgradeBlock;
 import com.universium.astranavis.core.ModuleKind;
 import com.universium.astranavis.item.UpgradeCard;
 import com.universium.astranavis.ship.ModuleData;
@@ -74,7 +75,9 @@ public class UpgradeMenu extends AbstractContainerMenu {
         this.pos = pos;
         this.block = block;
         for (UpgradeCard.Kind kind : UpgradeCard.Kind.values()) {
-            addSlot(new CardSlot(cards, kind, CARDS_X, CARDS_Y + kind.ordinal() * 20));
+            // A client does not know the block: the server refuses what does not fit and says so back.
+            addSlot(new CardSlot(cards, kind, CARDS_X, CARDS_Y + kind.ordinal() * 20,
+                    card -> !(block instanceof UpgradeBlock upgradable) || upgradable.takes(card)));
         }
         addStandardInventorySlots(inventory, 8, INVENTORY_Y);
         addDataSlots(data);

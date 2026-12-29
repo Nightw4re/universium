@@ -33,7 +33,7 @@ item_ids:
 
 ## Výroba
 
-<RecipeFor id="astranavis:helm" />
-<RecipeFor id="astranavis:flight_recorder" />
+- **1 × Kormidlo** (molekulární fabrikátor, karta N, 240 FE/t, 200 t): 1 × Zesílený rám, 1 × Navigační procesor, 2 × Řídicí servo, 1 × Letový zapisovač
+- **2 × Letový zapisovač** (molekulární fabrikátor, karta I, 200 FE/t, 120 t): 1 × Paměťová matice, 1 × Prázdná datová karta, 1 × Krystalový oscilátor
 
 Letový zapisovač je součást kormidla; vyrábí se z dílů Astra Fabriky.

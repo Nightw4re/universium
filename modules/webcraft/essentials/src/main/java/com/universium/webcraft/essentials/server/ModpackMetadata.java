@@ -5,6 +5,7 @@ import com.electronwill.nightconfig.toml.TomlParser;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
+import com.universium.webcraft.essentials.wasm.EssentialsRules;
 import net.neoforged.fml.ModList;
 import org.slf4j.Logger;
 
@@ -39,11 +40,7 @@ final class ModpackMetadata {
         }
 
         private static String clean(String value) {
-            if (value == null || value.isBlank()) {
-                return null;
-            }
-            String trimmed = value.strip();
-            return "CHANGE_ME".equalsIgnoreCase(trimmed) || "??".equals(trimmed) ? null : trimmed;
+            return value == null ? null : EssentialsRules.identity(value);
         }
     }
 

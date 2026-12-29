@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astranavis:raw_unobtanium_block"
+  ],
+  "result": {
+    "id": "astranavis:raw_unobtanium",
+    "count": 9
+  }
+}

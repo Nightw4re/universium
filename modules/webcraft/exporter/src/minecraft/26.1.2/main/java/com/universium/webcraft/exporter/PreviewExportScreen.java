@@ -5,7 +5,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Checkbox;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import org.slf4j.Logger;
@@ -19,7 +18,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-final class PreviewExportScreen extends Screen {
+final class PreviewExportScreen extends ExportScreenBase {
     private static final long FRAME_BUDGET_NANOS = 12_000_000;
     private static final long AUTOMATIC_FRAME_BUDGET_NANOS = 24_000_000;
     private static final long BOOSTED_FRAME_BUDGET_NANOS = 72_000_000;
@@ -257,8 +256,7 @@ final class PreviewExportScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    protected void extractContent(GuiGraphicsExtractor graphics) {
         int top = contentTop();
         graphics.centeredText(font, title, width / 2, top, 0xFFFFFF);
         if (job == null) {
@@ -327,16 +325,19 @@ final class PreviewExportScreen extends Screen {
 
     private void updateButtons() {
         boolean ready = job == null;
-        format.active = format.visible = ready;
-        atlas.visible = ready;
+        format.active = ready;
+        ClientCompat.visible(format, ready);
+        ClientCompat.visible(atlas, ready);
         atlas.active = ready && staticFormat == StaticPreviewWriter.Format.WEBP;
         atlas.setMessage(atlasLabel());
-        catalog.visible = ready;
+        ClientCompat.visible(catalog, ready);
         catalog.active = ready && !selectedSections.isEmpty();
-        advanced.active = advanced.visible = ready;
-        inventory.active = inventory.visible = ready && advancedOpen;
-        fullCatalog.visible = ready && advancedOpen;
-        fullCatalog.active = fullCatalog.visible && ExportSection.needsCatalog(selectedSections);
+        advanced.active = ready;
+        ClientCompat.visible(advanced, ready);
+        inventory.active = ready && advancedOpen;
+        ClientCompat.visible(inventory, ready && advancedOpen);
+        ClientCompat.visible(fullCatalog, ready && advancedOpen);
+        fullCatalog.active = ClientCompat.visible(fullCatalog) && ExportSection.needsCatalog(selectedSections);
         advanced.setMessage(Component.literal(advancedOpen ? "Hide advanced options" : "Advanced options"));
         close.setMessage(ready ? CommonLabels.CLOSE : CommonLabels.CANCEL);
         int firstRow = contentTop() + (ready ? 36 : 139);
@@ -345,7 +346,7 @@ final class PreviewExportScreen extends Screen {
         atlas.setY(firstRow);
         for (int index = 0; index < sectionControls.size(); index++) {
             var checkbox = sectionControls.get(index);
-            checkbox.visible = ready;
+            ClientCompat.visible(checkbox, ready);
             checkbox.active = ready;
             checkbox.setX(left + index % 2 * BUTTON_WIDTH / 2);
             checkbox.setY(firstRow + ROW_HEIGHT + index / 2 * CHECKBOX_ROW_HEIGHT);

@@ -1,0 +1,61 @@
+// What the client exporter and the API documentation need in a loader build, as exporter/exporter.gradle and
+// core/build.gradle do it for NeoForge. Applied to the Core project; it reads ext.webcraft, ext.targetBase and
+// ext.minecraftVersion of the build.
+def webcraft = rootProject.ext.webcraft
+def minecraftVersion = rootProject.ext.minecraftVersion
+def target = [base: rootProject.ext.targetBase]
+def exporter = new File(webcraft, "exporter")
+def chicory = "1.7.5"
+def archiveSources = tasks.register("exporterArchiveSources", Sync) {
+    from(new File(webcraft, "essentials/src/main/java/com/universium/webcraft/essentials/archive")) {
+        include "PreviewAtlasFormat.java", "CatalogJsonBundles.java"
+        into "com/universium/webcraft/exporter/archive"
+        filter { it.replace("package com.universium.webcraft.essentials.archive;", "package com.universium.webcraft.exporter.archive;") }
+    }
+    into layout.buildDirectory.dir("generated/sources/archive")
+}
+def encoderSources = layout.buildDirectory.dir("generated/sources/webp")
+def encoderResources = layout.buildDirectory.dir("generated/resources/webp")
+sourceSets {
+    webpCompiler {
+        java.srcDir(new File(exporter, "codec/compiler"))
+    }
+    main {
+        java.srcDir(archiveSources)
+        java.srcDir(encoderSources)
+        resources.srcDirs(new File(exporter, "src/minecraft/${minecraftVersion}/main/resources"),
+                new File(exporter, "src/minecraft/${target.base}/main/resources"), new File(exporter, "src/main/resources"),
+                encoderResources)
+    }
+}
+def encoderWasm = new File(exporter, "codec/encoder.wasm")
+def compileWebp = tasks.register("compileWebp", JavaExec) {
+    classpath = sourceSets.webpCompiler.runtimeClasspath
+    mainClass = "CompileWebp"
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    inputs.file(encoderWasm)
+    outputs.dirs(encoderSources, encoderResources)
+    args encoderWasm, encoderSources.get().asFile, encoderResources.get().asFile
+}
+tasks.named("processResources", ProcessResources).configure {
+    dependsOn compileWebp
+    from(new File(exporter, "codec")) {
+        include "COPYING", "PATENTS", "WASI-LICENSE"
+        into "META-INF/licenses/libwebp"
+    }
+}
+
+def swaggerUi = configurations.create("swaggerUiAssets") { canBeConsumed = false }
+dependencies.add("swaggerUiAssets", "org.webjars:swagger-ui:5.34.1")
+tasks.named("processResources", ProcessResources).configure {
+    from({ zipTree(swaggerUi.singleFile) }) {
+        includeEmptyDirs = false
+        include "**/swagger-ui-bundle.js", "**/swagger-ui-bundle.js.LICENSE.txt", "**/swagger-ui.css"
+        eachFile { details -> details.path = "webcraft-api/" + details.name }
+    }
+}
+
+dependencies {
+    webpCompilerImplementation "com.dylibso.chicory:build-time-compiler:${chicory}"
+    compileOnly files(encoderResources).builtBy(compileWebp)
+}

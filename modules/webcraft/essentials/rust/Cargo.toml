@@ -1,0 +1,9 @@
+[package]
+name = "webcraft-essentials-rules"
+version = "1.0.0"
+edition = "2024"
+license = "MIT"
+description = "The rules of WebCraft Essentials, shared by the Java mod (as WebAssembly) and Rust mod loaders."
+publish = false
+
+[dependencies]

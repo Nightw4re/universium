@@ -22,9 +22,9 @@ public final class WebCraftDesignsMod {
     private final ProfileSkinRoute profileSkins = new ProfileSkinRoute();
 
     public WebCraftDesignsMod(IEventBus modBus) {
-        modBus.addListener(this::register);
-        NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, (ServerStartedEvent event) -> load());
-        NeoForge.EVENT_BUS.addListener((WebCraftReloadEvent event) -> load());
+        modBus.addListener(RegisterWebCraftModulesEvent.class, this::register);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, false, ServerStartedEvent.class, event -> load());
+        NeoForge.EVENT_BUS.addListener(WebCraftReloadEvent.class, event -> load());
     }
 
     private void register(RegisterWebCraftModulesEvent event) {

@@ -1,0 +1,26 @@
+modLoader="javafml"
+loaderVersion="[68,)"
+license="MIT"
+
+[[mods]]
+modId="webcraft_core"
+version="${mod_version}"
+displayName="WebCraft"
+authors="Universium"
+description="Minecraft HTTP and WebSocket integration."
+# A client without WebCraft may join a server that has it.
+displayTest="IGNORE_ALL_VERSION"
+
+[[dependencies.webcraft_core]]
+    modId="forge"
+    mandatory=true
+    versionRange="[68,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.webcraft_core]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[26.4.1,26.5)"
+    ordering="NONE"
+    side="BOTH"

@@ -1,0 +1,28 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astranavis:void_geode",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:field_lens",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "#c:void_condensate",
+      "amount": 500
+    }
+  ],
+  "results": [
+    {
+      "id": "astranavis:void_prism",
+      "count": 2
+    }
+  ],
+  "card": "astrafabrica:s",
+  "power": 480,
+  "time": 200
+}

@@ -15,7 +15,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.util.Mth;
 import net.minecraft.util.StringDecomposer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.AdventureModePredicate;
@@ -368,7 +367,7 @@ final class EquipmentRoute {
 
     private static Bar stackBar(ItemStack stack) {
         try {
-            return stack.isBarVisible() ? new Bar(Mth.clamp(stack.getBarWidth(), 0, 13), stack.getBarColor() & 0xFFFFFF) : null;
+            return stack.isBarVisible() ? new Bar(Math.clamp(stack.getBarWidth(), 0, 13), stack.getBarColor() & 0xFFFFFF) : null;
         } catch (RuntimeException | LinkageError exception) {
             return null;
         }

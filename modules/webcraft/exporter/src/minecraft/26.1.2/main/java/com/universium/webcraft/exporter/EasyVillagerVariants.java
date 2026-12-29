@@ -1,5 +1,6 @@
 package com.universium.webcraft.exporter;
 
+import net.minecraft.util.ExtraCodecs;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -68,7 +69,7 @@ final class EasyVillagerVariants {
         }
         if (!data.isEmpty()) {
             var output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
-            output.store(data);
+            data.keySet().forEach(key -> output.store(key, ExtraCodecs.NBT, data.get(key)));
             BlockItem.setBlockEntityData(stack, BuiltInRegistries.BLOCK_ENTITY_TYPE.getValue(BREEDER), output);
         }
         return stack;

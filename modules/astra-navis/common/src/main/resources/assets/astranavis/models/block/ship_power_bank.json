@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "astranavis:block/ship_power_bank",
+    "side": "astranavis:block/ship_power_bank_side",
+    "top": "astranavis:block/hull"
+  }
+}

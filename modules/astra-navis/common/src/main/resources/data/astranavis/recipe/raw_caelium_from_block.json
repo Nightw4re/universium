@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astranavis:raw_caelium_block"
+  ],
+  "result": {
+    "id": "astranavis:raw_caelium",
+    "count": 9
+  }
+}

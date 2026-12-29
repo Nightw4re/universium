@@ -1,5 +1,6 @@
 package com.universium.webcraft.core;
 
+import com.universium.webcraft.core.platform.ServerCompat;
 import com.mojang.logging.LogUtils;
 import com.universium.webcraft.api.RegisterWebCraftModulesEvent;
 import com.universium.webcraft.api.RegisterWebCraftFeedsEvent;
@@ -18,7 +19,6 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModLoader;
 import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
@@ -51,14 +51,14 @@ public final class WebCraftCoreMod {
     private WebCraftHttpServer listener;
 
     public WebCraftCoreMod(IEventBus modBus, ModContainer container) {
-        container.registerConfig(ModConfig.Type.SERVER,
+        container.registerConfig(ServerCompat.serverConfig(),
                 new WebCraftLegacySpec(settings.spec, InstanceConfigMigration.SERVER), ServerSettings.FILE_NAME);
-        modBus.addListener(this::onCommonSetup);
-        NeoForge.EVENT_BUS.addListener(this::onAboutToStart);
-        NeoForge.EVENT_BUS.addListener(this::onStarted);
-        NeoForge.EVENT_BUS.addListener(this::onStopping);
-        NeoForge.EVENT_BUS.addListener(this::onStopped);
-        NeoForge.EVENT_BUS.addListener(this::registerCommands);
+        modBus.addListener(FMLCommonSetupEvent.class, this::onCommonSetup);
+        NeoForge.EVENT_BUS.addListener(ServerAboutToStartEvent.class, this::onAboutToStart);
+        NeoForge.EVENT_BUS.addListener(ServerStartedEvent.class, this::onStarted);
+        NeoForge.EVENT_BUS.addListener(ServerStoppingEvent.class, this::onStopping);
+        NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, this::onStopped);
+        NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class, this::registerCommands);
     }
 
     private void onCommonSetup(FMLCommonSetupEvent event) {
@@ -97,7 +97,7 @@ public final class WebCraftCoreMod {
         instanceReady = false;
         try {
             InstanceConfigMigration.load(instance, FMLPaths.CONFIGDIR.get(),
-                    server.getWorldPath(LevelResource.ROOT).resolve("serverconfig"));
+                    ServerCompat.worldConfigDirs(server.getWorldPath(LevelResource.ROOT)));
             instanceReady = true;
         } catch (IOException | RuntimeException exception) {
             LOGGER.error("Could not load WebCraft instance settings; the API listener will remain closed", exception);
@@ -110,7 +110,7 @@ public final class WebCraftCoreMod {
 
     private void registerCommands(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("webcraft")
-                .then(Commands.literal("reload").requires(Commands.hasPermission(Commands.LEVEL_OWNERS))
+                .then(Commands.literal("reload").requires(ServerCompat.owners())
                         .executes(context -> reload(context.getSource()))));
     }
 

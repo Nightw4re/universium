@@ -206,7 +206,7 @@ final class RecipeExport {
             });
             ingredient.add("exampleItems", items);
             if (examples.size() > MAX_EXAMPLES) ingredient.addProperty("examplesTruncated", true);
-            if (value.isCustom()) {
+            if (LoaderCompat.isCustom(value)) {
                 ingredient.addProperty("match", "custom");
                 Ingredient.CODEC.encodeStart(ops, value).result()
                         .ifPresent(definition -> ingredient.add("definition", definition));
@@ -218,8 +218,8 @@ final class RecipeExport {
     }
 
     private JsonObject taggedIngredient(Ingredient ingredient) {
-        if (ingredient.isCustom()) return null;
-        var key = ingredient.getValues().unwrapKey().orElse(null);
+        if (LoaderCompat.isCustom(ingredient)) return null;
+        var key = LoaderCompat.values(ingredient).unwrapKey().orElse(null);
         if (key == null || recipeTags.computeIfAbsent(key.location(), unused -> tagDocument(key)) == null) return null;
         var tags = new JsonArray();
         tags.add(key.location().toString());

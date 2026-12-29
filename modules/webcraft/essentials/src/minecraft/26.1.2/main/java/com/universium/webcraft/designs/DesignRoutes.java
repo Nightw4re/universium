@@ -1,5 +1,6 @@
 package com.universium.webcraft.designs;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.universium.webcraft.essentials.archive.WebCraftPreviewPack;
 import com.universium.webcraft.api.WebCraftReadRoute.Response;
@@ -20,12 +21,13 @@ final class DesignRoutes {
         var data = pack.readDesign(module);
         if (!data.has("version") || !data.get("version").isJsonPrimitive()
                 || !data.getAsJsonPrimitive("version").isNumber() || !"1".equals(data.get("version").getAsString())
-                || !data.has("textures") || !data.get("textures").isJsonArray()) {
+                || data.has("textures") && !data.get("textures").isJsonArray()) {
             catalog = null;
             return;
         }
         var hashes = new HashSet<String>();
-        for (var texture : data.getAsJsonArray("textures")) {
+        // The armor geometry manifest names no textures.
+        for (var texture : data.has("textures") ? data.getAsJsonArray("textures") : new JsonArray()) {
             if (texture.isJsonPrimitive() && texture.getAsJsonPrimitive().isString()
                     && texture.getAsString().matches("[a-f0-9]{64}")) {
                 hashes.add(texture.getAsString());

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astranavis:meteoric_nickel_block"
+  ],
+  "result": {
+    "id": "astranavis:meteoric_nickel",
+    "count": 9
+  }
+}

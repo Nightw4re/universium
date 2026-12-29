@@ -1,5 +1,6 @@
 package com.universium.webcraft.essentials.server;
 
+import com.universium.webcraft.core.platform.ServerCompat;
 import com.mojang.logging.LogUtils;
 import com.universium.webcraft.api.RegisterWebCraftFeedsEvent;
 import com.universium.webcraft.api.WebCraftLegacySpec;
@@ -40,18 +41,18 @@ public final class ServerMetricsFeature {
     private IdleRefresh idleRefresh;
 
     public ServerMetricsFeature(IEventBus modBus, IEventBus events, ModContainer container) {
-        container.registerConfig(ModConfig.Type.SERVER, infoSpec, ServerInfoSettings.FILE_NAME);
-        container.registerConfig(ModConfig.Type.SERVER, new WebCraftLegacySpec(statusSettings.spec,
+        container.registerConfig(ServerCompat.serverConfig(), infoSpec, ServerInfoSettings.FILE_NAME);
+        container.registerConfig(ServerCompat.serverConfig(), new WebCraftLegacySpec(statusSettings.spec,
                 Map.of("exposure", "serverStatusExposure", "loopbackOnly", "serverStatusLoopbackOnly")),
                 ServerStatusSettings.FILE_NAME);
-        modBus.addListener(this::onConfigLoaded);
-        events.addListener(this::registerFeeds);
-        events.addListener(this::aboutToStart);
-        events.addListener(this::started);
-        events.addListener(this::tick);
-        events.addListener(this::reload);
-        events.addListener(this::stopping);
-        events.addListener(this::stopped);
+        modBus.addListener(ModConfigEvent.Loading.class, this::onConfigLoaded);
+        events.addListener(RegisterWebCraftFeedsEvent.class, this::registerFeeds);
+        events.addListener(ServerAboutToStartEvent.class, this::aboutToStart);
+        events.addListener(ServerStartedEvent.class, this::started);
+        events.addListener(ServerTickEvent.Post.class, this::tick);
+        events.addListener(WebCraftReloadEvent.class, this::reload);
+        events.addListener(ServerStoppingEvent.class, this::stopping);
+        events.addListener(ServerStoppedEvent.class, this::stopped);
     }
 
     private void registerFeeds(RegisterWebCraftFeedsEvent event) {
@@ -141,18 +142,21 @@ public final class ServerMetricsFeature {
 
     private void onConfigLoaded(ModConfigEvent.Loading event) {
         var config = event.getConfig();
-        if (config.getSpec() == infoSpec) {
+        if (ServerInfoSettings.FILE_NAME.equals(config.getFileName())) {
             serverInfoConfig = config;
         }
     }
 
     private Instant configuredWorldStart(MinecraftServer server) {
-        String value = infoSettings.worldStartTimestamp.get();
-        if (value.isBlank()) return null;
         var worldConfigPath = server.getWorldPath(LevelResource.ROOT)
-                .resolve("serverconfig").resolve(ServerInfoSettings.FILE_NAME).toAbsolutePath().normalize();
-        if (serverInfoConfig == null || !worldConfigPath.equals(serverInfoConfig.getFullPath().toAbsolutePath().normalize())) {
-            LOGGER.warn("Ignoring worldStartTimestamp outside the current world's WebCraft config: {}", worldConfigPath);
+                .resolve(ServerCompat.WORLD_CONFIG_FOLDER).resolve(ServerInfoSettings.FILE_NAME).toAbsolutePath().normalize();
+        String configured = infoSettings.worldStartTimestamp.get();
+        var loaded = serverInfoConfig == null ? null : serverInfoConfig.getFullPath().toAbsolutePath().normalize();
+        String value = ServerCompat.worldOnlyValue(loaded, worldConfigPath, "worldStartTimestamp", configured);
+        if (value == null || value.isBlank()) {
+            if (!configured.isBlank()) {
+                LOGGER.warn("Ignoring worldStartTimestamp outside the current world's WebCraft config: {}", worldConfigPath);
+            }
             return null;
         }
         var start = WorldAgeData.parse(value).filter(timestamp -> !timestamp.isAfter(Instant.now()));

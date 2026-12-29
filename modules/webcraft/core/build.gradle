@@ -53,6 +53,10 @@ neoForge {
     }
 }
 
+ext.wasmCore = [module: projectDir, library: "webcraft_core_rules",
+                classes: "com.universium.webcraft.core.wasm.Rules", shadow: "com.universium.webcraft.core.shadow"]
+apply from: rootProject.file("gradle/wasm-core.gradle")
+
 apply from: "../exporter/exporter.gradle"
 
 tasks.named("processResources", ProcessResources).configure {

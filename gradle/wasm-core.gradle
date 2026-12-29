@@ -1,0 +1,108 @@
+// A module's rules are written in Rust: rust/ is a plain library that a Rust mod loader can depend on, wasm/ is the
+// interface Java calls. For Java they are built as WebAssembly and translated into ordinary classes with Chicory, so
+// one jar runs on every system. Chicory's runtime goes into each mod under a package of its own.
+//
+// Set before applying: ext.wasmCore = [module: <folder with rust/ and wasm/>, library: <wasm lib name>,
+//                                      classes: <Java class to generate>, shadow: <package for Chicory>]
+buildscript {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+    }
+    dependencies {
+        classpath "com.gradleup.shadow:shadow-gradle-plugin:9.6.1"
+    }
+}
+
+interface FileCopier {
+    @javax.inject.Inject
+    org.gradle.api.file.FileSystemOperations getFiles()
+}
+
+def settings = wasmCore
+def shared = new File(buildscript.sourceFile.parentFile, "wasm")
+def made = layout.buildDirectory.dir("wasm-core")
+def cargoOutput = layout.buildDirectory.dir("cargo")
+def chicory = "1.7.5"
+
+def generator = configurations.create("wasmGenerator")
+def runtime = configurations.create("wasmRuntime")
+dependencies {
+    wasmGenerator "com.dylibso.chicory:build-time-compiler:${chicory}"
+    wasmRuntime "com.dylibso.chicory:runtime:${chicory}"
+}
+
+def compileWasm = tasks.register("compileWasm", Exec) {
+    inputs.files(fileTree(new File(settings.module, "rust")) { exclude "target/**" })
+    inputs.files(fileTree(new File(settings.module, "wasm")) { exclude "target/**" })
+    outputs.file(cargoOutput.map { it.file("wasm32-unknown-unknown/release/${settings.library}.wasm") })
+    commandLine "cargo", "build", "--release", "--locked", "--target", "wasm32-unknown-unknown",
+            "--manifest-path", new File(settings.module, "wasm/Cargo.toml"),
+            "--target-dir", cargoOutput.get().asFile
+}
+
+def generate = tasks.register("generateWasmClasses", Exec) {
+    def wasm = compileWasm.map { it.outputs.files.singleFile }
+    def source = new File(shared, "Generate.java")
+    inputs.files(wasm, source, generator)
+    outputs.dir(made.map { it.dir("generated") })
+    def java = javaToolchains.launcherFor(project.java.toolchain)
+    doFirst {
+        delete made.map { it.dir("generated") }
+        commandLine java.get().executablePath.asFile, "-cp", generator.asPath, source,
+                wasm.get(), made.get().dir("generated").asFile, settings.classes
+    }
+}
+
+def compile = tasks.register("compileWasmClasses", JavaCompile) {
+    dependsOn generate
+    source made.map { it.dir("generated/java") }
+    classpath = runtime + files(made.map { it.dir("generated/classes") })
+    destinationDirectory = made.map { it.dir("compiled") }
+    options.release = 21
+}
+
+def shaded = tasks.register("shadeWasm", com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar) {
+    dependsOn compile
+    from(made.map { it.dir("generated/classes") })
+    from(compile.flatMap { it.destinationDirectory })
+    configurations = [runtime]
+    relocate "com.dylibso.chicory", settings.shadow
+    exclude "module-info.class", "META-INF/**"
+    archiveFileName = "wasm.jar"
+    destinationDirectory = made
+}
+
+def unpack = tasks.register("unpackWasm", Sync) {
+    from(shaded.map { zipTree(it.archiveFile) })
+    into made.map { it.dir("classes") }
+    exclude "META-INF/**"
+}
+
+// Part of the mod's own output: the development runs and the tests load exactly what the jar holds.
+// Forge's development runs see every extra output folder as a module of its own, so it asks for one folder.
+if (settings.intoClasses) {
+    tasks.named("compileJava", JavaCompile).configure {
+        def translated = made.map { it.dir("classes") }
+        def files = project.objects.newInstance(FileCopier).files
+        dependsOn unpack
+        inputs.dir(translated)
+        doLast {
+            files.copy {
+                from translated
+                into destinationDirectory
+            }
+        }
+    }
+} else {
+    sourceSets.main.output.dir(made.map { it.dir("classes") }, builtBy: unpack)
+}
+dependencies {
+    compileOnly files(made.map { it.dir("classes") }).builtBy(unpack)
+}
+
+tasks.named("processResources", ProcessResources).configure {
+    from(new File(shared, "LICENSE-chicory.txt")) {
+        into "META-INF/licenses/chicory"
+    }
+}

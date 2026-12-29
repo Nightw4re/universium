@@ -1,0 +1,124 @@
+plugins {
+    id "net.fabricmc.fabric-loom" version "1.20.2" apply false
+}
+
+def webcraft = projectDir.parentFile
+def repository = webcraft.parentFile.parentFile
+def minecraftVersion = providers.gradleProperty("minecraftVersion").orElse("26.4.1").get()
+ext.chicory = "1.7.5"
+def targets = ["26.4.1": [fabricApi: "0.170.1+26.4.1", configPort: "26.4.4", base: "26.1.2"]]
+if (!targets.containsKey(minecraftVersion)) {
+    throw new GradleException("Unsupported Minecraft target: ${minecraftVersion}. Select ${targets.keySet().join(' or ')}.")
+}
+def target = targets[minecraftVersion]
+ext.webcraft = webcraft
+ext.minecraftVersion = minecraftVersion
+ext.targetBase = target.base
+
+// NeoForge packages that WebCraft names are replaced by its own thin layer over Fabric (shim/). The settings
+// classes keep their names, because Forge Config API Port ships ModConfigSpec and IConfigSpec under them.
+ext.adapt = { String line ->
+    line.replace("net.neoforged.fml.config.ModConfig;", "fuzs.forgeconfigapiport.fabric.fml.config.ModConfig;")
+            .replaceAll(/net\.neoforged\.(?!neoforge\.common\.ModConfigSpec|fml\.config\.IConfigSpec)/,
+                    "com.universium.webcraft.loader.")
+}
+
+subprojects {
+    apply plugin: "net.fabricmc.fabric-loom"
+
+    def module = new File(webcraft, name == "webcraft-core" ? "core" : "essentials")
+    def shared = new Properties()
+    new File(module, "gradle.properties").withInputStream { shared.load(it) }
+    group = "com.universium"
+    version = shared.getProperty("modVersion")
+    layout.buildDirectory.set(layout.projectDirectory.dir("build/mc${minecraftVersion}"))
+
+    repositories {
+        mavenCentral()
+        maven {
+            url = "https://raw.githubusercontent.com/Fuzss/modresources/main/maven/"
+            content { includeGroup "fuzs.forgeconfigapiport" }
+        }
+        // JEI and the library it needs; Essentials meets them through Core.
+        maven {
+            url = "https://maven.blamejared.com"
+            content {
+                includeGroup "mezz.jei"
+                includeGroup "net.mezzdev.config"
+            }
+        }
+    }
+
+    java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(25)
+        }
+    }
+
+    apply from: new File(webcraft, "loader/sources.gradle")
+    sourceSets.main.resources.srcDirs = ["src/main/resources"] + layers("resources").reverse()
+    if (name == "webcraft-core") sourceSets.main.resources.srcDir(new File(webcraft, "loader/resources"))
+
+    dependencies {
+        minecraft "com.mojang:minecraft:${minecraftVersion}"
+        implementation "net.fabricmc:fabric-loader:0.20.1"
+        implementation "net.fabricmc.fabric-api:fabric-api:${target.fabricApi}"
+        implementation "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${target.configPort}"
+    }
+
+    tasks.named("processResources", ProcessResources).configure {
+        exclude "META-INF/neoforge.mods.toml", "META-INF/accesstransformer.cfg"
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        def metadata = [mod_version: project.version.toString()]
+        inputs.properties(metadata)
+        filesMatching("fabric.mod.json") { expand(metadata) }
+    }
+
+    base.archivesName = name == "webcraft-core" ? "webcraft" : "webcraft-essentials"
+    tasks.named("jar", Jar).configure {
+        archiveClassifier = "fabric-${minecraftVersion}"
+        from(new File(repository, "licenses/WebCraft-MIT.txt")) { into "META-INF" }
+    }
+    apply from: new File(repository, "gradle/single-build.gradle")
+}
+
+project(":webcraft-core") {
+    apply from: new File(webcraft, "loader/client-exporter.gradle")
+
+    loom {
+        runs {
+            client {
+                runDirectory = new File(webcraft, "run/${minecraftVersion}-fabric/client")
+                if (providers.gradleProperty("automaticExport").present) property "webcraft.automaticExport", "true"
+            }
+        }
+    }
+
+    dependencies {
+        compileOnly "mezz.jei:jei-${minecraftVersion}-fabric-api:32.5.0.18"
+        if (providers.gradleProperty("withJei").present) {
+            runtimeOnly "mezz.jei:jei-${minecraftVersion}-fabric:32.5.0.18"
+        }
+        ["runtime", "wasm"].each {
+            include(implementation("com.dylibso.chicory:${it}:${rootProject.ext.chicory}") { transitive = false })
+        }
+        include(implementation("org.apache.maven:maven-artifact:3.9.9") { transitive = false })
+        include "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${target.configPort}"
+    }
+    ext.wasmCore = [module: new File(webcraft, "core"), library: "webcraft_core_rules",
+                    classes: "com.universium.webcraft.core.wasm.Rules", shadow: "com.universium.webcraft.core.shadow"]
+    apply from: new File(repository, "gradle/wasm-core.gradle")
+}
+
+project(":webcraft-essentials") {
+    evaluationDependsOn(":webcraft-core")
+    dependencies {
+        implementation project(":webcraft-core")
+        include(implementation("org.glavo:webp:0.2.0") { transitive = false })
+        // Core carries it; Essentials only compiles against it.
+        compileOnly("org.apache.maven:maven-artifact:3.9.9") { transitive = false }
+    }
+    ext.wasmCore = [module: new File(webcraft, "essentials"), library: "webcraft_essentials_rules",
+                    classes: "com.universium.webcraft.essentials.wasm.Rules", shadow: "com.universium.webcraft.essentials.shadow"]
+    apply from: new File(repository, "gradle/wasm-core.gradle")
+}

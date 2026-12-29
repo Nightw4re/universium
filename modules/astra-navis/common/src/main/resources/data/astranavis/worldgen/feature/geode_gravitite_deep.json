@@ -1,0 +1,39 @@
+{
+  "type": "minecraft:geode",
+  "blocks": {
+    "filling_provider": {
+      "id": "minecraft:air"
+    },
+    "inner_layer_provider": {
+      "id": "minecraft:deepslate"
+    },
+    "alternate_inner_layer_provider": {
+      "id": "astranavis:budding_gravitite"
+    },
+    "middle_layer_provider": {
+      "id": "minecraft:calcite"
+    },
+    "outer_layer_provider": {
+      "id": "minecraft:smooth_basalt"
+    },
+    "inner_placements": [
+      "astranavis:small_gravitite_bud",
+      "astranavis:medium_gravitite_bud",
+      "astranavis:large_gravitite_bud",
+      "astranavis:gravitite_crystal"
+    ],
+    "cannot_replace": "#minecraft:features_cannot_replace",
+    "invalid_blocks": "#minecraft:geode_invalid_blocks"
+  },
+  "crack": {
+    "generate_crack_chance": 0.95
+  },
+  "invalid_blocks_threshold": 1,
+  "layers": {},
+  "outer_wall_distance": {
+    "type": "minecraft:uniform",
+    "min_inclusive": 3,
+    "max_inclusive": 4
+  },
+  "use_alternate_layer0_chance": 0.1
+}

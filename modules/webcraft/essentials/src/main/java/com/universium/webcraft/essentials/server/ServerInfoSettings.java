@@ -44,7 +44,7 @@ final class ServerInfoSettings {
                         "Also publish calendar age, including offline time, when the world start is known.")
                 .define("publishWorldAge", false);
         worldStartTimestamp = builder.comment("Verified ISO-8601 start timestamp to supply or correct the start of an existing world.",
-                        "Set this only in this world's serverconfig/webcraft-server-info.toml. Leave blank when unknown.")
+                        "Set this only in this world's copy of webcraft-server-info.toml (serverconfig, or syncedconfig from 26.4). Leave blank when unknown.")
                 .define("worldStartTimestamp", "");
         publishWorldTime = builder.comment("Publish the current time of day in the Overworld as a tick from 0 to 23999.")
                 .define("publishWorldTime", false);

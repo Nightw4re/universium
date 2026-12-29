@@ -1,0 +1,30 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astranavis:jump_circuit",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:survey_beacon",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:storm_capacitor",
+      "count": 1
+    },
+    {
+      "item": "astranavis:phase_coupler",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "id": "astranavis:jump_beacon",
+      "count": 1
+    }
+  ],
+  "card": "astrafabrica:r",
+  "power": 800,
+  "time": 300
+}

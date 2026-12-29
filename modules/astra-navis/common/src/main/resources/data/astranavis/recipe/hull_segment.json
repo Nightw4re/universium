@@ -1,0 +1,26 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:trinium_plate",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:reinforced_frame",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:sealed_gasket",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "id": "astranavis:hull_segment",
+      "count": 8
+    }
+  ],
+  "card": "astrafabrica:e",
+  "power": 100,
+  "time": 140
+}

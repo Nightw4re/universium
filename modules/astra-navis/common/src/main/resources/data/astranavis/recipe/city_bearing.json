@@ -1,0 +1,26 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astranavis:gravity_lattice",
+      "count": 2
+    },
+    {
+      "item": "astranavis:meteor_alloy",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:precision_actuator",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "id": "astranavis:city_bearing",
+      "count": 2
+    }
+  ],
+  "card": "astrafabrica:q",
+  "power": 640,
+  "time": 240
+}

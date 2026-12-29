@@ -8,6 +8,24 @@
     "astranavis:heavy_engine",
     "astranavis:heavy_travel_drive",
     "astranavis:heavy_gyroscope",
-    "astranavis:heavy_stabiliser"
+    "astranavis:heavy_stabiliser",
+    "astranavis:caelium_ore",
+    "astranavis:gravitite_crystal",
+    "astranavis:unobtanium_crystal",
+    "astranavis:meteoric_nickel_ore",
+    "astranavis:void_geode",
+    "astranavis:ship_power_bank",
+    "astranavis:phase_salt",
+    "astranavis:origin_seed_pod",
+    "astranavis:jump_beacon",
+    "astranavis:budding_gravitite",
+    "astranavis:budding_unobtanium",
+    "astranavis:gravitite_block",
+    "astranavis:raw_caelium_block",
+    "astranavis:raw_unobtanium_block",
+    "astranavis:meteoric_nickel_block",
+    "astranavis:caelium_block",
+    "astranavis:unobtanium_block",
+    "astranavis:meteor_alloy_block"
   ]
 }

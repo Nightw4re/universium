@@ -2,6 +2,9 @@ package com.universium.astranavis;
 
 import com.universium.astranavis.block.HelmBlock;
 import com.universium.astranavis.ship.Shipyard;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BiPredicate;
 import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.Set;
@@ -22,7 +25,22 @@ public final class ShipApi {
     /** Past this a set of blocks is taken to be ground, not a ship. */
     private static final int MOST = 20_000;
 
+    private static final List<BiPredicate<ServerPlayer, BlockPos>> RULES = new CopyOnWriteArrayList<>();
+
     private ShipApi() {
+    }
+
+    /**
+     * For mods that keep land or blocks to some players: a ship is not put together from a block the rule refuses the
+     * player who asks. The block is in the dimension the player is in.
+     */
+    public static void protect(BiPredicate<ServerPlayer, BlockPos> rule) {
+        RULES.add(rule);
+    }
+
+    /** Whether the game and every rule let the player take the block into a ship. */
+    public static boolean mayTake(ServerPlayer player, BlockPos pos) {
+        return player.level().mayInteract(player, pos) && RULES.stream().allMatch(rule -> rule.test(player, pos));
     }
 
     /** Whether the player sits or stands on a flying ship. */

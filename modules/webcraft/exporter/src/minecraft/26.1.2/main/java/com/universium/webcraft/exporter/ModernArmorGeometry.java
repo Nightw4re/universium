@@ -1,5 +1,6 @@
 package com.universium.webcraft.exporter;
 
+import java.util.function.UnaryOperator;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -13,14 +14,13 @@ import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.resources.model.EquipmentClientInfo;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 
 final class ModernArmorGeometry {
     private static final String[] PARTS = {"head", "body", "right_arm", "left_arm", "right_leg", "left_leg"};
 
     private ModernArmorGeometry() {}
 
-    static JsonArray captureWorn(EntityModelSet models, IClientItemExtensions extension, ItemStack stack,
+    static JsonArray captureWorn(EntityModelSet models, UnaryOperator<Model<?>> wornModel, ItemStack stack,
                                  EquipmentSlot slot, EquipmentClientInfo.LayerType type) {
         var vanilla = new HumanoidModel<AvatarRenderState>(models.bakeLayer(ModelLayers.PLAYER_ARMOR.get(slot)));
         var state = new AvatarRenderState();
@@ -32,7 +32,7 @@ final class ModernArmorGeometry {
             default -> throw new IllegalArgumentException("Invalid humanoid armor slot: " + slot);
         }
         vanilla.setupAnim(state);
-        Model<?> model = extension.getGenericArmorModel(stack, type, vanilla);
+        Model<?> model = wornModel.apply(vanilla);
         if (model == vanilla) return null;
         var vertices = captureModel(model, state);
         if (vertices.isEmpty() || vertices.size() > 16_384 || vertices.size() % 32 != 0
@@ -81,6 +81,8 @@ final class ModernArmorGeometry {
     }
 
     private static final class MeshVertices implements VertexConsumer {
+        // Added by 26.4; unused by armor meshes. Without @Override so that older versions compile it too.
+        public VertexConsumer setUv3(float u, float v) { return this; }
         private final JsonArray data = new JsonArray();
 
         @Override public VertexConsumer addVertex(float x, float y, float z) {

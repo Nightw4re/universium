@@ -10,7 +10,7 @@ public final class WebCraftQuestsMod {
     public static final String MOD_ID = "webcraft_quests";
 
     public WebCraftQuestsMod(IEventBus modBus) {
-        modBus.addListener(this::register);
+        modBus.addListener(RegisterWebCraftModulesEvent.class, this::register);
     }
 
     private void register(RegisterWebCraftModulesEvent event) {

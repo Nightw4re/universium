@@ -14,7 +14,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.client.CreativeModeTabSearchRegistry;
 
 import java.util.List;
 import java.util.Optional;
@@ -38,12 +37,7 @@ final class CatalogExportItems {
         if (CreativeModeTabs.tryRebuildTabContents(connection.enabledFeatures(), false, registries)) {
             // Keep the client's search trees in sync with the shared creative tab cache.
             var searchTrees = connection.searchTrees();
-            for (var tab : CreativeModeTabs.allTabs()) {
-                if (!tab.hasSearchBar()) continue;
-                var stacks = List.copyOf(tab.getDisplayItems());
-                searchTrees.updateCreativeTooltips(registries, stacks, CreativeModeTabSearchRegistry.getNameSearchKey(tab));
-                searchTrees.updateCreativeTags(stacks, CreativeModeTabSearchRegistry.getTagSearchKey(tab));
-            }
+            for (var tab : CreativeModeTabs.allTabs()) LoaderCompat.updateSearchTree(searchTrees, registries, tab);
         }
         var mods = ModList.get();
         var viewer = mods.isLoaded("jei") ? JeiMachineRecipePlugin.visibleItems() : Optional.<Set<Item>>empty();

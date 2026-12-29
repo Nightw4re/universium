@@ -29,12 +29,12 @@ public final class PlayerFeeds {
     private boolean loaded;
 
     public PlayerFeeds(IEventBus events) {
-        events.addListener(this::registerFeeds);
-        events.addListener(this::start);
-        events.addListener(this::tick);
-        events.addListener(this::join);
-        events.addListener(this::logout);
-        events.addListener(this::reset);
+        events.addListener(RegisterWebCraftFeedsEvent.class, this::registerFeeds);
+        events.addListener(ServerStartedEvent.class, this::start);
+        events.addListener(ServerTickEvent.Post.class, this::tick);
+        events.addListener(PlayerEvent.PlayerLoggedInEvent.class, this::join);
+        events.addListener(PlayerEvent.PlayerLoggedOutEvent.class, this::logout);
+        events.addListener(ServerStoppedEvent.class, this::reset);
     }
 
     private void registerFeeds(RegisterWebCraftFeedsEvent event) {

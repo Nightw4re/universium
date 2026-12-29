@@ -1,5 +1,10 @@
 package com.universium.astranavis.forge.client;
 
+import com.universium.astranavis.Content;
+import net.minecraft.client.color.block.BlockTintSource;
+import net.minecraft.client.renderer.block.FluidModel;
+import net.minecraft.client.resources.model.sprite.Material;
+import net.minecraftforge.client.event.ModelEvent;
 import com.universium.astranavis.client.Deck;
 import com.universium.astranavis.client.HelmHud;
 import com.universium.astranavis.client.Keys;
@@ -19,6 +24,12 @@ public final class AstraNavisForgeClient {
 
     public static void register(BusGroup modBus) {
         RendererRegistration.register(modBus);
+        ModelEvent.BakeFluidModels.BUS.addListener(event -> Content.fluids.forEach((kind, fluid) -> {
+            Material still = new Material(Content.id("block/" + kind.id));
+            Material flow = new Material(Content.id("block/" + kind.id + "_flow"));
+            event.register(fluid.get(), new FluidModel.Unbaked(still, flow, null, (BlockTintSource) null)
+                    .bake(event.materials(), () -> "astranavis " + kind.id));
+        }));
         RegisterKeyMappingsEvent.BUS.addListener(event ->
                 Keys.all(KeyMapping.Category.register(Keys.CATEGORY)).forEach(event::register));
         TickEvent.ClientTickEvent.Post.BUS.addListener(event -> {

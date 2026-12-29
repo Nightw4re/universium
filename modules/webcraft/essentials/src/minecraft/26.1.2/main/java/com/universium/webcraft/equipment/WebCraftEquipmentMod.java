@@ -1,11 +1,11 @@
 package com.universium.webcraft.equipment;
 
+import com.universium.webcraft.core.platform.ServerCompat;
 import com.universium.webcraft.api.RegisterWebCraftModulesEvent;
 import com.universium.webcraft.api.WebCraftReloadEvent;
 import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -23,10 +23,10 @@ public final class WebCraftEquipmentMod {
         var builder = new ModConfigSpec.Builder();
         var allowOffline = builder.comment("Allow authorized equipment and inventory requests to read the last saved player data.")
                 .define("allowOfflineEquipment", false);
-        container.registerConfig(ModConfig.Type.SERVER, builder.build(), "webcraft-equipment.toml");
+        container.registerConfig(ServerCompat.serverConfig(), builder.build(), "webcraft-equipment.toml");
         equipment = new EquipmentRoute(previews, allowOffline::get);
-        modBus.addListener(this::registerModules);
-        NeoForge.EVENT_BUS.addListener((WebCraftReloadEvent event) -> previews.reload());
+        modBus.addListener(RegisterWebCraftModulesEvent.class, this::registerModules);
+        NeoForge.EVENT_BUS.addListener(WebCraftReloadEvent.class, event -> previews.reload());
     }
 
     private void registerModules(RegisterWebCraftModulesEvent event) {

@@ -17,7 +17,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The most ships fly in each dimension, from {@code config/astranavis-server.json}. A limit is one number, or a list
- * by the tier of the best engine: without a card, then I to IV. It is set for a dimension, for a group of dimensions
+ * by the tier of the best engine: without a card, then I to VI. It is set for a dimension, for a group of dimensions
  * named in the file, for {@code weightless} ones or as the {@code default}; the first of these that says something
  * wins, in that order.
  */
@@ -32,12 +32,30 @@ public final class SpeedLimits {
                 "default": 50,
                 "planets": 50,
                 "weightless": [50, 70, 90, 120, 150]
+              },
+              "ship": {
+                "max_mass": 0,
+                "max_engines": 0,
+                "travel_reserve": 0
               }
             }
             """;
 
     private final Map<String, double[]> limits;
     private final Map<String, List<String>> groups;
+
+    /**
+     * What a server allows a ship, 0 for no limit: the most blocks and engines it is put together from, and the energy
+     * in FE it has to hold to leave a dimension.
+     */
+    public record Profile(int maxMass, int maxEngines, long travelReserve) {
+    }
+
+    private Profile profile = new Profile(0, 0, 0);
+
+    public Profile profile() {
+        return profile;
+    }
 
     private SpeedLimits(Map<String, double[]> limits, Map<String, List<String>> groups) {
         this.limits = limits;
@@ -57,7 +75,7 @@ public final class SpeedLimits {
         }
         Map<String, double[]> limits = new HashMap<>();
         for (Map.Entry<String, JsonElement> entry : json.getAsJsonObject("top_speed").entrySet()) {
-            double[] tiers = new double[5];
+            double[] tiers = new double[7];
             for (int tier = 0; tier < tiers.length; tier++) {
                 JsonElement value = entry.getValue();
                 // A shorter list goes on as it ended.
@@ -69,7 +87,21 @@ public final class SpeedLimits {
             }
             limits.put(entry.getKey(), tiers);
         }
-        return new SpeedLimits(limits, groups);
+        SpeedLimits read = new SpeedLimits(limits, groups);
+        if (json.has("ship")) {
+            JsonObject ship = json.getAsJsonObject("ship");
+            read.profile = new Profile((int) number(ship, "max_mass"), (int) number(ship, "max_engines"),
+                    number(ship, "travel_reserve"));
+        }
+        return read;
+    }
+
+    private static long number(JsonObject json, String name) {
+        long value = json.has(name) ? json.get(name).getAsLong() : 0;
+        if (value < 0) {
+            throw new IllegalArgumentException(name + " is 0 or more");
+        }
+        return value;
     }
 
     public static SpeedLimits standard() {
@@ -87,7 +119,7 @@ public final class SpeedLimits {
             found = limits.get("weightless");
         }
         if (found == null) {
-            found = limits.getOrDefault("default", new double[] {50, 50, 50, 50, 50});
+            found = limits.getOrDefault("default", new double[] {50, 50, 50, 50, 50, 50, 50});
         }
         return found[Math.clamp(tier, 0, found.length - 1)];
     }

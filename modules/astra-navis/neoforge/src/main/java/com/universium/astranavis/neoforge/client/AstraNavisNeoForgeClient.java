@@ -24,6 +24,7 @@ import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlers
 public final class AstraNavisNeoForgeClient {
     public AstraNavisNeoForgeClient(IEventBus modBus) {
         RendererRegistration.register(modBus);
+        FluidLooks.register(modBus);
         modBus.addListener(RegisterKeyMappingsEvent.class, event -> {
             KeyMapping.Category category = new KeyMapping.Category(Keys.CATEGORY);
             event.registerCategory(category);

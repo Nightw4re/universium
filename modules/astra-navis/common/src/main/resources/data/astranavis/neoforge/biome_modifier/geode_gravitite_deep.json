@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#astranavis:has_gravitite_deep",
+  "features": "astranavis:geode_gravitite_deep",
+  "step": "local_modifications"
+}

@@ -1,0 +1,28 @@
+{
+  "type": "astrafabrica:research",
+  "samples": [
+    {
+      "item": "astranavis:gravitite",
+      "count": 1
+    },
+    {
+      "item": "astranavis:phase_salt",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:iridium_contact",
+      "count": 1
+    }
+  ],
+  "cards": [
+    {
+      "technology": "astrafabrica:q"
+    },
+    {
+      "technology": "astrafabrica:r"
+    }
+  ],
+  "chance": 0.25,
+  "power": 640,
+  "time": 30000
+}

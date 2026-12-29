@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astrafabrica:raw_ferrite",
+    "astrafabrica:raw_ferrite",
+    "minecraft:magma_cream",
+    "minecraft:fire_charge"
+  ],
+  "result": {
+    "id": "astranavis:meteoric_nickel",
+    "count": 2
+  }
+}

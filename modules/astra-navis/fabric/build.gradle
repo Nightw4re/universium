@@ -72,15 +72,13 @@ loom {
             client()
             sourceSet = "gametest"
             property "astranavis.smoke", "true"
-            vmArg "--enable-native-access=ALL-UNNAMED"
-            runDirectory = layout.projectDirectory.dir("run")
+            runDirectory = new File(module, "run/fabric")
         }
         gameTestServer {
             server()
             sourceSet = "gametest"
             property "fabric-api.gametest", "true"
-            vmArg "--enable-native-access=ALL-UNNAMED"
-            runDirectory = layout.projectDirectory.dir("run")
+            runDirectory = new File(module, "run/fabric")
         }
     }
 }
@@ -89,7 +87,7 @@ loom {
 tasks.configureEach {
     if (name == "runGameTestServer") {
         doFirst {
-            delete layout.projectDirectory.dir("run/world")
+            delete new File(module, "run/fabric/world")
         }
     }
 }
@@ -114,7 +112,8 @@ dependencies {
     }
 }
 
-apply from: new File(module, "native.gradle")
+apply from: new File(module, "rules.gradle")
+apply from: new File(module, "../../gradle/single-build.gradle")
 
 base {
     archivesName = "astra-navis"

@@ -1,0 +1,28 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astranavis:unobtanium_ingot",
+      "count": 2
+    },
+    {
+      "item": "astranavis:meteor_alloy",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "#c:phase_coolant",
+      "amount": 500
+    }
+  ],
+  "results": [
+    {
+      "id": "astranavis:superdense_plate",
+      "count": 4
+    }
+  ],
+  "card": "astrafabrica:s",
+  "power": 800,
+  "time": 240
+}

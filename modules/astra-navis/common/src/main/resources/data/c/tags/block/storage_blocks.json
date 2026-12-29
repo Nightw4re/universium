@@ -1,0 +1,11 @@
+{
+  "values": [
+    "#c:storage_blocks/gravitite",
+    "#c:storage_blocks/raw_caelium",
+    "#c:storage_blocks/raw_unobtanium",
+    "#c:storage_blocks/meteoric_nickel",
+    "#c:storage_blocks/caelium",
+    "#c:storage_blocks/unobtanium",
+    "#c:storage_blocks/meteor_alloy"
+  ]
+}

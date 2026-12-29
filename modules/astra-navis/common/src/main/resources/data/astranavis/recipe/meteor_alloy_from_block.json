@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astranavis:meteor_alloy_block"
+  ],
+  "result": {
+    "id": "astranavis:meteor_alloy",
+    "count": 9
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cross",
+  "textures": {
+    "cross": "astranavis:block/medium_gravitite_bud"
+  }
+}

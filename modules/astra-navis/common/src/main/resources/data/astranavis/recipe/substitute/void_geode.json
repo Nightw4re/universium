@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astrafabrica:resonium",
+    "minecraft:ender_eye",
+    "minecraft:amethyst_shard"
+  ],
+  "result": {
+    "id": "astranavis:void_geode",
+    "count": 2
+  }
+}

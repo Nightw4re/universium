@@ -28,12 +28,15 @@ final class InstanceConfigMigration {
 
     private InstanceConfigMigration() {}
 
-    static void load(InstanceSettings settings, Path configDir, Path worldConfigDir) throws IOException {
+    /** World folders are applied in order, so a setting from a later one wins. */
+    static void load(InstanceSettings settings, Path configDir, Path... worldConfigDirs) throws IOException {
         settings.config = null;
         var base = migrate(configDir, settings.spec, false);
-        var world = migrate(worldConfigDir, settings.spec, true);
         var effective = CommentedConfig.copy(base);
-        world.entrySet().forEach(entry -> effective.set(entry.getKey(), entry.getValue()));
+        for (Path worldConfigDir : worldConfigDirs) {
+            migrate(worldConfigDir, settings.spec, true).entrySet()
+                    .forEach(entry -> effective.set(entry.getKey(), entry.getValue()));
+        }
         settings.spec.correct(effective);
         settings.config = effective;
     }

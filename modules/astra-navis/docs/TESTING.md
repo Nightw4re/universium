@@ -9,7 +9,7 @@
   running server. That server leaves out the dimensions of data packs, so the test resources add the shipyard to its
   preset.
 - `gradlew -p modules/astra-navis :neoforge:runClientSmoke` plays a muted client once: it builds a ship, sits down,
-  flies, walks the deck of the moving ship, leaves the world and opens it again, takes screenshots into `neoforge/run/screenshots` and writes
+  flies, walks the deck of the moving ship, leaves the world and opens it again, takes screenshots into `run/neoforge/screenshots` and writes
   `SMOKE PASSED` or `SMOKE FAILED` to the log.
 - Fabric and Forge run the same game tests and client smoke: `runGameTestServer` and `runClientSmoke` of
   `modules/astra-navis/fabric` and `modules/astra-navis/forge`. All three loaders passed both on 26.3 and 26.4.1 on

@@ -66,14 +66,17 @@ class ModernArmorGeometryTest {
                         return helmet;
                     }
                 };
-                var worn = ModernArmorGeometry.captureWorn(models, extension, ItemStack.EMPTY, EquipmentSlot.HEAD, LayerType.HUMANOID);
+                var worn = ModernArmorGeometry.captureWorn(models,
+                        vanillaModel -> extension.getGenericArmorModel(ItemStack.EMPTY, LayerType.HUMANOID, vanillaModel),
+                        ItemStack.EMPTY, EquipmentSlot.HEAD, LayerType.HUMANOID);
                 assertNotNull(worn);
                 assertTrue(worn.size() > vanilla.size(), "Dragon details must add geometry beyond the vanilla helmet");
                 String output = System.getenv("WEBCRAFT_DRAGON_MESH_OUT");
                 if (mesh == scale && output != null) Files.writeString(Path.of(output), worn.toString());
             }
-            assertNull(ModernArmorGeometry.captureWorn(models, IClientItemExtensions.DEFAULT, ItemStack.EMPTY,
-                    EquipmentSlot.HEAD, LayerType.HUMANOID));
+            assertNull(ModernArmorGeometry.captureWorn(models,
+                    vanillaModel -> IClientItemExtensions.DEFAULT.getGenericArmorModel(ItemStack.EMPTY, LayerType.HUMANOID, vanillaModel),
+                    ItemStack.EMPTY, EquipmentSlot.HEAD, LayerType.HUMANOID));
         }
     }
 
