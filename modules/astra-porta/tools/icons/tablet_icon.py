@@ -13,35 +13,33 @@ TEXTURE = (Path(__file__).resolve().parents[2]
            / "common/src/main/resources/assets/astraporta/textures/item/portal_tablet.png")
 
 COLOURS = {
-    "o": (16, 18, 26),  # outline
-    "l": (132, 142, 162),  # lit edge of the case
-    "c": (90, 98, 116),  # case
-    "d": (58, 64, 80),  # shaded edge of the case
-    "s": (12, 40, 62),  # screen
-    "g": (24, 72, 100),  # glare
-    "b": (64, 204, 232),  # the gate
-    "w": (190, 250, 255),  # its lit side
-    "y": (250, 208, 44),  # status lamps
-    "e": (46, 204, 113),
+    "A": (31, 36, 48),
+    "B": (169, 178, 196),
+    "C": (108, 117, 138),
+    "D": (71, 78, 96),
+    "E": (28, 58, 80),
+    "F": (114, 201, 216),
+    "G": (102, 184, 119),
+    "H": (232, 189, 87),
 }
 
 PIXELS = """
-................
-...oooooooooo...
-..ollllllllllo..
-..olggssssssdo..
-..olsswwbbssdo..
-..olswssssbsdo..
-..olwssssssbdo..
-..olwssssssbdo..
-..olsbssssbsdo..
-..olssbbbbssdo..
-..olssssssssdo..
-..olccccccccdo..
-..olcycecclldo..
-..oddddddddddo..
-...oooooooooo...
-................
+.........AAAA...
+.....AAAABBBBA..
+...AABBBBCCCCDA.
+..ABBCCCCEEECDA.
+..ABCEEEEEEECDA.
+..ABCEEEFFEECDA.
+..ABCEEFEEFECDA.
+..ABCEFEEEEFCDA.
+..ABCEFEEEEFCDA.
+..ABCEFEEEFECDA.
+..ABCEEFFFEECDA.
+..ABCEEEEECCCDA.
+..ABCECCCCGCCDA.
+..ABCCCHCCBBDA..
+..ABBBBBDAAAA...
+...AAAAAA.......
 """
 
 
