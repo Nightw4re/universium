@@ -1,5 +1,6 @@
 package com.universium.astraporta;
 
+import com.universium.astraporta.block.BatteryEntity;
 import com.universium.astraporta.block.CamoEntity;
 import com.universium.astraporta.block.ConsoleEntity;
 import com.universium.astraporta.block.CoreEntity;
@@ -29,6 +30,10 @@ public final class Content {
     public static Supplier<Block> core;
     public static Supplier<Block> gateInterface;
     public static Supplier<Block> console;
+    public static Supplier<Block> battery;
+    public static Supplier<Block> damagedCore;
+    public static Supplier<BlockEntityType<BatteryEntity>> batteryEntity;
+    public static Supplier<DataComponentType<Long>> storedEnergy;
     public static Supplier<BlockEntityType<CoreEntity>> coreEntity;
     public static Supplier<BlockEntityType<CamoEntity>> camoEntity;
     public static Supplier<BlockEntityType<ConsoleEntity>> consoleEntity;

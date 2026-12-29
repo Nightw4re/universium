@@ -4,6 +4,8 @@
     "astraporta:portal_node",
     "astraporta:portal_core",
     "astraporta:portal_interface",
-    "astraporta:dialing_console"
+    "astraporta:dialing_console",
+    "astraporta:gate_battery",
+    "astraporta:damaged_portal_core"
   ]
 }

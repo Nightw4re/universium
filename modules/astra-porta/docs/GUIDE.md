@@ -42,6 +42,7 @@ Click a gate's address (on the *Info* page of the Core, at the top of the consol
 | Portal Core | The heart of the gate. Holds the address, energy and modules. Pages: modules, look, access, state. It does not dial. |
 | Dialing Console | Dials and disconnects. Anyone who may use the gate may use it. |
 | Portal Tablet | Dials, shows the gate, switches the shield, sends keys, keeps an address book. Reaches gates within 32 blocks. While held, blue sparks mark the gate it will open on. |
+| Gate Battery | Holds 8 million FE and takes and gives 4,096 FE per tick. It fills a Portal Core or Interface it touches, and keeps its energy when mined. It makes no energy of its own. |
 | Portal Interface | Part of the ring. Takes energy; a comparator reads 15 while connected; redstone power closes the outgoing connection; lets machines dial with an Automation Module. |
 
 With AE2 (NeoForge only), put the tablet into a Wireless Access Point to control gates near that access point.
@@ -104,6 +105,12 @@ the tablet. Success switches the shield off for everyone.
 Scrolls, journals, data crystals and address fragments turn up in chests, by fishing and by archaeology. Use one to read
 it. Collect every part of a fragmented address, then use any of them. Some writings hide the address in a puzzle. Rare
 ruins in the Overworld, Nether and End hold a gate with a console and a chest.
+
+## A Core
+
+There are two ways to a Core. A **Damaged Portal Core** lies in one of four chests of the gate ruins; repaired with
+rare things on a crafting table it is a new Core with its own address. Later, Astra Fabrica's Molecular Fabricator
+builds a new one with the technology card L, which the Research Laboratory finds.
 
 ## Moving a gate
 
@@ -179,13 +186,17 @@ Rows of the crafting grid are separated by `/`; `.` is an empty slot. The Logic 
 Fabrica's parts, crafted from the game's own materials; the Logic Board needs Nether quartz.
 The Horizon mod has no Astra Fabrica, so its Node and Console keep their earlier recipes (`GRG / RFR / GRG` with
 gold ingot, redstone and Portal Frame; `QGQ / RFR / III` with quartz, glass pane, redstone, Portal Frame and iron
-ingot).
+ingot). Its Core keeps the recipe `DED / EBE / DED` (diamond, ender eye, iron block); the Damaged Core, the
+Stabilizer and the Battery are not in the Horizon mod.
 
 | Item | Grid | Key |
 | --- | --- | --- |
 | Portal Frame ×8 | `OIO / G.R / OIO` | O obsidian, I iron ingot, G glass, R redstone |
 | Portal Node ×2 | `.A. / OLO / .R.` | A amethyst shard, O obsidian, L Logic Board, R redstone |
-| Portal Core | `DED / EBE / DED` | D diamond, E ender eye, B iron block |
+| Portal Core, repaired | any order | 1 Damaged Portal Core, 2 end rods, 2 sculk shriekers, 1 nether star, 1 netherite ingot, 1 dragon's breath (the bottle comes back) |
+| Portal Core, new | Molecular Fabricator, card L, 1,000 FE/t for 25 s | 4 Spatial Plates, 2 Resonance Matrices, 2 Gate Stabilizers, 1 Containment Ring, 1 Navigation Processor, 1 nether star, 1,000 mB Resonant Fluid |
+| Gate Stabilizer ×2 | Molecular Fabricator, card K, 240 FE/t for 7 s | 1 Spatial Plate, 1 Resonance Matrix, 1 end rod |
+| Gate Battery | Molecular Fabricator, card A, 120 FE/t for 7 s | 4 Power Relays, 1 Reinforced Frame, 2 Power Cells |
 | Dialing Console | `.G. / LEP` | G glass, L Logic Board, E ender pearl, P Power Cell |
 | Portal Interface | `CRC / RFR / CRC` | C copper ingot, R redstone, F Portal Frame |
 | Portal Tablet | `IGI / RER / III` | I iron ingot, G glass pane, R redstone, E ender eye |

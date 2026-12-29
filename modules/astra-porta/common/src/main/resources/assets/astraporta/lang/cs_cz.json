@@ -1,4 +1,8 @@
 {
+  "block.astraporta.gate_battery": "Baterie brány",
+  "block.astraporta.damaged_portal_core": "Poškozené jádro portálu",
+  "item.astraporta.gate_stabilizer": "Stabilizátor brány",
+  "astraporta.battery": "%s z %s FE",
   "itemGroup.astraporta": "Astra Porta",
   "block.astraporta.portal_frame": "Rám portálu",
   "block.astraporta.portal_node": "Uzel portálu",

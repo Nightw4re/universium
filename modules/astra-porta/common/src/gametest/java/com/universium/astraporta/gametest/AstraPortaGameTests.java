@@ -144,6 +144,8 @@ public final class AstraPortaGameTests {
     private static void list() {
         test("several_connections_at_once", 900, AstraPortaGameTests::several);
         test("rebuilding_again_and_again", 100, AstraPortaGameTests::rebuilding);
+        test("a_broken_core_is_repaired", 100, AssignmentGameTests::repair);
+        test("a_gate_battery_feeds_the_gate_it_touches", 100, AssignmentGameTests::battery);
         test("identity_survives_mining", 100, AstraPortaGameTests::identity);
         test("a_gate_taken_apart_is_only_unavailable", 900, AstraPortaGameTests::takenApart);
         test("a_generated_gate_is_made_again_and_the_old_core_revoked", 900, AstraPortaGameTests::restoredMined);
@@ -310,7 +312,7 @@ public final class AstraPortaGameTests {
         return ((CoreEntity) level.getBlockEntity(core)).record();
     }
 
-    private static GateRecord gate(GameTestHelper helper, int x) {
+    static GateRecord gate(GameTestHelper helper, int x) {
         ServerLevel level = helper.getLevel();
         return gate(level, build(level, helper.absolutePos(new BlockPos(x, 2, 2))));
     }
@@ -1885,10 +1887,11 @@ public final class AstraPortaGameTests {
         if (!loader.loaded("ipreforged") && !loader.loaded("immersive_portals")) {
             notCrafted = Stream.concat(notCrafted.stream(), Stream.of("vision_module")).toList();
         }
+        Set<String> obtainable = Obtainable.items(level.getServer());
         for (var id : BuiltInRegistries.ITEM.keySet()) {
             if (id.getNamespace().equals(AstraPorta.MOD_ID) && !notCrafted.contains(id.getPath())) {
-                check(helper, craftable(level, id, new HashSet<>()),
-                        "a recipe for " + id + " and for every part of it, down to what the game itself has");
+                check(helper, obtainable.contains(id.toString()),
+                        "a way to " + id + " and to every part of it, from what the world gives");
             }
         }
         // Frame and nodes need Silk Touch; a test of their own checks that.
@@ -1899,22 +1902,6 @@ public final class AstraPortaGameTests {
             check(helper, drops.size() == 1 && drops.getFirst().is(block.asItem()), "drops itself: " + block);
         }
         helper.succeed();
-    }
-
-    /** Whether the game has the item, or it can be crafted from items that in turn pass this. */
-    private static boolean craftable(ServerLevel level, Identifier id, Set<Identifier> making) {
-        if (id.getNamespace().equals("minecraft")) {
-            return true;
-        }
-        var recipe = level.getServer().getRecipeManager().byKey(ResourceKey.create(Registries.RECIPE, id));
-        if (recipe.isEmpty() || !making.add(id)) {
-            return false;
-        }
-        boolean result = recipe.get().value().placementInfo().ingredients().stream()
-                .allMatch(ingredient -> ingredient.items()
-                        .anyMatch(item -> craftable(level, BuiltInRegistries.ITEM.getKey(item.value()), making)));
-        making.remove(id);
-        return result;
     }
 
     private static void shipped(GameTestHelper helper) {

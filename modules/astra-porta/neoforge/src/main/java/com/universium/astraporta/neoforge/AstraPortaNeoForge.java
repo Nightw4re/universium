@@ -1,35 +1,54 @@
 package com.universium.astraporta.neoforge;
 
+import com.universium.astraporta.gate.EnergyIntake;
 import com.universium.astraporta.gate.GateRecord;
+import com.universium.astraporta.gate.EnergyIntake;
 import com.universium.astraporta.core.geometry.GateShape;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import com.universium.astraporta.gate.EnergyIntake;
 import com.universium.astraporta.connection.GateDataPort;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import com.universium.astraporta.gate.EnergyIntake;
 import com.universium.astraporta.ui.GateCommand;
+import com.universium.astraporta.gate.EnergyIntake;
 import com.universium.astraporta.AstraPorta;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.fml.ModList;
 import net.minecraft.resources.Identifier;
 import net.minecraft.core.registries.BuiltInRegistries;
+import com.universium.astraporta.gate.EnergyIntake;
 import com.universium.astraporta.Content;
+import com.universium.astraporta.gate.EnergyIntake;
 import com.universium.astraporta.Platform;
+import com.universium.astraporta.gate.EnergyIntake;
 import com.universium.astraporta.Settings;
+import com.universium.astraporta.gate.EnergyIntake;
 import com.universium.astraporta.block.InterfaceBlock;
+import com.universium.astraporta.gate.EnergyIntake;
 import com.universium.astraporta.item.CoreItem;
+import com.universium.astraporta.gate.EnergyIntake;
 import com.universium.astraporta.gate.Claims;
 import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import com.universium.astraporta.gate.EnergyIntake;
 import com.universium.astraporta.item.CoreStatus;
+import com.universium.astraporta.gate.EnergyIntake;
 import com.universium.astraporta.ui.CoreQueryPayload;
+import com.universium.astraporta.gate.EnergyIntake;
 import com.universium.astraporta.ui.CoreStatusPayload;
+import com.universium.astraporta.gate.EnergyIntake;
 import com.universium.astraporta.ui.GateActionPayload;
+import com.universium.astraporta.gate.EnergyIntake;
 import com.universium.astraporta.ui.GateControl;
+import com.universium.astraporta.gate.EnergyIntake;
 import com.universium.astraporta.ui.GateViewPayload;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.MinecraftServer;
+import com.universium.astraporta.gate.EnergyIntake;
 import com.universium.astraporta.world.ExplorationData;
+import com.universium.astraporta.gate.EnergyIntake;
 import com.universium.astraporta.world.Finds;
 import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
 import net.neoforged.neoforge.event.LootTableLoadEvent;
@@ -88,10 +107,12 @@ public final class AstraPortaNeoForge implements Platform {
 
     private static void capabilities(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(Capabilities.Energy.BLOCK, Content.coreEntity.get(), (core, side) ->
-                core.getLevel() instanceof ServerLevel level ? new GatePort(level.getServer(), core::bound) : null);
+                core.getLevel() instanceof ServerLevel level ? new GatePort(() -> EnergyIntake.find(level.getServer(), core::bound)) : null);
+        event.registerBlockEntity(Capabilities.Energy.BLOCK, Content.batteryEntity.get(),
+                (battery, side) -> new GatePort(() -> battery));
         event.registerBlock(Capabilities.Energy.BLOCK, (level, pos, state, entity, side) ->
                         level instanceof ServerLevel server
-                                ? new GatePort(server.getServer(), () -> InterfaceBlock.gate(server, pos)) : null,
+                                ? new GatePort(() -> EnergyIntake.find(server.getServer(), () -> InterfaceBlock.gate(server, pos))) : null,
                 Content.gateInterface.get());
         event.registerBlock(AstraPortaCapabilities.PORTAL_CONTROL, (level, pos, state, entity, context) ->
                         level instanceof ServerLevel server

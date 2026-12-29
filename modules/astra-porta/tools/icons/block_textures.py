@@ -165,6 +165,48 @@ def console_top(light):
     return image
 
 
+def damaged_core(light):
+    """A Core that no longer works: the ring is broken, the eye is dark and a crack runs through it."""
+    image = core(((24, 26, 34), (34, 36, 46), (50, 52, 62)))
+    for x, y in ((3, 0), (4, 1), (4, 2), (5, 3), (6, 4), (6, 5), (7, 6), (8, 7), (7, 8), (8, 9), (9, 10),
+                 (9, 11), (10, 12), (10, 13), (11, 14), (11, 15), (9, 6), (10, 5), (11, 5), (6, 9), (5, 10),
+                 (4, 10)):
+        image.putpixel((x, y), (8, 9, 14, 255))
+    for x, y in ((12, 2), (13, 3), (12, 3), (2, 12), (3, 13), (2, 13)):
+        image.putpixel((x, y), SEAM + (255,))
+    return image
+
+
+def battery_side(light):
+    """Three cells behind gold bands, filled with light."""
+    image = plate(7)
+    for x in (2, 7, 12):
+        sunken(image, x, 3, x + 1, 12)
+        box(image, x, 6, x + 1, 12, light[0])
+        box(image, x, 6, x, 12, light[1])
+        box(image, x, 6, x + 1, 6, light[2])
+    for y in (1, 14):
+        box(image, 1, y, 14, y, GOLD)
+        box(image, 1, y + 1 if y == 1 else y - 1, 14, y + 1 if y == 1 else y - 1, GOLD_SHADE)
+    return image
+
+
+def battery_top(light):
+    """Two terminals on a plate."""
+    image = plate(8)
+    for x in (3, 9):
+        stamp(image, x, 6, [".gg.", "gkks", "gkks", ".ss."], glow(light))
+    stamp(image, 4, 3, [".m.", "mhm", ".m."], glow(light))
+    stamp(image, 10, 4, ["mhm"], glow(light))
+    for x in (1, 13):
+        bolt(image, x, 1)
+        bolt(image, x, 13)
+    return image
+
+
+# Blocks with one look only.
+STILL = {"damaged_portal_core": damaged_core, "gate_battery": battery_side, "gate_battery_top": battery_top}
+
 BLOCKS = {
     "portal_frame": frame,
     "portal_node": node,
@@ -182,6 +224,8 @@ def main():
             file = f"{name}{suffix}"
             drawn[file] = block(light)
             drawn[file].save(TEXTURES / f"{file}.png")
+    for name, block in STILL.items():
+        block(LIT).save(TEXTURES / f"{name}.png")
     if len(sys.argv) > 1:
         sheet = Image.new("RGBA", (170 * len(BLOCKS), 340), (150, 150, 150, 255))
         for i, name in enumerate(BLOCKS):

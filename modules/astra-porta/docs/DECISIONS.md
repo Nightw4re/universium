@@ -281,3 +281,8 @@ charged storage (§8.5).
 ## Version 1.1.0-alpha.1, 2026-12-29
 
 - 1.1.0-alpha.1 takes the whole assignment 0.2, as Astra Fabrica 1.1 does; 1.0.0 stays the release meant for the beta channel.
+- The crafting table no longer makes a new Core: it is repaired from a damaged one or built in the fabricator.
+  Without Astra Mundis the damaged Core comes from the chests of Porta's own ruins, one chest in four.
+- The Gate Battery is a block of its own (8 million FE, 4,096 FE/t, direct contact), not one more capacitor. It only
+  feeds Cores and Interfaces it touches and never makes energy; cables can also draw from it.
+- Astra Fabrica 1.1.0-alpha.1 or newer is required, for the recipes of its machines.

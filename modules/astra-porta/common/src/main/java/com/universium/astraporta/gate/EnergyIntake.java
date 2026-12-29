@@ -11,10 +11,7 @@ import org.jspecify.annotations.Nullable;
  * How a gate takes energy in: at most its input per tick, shared by the Core and its interfaces. Loaders wrap this in
  * their own energy interface and use {@link #state} to take back what a transaction did not keep.
  */
-public final class EnergyIntake {
-    public record State(long energy, long shield, long received) {
-    }
-
+public final class EnergyIntake implements PowerPort {
     private static final Map<GateRecord, EnergyIntake> PORTS = new WeakHashMap<>();
 
     private final WeakReference<GateRecord> gate;
@@ -70,8 +67,8 @@ public final class EnergyIntake {
         // A snapshot taken before the new tick is counted would bring the last tick's total back when restored.
         newTick();
         GateRecord record = gate.get();
-        return record == null ? new State(0, 0, received)
-                : new State(record.energy.amount(), record.shield.amount(), received);
+        return record == null ? new State(0, 0, received, 0)
+                : new State(record.energy.amount(), record.shield.amount(), received, 0);
     }
 
     public void restore(State state) {

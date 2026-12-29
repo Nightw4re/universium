@@ -143,10 +143,10 @@ A box is ticked only when the thing is done and verified. Section numbers refer 
 - [x] Fabric, 26.3 and 26.4.1
 - [x] Forge, 26.3 and 26.4.1
 
-## 1.1.0-alpha.1 (assignment 0.2, not started)
+## 1.1.0-alpha.1 (assignment 0.2)
 
-- [ ] Damaged Portal Core and its repair (with Sculk Shriekers instead of Echo Shards)
-- [ ] Portal Core made in the fabricator, Gate Stabilizer, Gate Battery
+- [x] Damaged Portal Core and its repair (with Sculk Shriekers instead of Echo Shards)
+- [x] Portal Core made in the fabricator, Gate Stabilizer, Gate Battery
 - [ ] Server interface for the address of a destination by a lasting key, and the archive entry that leads to it
 - [ ] Separate switches for generated gates, archaeology, fishing and addresses in loot
 - [ ] A safe return point for each traveller

@@ -17,7 +17,7 @@
     "minecraft": "${minecraft_version}",
     "java": ">=25",
     "fabric-api": "*",
-    "astrafabrica": ">=1.0.0",
+    "astrafabrica": ">=1.1.0-alpha.1",
     "team_reborn_energy": ">=5.0.0"
   },
   "suggests": {

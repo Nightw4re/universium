@@ -35,6 +35,8 @@ public enum Option {
     ZERO_POINT("energy", "zeroPointPerSecond", Settings.DEFAULT.zeroPointPerSecond(),
             "FE a Zero Point Module gathers each second of real time; 0 turns it off"),
     SLOTS("energy", "upgradeSlots", Settings.DEFAULT.upgradeSlots(), 0, 18, "Upgrade slots of a Core"),
+    BATTERY_CAPACITY("energy", "batteryCapacity", 8_000_000L, "Storage of a Gate Battery"),
+    BATTERY_TRANSFER("energy", "batteryTransfer", 4_096L, "FE a Gate Battery takes and gives each tick"),
     SHIELD_CAPACITY("shield", "capacity", Settings.DEFAULT.shieldCapacity(),
             "Shield storage of a module without capacitors"),
     MAINTENANCE("shield", "maintenancePerSecond", Settings.DEFAULT.shieldPerSecond(), "Cost of a raised shield"),
@@ -94,6 +96,7 @@ public enum Option {
                 v.apply(SHIELD_CAPACITY).longValue(), v.apply(MAINTENANCE).longValue(), v.apply(IMPACT).longValue(),
                 v.apply(REPEL).doubleValue(), v.apply(CONSOLE).intValue(), v.apply(TABLET).intValue(),
                 v.apply(RECENT).intValue(), v.apply(BREAKABLE).intValue() != 0, v.apply(MOVABLE).intValue() != 0,
-                v.apply(EDITABLE).intValue() != 0, v.apply(ZERO_POINT).longValue());
+                v.apply(EDITABLE).intValue() != 0, v.apply(ZERO_POINT).longValue(),
+                v.apply(BATTERY_CAPACITY).longValue(), v.apply(BATTERY_TRANSFER).longValue());
     }
 }

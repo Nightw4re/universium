@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "astraporta:damaged_portal_core",
+    "minecraft:end_rod",
+    "minecraft:end_rod",
+    "minecraft:sculk_shrieker",
+    "minecraft:sculk_shrieker",
+    "minecraft:nether_star",
+    "minecraft:netherite_ingot",
+    "minecraft:dragon_breath"
+  ],
+  "result": {
+    "id": "astraporta:portal_core",
+    "count": 1
+  }
+}

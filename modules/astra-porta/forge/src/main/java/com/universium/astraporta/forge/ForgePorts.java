@@ -6,7 +6,9 @@ import com.universium.astraporta.api.PortalControl;
 import com.universium.astraporta.block.CamoEntity;
 import com.universium.astraporta.block.CoreEntity;
 import com.universium.astraporta.block.InterfaceBlock;
+import com.universium.astraporta.block.BatteryEntity;
 import com.universium.astraporta.gate.EnergyIntake;
+import com.universium.astraporta.gate.PowerPort;
 import com.universium.astraporta.connection.GateDataPort;
 import com.universium.astraporta.gate.GateRecord;
 import net.minecraft.core.Direction;
@@ -39,11 +41,13 @@ public final class ForgePorts {
         BlockEntity entity = event.getObject();
         if (entity instanceof CoreEntity core) {
             add(event, "core", () -> core.getLevel() instanceof ServerLevel level
-                    ? new Energy(level.getServer(), core::bound) : null, () -> null);
+                    ? new Energy(() -> EnergyIntake.find(level.getServer(), core::bound)) : null, () -> null);
+        } else if (entity instanceof BatteryEntity battery) {
+            add(event, "battery", () -> new Energy(() -> battery), () -> null);
         } else if (entity instanceof CamoEntity camo
                 && camo.getBlockState().getBlock() == Content.gateInterface.get()) {
             add(event, "interface", () -> camo.getLevel() instanceof ServerLevel level
-                    ? new Energy(level.getServer(), () -> InterfaceBlock.gate(level, camo.getBlockPos())) : null,
+                    ? new Energy(() -> EnergyIntake.find(level.getServer(), () -> InterfaceBlock.gate(level, camo.getBlockPos()))) : null,
                     () -> camo.getLevel() instanceof ServerLevel level
                             ? new GateDataPort(level.getServer(), () -> InterfaceBlock.gate(level, camo.getBlockPos()))
                             : null);
@@ -74,18 +78,18 @@ public final class ForgePorts {
     }
 
     /** Forge asks in {@code int} and can ask what would happen without doing it. */
-    private record Energy(MinecraftServer server, Supplier<@Nullable GateRecord> find) implements IEnergyStorage {
-        private @Nullable EnergyIntake intake() {
-            return EnergyIntake.find(server, find);
+    private record Energy(Supplier<@Nullable PowerPort> find) implements IEnergyStorage {
+        private @Nullable PowerPort intake() {
+            return find.get();
         }
 
         @Override
         public int receiveEnergy(int amount, boolean simulate) {
-            EnergyIntake intake = intake();
+            PowerPort intake = intake();
             if (intake == null || amount <= 0) {
                 return 0;
             }
-            EnergyIntake.State before = intake.state();
+            PowerPort.State before = intake.state();
             int taken = (int) intake.insert(amount);
             if (simulate) {
                 intake.restore(before);
@@ -97,12 +101,23 @@ public final class ForgePorts {
 
         @Override
         public int extractEnergy(int amount, boolean simulate) {
-            return 0;
+            PowerPort intake = intake();
+            if (intake == null || amount <= 0 || !intake.gives()) {
+                return 0;
+            }
+            PowerPort.State before = intake.state();
+            int given = (int) intake.extract(amount);
+            if (simulate) {
+                intake.restore(before);
+            } else if (given > 0) {
+                intake.commit();
+            }
+            return given;
         }
 
         @Override
         public int getEnergyStored() {
-            EnergyIntake intake = intake();
+            PowerPort intake = intake();
             if (intake == null) {
                 return 0;
             }
@@ -113,13 +128,14 @@ public final class ForgePorts {
 
         @Override
         public int getMaxEnergyStored() {
-            EnergyIntake intake = intake();
+            PowerPort intake = intake();
             return intake == null ? 0 : (int) Math.min(intake.capacity(), Integer.MAX_VALUE);
         }
 
         @Override
         public boolean canExtract() {
-            return false;
+            PowerPort intake = intake();
+            return intake != null && intake.gives();
         }
 
         @Override

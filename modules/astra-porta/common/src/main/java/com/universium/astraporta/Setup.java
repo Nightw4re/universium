@@ -1,6 +1,8 @@
 package com.universium.astraporta;
 
 import com.universium.astraporta.ui.CoreMenu;
+import com.universium.astraporta.block.BatteryBlock;
+import com.universium.astraporta.block.BatteryEntity;
 import com.universium.astraporta.block.CamoEntity;
 import com.universium.astraporta.block.ConsoleBlock;
 import com.universium.astraporta.block.ConsoleEntity;
@@ -22,6 +24,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -81,6 +84,15 @@ public final class Setup {
         Supplier<InterfaceBlock> gateInterface = block("portal_interface", InterfaceBlock::new, Setup::gate);
         Supplier<ConsoleBlock> console = block("dialing_console", ConsoleBlock::new,
                 properties -> properties.strength(3.0F).noOcclusion());
+        Supplier<BatteryBlock> battery = block("gate_battery", BatteryBlock::new,
+                properties -> properties.strength(3.0F).requiresCorrectToolForDrops());
+        // Not a gate block: it does nothing until it is made into a Core again.
+        Supplier<Block> damaged = registrar.add(Registries.BLOCK, "damaged_portal_core",
+                key -> new Block(BlockBehaviour.Properties.of().setId(key).strength(3.0F)));
+        listed.add(registrar.add(Registries.ITEM, "damaged_portal_core",
+                key -> new BlockItem(damaged.get(), new Item.Properties().setId(key).useBlockDescriptionPrefix()
+                        .stacksTo(1).fireResistant())));
+        item("gate_stabilizer", Item::new, p -> p);
 
         Content.frame = frame::get;
         Content.node = node::get;
@@ -94,6 +106,13 @@ public final class Setup {
                         Set.of(frame.get(), node.get(), gateInterface.get())));
         Content.consoleEntity = registrar.add(Registries.BLOCK_ENTITY_TYPE, "dialing_console",
                 key -> registrar.blockEntityType(ConsoleEntity::new, Set.of(console.get())));
+        Content.battery = battery::get;
+        Content.damagedCore = damaged::get;
+        Content.batteryEntity = registrar.add(Registries.BLOCK_ENTITY_TYPE, "gate_battery",
+                key -> registrar.blockEntityType(BatteryEntity::new, Set.of(battery.get())));
+        Content.storedEnergy = registrar.add(Registries.DATA_COMPONENT_TYPE, "stored_energy",
+                key -> DataComponentType.<Long>builder().persistent(BatteryEntity.CODEC)
+                        .networkSynchronized(ByteBufCodecs.VAR_LONG).build());
         Content.gateRef = registrar.add(Registries.DATA_COMPONENT_TYPE, "gate",
                 key -> DataComponentType.<GateRef>builder()
                         .persistent(GateRef.CODEC).networkSynchronized(GateRef.STREAM_CODEC).build());
