@@ -72,7 +72,14 @@ final class Obtainable {
                 }
             });
         } else if (element instanceof JsonArray array) {
-            array.forEach(one -> strings(one, key, found));
+            array.forEach(one -> {
+                // A bare string of a list, such as the growth stages of a feature, only where any string counts.
+                if (key == null && one.isJsonPrimitive()) {
+                    found.add(one.getAsString());
+                } else {
+                    strings(one, key, found);
+                }
+            });
         }
     }
 
