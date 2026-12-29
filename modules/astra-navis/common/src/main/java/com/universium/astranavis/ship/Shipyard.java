@@ -29,6 +29,7 @@ import com.universium.astrafabrica.block.CannonBlock;
 import com.universium.astranavis.ShipApi;
 import com.universium.astranavis.block.CityHelmBlock;
 import com.universium.astranavis.block.HelmBlock;
+import com.universium.astranavis.block.JumpBeaconBlock;
 import com.universium.astrafabrica.api.PlayerProperties;
 import com.universium.astranavis.block.PowerBankBlock;
 import com.universium.astranavis.block.HeavyBlock;
@@ -112,6 +113,11 @@ import org.joml.Vector3d;
 public final class Shipyard {
     /** The most blocks in one ship. */
     public static final int MOST_BLOCKS = 300_000;
+    /** How far from where a ship would arrive a beacon of its owner takes it over, in blocks. */
+    private static final int BEACON_REACH = 512;
+    private SpeedLimits.Profile allowed;
+    /** Not before this tick is a ship that could not leave tried again. */
+    private final Map<Integer, Long> stuck = new HashMap<>();
     /** Past this much ground among what hangs together, the ship is taken to stand on the world. */
     private static final int MOST_GROUND = 20_000;
     /** The warnings of {@code rust/src/ship/warnings.rs}, in the order of their bits. */
@@ -689,7 +695,7 @@ public final class Shipyard {
                 return Result.refused("protected", kept);
             }
         }
-        SpeedLimits.Profile allowed = speeds.limits().profile();
+        SpeedLimits.Profile allowed = profile();
         if (allowed.maxMass() > 0 && found.size() > allowed.maxMass()) {
             return Result.refused("over_mass", found.size(), allowed.maxMass());
         }
@@ -1985,6 +1991,58 @@ public final class Shipyard {
         return true;
     }
 
+    /** Puts a beacon down for its owner. */
+    public void mark(ServerLevel level, BlockPos pos, UUID owner) {
+        records.beacons.removeIf(one -> one.dimension() == level.dimension() && one.pos().equals(pos));
+        records.beacons.add(new ShipRecords.Beacon(level.dimension(), pos.immutable(), owner));
+        records.setDirty();
+    }
+
+    /** Calls a ship to a beacon, for who owns both. Returns what to tell them. */
+    public Component call(int id, ServerPlayer player, ServerLevel level, BlockPos pos) {
+        boolean own = records.beacons.stream().anyMatch(one -> one.dimension() == level.dimension()
+                && one.pos().equals(pos) && one.owner().equals(player.getUUID()));
+        if (!own) {
+            return Component.translatable("astranavis.beacon.not_yours");
+        }
+        if (awake.get(id) != null && !obeys(awake.get(id), player)) {
+            return Component.translatable("astranavis.ship.city_helm_refused");
+        }
+        return Component.translatable("astranavis.auto." + recall(id, player, Vec3.atBottomCenterOf(pos.above())));
+    }
+
+    /** The nearest beacon of the owner within reach of a place; those that are gone are forgotten. */
+    private BlockPos beacon(ServerLevel level, UUID owner, Vec3 near) {
+        BlockPos found = null;
+        for (var each = records.beacons.iterator(); each.hasNext(); ) {
+            ShipRecords.Beacon one = each.next();
+            if (one.dimension() != level.dimension() || !one.owner().equals(owner)) {
+                continue;
+            }
+            double away = Math.hypot(one.pos().getX() - near.x, one.pos().getZ() - near.z);
+            if (away > BEACON_REACH || found != null
+                    && away >= Math.hypot(found.getX() - near.x, found.getZ() - near.z)) {
+                continue;
+            }
+            if (level.getBlockState(one.pos()).getBlock() instanceof JumpBeaconBlock) {
+                found = one.pos();
+            } else {
+                each.remove();
+                records.setDirty();
+            }
+        }
+        return found;
+    }
+
+    /** Takes the place of the limits of the file until it is given null; for tests. */
+    public void allow(SpeedLimits.Profile profile) {
+        allowed = profile;
+    }
+
+    private SpeedLimits.Profile profile() {
+        return allowed != null ? allowed : speeds.limits().profile();
+    }
+
     /** Brings a ship to a standstill, whatever it was doing, until it stands or its pilot steers again. */
     public String stop(int id) {
         if (!awake.containsKey(id)) {
@@ -2041,6 +2099,10 @@ public final class Shipyard {
 
     /** Sends a ship without a pilot to whoever calls it. Returns what comes of it. */
     public String recall(int id, ServerPlayer player) {
+        return recall(id, player, player.position());
+    }
+
+    private String recall(int id, ServerPlayer player, Vec3 target) {
         ShipRecords.Ship ship = record(id);
         if (ship == null) {
             return "no_compass";
@@ -2059,7 +2121,7 @@ public final class Shipyard {
         autos.entrySet().removeIf(other -> other.getValue().mode != Autopilot.Mode.HOLD
                 && record(other.getKey()) != null && player.getUUID().equals(record(other.getKey()).owner)
                 && (awake.get(other.getKey()) == null || awake.get(other.getKey()).pilot() == null));
-        autos.put(id, Autopilot.come(physics, player.position(), entity == null ? 0 : Hull.yaw(entity.turning())));
+        autos.put(id, Autopilot.come(physics, target, entity == null ? 0 : Hull.yaw(entity.turning())));
         return "coming";
     }
 
@@ -2187,7 +2249,13 @@ public final class Shipyard {
         // One step of one tick: the ship is in one dimension or the other in whatever is saved.
         ShipRecords.Ship ship = record(id);
         ShipEntity old = awake.get(id);
-        if (ship == null || old == null || ship.dimension == level.dimension()) {
+        if (ship == null || old == null || ship.dimension == level.dimension()
+                || ticks < stuck.getOrDefault(id, 0L)) {
+            return false;
+        }
+        if (!obeys(old, player)) {
+            player.sendOverlayMessage(Component.translatable("astranavis.ship.city_helm_refused"));
+            stuck.put(id, ticks + 100L);
             return false;
         }
         ShipWorld from = space(ship.dimension).world;
@@ -2197,10 +2265,17 @@ public final class Shipyard {
         // Above the build limit is fine, as ships fly there; below the floor of the world is not.
         double y = Math.max(level.getMinY() + pose.y() - box.minY() + 1, pose.y() + shift.y);
         shift = new Vec3(shift.x, y - pose.y(), shift.z);
-        long reserve = speeds.limits().profile().travelReserve();
+        long reserve = profile().travelReserve();
         if (from.state(id).energy() * EnergyInterfaceBlockEntity.PER_SHIP_UNIT < reserve) {
             player.sendOverlayMessage(Component.translatable("astranavis.travel.reserve", reserve));
+            stuck.put(id, ticks + 100L);
             return false;
+        }
+        // A beacon of the owner nearby is where the ship arrives.
+        BlockPos beacon = ship.owner == null ? null : beacon(level, ship.owner, at);
+        if (beacon != null) {
+            y = beacon.getY() + 2 + pose.y() - box.minY();
+            shift = new Vec3(beacon.getX() + 0.5 - pose.x(), y - pose.y(), beacon.getZ() + 0.5 - pose.z());
         }
         // Not into what stands there: higher up, where there is room.
         double lift = 0;
@@ -2208,6 +2283,7 @@ public final class Shipyard {
             lift += 8;
             if (lift > 256) {
                 player.sendOverlayMessage(Component.translatable("astranavis.travel.no_room"));
+                stuck.put(id, ticks + 100L);
                 return false;
             }
         }

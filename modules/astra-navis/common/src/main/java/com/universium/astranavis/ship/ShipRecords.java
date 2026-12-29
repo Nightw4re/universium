@@ -87,6 +87,15 @@ final class ShipRecords extends SavedData {
         }));
     }
 
+    /** A block that marks where the ships of its owner may land. */
+    record Beacon(ResourceKey<Level> dimension, BlockPos pos, UUID owner) {
+        static final Codec<Beacon> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                ResourceKey.codec(Registries.DIMENSION).fieldOf("dimension").forGetter(Beacon::dimension),
+                BlockPos.CODEC.fieldOf("pos").forGetter(Beacon::pos),
+                UUIDUtil.CODEC.fieldOf("owner").forGetter(Beacon::owner)
+        ).apply(instance, Beacon::new));
+    }
+
     /** A player on a ship: where aboard, in the grid of its blocks, and whether at the helm. */
     record Aboard(UUID player, int ship, Vec3 at, boolean seated) {
         static final Codec<Aboard> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -101,7 +110,8 @@ final class ShipRecords extends SavedData {
             Codec.INT.fieldOf("next").forGetter(records -> records.next),
             Ship.CODEC.listOf().fieldOf("ships").forGetter(records -> records.ships),
             Aboard.CODEC.listOf().optionalFieldOf("aboard", List.of())
-                    .forGetter(records -> List.copyOf(records.aboard.values()))
+                    .forGetter(records -> List.copyOf(records.aboard.values())),
+            Beacon.CODEC.listOf().optionalFieldOf("beacons", List.of()).forGetter(records -> records.beacons)
     ).apply(instance, ShipRecords::new));
 
     static final SavedDataType<ShipRecords> TYPE = new SavedDataType<>(Content.id("ships"), ShipRecords::new, CODEC,
@@ -113,10 +123,13 @@ final class ShipRecords extends SavedData {
     /** Kept for those who left while aboard, so that they come back to the ship wherever it has gone. */
     final Map<UUID, Aboard> aboard = new HashMap<>();
 
+    final List<Beacon> beacons = new ArrayList<>();
+
     ShipRecords() {
     }
 
-    private ShipRecords(int next, List<Ship> ships, List<Aboard> aboard) {
+    private ShipRecords(int next, List<Ship> ships, List<Aboard> aboard, List<Beacon> beacons) {
+        this.beacons.addAll(beacons);
         this.next = next;
         this.ships.addAll(ships);
         aboard.forEach(entry -> this.aboard.put(entry.player(), entry));

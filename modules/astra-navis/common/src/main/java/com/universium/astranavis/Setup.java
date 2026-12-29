@@ -2,6 +2,7 @@ package com.universium.astranavis;
 
 import com.universium.astranavis.block.CityHelmBlock;
 import com.universium.astranavis.block.HeavyBlock;
+import com.universium.astranavis.block.JumpBeaconBlock;
 import com.universium.astranavis.block.PowerBankBlock;
 import com.universium.astranavis.fluid.ShipFluid;
 import com.universium.astranavis.block.HelmBlock;
@@ -111,6 +112,7 @@ public final class Setup {
         block("city_lift_engine", properties -> new ModuleBlock(properties, ModuleBlock.Aim.LOOK));
         block("city_helm", properties -> new CityHelmBlock(properties));
         Content.projector = block("shield_projector", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
+        block("jump_beacon", JumpBeaconBlock::new);
         // What is mined or gathered, and what is carried away from it where that is not the block itself.
         source("caelium_ore", "raw_caelium");
         source("gravitite_crystal", "gravitite");

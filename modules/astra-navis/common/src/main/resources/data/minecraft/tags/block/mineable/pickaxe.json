@@ -18,6 +18,9 @@
     "astranavis:gravity_engine",
     "astranavis:city_lift_engine",
     "astranavis:city_helm",
-    "astranavis:shield_projector"
+    "astranavis:shield_projector",
+    "astranavis:phase_salt",
+    "astranavis:origin_seed_pod",
+    "astranavis:jump_beacon"
   ]
 }

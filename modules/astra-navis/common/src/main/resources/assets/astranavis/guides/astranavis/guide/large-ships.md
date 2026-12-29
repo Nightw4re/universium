@@ -8,6 +8,7 @@ item_ids:
   - astranavis:gravity_engine
   - astranavis:city_lift_engine
   - astranavis:city_helm
+  - astranavis:jump_beacon
   - astranavis:shield_projector
 ---
 
@@ -52,3 +53,11 @@ The helm of a city, 500 FE/t. A pack may keep it to players with a property (`pr
 A large shield for a ship, 4 000 FE/t. Its ball is always shown and keeps creatures out. It does nothing on the ground.
 
 - **1 × Shield Projector** (molecular fabricator, card S, 1600 FE/t, 500 t): 1 × Singularity Anchor, 4 × Containment Ring, 4 × Storm Capacitor, 1 × Phase Coupler
+
+## Jump Beacon
+
+<BlockImage id="astranavis:jump_beacon" scale="3" />
+
+Marks a safe landing for your ships. A ship of yours that travels to this dimension and would arrive within 512 blocks comes out above the beacon. Use the compass of a ship on your own beacon to call the ship to it.
+
+- **1 × Jump Beacon** (molecular fabricator, card R, 800 FE/t, 300 t): 2 × Jump Circuit, 1 × Survey Beacon, 1 × Storm Capacitor, 1 × Phase Coupler

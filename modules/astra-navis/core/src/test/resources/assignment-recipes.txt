@@ -7,6 +7,7 @@ gravity_engine|fabricating|1|astrafabrica:q|1200|400|astrafabrica:fusion_injecto
 city_lift_engine|fabricating|1|astrafabrica:t|4000|1200|astrafabrica:reactor_heart*1 astranavis:drive_segment*8 astranavis:origin_seed*2 astranavis:phase_coolant*2000 astranavis:singularity_anchor*1 astranavis:superdense_plate*4
 city_helm|fabricating|1|astrafabrica:t|2400|600|astrafabrica:orbital_cpu*2 astranavis:flight_recorder*2 astranavis:jump_circuit*4 astranavis:origin_seed*1 astranavis:singularity_anchor*1
 shield_projector|fabricating|1|astrafabrica:s|1600|500|astrafabrica:containment_ring*4 astrafabrica:storm_capacitor*4 astranavis:phase_coupler*1 astranavis:singularity_anchor*1
+jump_beacon|fabricating|1|astrafabrica:r|800|300|astrafabrica:storm_capacitor*1 astrafabrica:survey_beacon*1 astranavis:jump_circuit*2 astranavis:phase_coupler*1
 lift_fluid|processing|1000||160|120|astrafabrica:cryogel*1000 astranavis:raw_caelium*1
 phase_coolant|processing|1000||240|120|astrafabrica:cryogel*1000 astranavis:phase_salt*2
 void_condensate|processing|2000||400|200|astrafabrica:resonant_fluid*1000 astranavis:void_geode*1

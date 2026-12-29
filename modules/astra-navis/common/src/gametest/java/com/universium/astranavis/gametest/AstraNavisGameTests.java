@@ -32,6 +32,8 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import com.universium.astranavis.Content;
+import com.universium.astrafabrica.api.PlayerProperties;
+import com.universium.astranavis.block.CityHelmBlock;
 import com.universium.astranavis.block.PowerBankBlock;
 import com.universium.astrafabrica.air.Breathing;
 import com.universium.astrafabrica.block.AirBlock;
@@ -153,6 +155,7 @@ public final class AstraNavisGameTests {
         BODIES.put("networks_and_gates_stay_on_the_ground", AstraNavisGameTests::networks);
         BODIES.put("everything_of_a_ship_can_be_made_in_survival", AstraNavisGameTests::makeable);
         BODIES.put("a_power_bank_keeps_what_the_ship_had", AstraNavisGameTests::banked);
+        BODIES.put("a_server_and_a_city_say_who_flies_what", AstraNavisGameTests::allowed);
         BODIES.put("a_strong_engine_is_fast_in_space", AstraNavisGameTests::fast);
         BODIES.put("speed_limits_go_by_dimension_group_and_tier", AstraNavisGameTests::limited);
         BODIES.put("the_autopilot_holds_and_lands", AstraNavisGameTests::autopilot);
@@ -1558,6 +1561,69 @@ public final class AstraNavisGameTests {
                 .thenSucceed();
     }
 
+    /** The limits of a server, the helm of a city and a beacon. */
+    private static void allowed(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 210, 0)), Direction.SOUTH);
+        Shipyard yard = Shipyard.of(level.getServer());
+        Join.all(level, helm);
+        yard.allow(new SpeedLimits.Profile(5, 0, 0));
+        Shipyard.Result heavy = yard.assemble(level, helm);
+        yard.allow(new SpeedLimits.Profile(0, 1, 0));
+        Shipyard.Result many = yard.assemble(level, helm);
+        yard.allow(null);
+        check(helper, !heavy.done() && !many.done(), "over the limits: " + heavy.message().getString() + " "
+                + many.message().getString());
+
+        BlockState city = BuiltInRegistries.BLOCK.getValue(Content.id("city_helm")).defaultBlockState()
+                .setValue(ModuleBlock.FACING, Direction.SOUTH);
+        level.setBlockAndUpdate(helm, city);
+        ServerPlayer one = helper.makeMockServerPlayerInLevel();
+        one.teleportTo(helm.getX() + 0.5, helm.getY() + 1, helm.getZ() + 0.5);
+        Set<UUID> heirs = new HashSet<>();
+        Identifier gene = Content.id("heir");
+        PlayerProperties.Provider provider = new PlayerProperties.Provider() {
+            @Override
+            public boolean knows(Identifier property) {
+                return property.equals(gene);
+            }
+
+            @Override
+            public boolean has(ServerPlayer player, Identifier property) {
+                return heirs.contains(player.getUUID());
+            }
+        };
+        PlayerProperties.provide(provider);
+        PlayerProperties.take(Map.of(Content.id("test"),
+                JsonParser.parseString("{\"use_product\": {\"astranavis:city_helm\": \"astranavis:heir\"}}")
+                        .getAsJsonObject()));
+        try {
+            city.useWithoutItem(level, one, new BlockHitResult(Vec3.atCenterOf(helm), Direction.UP, helm, false));
+            check(helper, level.getBlockState(helm).getBlock() instanceof CityHelmBlock, "a stranger assembles nothing");
+            heirs.add(one.getUUID());
+            Join.all(level, helm);
+            city.useWithoutItem(level, one, new BlockHitResult(Vec3.atCenterOf(helm), Direction.UP, helm, false));
+            check(helper, level.getBlockState(helm).isAir(), "an heir does: " + level.getBlockState(helm));
+            heirs.clear();
+            check(helper, !yard.move(yard.aboard(one) == null ? 1 : yard.aboard(one), one,
+                    level.getServer().getLevel(Level.NETHER), one.position()), "a stranger takes it nowhere");
+        } finally {
+            PlayerProperties.take(Map.of());
+            PlayerProperties.withdraw(provider);
+        }
+
+        // Only its owner calls a ship to a beacon.
+        BlockPos mark = helm.offset(20, 0, 0);
+        level.setBlockAndUpdate(mark, BuiltInRegistries.BLOCK.getValue(Content.id("jump_beacon")).defaultBlockState());
+        yard.mark(level, mark, one.getUUID());
+        ServerPlayer other = helper.makeMockServerPlayerInLevel();
+        check(helper, yard.call(1, other, level, mark).getString()
+                .equals(Component.translatable("astranavis.beacon.not_yours").getString()), "not for others");
+        one.discard();
+        other.discard();
+        helper.succeed();
+    }
+
     /** A creature that walks into a shield set against creatures is thrown back; one set against shots lets it by. */
     private static void keepsOut(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -2089,6 +2155,12 @@ public final class AstraNavisGameTests {
                 .thenExecute(() -> {
                     check(helper, ShipApi.isAboard(pilot) && ShipApi.steers(pilot), "aboard and steering");
                     check(helper, ShipApi.isAboard(passenger) && !ShipApi.steers(passenger), "the other one stands");
+                    yard.allow(new SpeedLimits.Profile(0, 0, Long.MAX_VALUE));
+                    check(helper, !ShipApi.move(pilot, space, there), "too little energy to leave");
+                    yard.allow(null);
+                })
+                .thenIdle(105)
+                .thenExecute(() -> {
                     check(helper, ShipApi.move(pilot, space, there), "moved");
                 })
                 .thenIdle(60)

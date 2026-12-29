@@ -42,9 +42,9 @@ assignment's; the names are proposals until registered.
 | yes | b28 | Gravity Engine | block | gravity_engine |
 | no | b29 | Phase Relay | block | phase_relay: 100 kFE a signal between own terminals (vyzkum.md); what a terminal is, is open |
 | yes | b30 | City Lift Engine | block | city_lift_engine |
-| yes | b31 | City Helm | block | city_helm; the gene is Fabrica's property rules on the item, asked for assembling, driving and calling |
+| partly | b31 | City Helm | block | city_helm: Fabrica's property rules are asked for assembling, driving, calling and travel; the owner's consent for another heir is open |
 | partly | b34 | Shield Projector | block | shield_projector: aboard only; the shield of a base on the ground is open |
-| no | b40 | Jump Beacon | block | jump_beacon: marks a safe landing for the own ships, keeping access rights (vyzkum.md) |
+| yes | b40 | Jump Beacon | block | jump_beacon: ships of its owner arrive above it when travelling within 512 blocks, their compass calls them to it |
 
 ## Behaviour
 

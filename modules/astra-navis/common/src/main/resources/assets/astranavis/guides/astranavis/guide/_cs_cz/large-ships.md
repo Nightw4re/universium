@@ -8,6 +8,7 @@ item_ids:
   - astranavis:gravity_engine
   - astranavis:city_lift_engine
   - astranavis:city_helm
+  - astranavis:jump_beacon
   - astranavis:shield_projector
 ---
 
@@ -52,3 +53,11 @@ Kormidlo města, 500 FE/t. Modpack ho může vyhradit hráčům s vlastností (`
 Velký lodní štít, 4 000 FE/t. Jeho koule je vždy vidět a nepouští dovnitř tvory. Na zemi nedělá nic.
 
 - **1 × Projektor štítu** (molekulární fabrikátor, karta S, 1600 FE/t, 500 t): 1 × Kotva singularity, 4 × Zadržovací prstenec, 4 × Bouřkový kondenzátor, 1 × Fázová spojka
+
+## Skokový maják
+
+<BlockImage id="astranavis:jump_beacon" scale="3" />
+
+Označí bezpečné přistání pro tvoje lodě. Tvoje loď, která cestuje do této dimenze a objevila by se do 512 bloků, se objeví nad majákem. Kompasem lodi použitým na vlastním majáku loď přivoláš.
+
+- **1 × Skokový maják** (molekulární fabrikátor, karta R, 800 FE/t, 300 t): 2 × Skokový obvod, 1 × Průzkumný maják, 1 × Bouřkový kondenzátor, 1 × Fázová spojka

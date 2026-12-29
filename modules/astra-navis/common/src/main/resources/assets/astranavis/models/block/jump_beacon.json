@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "astranavis:block/jump_beacon",
+    "side": "astranavis:block/hull"
+  }
+}
