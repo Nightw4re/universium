@@ -11,6 +11,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
+import release_loaders
 from curseforge import CurseForge, TOKEN_NAME, UploadError, positive_id, secret
 from release_build import build_artifact, digest, properties
 from release_history import (
@@ -22,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 NAME = re.compile(r"[a-z0-9][a-z0-9-]*")
 SHA = re.compile(r"[0-9a-f]{40,64}")
 OUTPUT = Path("releases/output")
+CLIFF_COPY = "releases/tools/git-cliff-2.14.2/git-cliff-2.14.2/git-cliff.exe"
 TYPES = {"requiredDependency", "optionalDependency", "embeddedLibrary", "incompatible", "tool"}
 
 
@@ -69,7 +71,12 @@ def load_projects(repo):
         if (directory.is_absolute() or ".." in directory.parts or "\\" in str(directory)
                 or not (repo / directory).resolve().is_relative_to(repo.resolve())):
             raise ReleaseError("A mod directory must be inside the repository.")
-        if (not re.fullmatch(r":[a-z0-9-]+(?::[a-z0-9-]+)*", project["gradleProject"])
+        if "loaders" in project:
+            if (not project["loaders"] or set(project["loaders"]) - release_loaders.LOADERS.keys()
+                    or any(not re.fullmatch(r"[0-9]+(\.[0-9]+)+", v) for vs in project["loaders"].values() for v in vs)):
+                raise ReleaseError(f"Invalid loaders for {name}.")
+        # A mod can have both: its root Gradle project, and builds per loader for later Minecraft versions.
+        if "gradleProject" in project and (not re.fullmatch(r":[a-z0-9-]+(?::[a-z0-9-]+)*", project["gradleProject"])
                 or any(not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9]*", task) for task in project["tasks"])
                 or "releaseArtifact" not in project["tasks"]):
             raise ReleaseError("Invalid Gradle release project or tasks.")
@@ -79,7 +86,10 @@ def load_projects(repo):
             if not re.fullmatch(r"[a-z0-9][a-z0-9-]*/v", prefix) or prefix in prefixes:
                 raise ReleaseError("Each mod and Minecraft target needs a distinct, safe release tag prefix.")
             prefixes.add(prefix)
-        game_versions = set(project["gameVersions"]).union(*(item["gameVersions"] for item in variants.values()))
+        game_versions = set(project.get("gameVersions", ())).union(*(item["gameVersions"] for item in variants.values()))
+        if "loaders" in project:
+            game_versions = game_versions.union(*(release_loaders.game_versions(*target)
+                                                  for target in release_loaders.targets(project)))
         override = local.get(name, {})
         if not isinstance(override, dict) or set(override) - {"projectId", "slug", "gameVersionIds"}:
             raise ReleaseError(f"Unsupported local CurseForge settings for {name}.")
@@ -113,14 +123,30 @@ def in_range(version, spec):
     return (minimum < key or (left == "[" and key == minimum)) and (key < maximum or (right == "]" and key == maximum))
 
 
-def relations(repo, project, projects, commit):
-    result = []
+def source_properties(repo, project):
+    """The module's gradle.properties: of the pinned commit for a branch build, else of the checkout."""
+    path = project["directory"] + "/gradle.properties"
+    if commit := project.get("sourceCommit"):
+        text = release_loaders.read_committed(repo, commit, path)
+        if text is None:
+            raise ReleaseError(f'{project["name"]} is not committed at {commit[:7]}. Commit it, or select its branch with -Ref.')
+        return dict((key.strip(), value.strip()) for key, _, value in
+                    (line.partition("=") for line in text.splitlines()) if key.strip() and not key.startswith("#"))
+    return properties(repo / path)
+
+
+def relations(repo, project, projects, commit, version=None):
+    result = release_loaders.external_relations(project)
     for dependency in project["dependencies"]:
         target = projects[dependency["mod"]]
         remote = target["curseforge"]
         if not remote.get("projectId") or not remote.get("slug"):
             raise ReleaseError(f'Configure the verified CurseForge ID and slug for {dependency["mod"]}.')
-        if dependency["type"] == "requiredDependency":
+        if dependency["type"] == "requiredDependency" and "loader" in project:
+            if not any(tag.version == version for tag in history(repo, target, commit)):
+                raise ReleaseError(f'Publish {dependency["mod"]} {version} for {project["loader"]} '
+                                   f'{project["minecraftTarget"]} first.')
+        elif dependency["type"] == "requiredDependency":
             spec = properties(repo / project["directory"] / "gradle.properties")[dependency["rangeProperty"]]
             if not any(in_range(tag.version, spec) for tag in history(repo, target, commit)):
                 raise ReleaseError(f'No compatible release tag for {dependency["mod"]} in {spec} is reachable from this commit.')
@@ -166,13 +192,15 @@ def finalize(repo, journal, record):
         raise ReleaseError("The journal contains an invalid tag or Git commit.")
     git(repo, "cat-file", "-e", commit + "^{commit}")
     output = repo / OUTPUT / record["mod"] / record["version"] / commit
-    if target := record.get("minecraftTarget"):
-        output /= target
+    if folder := target_folder(record):
+        output /= folder
     receipt = {"mod": record["mod"], "version": record["version"], "commit": commit, "tag": tag,
                "projectId": record["projectId"], "fileId": record["fileId"], "sha256": record["sha256"],
                "manualRelease": record["manualRelease"], "submittedAt": record["submittedAt"]}
-    if target:
+    if target := record.get("minecraftTarget"):
         receipt["minecraftTarget"] = target
+    if loader := record.get("loader"):
+        receipt["loader"] = loader
     write_json(output / "upload-receipt.json", receipt)
     if git(repo, "tag", "--list", tag):
         if git(repo, "rev-parse", f"refs/tags/{tag}^{{commit}}") != commit:
@@ -198,7 +226,10 @@ def submit(repo, journal, client, plan, artifact, metadata):
     filename = artifact.name
     if target := plan.get("minecraftTarget"):
         record["minecraftTarget"] = target
-        filename = f"{artifact.stem}-mc{target}{artifact.suffix}"
+        if loader := plan.get("loader"):
+            record["loader"] = loader
+        else:
+            filename = f"{artifact.stem}-mc{target}{artifact.suffix}"
     record.update(status="attempting", attemptedAt=now())
     write_json(journal, record)
     try:
@@ -220,7 +251,9 @@ def metadata_for(project, plan, changelog, version_ids, dependencies):
         "releaseType": plan["releaseType"],
         "gameVersions": version_ids,
     }
-    if target := plan.get("minecraftTarget"):
+    if loader := plan.get("loader"):
+        metadata["displayName"] += f' ({release_loaders.LOADERS[loader]}, Minecraft {plan["minecraftTarget"]})'
+    elif target := plan.get("minecraftTarget"):
         metadata["displayName"] += f" (Minecraft {target})"
     if plan["manualRelease"]:
         metadata["isMarkedForManualRelease"] = True
@@ -229,16 +262,23 @@ def metadata_for(project, plan, changelog, version_ids, dependencies):
     return metadata
 
 
+def target_folder(record):
+    target = record.get("minecraftTarget")
+    return f'{record["loader"]}-{target}' if record.get("loader") else target
+
+
 def prepare(repo, args, projects, project, plan, token=None):
     output = repo / OUTPUT / args.mod / plan["version"] / plan["commit"]
     if args.build_only:
         output /= "working-tree"
-        if project.get("minecraftTarget"):
-            output /= project["minecraftTarget"]
+        if folder := target_folder(plan):
+            output /= folder
     elif args.changelog_only:
         output /= "notes-preview"
-    elif project.get("minecraftTarget"):
-        output /= project["minecraftTarget"]
+        if folder := plan.get("loader") and target_folder(plan):
+            output /= folder
+    elif folder := target_folder(plan):
+        output /= folder
     publish = args.publish
     try:
         output.mkdir(parents=True, exist_ok=True)
@@ -252,14 +292,19 @@ def prepare_in(repo, args, projects, project, plan, output, stage, publish, toke
     working_tree = args.build_only
     plan["workingTreeDirty"] = not clean(repo)
     if not working_tree:
-        cliff = cliff_executable(os.environ.get("UNIVERSIUM_GIT_CLIFF"))
+        copy = repo / CLIFF_COPY
+        cliff = cliff_executable(os.environ.get("UNIVERSIUM_GIT_CLIFF") or (str(copy) if copy.is_file() else None))
         raw = args.approved_changelog.read_text(encoding="utf-8-sig") if args.approved_changelog else notes(
             repo, cliff, project, plan["revisionRange"])
         if not raw.strip() or (token and token in raw):
             raise ReleaseError("Release notes are empty or contain the upload token.")
         changelog = raw if args.approved_changelog else section(plan["version"], raw)
         tracked = repo / project["directory"] / "CHANGELOG.md"
-        existing = tracked.read_text(encoding="utf-8") if tracked.is_file() else f'# {project["name"]} changelog\n'
+        if project.get("sourceCommit"):
+            committed = release_loaders.read_committed(repo, plan["commit"], project["directory"] + "/CHANGELOG.md")
+        else:
+            committed = tracked.read_text(encoding="utf-8") if tracked.is_file() else None
+        existing = committed if committed is not None else f'# {project["name"]} changelog\n'
         history_before = [tag for tag in history(repo, project, plan["commit"])
                           if version_key(tag.version) < version_key(plan["version"])]
         body = cumulative(repo, cliff, project, existing, (plan["version"], section(plan["version"], raw)), history_before)
@@ -273,10 +318,13 @@ def prepare_in(repo, args, projects, project, plan, output, stage, publish, toke
         artifact = build_artifact(repo, stage, project, projects, plan["version"], plan["commit"],
                                   working_tree=working_tree, offline=args.offline)
         plan.update(artifact=artifact.name, sha256=digest(artifact), gradleTasks=project["tasks"])
+        if platforms := release_loaders.native_platforms(artifact, project):
+            plan["nativePlatforms"] = platforms
+            print(f'The native library in {artifact.name} is only for: {", ".join(platforms)}.')
         write(stage / (artifact.name + ".sha256"), f'{plan["sha256"]}  {artifact.name}\n')
     if publish:
         client = CurseForge(token)
-        deps = relations(repo, project, projects, plan["commit"])
+        deps = relations(repo, project, projects, plan["commit"], plan["version"])
         remote = project["curseforge"]
         version_ids = client.game_versions(project["gameVersions"], remote.get("gameVersionIds", {}))
         metadata = metadata_for(project, plan, changelog, version_ids, deps)
@@ -286,7 +334,8 @@ def prepare_in(repo, args, projects, project, plan, output, stage, publish, toke
         plan["uploadMetadataSha256"] = digest(stage / "upload-metadata.json")
     elif not working_tree:
         ids = project["curseforge"].get("gameVersionIds", {})
-        if all(name in ids for name in project["gameVersions"]) and not project["dependencies"]:
+        if (all(name in ids for name in project["gameVersions"]) and not project["dependencies"]
+                and not project.get("external")):
             write_json(stage / "upload-metadata.json",
                        metadata_for(project, plan, changelog, [ids[name] for name in project["gameVersions"]], []))
         else:
@@ -301,37 +350,102 @@ def prepare_in(repo, args, projects, project, plan, output, stage, publish, toke
     return output
 
 
-def plan_for(repo, args, project):
-    version = args.version or properties(repo / project["directory"] / "gradle.properties")["modVersion"]
+def plan_for(repo, args, projects, project):
+    declared = source_properties(repo, project)["modVersion"]
+    version = args.version or declared
     kind = release_type(version, args.release_type)
-    if not args.finalize and version != properties(repo / project["directory"] / "gradle.properties")["modVersion"]:
+    if not args.finalize and version != declared:
         raise ReleaseError("Set modVersion to the selected version in the mod's gradle.properties first.")
-    commit = git(repo, "rev-parse", "HEAD^{commit}")
+    if "loader" in project:
+        for relation in project["dependencies"]:
+            needed = projects[relation["mod"]]
+            if "loader" not in needed or source_properties(repo, needed)["modVersion"] != version:
+                raise ReleaseError(f'{project["name"]} is built against {relation["mod"]} of the same version: '
+                                   f'set both to {version}.')
+    commit = project.get("sourceCommit") or git(repo, "rev-parse", "HEAD^{commit}")
     earlier = [tag for tag in history(repo, project, commit) if version_key(tag.version) < version_key(version)]
     previous = earlier[-1] if earlier else None
-    return {
+    plan = {
         "mod": args.mod, "version": version, "releaseType": kind, "commit": commit,
         "tag": project["tagPrefix"] + version, "previousTag": previous.name if previous else None,
         "revisionRange": revision_range(repo, commit, previous),
-        "expectedArtifact": f'{project["archive"]}-{version}.jar', "gradleProject": project["gradleProject"],
+        "expectedArtifact": release_loaders.artifact_name(project, version),
+        "gradleProject": project.get("gradleProject"),
         "gameVersionNames": project["gameVersions"], "projectId": project["curseforge"].get("projectId"),
         "dependencies": project["dependencies"], "manualRelease": args.manual_release,
         "license": project.get("license"), "minecraftTarget": project.get("minecraftTarget"),
     }
+    if "loader" in project:
+        plan["loader"] = project["loader"]
+    return plan
 
 
 def execute(repo, args, token_from_env):
     projects = load_projects(repo)
     if args.mod not in projects:
         raise ReleaseError("Select a mod from releases/mods.json.")
+    selected = projects[args.mod]
+    if "loaders" in selected:
+        versions = {minecraft for _, minecraft in release_loaders.targets(selected)}
+        if "gradleProject" not in selected or args.loader or args.minecraft_version in versions:
+            return execute_targets(repo, args, token_from_env, projects)
+    # The root Gradle builds; their registry entries are read without the per-loader part.
+    projects = {name: {key: value for key, value in project.items() if key != "loaders"}
+                if "gradleProject" in project else project for name, project in projects.items()}
+    if args.loader or args.ref:
+        raise ReleaseError("-Loader and -Ref apply to mods released per loader.")
     if args.minecraft_version and args.minecraft_version != "1.21.1":
-        if any(args.minecraft_version not in project.get("buildVariants", {}) for project in projects.values()):
-            raise ReleaseError("The Minecraft target is unavailable for one or more mods.")
+        selected = projects[args.mod]
+        needed = [selected, *(projects[relation["mod"]] for relation in selected["dependencies"])]
+        if any(args.minecraft_version not in project.get("buildVariants", {}) for project in needed):
+            raise ReleaseError("The Minecraft target is unavailable for this mod.")
         if args.update_changelog:
             raise ReleaseError("Use the generated changelog preview for this Minecraft target.")
         projects = {name: {**project, **project["buildVariants"][args.minecraft_version],
-                           "minecraftTarget": args.minecraft_version} for name, project in projects.items()}
+                           "minecraftTarget": args.minecraft_version}
+                    if args.minecraft_version in project.get("buildVariants", {}) else project
+                    for name, project in projects.items()}
+    execute_target(repo, args, token_from_env, projects, projects[args.mod])
+
+
+def execute_targets(repo, args, token_from_env, projects):
+    """One release of a mod is one file for every loader and Minecraft version it has."""
     project = projects[args.mod]
+    selected = [(loader, minecraft) for loader, minecraft in release_loaders.targets(project)
+                if args.loader in (None, loader) and args.minecraft_version in (None, minecraft)]
+    if not selected:
+        raise ReleaseError(f'{project["name"]} has no build for this loader and Minecraft version.')
+    if args.finalize and len(selected) != 1:
+        raise ReleaseError("Select one target with -Loader and -MinecraftVersion to finalize.")
+    if args.update_changelog:
+        raise ReleaseError("Commit the changelog on the mod's branch; preview it with -ChangelogOnly.")
+    if not args.build_only:
+        ref = args.ref or project.get("ref") or "HEAD"
+        commit = git(repo, "rev-parse", "--verify", ref + "^{commit}")
+        projects = {name: {**item, "sourceCommit": commit} if "loaders" in item else item
+                    for name, item in projects.items()}
+    views = [release_loaders.specialize(projects, *target) for target in selected]
+    if args.publish:
+        # Everything that can be checked is checked for all files before the first one is sent.
+        pending = []
+        for view in views:
+            item = view[args.mod]
+            plan = plan_for(repo, args, view, item)
+            if any(tag.version == plan["version"] for tag in tags(repo, item["tagPrefix"])):
+                print(f'Already published: {plan["tag"]}.')
+                continue
+            if not positive_id(plan["projectId"]):
+                raise ReleaseError("Set a verified CurseForge projectId before publishing.")
+            relations(repo, item, view, plan["commit"], plan["version"])
+            ensure_new_tag(repo, item, plan["version"])
+            pending.append(view)
+        views = pending
+    for view in views:
+        execute_target(repo, args, token_from_env, view, view[args.mod])
+
+
+def execute_target(repo, args, token_from_env, projects, project):
+    branch_build = "loaders" in project
     scope = project["tagPrefix"].split("/", 1)[0]
     if args.finalize:
         if not args.version:
@@ -341,8 +455,8 @@ def execute(repo, args, token_from_env):
             if not journal.is_file():
                 raise ReleaseError("There is no release journal for this mod and version.")
             record = json_file(journal)
-            identity = (record.get("mod"), record.get("version"), record.get("minecraftTarget"))
-            if identity != (args.mod, args.version, project.get("minecraftTarget")):
+            identity = (record.get("mod"), record.get("version"), record.get("minecraftTarget"), record.get("loader"))
+            if identity != (args.mod, args.version, project.get("minecraftTarget"), project.get("loader")):
                 raise ReleaseError("The journal does not match the selected release.")
             if args.confirm_no_upload:
                 if record.get("status") not in {"attempting", "indeterminate"}:
@@ -358,13 +472,13 @@ def execute(repo, args, token_from_env):
                 write_json(journal, record)
             finalize(repo, journal, record)
         return
-    plan = plan_for(repo, args, project)
+    plan = plan_for(repo, args, projects, project)
     if args.dry_run:
         plan["workingTreeDirty"] = not clean(repo)
         print(json.dumps(plan, ensure_ascii=False, indent=2))
         return
     if not args.publish:
-        if not args.changelog_only and not args.build_only and not clean(repo):
+        if not branch_build and not args.changelog_only and not args.build_only and not clean(repo):
             raise ReleaseError("Prepare release artifacts from a clean commit, or use -BuildOnly for a working-tree build.")
         with locked(repo, scope, plan["version"]) as journal:
             if not args.build_only and not args.changelog_only and journal.exists():
@@ -380,12 +494,12 @@ def execute(repo, args, token_from_env):
     with locked(repo, scope, plan["version"]) as journal:
         if journal.exists() and json_file(journal).get("status") != "rejected":
             raise ReleaseError("An upload attempt is already recorded. Check its journal and use -Finalize.")
-        if not clean(repo):
+        if not branch_build and not clean(repo):
             raise ReleaseError("Publishing requires a clean working tree.")
         ensure_new_tag(repo, project, plan["version"])
-        relations(repo, project, projects, plan["commit"])
+        relations(repo, project, projects, plan["commit"], plan["version"])
         output = prepare(repo, args, projects, project, plan, token)
-        if not clean(repo) or git(repo, "rev-parse", "HEAD^{commit}") != plan["commit"]:
+        if not branch_build and (not clean(repo) or git(repo, "rev-parse", "HEAD^{commit}") != plan["commit"]):
             raise ReleaseError("The checkout changed during preparation. No upload was attempted.")
         ensure_new_tag(repo, project, plan["version"])
         upload_metadata = (output / "upload-metadata.json").read_bytes()
@@ -398,7 +512,9 @@ def parse_arguments():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mod", required=True)
     parser.add_argument("--version")
-    parser.add_argument("--minecraft-version", choices=("1.21.1", "26.1.2"))
+    parser.add_argument("--minecraft-version", choices=("1.21.1", "26.1.2", "26.3", "26.4.1"))
+    parser.add_argument("--loader", choices=tuple(release_loaders.LOADERS))
+    parser.add_argument("--ref")
     parser.add_argument("--release-type", choices=("alpha", "beta", "release"))
     parser.add_argument("--approved-changelog", type=Path)
     parser.add_argument("--recover-file-id", type=int)

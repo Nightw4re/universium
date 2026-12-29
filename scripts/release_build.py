@@ -8,6 +8,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+import release_loaders
 from release_history import ReleaseError, run
 
 
@@ -97,7 +98,24 @@ def gradle(source, project, offline):
 
 
 def build_artifact(repo, destination, project, projects, version, commit, *, working_tree, offline):
+    def build_loader(source):
+        # A mod it needs is built first from the same source: the build takes its JAR from there.
+        for relation in project["dependencies"]:
+            release_loaders.build(source, projects[relation["mod"]], offline)
+        release_loaders.build(source, project, offline)
+        name = release_loaders.artifact_name(project, version)
+        artifact = release_loaders.output_directory(source, project) / name
+        if project.get("loaderRoot") and project["loader"] == "neoforge":
+            # The root build does not name the loader in its JAR; the released file does.
+            artifact = artifact.with_name(f'{project["archive"]}-{version}.jar').rename(artifact)
+        release_loaders.verify(artifact, project, version, projects)
+        target = destination / name
+        shutil.copyfile(artifact, target)
+        return target
+
     def build(source):
+        if "loader" in project:
+            return build_loader(source)
         gradle(source, project, offline)
         name = f'{project["archive"]}-{version}.jar'
         output = source / project["directory"] / "build"
