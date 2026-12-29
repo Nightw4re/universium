@@ -26,8 +26,9 @@ final class AttributionArchive implements AutoCloseable {
     static AttributionArchive open(IModFile file) throws IOException {
         // FML 11 extracts nested artifacts to its cache before creating their JarContents.
         Path primary = file.getContents().getPrimaryPath();
-        if (primary.getFileSystem() != FileSystems.getDefault()) throw new IOException("Unsupported archive filesystem");
+        // A directory can be read in place, also the root of an archive nested in another one.
         if (Files.isDirectory(primary)) return new AttributionArchive(primary, null, null);
+        if (primary.getFileSystem() != FileSystems.getDefault()) throw new IOException("Unsupported archive filesystem");
         var zip = new ZipFile(primary.toFile());
         try {
             var paths = FileSystems.newFileSystem(primary);

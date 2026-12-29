@@ -3,7 +3,6 @@ package com.universium.webcraft.exporter;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -21,7 +20,7 @@ public final class TooltipKeyProbe {
     private static final int MAX_ALTERNATIVES = 8;
     private static final int MAX_SHORTCUT_KEYS = 3;
     private static final Comparator<Integer> SHORTCUT_ORDER = Comparator
-            .<Integer, Boolean>comparing(key -> modifierGroup(key) == GLFW.GLFW_KEY_UNKNOWN)
+            .<Integer, Boolean>comparing(key -> Keys.modifierGroup(key) == Keys.UNKNOWN)
             .thenComparingInt(Integer::intValue);
 
     private final List<Integer> pressed;
@@ -41,13 +40,13 @@ public final class TooltipKeyProbe {
     public static Boolean mappingDown(KeyMapping mapping) {
         TooltipKeyProbe probe = ACTIVE.get();
         if (probe == null) return null;
-        var key = mapping.getKey();
-        return key.getType() == InputConstants.Type.KEYSYM && probe.readKey(key.getValue())
-                && mapping.isConflictContextAndModifierActive();
+        var key = LoaderKeys.bound(mapping);
+        return Keys.isKeyboard(key) && probe.readKey(key.getValue())
+                && LoaderKeys.usableNow(mapping);
     }
 
     private boolean readKey(int key) {
-        if (key < GLFW.GLFW_KEY_SPACE || key > GLFW.GLFW_KEY_LAST) return false;
+        if (key < Keys.FIRST || key > Keys.LAST) return false;
         observed.add(key);
         return pressed.contains(key);
     }
@@ -107,18 +106,8 @@ public final class TooltipKeyProbe {
     }
 
     private static boolean sameModifier(int first, int second) {
-        int group = modifierGroup(first);
-        return group != GLFW.GLFW_KEY_UNKNOWN && group == modifierGroup(second);
-    }
-
-    private static int modifierGroup(int key) {
-        return switch (key) {
-            case GLFW.GLFW_KEY_LEFT_SHIFT, GLFW.GLFW_KEY_RIGHT_SHIFT -> GLFW.GLFW_KEY_LEFT_SHIFT;
-            case GLFW.GLFW_KEY_LEFT_CONTROL, GLFW.GLFW_KEY_RIGHT_CONTROL -> GLFW.GLFW_KEY_LEFT_CONTROL;
-            case GLFW.GLFW_KEY_LEFT_ALT, GLFW.GLFW_KEY_RIGHT_ALT -> GLFW.GLFW_KEY_LEFT_ALT;
-            case GLFW.GLFW_KEY_LEFT_SUPER, GLFW.GLFW_KEY_RIGHT_SUPER -> GLFW.GLFW_KEY_LEFT_SUPER;
-            default -> GLFW.GLFW_KEY_UNKNOWN;
-        };
+        int group = Keys.modifierGroup(first);
+        return group != Keys.UNKNOWN && group == Keys.modifierGroup(second);
     }
 
     record Capture(JsonObject baseline, List<Alternative> alternatives) {}

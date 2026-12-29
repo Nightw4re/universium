@@ -17,11 +17,11 @@ public final class AccountLinkFeature {
     private AccountLinks pending;
 
     public AccountLinkFeature(IEventBus events) {
-        events.addListener(this::registerFeed);
-        events.addListener(this::opened);
-        events.addListener(this::registerCommands);
-        events.addListener(this::reload);
-        events.addListener(this::stop);
+        events.addListener(RegisterWebCraftFeedsEvent.class, this::registerFeed);
+        events.addListener(WebCraftListenerOpenedEvent.class, this::opened);
+        events.addListener(RegisterCommandsEvent.class, this::registerCommands);
+        events.addListener(WebCraftReloadEvent.class, this::reload);
+        events.addListener(ServerStoppingEvent.class, this::stop);
     }
 
     private void registerFeed(RegisterWebCraftFeedsEvent event) {
@@ -37,7 +37,8 @@ public final class AccountLinkFeature {
 
     private void registerCommands(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("webcraft")
-                .then(Commands.literal("link").requires(source -> source.getEntity() instanceof ServerPlayer)
+                // 26.4 accepts only permission checks as requirements, so a console learns it is for players when running it.
+                .then(Commands.literal("link")
                         .executes(context -> link(context.getSource().getPlayerOrException()))));
     }
 

@@ -1,6 +1,6 @@
 # Universium
 
-Universium is a Minecraft mod monorepo. The same Gradle project builds WebCraft Core and Essentials for Minecraft 1.21.1 and 26.1.2. WebCraft Core includes the client-only Exporter.
+Universium is a Minecraft mod monorepo. The same Gradle project builds WebCraft Core and Essentials for Minecraft 1.21.1, 26.1.2 and 26.4.1. WebCraft Core includes the client-only Exporter.
 
 [Additum](modules/additum/README.md) is a separate MIT mod for Minecraft 26.3 with its own Gradle build in the module folder.
 
@@ -16,11 +16,22 @@ Run these commands from the same checkout with the Gradle 9.2.1 wrapper. Install
 | --- | --- | --- | --- |
 | 1.21.1 (default) | 21.1.230 | 21 | `build/libs/` |
 | 26.1.2 | 26.1.2.130 | 25 | `build/mc26.1.2/libs/` |
+| 26.4.1 | 26.4.1.5-beta | 25 | `build/mc26.4.1/libs/` (no FTB Quests integration: FTB has no 26.4 release) |
 
 ```powershell
 .\gradlew.bat '-PminecraftVersion=1.21.1' :webcraft-core:assemble :webcraft-essentials:assemble
 .\gradlew.bat '-PminecraftVersion=26.1.2' :webcraft-core:assemble :webcraft-essentials:assemble
 ```
+
+The commands above build for NeoForge. Minecraft 26.4.1 also has Fabric and Forge builds of both WebCraft mods. Each is a separate Gradle build in its own folder, with its own wrapper, and needs JDK 25 to run Gradle:
+
+```powershell
+cd modules\webcraft\fabric   # or modules\webcraft\forge
+$env:JAVA_HOME = '<path to a JDK 25>'
+.\gradlew.bat build
+```
+
+The JARs are in `webcraft-core/build/mc26.4.1/libs/` and `webcraft-essentials/build/mc26.4.1/libs/` inside that folder. See [mod loaders](modules/webcraft/README.md#mod-loaders) for what differs between them.
 
 Shared Java sources and resources live in `src/main/`. Files that depend on a particular Minecraft or NeoForge API live under `src/minecraft/<version>/`. Gradle adds only the selected directory. For an installed CurseForge instance, the [export launcher](modules/webcraft/exports.md#run-a-curseforge-export-from-the-command-line) selects the build target from the profile.
 
@@ -38,4 +49,4 @@ Shared Java sources and resources live in `src/main/`. Files that depend on a pa
 
 ## License
 
-The WebCraft Core and WebCraft Essentials distributions for Minecraft 26.1.2 use the [MIT License](licenses/WebCraft-MIT.txt). The Minecraft 1.21.1 distributions retain the [existing license notice](LICENSE). Bundled third-party components retain their respective licenses and notices.
+The WebCraft Core and WebCraft Essentials distributions for Minecraft 26.1.2 and 26.4.1 use the [MIT License](licenses/WebCraft-MIT.txt). The Minecraft 1.21.1 distributions retain the [existing license notice](LICENSE). Bundled third-party components retain their respective licenses and notices.

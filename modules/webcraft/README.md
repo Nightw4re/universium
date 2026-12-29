@@ -1,6 +1,6 @@
 # WebCraft
 
-WebCraft exposes Minecraft server data over HTTP and WebSocket on the same port. The [build targets](../../README.md#minecraft-build-targets) support Minecraft 1.21.1 and 26.1.2. Other server mods can impose their own client requirements.
+WebCraft exposes Minecraft server data over HTTP and WebSocket on the same port. The [build targets](../../README.md#minecraft-build-targets) support Minecraft 1.21.1, 26.1.2 and 26.4.1. `smoke/server-smoke.py` starts an installed server with the built JARs and exercises the API. Other server mods can impose their own client requirements.
 
 | Mod | Purpose | Gradle project | NeoForge mod ID | Entries for `enabledModules` |
 | --- | --- | --- | --- | --- |
@@ -8,6 +8,23 @@ WebCraft exposes Minecraft server data over HTTP and WebSocket on the same port.
 | [WebCraft Essentials](essentials) | Server metrics, players, advancements, account linking, equipment, catalogs, designs, mod attribution, and optional [FTB Quests](api.md#ftb-quests) | `:webcraft-essentials` | `webcraft_essentials` | `webcraft_equipment:equipment`<br>`webcraft_catalog:items`, `webcraft_catalog:recipes`, `webcraft_catalog:tooltips`<br>`webcraft_designs:banners`, `webcraft_designs:armor`<br>`webcraft_quests:quests` |
 
 The [reference frontend](frontend/README.md) is an independent web client.
+
+## Mod loaders
+
+Minecraft 26.4.1 has NeoForge, Fabric and Forge builds; earlier versions have NeoForge only. The HTTP API, the configuration file names and the export archive are the same.
+
+| | NeoForge | Fabric | Forge |
+| --- | --- | --- | --- |
+| Needs installed | nothing else | Fabric API | nothing else |
+| Server settings | `config/`, a world's `syncedconfig/` overrides | `config/`, a world's `syncedconfig/` overrides | `config/`; a world's `serverconfig/` supplies instance settings and `worldStartTimestamp` only |
+| Machine recipes from JEI | yes | yes | no, JEI has no Forge build |
+| Custom armor models of other mods in exports | yes | no | yes |
+
+The Fabric and Forge JARs contain [Forge Config API Port](https://github.com/Fuzss/forgeconfigapiport) (MPL-2.0, unmodified; its sources are at that link), which provides the configuration classes. The Fabric JAR also contains Apache Maven Artifact (Apache-2.0). They compile the NeoForge sources: `loader/shim` stands in for the NeoForge classes those sources name, and `fabric/` or `forge/` connects it to the loader. An add-on outside NeoForge uses the same API classes. `RegisterWebCraftModulesEvent` arrives on the add-on's own bus, `com.universium.webcraft.loader.fml.ModList.get().getModContainerById("<id>").orElseThrow().modBus()`; the other API events arrive on `com.universium.webcraft.loader.neoforge.common.NeoForge.EVENT_BUS`. Register during the add-on's initialization, after calling `com.universium.webcraft.fabric.WebCraftFabric.initialize()` on Fabric.
+
+To check a server, install it in an empty folder, accept the EULA there and run `smoke/server-smoke.py --server <folder> --jar <core> --jar <essentials> -- java ... nogui`. It deletes that folder's world, configuration and mods. Files in `<folder>/loader-mods/` are installed with them, which is where Fabric API goes. `--previews <previews.zip>` also checks the routes that need a client export.
+
+For an automatic client export from a development run, add `-PautomaticExport` to `gradlew :webcraft-core:runClient` in `fabric/` (with `-PwithJei` to install JEI) or `forge/`.
 
 ## Documentation
 

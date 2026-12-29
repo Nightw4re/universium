@@ -1,24 +1,16 @@
 package com.universium.webcraft.essentials.attribution;
 
-import java.net.URI;
+import com.universium.webcraft.essentials.wasm.EssentialsRules;
+
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 final class AttributionMetadata {
-    private static final int MAX_VALUE_LENGTH = 16_384;
     private static final int MAX_VALUES = 16;
-    private static final Pattern DNS_NAME = Pattern.compile(
-            "(?i)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}");
-    private static final Set<String> PRIVATE_SUFFIXES = Set.of(
-            "local", "localhost", "internal", "lan", "home", "corp", "invalid", "test", "example", "onion");
-    private static final Pattern EMAIL = Pattern.compile("[a-zA-Z0-9_%+.-]{1,64}@[a-zA-Z0-9.-]{1,253}");
     private static final List<LinkField> LINK_FIELDS = List.of(
             new LinkField("website", "displayURL"), new LinkField("website", "website"),
             new LinkField("download", "modUrl"), new LinkField("documentation", "documentationURL"),
@@ -83,9 +75,7 @@ final class AttributionMetadata {
         var values = new ArrayList<String>();
         List<?> items = raw instanceof List<?> list ? list : raw == null ? List.of() : List.of(raw);
         for (Object item : items.subList(0, Math.min(MAX_VALUES, items.size()))) {
-            if (item instanceof String text && !text.isBlank() && text.length() <= MAX_VALUE_LENGTH
-                    && text.chars().noneMatch(character -> Character.isISOControl(character)
-                    && character != '\n' && character != '\r' && character != '\t')) {
+            if (item instanceof String text && EssentialsRules.value(text)) {
                 values.add(text);
             }
         }
@@ -99,7 +89,7 @@ final class AttributionMetadata {
             if (existingKinds.contains(field.kind)) continue;
             boolean email = field.kind.equals("email");
             for (String value : values(metadata.apply(field.field))) {
-                if (email ? projectEmail(value) : projectUrl(value)) {
+                if (email ? EssentialsRules.projectEmail(value) : EssentialsRules.projectUrl(value)) {
                     var link = new Link(field.kind, value, scope, new Source(kind, entry, field.field));
                     if (destination.stream().noneMatch(previous -> previous.kind.equals(link.kind)
                             && previous.value.equals(link.value))) destination.add(link);
@@ -108,42 +98,21 @@ final class AttributionMetadata {
         }
     }
 
-    private static boolean projectEmail(String value) {
-        return EMAIL.matcher(value).matches() && publicHost(value.substring(value.indexOf('@') + 1));
-    }
-
-    private static boolean projectUrl(String value) {
-        if (value.length() > 2_048) return false;
-        try {
-            var uri = URI.create(value);
-            return ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))
-                    && publicHost(uri.getHost()) && uri.getRawUserInfo() == null && uri.getRawQuery() == null
-                    && uri.getRawFragment() == null && (uri.getPort() == -1 || uri.getPort() == 80 || uri.getPort() == 443);
-        } catch (IllegalArgumentException exception) {
-            return false;
-        }
-    }
-
-    private static boolean publicHost(String host) {
-        if (host == null || !DNS_NAME.matcher(host).matches()) return false;
-        String lower = host.toLowerCase(Locale.ROOT);
-        return !PRIVATE_SUFFIXES.contains(lower.substring(lower.lastIndexOf('.') + 1))
-                && !lower.equals("localhost.localdomain") && !lower.equals("localdomain.localdomain");
-    }
-
     License license(License artifactLicense, boolean ambiguousNotice) {
         var declarations = new LinkedHashSet<>(licenses);
         if (artifactLicense != null) declarations.addAll(artifactLicense.declarations);
-        var texts = declarations.stream().map(Value::value).distinct().limit(2).toList();
-        if (texts.isEmpty()) return new License(null, ambiguousNotice ? "ambiguous" : "missing", List.of());
-        if (texts.size() > 1) {
-            var sourceValues = declarations.stream().collect(Collectors.groupingBy(
-                    value -> new DeclarationSource(value.scope, value.source),
-                    Collectors.mapping(Value::value, Collectors.toSet())));
-            boolean agree = sourceValues.values().stream().distinct().limit(2).count() == 1;
-            return new License(null, agree ? "multiple" : "conflicting", List.copyOf(declarations));
+        var said = new ArrayList<String>();
+        for (var declaration : declarations) {
+            said.add(new DeclarationSource(declaration.scope, declaration.source).toString());
+            said.add(declaration.value);
         }
-        return new License(texts.getFirst(), "declared", List.copyOf(declarations));
+        return switch (EssentialsRules.license(said, ambiguousNotice)) {
+            case 0 -> new License(null, "missing", List.of());
+            case 1 -> new License(null, "ambiguous", List.of());
+            case 2 -> new License(declarations.getFirst().value, "declared", List.copyOf(declarations));
+            case 3 -> new License(null, "multiple", List.copyOf(declarations));
+            default -> new License(null, "conflicting", List.copyOf(declarations));
+        };
     }
 
     Details details(License artifactLicense, boolean ambiguousNotice) {

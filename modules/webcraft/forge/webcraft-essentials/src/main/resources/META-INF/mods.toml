@@ -1,0 +1,33 @@
+modLoader="javafml"
+loaderVersion="[68,)"
+license="MIT"
+
+[[mods]]
+modId="webcraft_essentials"
+version="${mod_version}"
+displayName="WebCraft Essentials"
+authors="Universium"
+description="Minecraft server integrations for WebCraft."
+# A client without WebCraft may join a server that has it.
+displayTest="IGNORE_ALL_VERSION"
+
+[[dependencies.webcraft_essentials]]
+    modId="forge"
+    mandatory=true
+    versionRange="[68,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.webcraft_essentials]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[26.4.1,26.5)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.webcraft_essentials]]
+    modId="webcraft_core"
+    mandatory=true
+    versionRange="[${mod_version},)"
+    ordering="AFTER"
+    side="BOTH"

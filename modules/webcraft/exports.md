@@ -60,6 +60,8 @@ To check an existing catalog ZIP without Minecraft, run `python modules/webcraft
 
 ### Run a CurseForge export from the command line
 
+The launcher starts NeoForge profiles only and refuses Fabric and Forge ones. Export from those loaders through the in-game export screen.
+
 On Windows x64, run the launcher against the installed CurseForge instance. It reads `manifest.json` or `minecraftinstance.json` and selects the matching Gradle build. Use Java 21 for Minecraft 1.21.1 or Java 25 for Minecraft 26.1.2. The FTB Evolution 2 and ATM10 shortcuts target the standard CurseForge install under your Windows user profile.
 
 ```powershell

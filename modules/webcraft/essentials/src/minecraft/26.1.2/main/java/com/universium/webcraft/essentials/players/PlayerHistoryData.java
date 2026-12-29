@@ -21,7 +21,7 @@ import java.util.UUID;
 
 final class PlayerHistoryData extends SavedData {
     static final String FILE_NAME = "webcraft_player_history";
-    static final SavedDataType<PlayerHistoryData> TYPE = new SavedDataType<>(
+    static final SavedDataType<PlayerHistoryData> TYPE = SavedDataTypes.create(
             Identifier.fromNamespaceAndPath("webcraft", "player_history"), PlayerHistoryData::new,
             CompoundTag.CODEC.xmap(PlayerHistoryData::decode, PlayerHistoryData::encode));
 

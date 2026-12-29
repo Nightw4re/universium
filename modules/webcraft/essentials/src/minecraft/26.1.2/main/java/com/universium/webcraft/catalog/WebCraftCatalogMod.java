@@ -27,9 +27,9 @@ public final class WebCraftCatalogMod {
     private volatile RecipeSnapshot recipeSnapshot;
 
     public WebCraftCatalogMod(IEventBus modBus) {
-        modBus.addListener(this::register);
-        NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, (ServerStartedEvent event) -> prepareCatalog(event.getServer()));
-        NeoForge.EVENT_BUS.addListener((WebCraftReloadEvent event) -> prepareCatalog(event.server()));
+        modBus.addListener(RegisterWebCraftModulesEvent.class, this::register);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, false, ServerStartedEvent.class, event -> prepareCatalog(event.getServer()));
+        NeoForge.EVENT_BUS.addListener(WebCraftReloadEvent.class, event -> prepareCatalog(event.server()));
     }
 
     private void register(RegisterWebCraftModulesEvent event) {

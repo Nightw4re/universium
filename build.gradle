@@ -7,15 +7,30 @@ def targets = [
         "1.21.1": [java: 21, neoForge: "21.1.230", ftbQuests: "2101.1.30", ftbTeams: "2101.1.10",
                     ftbLibrary: "2101.1.35", jei: "19.43.0.393"],
         "26.1.2": [java: 25, neoForge: "26.1.2.130", ftbQuests: "26.1.2.10", ftbTeams: "26.1.2.5",
-                    ftbLibrary: "26.1.2.12", jei: "29.54.0.123"]
+                    ftbLibrary: "26.1.2.12", jei: "29.54.0.123"],
+        // FTB publishes no build for 26.4 yet, so this target has no quest support.
+        "26.4.1": [java: 25, neoForge: "26.4.1.5-beta", jei: "32.5.0.18", base: "26.1.2"]
 ]
 if (!targets.containsKey(minecraftVersion)) {
     throw new GradleException("Unsupported Minecraft target: ${minecraftVersion}. Select ${targets.keySet().join(' or ')}.")
 }
 
-ext.webcraftTarget = targets[minecraftVersion] + [minecraft: minecraftVersion, modern: minecraftVersion == "26.1.2"]
+ext.webcraftTarget = targets[minecraftVersion] + [minecraft: minecraftVersion, modern: minecraftVersion.startsWith("26.")]
 ext.webcraftSources = { File module, String scope, String kind ->
-    [new File(module, "src/${scope}/${kind}"), new File(module, "src/minecraft/${minecraftVersion}/${scope}/${kind}")]
+    def folders = [new File(module, "src/${scope}/${kind}"),
+                   new File(module, "src/minecraft/${minecraftVersion}/${scope}/${kind}")]
+    def base = webcraftTarget.base
+    base ? folders + new File(module, "src/minecraft/${base}/${scope}/${kind}") : folders
+}
+// A target with a base version keeps in its own folder only the files that differ; those hide the base's.
+ext.webcraftOverrides = { SourceDirectorySet sources, File module, String scope, String kind ->
+    def base = webcraftTarget.base
+    if (!base) return
+    def baseFolder = new File(module, "src/minecraft/${base}/${scope}/${kind}").toPath()
+    def ownFolder = new File(module, "src/minecraft/${minecraftVersion}/${scope}/${kind}")
+    sources.exclude { element ->
+        !element.directory && element.file.toPath().startsWith(baseFolder) && new File(ownFolder, element.relativePath.pathString).exists()
+    }
 }
 
 allprojects {
@@ -38,6 +53,8 @@ subprojects {
         if (name in ["main", "test"]) {
             java.setSrcDirs(rootProject.webcraftSources(projectDir, name, "java"))
             resources.setSrcDirs(rootProject.webcraftSources(projectDir, name, "resources"))
+            rootProject.webcraftOverrides(java, projectDir, name, "java")
+            rootProject.webcraftOverrides(resources, projectDir, name, "resources")
         }
     }
 

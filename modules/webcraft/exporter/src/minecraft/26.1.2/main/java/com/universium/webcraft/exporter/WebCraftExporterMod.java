@@ -21,13 +21,13 @@ public final class WebCraftExporterMod {
 
     public WebCraftExporterMod(ModContainer container) {
         container.registerConfig(ModConfig.Type.CLIENT, settings.spec, ExportSettings.FILE_NAME);
-        NeoForge.EVENT_BUS.addListener(this::registerCommands);
-        NeoForge.EVENT_BUS.addListener(this::openExportScreen);
-        NeoForge.EVENT_BUS.addListener(this::exportFrame);
+        NeoForge.EVENT_BUS.addListener(RegisterClientCommandsEvent.class, this::registerCommands);
+        NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, this::openExportScreen);
+        NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Pre.class, this::exportFrame);
         if (Boolean.getBoolean("webcraft.automaticExport")) {
             var run = new AutomaticPreviewExport(settings);
-            NeoForge.EVENT_BUS.addListener(run::tick);
-            NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, this::protectAutomaticCapture);
+            NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> run.tick());
+            NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, ScreenEvent.Opening.class, this::protectAutomaticCapture);
         }
     }
 
@@ -39,7 +39,7 @@ public final class WebCraftExporterMod {
     }
 
     private void exportFrame(RenderFrameEvent.Pre event) {
-        if (Minecraft.getInstance().screen instanceof PreviewExportScreen screen) {
+        if (ClientCompat.screen(Minecraft.getInstance()) instanceof PreviewExportScreen screen) {
             screen.exportFrame();
         }
     }
@@ -63,7 +63,7 @@ public final class WebCraftExporterMod {
         openRequested = false;
         var minecraft = Minecraft.getInstance();
         if (minecraft.level != null && minecraft.player != null) {
-            minecraft.setScreen(new PreviewExportScreen(settings));
+            ClientCompat.open(minecraft, new PreviewExportScreen(settings));
         }
     }
 }

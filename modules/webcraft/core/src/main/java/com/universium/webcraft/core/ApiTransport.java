@@ -1,5 +1,7 @@
 package com.universium.webcraft.core;
 
+import com.universium.webcraft.core.wasm.CoreRules;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,10 +26,10 @@ enum ApiTransport {
         static Policy from(ApiTransport defaultMode, List<? extends String> entries) {
             var overrides = new HashMap<String, ApiTransport>();
             for (String entry : entries) {
-                if (!entry.matches("/api/v1(?:/[a-z0-9_.-]+)+=(HTTP|WEBSOCKET|BOTH)")) {
+                int separator = CoreRules.transportEntry(entry);
+                if (separator < 0) {
                     throw new IllegalArgumentException("routeTransports requires exact /api/v1 paths and HTTP, WEBSOCKET or BOTH");
                 }
-                int separator = entry.indexOf('=');
                 if (overrides.putIfAbsent(entry.substring(0, separator),
                         ApiTransport.valueOf(entry.substring(separator + 1))) != null) {
                     throw new IllegalArgumentException("Duplicate path in routeTransports: " + entry.substring(0, separator));

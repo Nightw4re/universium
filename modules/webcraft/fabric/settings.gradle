@@ -1,0 +1,14 @@
+// A build of its own: Fabric Loom needs its own Gradle and plugin, apart from the NeoForge build.
+pluginManagement {
+    repositories {
+        maven {
+            name = "Fabric"
+            url = uri("https://maven.fabricmc.net/")
+        }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+rootProject.name = "webcraft-fabric"
+include "webcraft-core", "webcraft-essentials"
