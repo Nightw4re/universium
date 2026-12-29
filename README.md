@@ -44,6 +44,7 @@ Shared Java sources and resources live in `src/main/`. Files that depend on a pa
 | Additum: armor, pets and blocks from JSON and `.glb` | [Additum](modules/additum/README.md) |
 | Astra Fabrica: blocks for power and air | [Astra Fabrica](modules/astra-fabrica/README.md) |
 | Astra Navis: flying ships, specification and open questions | [Astra Navis](modules/astra-navis/README.md) |
+| Astra Porta: a mod for NeoForge and for Horizon (Rust), with its own builds | [Astra Porta](modules/astra-porta/README.md) |
 | Maintain or measure documentation | [Documentation maintenance](docs/documentation.md) |
 | Original bridge direction and Marketplace prototype | [Historical references](docs/documentation.md#historical-references) |
 

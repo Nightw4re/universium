@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "LRL",
+    "RDR",
+    "LRL"
+  ],
+  "key": {
+    "L": "minecraft:lapis_lazuli",
+    "R": "minecraft:redstone",
+    "D": "minecraft:diamond"
+  },
+  "result": {
+    "id": "astraporta:efficiency_upgrade",
+    "count": 1
+  }
+}

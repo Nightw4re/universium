@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " P ",
+    "CRC",
+    "CCC"
+  ],
+  "key": {
+    "P": "minecraft:ender_pearl",
+    "C": "minecraft:copper_ingot",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "astraporta:range_upgrade",
+    "count": 1
+  }
+}

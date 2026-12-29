@@ -1,0 +1,26 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:power_relay",
+      "count": 4
+    },
+    {
+      "item": "astrafabrica:reinforced_frame",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:power_cell",
+      "count": 2
+    }
+  ],
+  "results": [
+    {
+      "id": "astraporta:gate_battery",
+      "count": 1
+    }
+  ],
+  "card": "astrafabrica:a",
+  "power": 120,
+  "time": 140
+}

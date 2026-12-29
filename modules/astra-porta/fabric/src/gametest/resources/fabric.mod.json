@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "astraporta_gametest",
+  "version": "1",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.universium.astraporta.fabric.FabricGameTests"],
+    "client": ["com.universium.astraporta.fabric.FabricClientSmoke"]
+  },
+  "depends": {
+    "astraporta": "*"
+  }
+}

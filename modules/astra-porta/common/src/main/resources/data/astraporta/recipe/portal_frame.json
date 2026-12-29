@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "OIO",
+    "G R",
+    "OIO"
+  ],
+  "key": {
+    "O": "minecraft:obsidian",
+    "I": "minecraft:iron_ingot",
+    "G": "minecraft:glass",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "astraporta:portal_frame",
+    "count": 8
+  }
+}

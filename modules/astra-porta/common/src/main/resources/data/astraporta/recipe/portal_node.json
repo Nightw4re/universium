@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " A ",
+    "OLO",
+    " R "
+  ],
+  "key": {
+    "A": "minecraft:amethyst_shard",
+    "O": "minecraft:obsidian",
+    "L": "astrafabrica:control_chip",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "astraporta:portal_node",
+    "count": 2
+  }
+}

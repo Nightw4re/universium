@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "side": "astraporta:block/gate_battery",
+    "end": "astraporta:block/gate_battery_top"
+  }
+}

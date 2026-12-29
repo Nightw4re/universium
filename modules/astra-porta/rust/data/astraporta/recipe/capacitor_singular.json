@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "MCM",
+    "CRC",
+    "MCM"
+  ],
+  "key": {
+    "M": "minecraft:nether_star",
+    "C": "astraporta:capacitor_ultimate",
+    "R": "minecraft:redstone_block"
+  },
+  "result": {
+    "id": "astraporta:capacitor_singular",
+    "count": 1
+  }
+}

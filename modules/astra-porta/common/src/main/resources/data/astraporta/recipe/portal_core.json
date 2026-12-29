@@ -1,0 +1,44 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:spatial_plate",
+      "count": 4
+    },
+    {
+      "item": "astrafabrica:resonance_matrix",
+      "count": 2
+    },
+    {
+      "item": "astraporta:gate_stabilizer",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:containment_ring",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:navigation_processor",
+      "count": 1
+    },
+    {
+      "item": "minecraft:nether_star",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "astrafabrica:resonant_fluid",
+      "amount": 1000
+    }
+  ],
+  "results": [
+    {
+      "id": "astraporta:portal_core",
+      "count": 1
+    }
+  ],
+  "card": "astrafabrica:l",
+  "power": 1000,
+  "time": 500
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "DED",
+    "EBE",
+    "DED"
+  ],
+  "key": {
+    "D": "minecraft:diamond",
+    "E": "minecraft:ender_eye",
+    "B": "minecraft:iron_block"
+  },
+  "result": {
+    "id": "astraporta:portal_core",
+    "count": 1
+  }
+}

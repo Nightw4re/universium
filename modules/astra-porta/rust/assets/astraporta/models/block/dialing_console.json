@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "astraporta:block/dialing_console",
+    "top": "astraporta:block/dialing_console_top",
+    "bottom": "astraporta:block/portal_frame"
+  }
+}
