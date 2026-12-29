@@ -4,13 +4,12 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.universium.astraporta.AstraPorta;
 import net.minecraft.world.level.storage.loot.LootContext;
-import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 
 /**
  * Passes while the server lets writings be found this way: {@code "loot"}, {@code "fishing"} or
  * {@code "archaeology"}. Asked when the loot is drawn, so the settings need no reload of data.
  */
-public record FoundCondition(String source) implements LootItemCondition {
+public record FoundCondition(String source) implements SettingCondition {
     public static final MapCodec<FoundCondition> CODEC = Codec.STRING.fieldOf("source")
             .xmap(FoundCondition::new, FoundCondition::source);
 
