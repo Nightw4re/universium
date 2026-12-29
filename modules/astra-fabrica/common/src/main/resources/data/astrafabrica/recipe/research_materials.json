@@ -7,7 +7,7 @@
     }
   ],
   "fluid": {
-    "fluid": "astrafabrica:cryogel",
+    "fluid": "#c:cryogel",
     "amount": 250
   },
   "cards": [

@@ -17,7 +17,8 @@ public final class AstraFabricaForgeClient {
         ControllerRendering.register(modBus);
         ModelEvent.BakeFluidModels.BUS.addListener(event -> Content.fluids.forEach((kind, fluid) -> {
             Material still = new Material(Content.id("block/" + kind.id));
-            event.register(fluid.get(), new FluidModel.Unbaked(still, still, null, (BlockTintSource) null)
+            Material flow = new Material(Content.id("block/" + kind.id + "_flow"));
+            event.register(fluid.get(), new FluidModel.Unbaked(still, flow, null, (BlockTintSource) null)
                     .bake(event.materials(), () -> "astrafabrica " + kind.id));
         }));
         TickEvent.ClientTickEvent.Post.BUS.addListener(event -> Outlining.tick());

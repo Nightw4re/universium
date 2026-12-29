@@ -27,7 +27,8 @@ public final class AstraFabricaFabricClient implements ClientModInitializer {
                 (client, recipes) -> SyncedRecipes.receive(recipes.recipes()));
         Content.fluids.forEach((kind, fluid) -> {
             Material still = new Material(Content.id("block/" + kind.id));
-            FluidRenderingRegistry.register(fluid.get(), new FluidModel.Unbaked(still, still, null, (BlockTintSource) null));
+            Material flow = new Material(Content.id("block/" + kind.id + "_flow"));
+            FluidRenderingRegistry.register(fluid.get(), new FluidModel.Unbaked(still, flow, null, (BlockTintSource) null));
         });
         ControllerRendering.register();
         ClientPlayNetworking.registerGlobalReceiver(CamoLooks.TYPE,

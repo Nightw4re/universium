@@ -12,7 +12,7 @@
   ],
   "fluids": [
     {
-      "fluid": "astrafabrica:dielectric_resin",
+      "fluid": "#c:dielectric_resin",
       "amount": 250
     }
   ],

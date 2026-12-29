@@ -8,7 +8,7 @@
   ],
   "fluids": [
     {
-      "fluid": "astrafabrica:brine",
+      "fluid": "#c:brine",
       "amount": 1000
     }
   ],

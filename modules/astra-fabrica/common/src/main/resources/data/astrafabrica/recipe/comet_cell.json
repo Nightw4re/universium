@@ -12,7 +12,7 @@
   ],
   "fluids": [
     {
-      "fluid": "astrafabrica:cryogel",
+      "fluid": "#c:cryogel",
       "amount": 500
     }
   ],
