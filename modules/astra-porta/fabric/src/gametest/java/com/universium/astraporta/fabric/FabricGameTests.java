@@ -74,7 +74,9 @@ public final class FabricGameTests implements ModInitializer, TestLoader {
             @Override
             public long extract(long amount) {
                 try (Transaction transaction = Transaction.openOuter()) {
-                    return port.extract(amount, transaction);
+                    long drawn = port.extract(amount, transaction);
+                    transaction.commit();
+                    return drawn;
                 }
             }
 

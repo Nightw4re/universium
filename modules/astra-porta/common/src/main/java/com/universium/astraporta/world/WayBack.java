@@ -9,6 +9,7 @@ import com.universium.astraporta.gate.GateRegistry;
 import com.universium.astraporta.gate.Gates;
 import com.universium.astraporta.gate.Upgrade;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -18,6 +19,7 @@ import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.Comparator;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -35,8 +37,8 @@ public final class WayBack {
         NONE
     }
 
-    /** How far beside the opening a place to stand is looked for. */
-    private static final int REACH = 2;
+    /** How far around the Core a place to stand is looked for. */
+    private static final int REACH = 3;
 
     private WayBack() {
     }
@@ -71,33 +73,25 @@ public final class WayBack {
         if (!scan.ok()) {
             return Optional.empty();
         }
-        GateShape shape = scan.shape();
-        int lowest = shape.opening().stream().mapToInt(pos -> pos.y()).min().orElse(0);
-        for (int away = 1; away <= REACH; away++) {
-            for (int side : new int[] {away, -away}) {
-                for (var cell : shape.opening()) {
-                    if (cell.y() != lowest) {
-                        continue;
-                    }
-                    BlockPos beside = Gates.block(shape.plane().at(shape.plane().u(cell), shape.plane().v(cell),
-                            shape.w() + side));
-                    // The gate may stand on the ground, with the ground before it a block below the opening.
-                    for (BlockPos stand : new BlockPos[] {beside, beside.below()}) {
-                        if (safe(level, player, stand)) {
-                            return Optional.of(new TeleportTransition(level, Vec3.atBottomCenterOf(stand), Vec3.ZERO,
-                                    player.getYRot(), player.getXRot(), TeleportTransition.DO_NOTHING));
-                        }
-                    }
-                }
-            }
-        }
-        return Optional.empty();
+        return stand(level, player, gate.pos(), scan.shape()).map(stand -> new TeleportTransition(level,
+                Vec3.atBottomCenterOf(stand), Vec3.ZERO, player.getYRot(), player.getXRot(),
+                TeleportTransition.DO_NOTHING));
+    }
+
+    /** The nearest place to the Core to stand at that is not in the opening. */
+    private static Optional<BlockPos> stand(ServerLevel level, ServerPlayer player, BlockPos core, GateShape shape) {
+        return BlockPos.betweenClosedStream(core.offset(-REACH, -1, -REACH), core.offset(REACH, 1, REACH))
+                .map(BlockPos::immutable)
+                .sorted(Comparator.comparingDouble((BlockPos pos) -> pos.distSqr(core)))
+                .filter(pos -> !shape.opens(Gates.pos(pos)) && !shape.opens(Gates.pos(pos.above()))
+                        && safe(level, player, pos))
+                .findFirst();
     }
 
     /** Room to stand, on something solid. */
     private static boolean safe(ServerLevel level, ServerPlayer player, BlockPos stand) {
         AABB box = player.getDimensions(player.getPose()).makeBoundingBox(Vec3.atBottomCenterOf(stand));
         return level.getWorldBorder().isWithinBounds(box) && level.noCollision(player, box)
-                && level.getBlockState(stand.below()).isSolidRender() && level.getFluidState(stand).isEmpty();
+                && level.getBlockState(stand.below()).isFaceSturdy(level, stand.below(), Direction.UP) && level.getFluidState(stand).isEmpty();
     }
 }

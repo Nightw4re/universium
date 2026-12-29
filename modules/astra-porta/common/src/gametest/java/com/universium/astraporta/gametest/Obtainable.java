@@ -32,6 +32,8 @@ final class Obtainable {
             "astrafabrica:fabricating", "astrafabrica:molecular_fabricator");
     private final MinecraftServer server;
     private final Set<String> items = new HashSet<>();
+    /** The technologies whose card can be had; D also comes out of the scanner with a spyglass. */
+    private final Set<String> cards = new HashSet<>();
     private final Set<String> fluids = new HashSet<>(List.of("minecraft:water", "minecraft:lava"));
 
     private Obtainable(MinecraftServer server) {
@@ -78,8 +80,14 @@ final class Obtainable {
         BuiltInRegistries.ITEM.keySet().stream().filter(id -> id.getNamespace().equals("minecraft"))
                 .forEach(id -> items.add(id.toString()));
         Map<Identifier, Resource> loot = files("loot_table");
+        // A source counts only when some biomes are given it.
+        List<String> placed = new ArrayList<>();
+        files("neoforge/biome_modifier").values()
+                .forEach(resource -> strings(read(resource), "features", placed));
         files("worldgen/feature").forEach((file, resource) -> {
-            if (file.getNamespace().equals("astrafabrica")) {
+            String feature = file.getNamespace() + ":" + file.getPath()
+                    .substring("worldgen/feature/".length(), file.getPath().length() - ".json".length());
+            if (file.getNamespace().equals("astrafabrica") && placed.contains(feature)) {
                 List<String> blocks = new ArrayList<>();
                 strings(read(resource), null, blocks);
                 blocks.removeIf(name -> !name.startsWith("astrafabrica:"));
@@ -109,8 +117,13 @@ final class Obtainable {
         boolean grown = true;
         while (grown) {
             grown = false;
+            if (items.contains("astrafabrica:data_scanner") && items.contains("astrafabrica:blank_data_card")) {
+                grown |= cards.add("astrafabrica:d");
+            }
             for (JsonObject recipe : recipes) {
-                if (possible(recipe)) {
+                if (recipe.has("cards")) {
+                    grown |= research(recipe);
+                } else if (possible(recipe)) {
                     grown |= take(recipe);
                 }
             }
@@ -136,15 +149,32 @@ final class Obtainable {
         return grown;
     }
 
+    /** A field of research gives its cards where the laboratory, a blank card and all it takes can be had. */
+    private boolean research(JsonObject field) {
+        if (!items.containsAll(List.of("astrafabrica:research_laboratory", "astrafabrica:blank_data_card",
+                "astrafabrica:lab_sample"))) {
+            return false;
+        }
+        if (field.has("samples") && !StreamSupport.stream(field.getAsJsonArray("samples").spliterator(), false)
+                .allMatch(one -> has(one.getAsJsonObject().get("item")))) {
+            return false;
+        }
+        if (field.has("fluid") && !fluids.contains(field.getAsJsonObject("fluid").get("fluid").getAsString())) {
+            return false;
+        }
+        boolean grown = false;
+        for (JsonElement card : field.getAsJsonArray("cards")) {
+            grown |= cards.add(card.getAsJsonObject().get("technology").getAsString());
+        }
+        return grown;
+    }
+
     private boolean possible(JsonObject recipe) {
         String station = STATIONS.get(recipe.get("type").getAsString());
         if (station != null && !items.contains(station)) {
             return false;
         }
-        if (recipe.has("card") && !(items.contains("astrafabrica:blank_data_card")
-                // The first card, D, comes out of the scanner with a spyglass; the laboratory finds the rest.
-                && items.contains(recipe.get("card").getAsString().equals("astrafabrica:d")
-                        ? "astrafabrica:data_scanner" : "astrafabrica:research_laboratory"))) {
+        if (recipe.has("card") && !cards.contains(recipe.get("card").getAsString())) {
             return false;
         }
         if (recipe.has("fluids") && !StreamSupport.stream(recipe.getAsJsonArray("fluids").spliterator(), false)

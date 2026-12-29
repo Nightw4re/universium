@@ -120,6 +120,13 @@ public final class AstraPortaGameTests {
     private static final String SHIPPED = "shipped_reserved_gates_are_complete";
 
     /** Also hold connections, and would push the other batches past what a server allows at once. */
+    /** The tests of assignment 0.2, apart, so that the older batches stay within the connections of a server. */
+    private static final Set<String> ASSIGNMENT = Set.of("a_broken_core_is_repaired",
+            "a_gate_battery_feeds_the_gate_it_touches", "a_protected_destination_asks_the_player",
+            "switches_keep_writings_and_gates_out", "each_traveller_has_a_way_back", "a_flat_gate_has_a_way_back_too",
+            "battery_cables_put_in_and_draw", "two_crafted_cores_get_their_own_addresses",
+            "a_protected_destination_refuses_tablet_and_machine");
+
     private static final Set<String> OF_THE_WORLD = Set.of("a_generated_gate_is_made_again_and_the_old_core_revoked",
             "a_missing_frame_of_a_generated_gate_is_made_again", "a_generated_core_moved_into_a_frame_is_used_there",
             "a_generated_core_moved_out_of_a_frame_is_revoked", "restoring_gives_back_a_core_that_was_in_the_way",
@@ -149,6 +156,11 @@ public final class AstraPortaGameTests {
         test("a_protected_destination_asks_the_player", 100, AssignmentGameTests::protectedDialing);
         test("switches_keep_writings_and_gates_out", 100, helper -> AssignmentGameTests.switches(helper, loader));
         test("each_traveller_has_a_way_back", 100, AssignmentGameTests::wayBack);
+        test("a_flat_gate_has_a_way_back_too", 100, AssignmentGameTests::wayBackFlat);
+        test("battery_cables_put_in_and_draw", 100, helper -> AssignmentGameTests.cables(helper, loader));
+        test("two_crafted_cores_get_their_own_addresses", 100, AssignmentGameTests::twoCores);
+        test("a_protected_destination_refuses_tablet_and_machine", 200,
+                helper -> AssignmentGameTests.protectedPaths(helper, loader));
         test("identity_survives_mining", 100, AstraPortaGameTests::identity);
         test("a_gate_taken_apart_is_only_unavailable", 900, AstraPortaGameTests::takenApart);
         test("a_generated_gate_is_made_again_and_the_old_core_revoked", 900, AstraPortaGameTests::restoredMined);
@@ -259,7 +271,7 @@ public final class AstraPortaGameTests {
                                  BiConsumer<Identifier, GameTestInstance> register) {
         // A server allows 16 connections at once.
         List<Holder<TestEnvironmentDefinition<?>>> batches = new ArrayList<>();
-        for (String batch : List.of("first", "second", "third", "alone", "supergate", "configured", "crowd", "world")) {
+        for (String batch : List.of("first", "second", "third", "alone", "supergate", "configured", "crowd", "world", "assignment")) {
             batches.add(environment.apply(batch));
         }
         int[] count = {0};
@@ -272,6 +284,7 @@ public final class AstraPortaGameTests {
                             : name.equals("a_changed_transfer_rate_and_a_load_limit") ? 5
                             : CROWD.contains(name) ? 6
                             : world ? 7
+                            : ASSIGNMENT.contains(name) ? 8
                             : name.equals(ALONE) || name.equals(SHIPPED) ? 3 : Math.min(2, count[0]++ / 16)), Level.OVERWORLD, Identifier.withDefaultNamespace("empty"), ticks, 0,
                             true, Rotation.NONE, false, 1, 1, false, 24)));
         });
@@ -1309,6 +1322,8 @@ public final class AstraPortaGameTests {
                         check(helper, Math.abs(player.getY() - (to.pos().getY() + 1)) < 0.1, "stays on the ground");
                         check(helper, connections(helper).close(to) == Connections.Result.OK,
                                 "the destination may close now");
+                        check(helper, from.id.equals(GateRegistry.get(level.getServer()).returnOf(player.getUUID())),
+                                "the way back is the gate that was left");
                         level.getServer().getPlayerList().remove(player);
                     })
                     .thenSucceed();
@@ -1636,7 +1651,7 @@ public final class AstraPortaGameTests {
     }
 
     /** The same shape lying flat; returns the Core position. */
-    private static BlockPos buildFlat(ServerLevel level, BlockPos corner) {
+    static BlockPos buildFlat(ServerLevel level, BlockPos corner) {
         for (int row = 0; row < RECTANGLE.length; row++) {
             for (int column = 0; column < RECTANGLE[row].length(); column++) {
                 BlockPos pos = corner.offset(column, 0, RECTANGLE.length - 1 - row);
@@ -1998,7 +2013,7 @@ public final class AstraPortaGameTests {
         helper.succeed();
     }
 
-    private static void request(ServerPlayer player, GateControl.Source source, BlockPos pos, GateRecord gate,
+    static void request(ServerPlayer player, GateControl.Source source, BlockPos pos, GateRecord gate,
                                 String action, String argument) {
         GateControl.act(player, new GateActionPayload(source.ordinal(), pos, gate.address, action, argument));
     }

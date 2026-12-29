@@ -71,7 +71,9 @@ public final class NeoForgeGameTests implements TestLoader {
             @Override
             public long extract(long amount) {
                 try (Transaction transaction = Transaction.openRoot()) {
-                    return port.extract((int) amount, transaction);
+                    long drawn = port.extract((int) amount, transaction);
+                    transaction.commit();
+                    return drawn;
                 }
             }
 
