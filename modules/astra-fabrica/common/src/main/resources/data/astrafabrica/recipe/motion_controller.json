@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "SSS",
+    "MTC",
+    "RKB"
+  ],
+  "key": {
+    "S": "minecraft:slime_block",
+    "M": "astrafabrica:servo_motor",
+    "T": "astrafabrica:control_chip",
+    "C": "minecraft:piston",
+    "R": "minecraft:redstone_block",
+    "K": "astrafabrica:machine_casing",
+    "B": "minecraft:iron_block"
+  },
+  "result": {
+    "id": "astrafabrica:motion_controller",
+    "count": 1
+  }
+}

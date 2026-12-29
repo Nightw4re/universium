@@ -1,0 +1,27 @@
+{
+  "type": "astrafabrica:pressing",
+  "items": [
+    {
+      "item": "astrafabrica:raw_asterium",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:trinium_ingot",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "astrafabrica:thermal_flux",
+      "amount": 250
+    }
+  ],
+  "results": [
+    {
+      "id": "astrafabrica:asterium_ingot",
+      "count": 2
+    }
+  ],
+  "power": 160,
+  "time": 120
+}

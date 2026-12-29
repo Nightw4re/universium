@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "astrafabrica:block/energy_shield",
+    "side": "astrafabrica:block/hull"
+  }
+}

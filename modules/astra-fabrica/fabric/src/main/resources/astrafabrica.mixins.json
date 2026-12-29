@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "package": "com.universium.astrafabrica.fabric.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "ExplosionMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "client": [
+    "LevelRendererMixin",
+    "RenderSectionRegionMixin",
+    "SectionCompilerMixin"
+  ]
+}

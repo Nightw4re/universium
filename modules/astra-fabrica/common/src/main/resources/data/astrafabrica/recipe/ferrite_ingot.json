@@ -1,0 +1,21 @@
+{
+  "type": "astrafabrica:pressing",
+  "items": [
+    {
+      "item": "astrafabrica:raw_ferrite",
+      "count": 1
+    },
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "id": "astrafabrica:ferrite_ingot",
+      "count": 2
+    }
+  ],
+  "power": 40,
+  "time": 60
+}

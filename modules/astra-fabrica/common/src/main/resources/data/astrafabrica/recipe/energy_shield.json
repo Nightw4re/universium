@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "PLT",
+    "ADA",
+    "GKG"
+  ],
+  "key": {
+    "P": "astrafabrica:power_cell",
+    "L": "astrafabrica:field_lens",
+    "T": "astrafabrica:control_chip",
+    "A": "minecraft:ender_pearl",
+    "D": "minecraft:diamond_block",
+    "G": "minecraft:gold_block",
+    "K": "astrafabrica:machine_casing"
+  },
+  "result": {
+    "id": "astrafabrica:energy_shield",
+    "count": 1
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cross",
+  "textures": {
+    "cross": "astrafabrica:block/memory_wreck_picked"
+  }
+}

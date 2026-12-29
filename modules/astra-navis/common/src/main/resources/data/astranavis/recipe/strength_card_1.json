@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " P ",
+    "ICI",
+    " R "
+  ],
+  "key": {
+    "P": "minecraft:piston",
+    "I": "minecraft:iron_ingot",
+    "C": "astrafabrica:control_chip",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "astranavis:strength_card_1",
+    "count": 1
+  }
+}

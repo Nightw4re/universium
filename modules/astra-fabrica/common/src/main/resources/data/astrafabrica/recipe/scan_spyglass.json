@@ -1,0 +1,22 @@
+{
+  "type": "astrafabrica:scanning",
+  "items": [
+    {
+      "item": "minecraft:spyglass",
+      "keep": true
+    },
+    {
+      "item": "astrafabrica:blank_data_card"
+    }
+  ],
+  "results": [
+    {
+      "id": "astrafabrica:technology_card",
+      "components": {
+        "astrafabrica:technology": "astrafabrica:d"
+      }
+    }
+  ],
+  "power": 60,
+  "time": 100
+}

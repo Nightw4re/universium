@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "astrafabrica:block/cannon"
+    },
+    "facing=south": {
+      "model": "astrafabrica:block/cannon",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "astrafabrica:block/cannon",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "astrafabrica:block/cannon",
+      "y": 90
+    },
+    "facing=up": {
+      "model": "astrafabrica:block/cannon",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "astrafabrica:block/cannon",
+      "x": 90
+    }
+  }
+}

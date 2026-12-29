@@ -1,0 +1,8 @@
+{
+  "bullet_shot": {
+    "subtitle": "subtitles.astrafabrica.bullet_shot",
+    "sounds": [
+      "astrafabrica:bullet_shot"
+    ]
+  }
+}

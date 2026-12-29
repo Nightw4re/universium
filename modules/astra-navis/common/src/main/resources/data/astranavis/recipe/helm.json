@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " R ",
+    "SNS",
+    " P "
+  ],
+  "key": {
+    "R": "astranavis:flight_recorder",
+    "S": "astrafabrica:servo_motor",
+    "N": "astrafabrica:navigation_processor",
+    "P": "astrafabrica:reinforced_frame"
+  },
+  "result": {
+    "id": "astranavis:helm",
+    "count": 1
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " G ",
+    "RCR"
+  ],
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "R": "minecraft:redstone",
+    "C": "astrafabrica:copper_coil"
+  },
+  "result": {
+    "id": "astrafabrica:power_cell",
+    "count": 1
+  }
+}

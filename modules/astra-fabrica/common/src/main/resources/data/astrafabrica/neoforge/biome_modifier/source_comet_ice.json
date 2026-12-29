@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#astrafabrica:has_comet_ice",
+  "features": "astrafabrica:source_comet_ice",
+  "step": "underground_ores"
+}

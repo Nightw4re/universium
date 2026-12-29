@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " G ",
+    "GMG",
+    " S "
+  ],
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "M": "astrafabrica:machine_casing",
+    "S": "astrafabrica:servo_motor"
+  },
+  "result": {
+    "id": "astranavis:gyroscope",
+    "count": 1
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:asterium_ingot",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:trinium_plate",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "astrafabrica:cryogel",
+      "amount": 250
+    }
+  ],
+  "results": [
+    {
+      "id": "astrafabrica:spatial_plate",
+      "count": 2
+    }
+  ],
+  "card": "astrafabrica:j",
+  "power": 180,
+  "time": 140
+}

@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#astrafabrica:has_halite",
+  "features": "astrafabrica:source_halite",
+  "step": "underground_ores"
+}

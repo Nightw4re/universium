@@ -1,0 +1,28 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:trinium_plate",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:pyrite_flux",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "astrafabrica:thermal_flux",
+      "amount": 250
+    }
+  ],
+  "results": [
+    {
+      "id": "astrafabrica:ion_nozzle",
+      "count": 2
+    }
+  ],
+  "card": "astrafabrica:g",
+  "power": 160,
+  "time": 100
+}

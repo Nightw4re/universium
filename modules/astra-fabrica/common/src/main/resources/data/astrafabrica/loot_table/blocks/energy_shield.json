@@ -1,0 +1,34 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "astrafabrica:energy_shield",
+          "modifier": [
+            {
+              "type": "minecraft:copy_state",
+              "block": "astrafabrica:energy_shield",
+              "properties": [
+                "radius",
+                "stops",
+                "signal",
+                "keeps",
+                "shown"
+              ]
+            },
+            {
+              "type": "minecraft:copy_components",
+              "source": "block_entity",
+              "include": [
+                "minecraft:custom_data"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

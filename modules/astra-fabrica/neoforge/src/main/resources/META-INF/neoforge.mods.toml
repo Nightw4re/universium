@@ -1,0 +1,26 @@
+modLoader = "javafml"
+loaderVersion = "*"
+license = "MIT"
+
+[[mods]]
+modId = "astrafabrica"
+version = "${mod_version}"
+displayName = "Astra Fabrica"
+iconFile = "astrafabrica.png"
+logoBlur = false
+authors = "Nightware"
+description = "Astra Fabrica."
+
+[[mixins]]
+config="astrafabrica.mixins.json"
+
+[[dependencies.astrafabrica]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${neo_version},)"
+
+[[dependencies.astrafabrica]]
+modId = "minecraft"
+type = "required"
+versionRange = "[${minecraft_version}]"
+

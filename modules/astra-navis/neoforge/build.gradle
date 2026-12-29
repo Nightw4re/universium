@@ -1,0 +1,117 @@
+apply plugin: "net.neoforged.moddev"
+
+def target = rootProject.astraNavisTarget
+def common = project(":common").projectDir
+def core = project(":core").projectDir
+
+// The shared code is compiled into the mod, against the NeoForge version of Minecraft.
+sourceSets {
+    main {
+        java.srcDirs(rootProject.astraNavisSources(core, "main", "java"))
+        java.srcDirs(rootProject.astraNavisSources(common, "main", "java"))
+        java.srcDirs(rootProject.astraNavisSources(projectDir, "main", "java"))
+        resources.srcDirs(rootProject.astraNavisSources(common, "main", "resources"))
+    }
+}
+
+// Game tests build and fly ships in a running server; they are not part of the jar.
+def gametest = sourceSets.create("gametest") {
+    java.setSrcDirs(rootProject.astraNavisSources(common, name, "java") + rootProject.astraNavisSources(projectDir, name, "java"))
+    // The game test server leaves out the dimensions of data packs, so the resources add the shipyard to its preset.
+    resources.setSrcDirs(rootProject.astraNavisSources(common, name, "resources"))
+    compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+}
+
+apply from: rootProject.file("native.gradle")
+
+// The blocks that work without ships are a mod of their own, which this one needs. Build it first.
+// Fabrica has a version of its own.
+def fabricaProperties = new Properties()
+rootProject.file("../astra-fabrica/gradle.properties").withInputStream { fabricaProperties.load(it) }
+def fabrica = rootProject.file("../astra-fabrica/neoforge/build/mc${target.minecraft}/libs/astra-fabrica-${fabricaProperties.modVersion}-neoforge-${target.minecraft}.jar")
+if (!fabrica.exists()) {
+    logger.warn("Missing ${fabrica}: build modules/astra-fabrica for this loader and version first.")
+}
+
+dependencies {
+    implementation files(fabrica)
+}
+
+base {
+    archivesName = "astra-navis"
+}
+
+neoForge {
+    version = target.neoForge
+    addModdingDependenciesTo(sourceSets.gametest)
+    mods {
+        astranavis {
+            sourceSet sourceSets.main
+            // For the development runs only; the jar holds main alone.
+            sourceSet sourceSets.gametest
+        }
+    }
+    runs {
+        client {
+            client()
+        }
+        server {
+            server()
+        }
+        // Plays the client once by itself and writes SMOKE PASSED or FAILED to the log.
+        clientSmoke {
+            client()
+            sourceSet = sourceSets.gametest
+            systemProperty "astranavis.smoke", "true"
+            // -Pschematic=<file> flies the ship in a Sponge schematic instead; the file is only read.
+            if (providers.gradleProperty("schematic").present) {
+                systemProperty "astranavis.schematic", providers.gradleProperty("schematic").get()
+            }
+            jvmArgument "--enable-native-access=ALL-UNNAMED"
+        }
+        // Joins a running server as one of the players of ServerSmoke: -Prole=Pilot -Pserver=127.0.0.1:25599
+        join {
+            client()
+            sourceSet = sourceSets.gametest
+            def role = providers.gradleProperty("role").getOrElse("Pilot")
+            gameDirectory = project.file("run/join-$role")
+            systemProperty "astranavis.role", role
+            if (providers.gradleProperty("ship").present) {
+                systemProperty "astranavis.ship", providers.gradleProperty("ship").get()
+            }
+            programArguments.addAll "--username", providers.gradleProperty("name").getOrElse(role),
+                    "--quickPlayMultiplayer", providers.gradleProperty("server").getOrElse("127.0.0.1:25599")
+            jvmArgument "--enable-native-access=ALL-UNNAMED"
+        }
+        gameTestServer {
+            type = "gameTestServer"
+            sourceSet = sourceSets.gametest
+            systemProperty "neoforge.enabledGameTestNamespaces", "astranavis"
+            jvmArgument "--enable-native-access=ALL-UNNAMED"
+        }
+    }
+}
+
+tasks.named("jar", Jar).configure {
+    archiveClassifier = "neoforge-${target.minecraft}"
+    from(rootProject.file("LICENSE")) {
+        into "META-INF"
+    }
+}
+
+tasks.named("processResources", ProcessResources).configure {
+    def metadata = [mod_version: project.version.toString(), minecraft_version: target.minecraft,
+                    neo_version: target.neoForge]
+    inputs.properties(metadata)
+    filesMatching("META-INF/neoforge.mods.toml") {
+        expand(metadata)
+    }
+}
+
+// The test must not take the mouse from whoever works at the machine: SDL reads these and opens the window without
+// focus, and the test hides it at once.
+tasks.withType(JavaExec).matching { it.name in ["runClientSmoke", "runJoin"] }.configureEach {
+    environment "SDL_WINDOW_ACTIVATE_WHEN_SHOWN", "0"
+    environment "SDL_WINDOW_ACTIVATE_WHEN_RAISED", "0"
+}

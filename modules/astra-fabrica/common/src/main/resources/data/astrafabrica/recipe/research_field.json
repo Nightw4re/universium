@@ -1,0 +1,24 @@
+{
+  "type": "astrafabrica:research",
+  "samples": [
+    {
+      "item": "astrafabrica:nyx_glass",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:voltaic_crystal",
+      "count": 1
+    }
+  ],
+  "cards": [
+    {
+      "technology": "astrafabrica:o"
+    },
+    {
+      "technology": "astrafabrica:p"
+    }
+  ],
+  "chance": 0.3,
+  "power": 400,
+  "time": 24000
+}

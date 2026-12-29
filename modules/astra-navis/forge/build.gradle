@@ -1,0 +1,138 @@
+plugins {
+    id "java"
+    id "net.minecraftforge.gradle" version "[7.0.17,8)"
+}
+
+def minecraftVersion = providers.gradleProperty("minecraftVersion").orElse("26.3").get()
+def targets = [
+        "26.3"  : [forge: "66.1.13"],
+        "26.4.1": [forge: "68.0.2"]
+]
+if (!targets.containsKey(minecraftVersion)) {
+    throw new GradleException("Unsupported Minecraft target: ${minecraftVersion}. Select ${targets.keySet().join(' or ')}.")
+}
+def target = targets[minecraftVersion]
+def module = projectDir.parentFile
+// The shared folders of a part of the mod and the ones of the selected version.
+def sources = { File part, String scope, String kind ->
+    [new File(part, "src/${scope}/${kind}"), new File(part, "src/minecraft/${minecraftVersion}/${scope}/${kind}")]
+}
+
+def shared = new Properties()
+new File(module, "gradle.properties").withInputStream { shared.load(it) }
+group = "com.universium"
+version = shared.getProperty("modVersion")
+
+// The tests are a second mod in the same build, only when a task asks for them; their output stays apart.
+def smoke = gradle.startParameter.taskNames.any { it.endsWith("runClientSmoke") }
+def withTests = gradle.startParameter.taskNames.any { it.endsWith("runGameTestServer") || it.endsWith("runClientSmoke") }
+layout.buildDirectory.set(layout.projectDirectory.dir("build/mc${minecraftVersion}${withTests ? '-test' : ''}"))
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+sourceSets {
+    main {
+        java.setSrcDirs(sources(new File(module, "core"), "main", "java")
+                + sources(new File(module, "common"), "main", "java")
+                + sources(projectDir, "main", "java"))
+        resources.setSrcDirs(sources(new File(module, "common"), "main", "resources")
+                + sources(projectDir, "main", "resources"))
+        if (withTests) {
+            java.srcDirs(sources(new File(module, "common"), "gametest", "java")
+                    + sources(projectDir, "gametest", "java"))
+            resources.srcDirs(sources(new File(module, "common"), "gametest", "resources"))
+        }
+    }
+}
+
+minecraft {
+    runs {
+        configureEach {
+            workingDir = layout.projectDirectory.dir("run")
+            args "--mixin.config=astranavis.mixins.json"
+        }
+        register("client") {
+            if (smoke) {
+                systemProperty "astranavis.smoke", "true"
+            }
+        }
+        register("gameTestServer")
+        register("server") {
+            args "--nogui"
+        }
+    }
+}
+
+repositories {
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
+    mavenCentral()
+}
+
+// The blocks that work without ships are a mod of their own, which this one needs. Build it first.
+// Fabrica has a version of its own.
+def fabricaProperties = new Properties()
+new File(module, "../astra-fabrica/gradle.properties").withInputStream { fabricaProperties.load(it) }
+def fabrica = new File(module, "../astra-fabrica/forge/build/mc${minecraftVersion}/libs/astra-fabrica-${fabricaProperties.modVersion}-forge-${minecraftVersion}.jar")
+if (!fabrica.exists()) {
+    logger.warn("Missing ${fabrica}: build modules/astra-fabrica for this loader and version first.")
+}
+
+dependencies {
+    implementation files(fabrica)
+    implementation minecraft.dependency("net.minecraftforge:forge:${minecraftVersion}-${target.forge}")
+    annotationProcessor "net.minecraftforge:eventbus-validator:7.0.6"
+}
+
+apply from: new File(module, "native.gradle")
+
+base {
+    archivesName = "astra-navis"
+}
+
+// Plays the client once by itself and writes SMOKE PASSED or FAILED to the log. ForgeGradle only knows its own runs.
+tasks.register("runClientSmoke") {
+    dependsOn "runClient"
+}
+
+tasks.matching { it.name == "runGameTestServer" }.configureEach {
+    // A world left from an earlier run would keep its ships.
+    doFirst { delete layout.projectDirectory.dir("run/world") }
+}
+
+tasks.named("jar", Jar).configure {
+    manifest {
+        attributes "MixinConfigs": "astranavis.mixins.json"
+    }
+    archiveClassifier = "forge-${minecraftVersion}"
+    from(new File(module, "LICENSE")) {
+        into "META-INF"
+    }
+}
+
+tasks.named("processResources", ProcessResources).configure {
+    def metadata = [mod_version: project.version.toString(), minecraft_version: minecraftVersion,
+                    forge_version: target.forge, test_mods: withTests ? '''
+[[mods]]
+modId="astranavis_gametest"
+version="1"
+displayName="Astra Navis tests"
+''' : ""]
+    inputs.properties(metadata)
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    filesMatching("META-INF/mods.toml") {
+        expand(metadata)
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+}
+
+// The test must not take the mouse from whoever works at the machine: SDL reads these and opens the window without
+// focus, and the test hides it at once.
+tasks.withType(JavaExec).matching { smoke && it.name == "runClient" }.configureEach {
+    environment "SDL_WINDOW_ACTIVATE_WHEN_SHOWN", "0"
+    environment "SDL_WINDOW_ACTIVATE_WHEN_RAISED", "0"
+}

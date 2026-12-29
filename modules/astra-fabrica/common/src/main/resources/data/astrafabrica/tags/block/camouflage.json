@@ -1,0 +1,23 @@
+{
+  "values": [
+    "astrafabrica:oxygen_generator",
+    "astrafabrica:containment_shield",
+    "astrafabrica:energy_shield",
+    "astrafabrica:energy_interface",
+    "astrafabrica:thermal_dynamo",
+    "astrafabrica:alloy_press",
+    "astrafabrica:creative_energy_source",
+    "astrafabrica:cannon",
+    "astrafabrica:arrow_cannon",
+    "astrafabrica:motion_receiver",
+    "astrafabrica:ammunition_store",
+    "astrafabrica:motion_controller",
+    "astrafabrica:fluid_processor",
+    "astrafabrica:molecular_fabricator",
+    "astrafabrica:data_scanner",
+    "astrafabrica:research_laboratory",
+    "astrafabrica:blueprint_archive",
+    "astrafabrica:archive_repeater",
+    "astrafabrica:stellar_generator"
+  ]
+}

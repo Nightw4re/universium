@@ -1,0 +1,16 @@
+// The rules of the mod in plain Java: no Minecraft and no loader, so that they can be tested quickly and ported.
+dependencies {
+    testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+}
+
+apply from: rootProject.file("native.gradle")
+
+tasks.named("test", Test) {
+    jvmArgs "--enable-native-access=ALL-UNNAMED"
+}
+
+// TexturesTest reads them.
+tasks.named("test", Test) {
+    inputs.dir(rootProject.file("common/src/main/resources/assets"))
+}

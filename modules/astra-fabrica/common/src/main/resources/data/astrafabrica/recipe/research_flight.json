@@ -1,0 +1,30 @@
+{
+  "type": "astrafabrica:research",
+  "samples": [
+    {
+      "item": "astrafabrica:asterium_ingot",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:ion_nozzle",
+      "count": 1
+    }
+  ],
+  "cards": [
+    {
+      "technology": "astrafabrica:m"
+    },
+    {
+      "technology": "astrafabrica:n"
+    }
+  ],
+  "chance": 0.35,
+  "power": 320,
+  "time": 21600,
+  "prototypes": [
+    {
+      "item": "astrafabrica:ion_nozzle",
+      "weight": 40
+    }
+  ]
+}

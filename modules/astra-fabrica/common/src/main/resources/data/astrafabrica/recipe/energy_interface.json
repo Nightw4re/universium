@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    " L ",
+    "CMC"
+  ],
+  "key": {
+    "L": "astrafabrica:control_chip",
+    "C": "astrafabrica:copper_coil",
+    "M": "astrafabrica:machine_casing"
+  },
+  "result": {
+    "id": "astrafabrica:energy_interface",
+    "count": 1
+  }
+}

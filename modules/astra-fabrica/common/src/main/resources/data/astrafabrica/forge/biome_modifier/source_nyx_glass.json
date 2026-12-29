@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#astrafabrica:has_nyx_glass",
+  "features": "astrafabrica:source_nyx_glass",
+  "step": "underground_ores"
+}

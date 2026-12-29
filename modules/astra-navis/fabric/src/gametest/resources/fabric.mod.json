@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "astranavis_gametest",
+  "version": "1",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.universium.astranavis.fabric.FabricGameTests"
+    ],
+    "client": [
+      "com.universium.astranavis.fabric.FabricClientSmoke"
+    ]
+  },
+  "depends": {
+    "astranavis": "*"
+  }
+}

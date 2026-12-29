@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "DND",
+    " X ",
+    "DFD"
+  ],
+  "key": {
+    "D": "minecraft:diamond",
+    "N": "minecraft:netherite_ingot",
+    "X": "astranavis:strength_card_3",
+    "F": "astrafabrica:reinforced_frame"
+  },
+  "result": {
+    "id": "astranavis:strength_card_4",
+    "count": 1
+  }
+}

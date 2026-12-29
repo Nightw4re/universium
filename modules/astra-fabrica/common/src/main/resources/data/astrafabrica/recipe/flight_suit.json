@@ -1,0 +1,30 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:trinium_plate",
+      "count": 4
+    },
+    {
+      "item": "astrafabrica:pressure_vessel",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:sealed_gasket",
+      "count": 2
+    },
+    {
+      "item": "minecraft:leather",
+      "count": 4
+    }
+  ],
+  "results": [
+    {
+      "id": "astrafabrica:flight_suit",
+      "count": 1
+    }
+  ],
+  "card": "astrafabrica:e",
+  "power": 160,
+  "time": 200
+}

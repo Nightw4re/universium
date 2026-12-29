@@ -1,0 +1,22 @@
+{
+  "required": true,
+  "package": "com.universium.astranavis.neoforge.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "EntityCollideMixin",
+    "ExplosionMixin",
+    "CushionMixin",
+    "PlaceMixin", "ShipSoundMixin", "ShipOpenersMixin",
+    "MenuPlayerMixin",
+    "MenuClickMixin"
+  ],
+  "client": [
+    "CameraMixin",
+    "DeckMixin",
+    "HudMixin",
+    "UseMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

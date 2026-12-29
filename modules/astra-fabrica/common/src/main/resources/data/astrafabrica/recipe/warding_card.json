@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "E": "minecraft:ender_eye",
+    "A": "minecraft:amethyst_shard",
+    "T": "astrafabrica:control_chip",
+    "G": "minecraft:gold_nugget"
+  },
+  "pattern": [
+    " E ",
+    "ATA",
+    "GGG"
+  ],
+  "result": {
+    "id": "astrafabrica:warding_card",
+    "count": 1
+  }
+}

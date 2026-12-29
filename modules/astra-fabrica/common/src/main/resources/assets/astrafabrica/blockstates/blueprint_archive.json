@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "astrafabrica:block/blueprint_archive"
+    },
+    "facing=south": {
+      "model": "astrafabrica:block/blueprint_archive",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "astrafabrica:block/blueprint_archive",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "astrafabrica:block/blueprint_archive",
+      "y": 90
+    },
+    "facing=up": {
+      "model": "astrafabrica:block/blueprint_archive",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "astrafabrica:block/blueprint_archive",
+      "x": 90
+    }
+  }
+}

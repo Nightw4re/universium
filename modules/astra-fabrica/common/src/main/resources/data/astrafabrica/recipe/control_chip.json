@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " G ",
+    "WRW",
+    " Q "
+  ],
+  "key": {
+    "G": "minecraft:glass",
+    "W": "astrafabrica:conductive_wire",
+    "R": "minecraft:redstone",
+    "Q": "minecraft:quartz"
+  },
+  "result": {
+    "id": "astrafabrica:control_chip",
+    "count": 2
+  }
+}

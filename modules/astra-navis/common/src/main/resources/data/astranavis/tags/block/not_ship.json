@@ -1,0 +1,18 @@
+{
+  "values": [
+    "#minecraft:dirt",
+    "#minecraft:base_stone_overworld",
+    "minecraft:netherrack",
+    "minecraft:basalt",
+    "#minecraft:sand",
+    "#minecraft:replaceable",
+    "minecraft:gravel",
+    "minecraft:bedrock",
+    "minecraft:grass_block",
+    "minecraft:end_stone",
+    "minecraft:snow_block",
+    "minecraft:ice",
+    "minecraft:sandstone",
+    "minecraft:clay"
+  ]
+}

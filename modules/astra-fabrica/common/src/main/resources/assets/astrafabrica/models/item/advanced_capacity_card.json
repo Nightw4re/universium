@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "astrafabrica:item/advanced_capacity_card"
+  }
+}

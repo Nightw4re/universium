@@ -1,0 +1,104 @@
+apply plugin: "net.neoforged.moddev"
+
+def target = rootProject.astraFabricaTarget
+def common = project(":common").projectDir
+def core = project(":core").projectDir
+
+// The shared code is compiled into the mod, against the NeoForge version of Minecraft.
+sourceSets {
+    main {
+        java.srcDirs(rootProject.astraFabricaSources(core, "main", "java"))
+        java.srcDirs(rootProject.astraFabricaSources(common, "main", "java"))
+        java.srcDirs(rootProject.astraFabricaSources(projectDir, "main", "java"))
+        resources.srcDirs(rootProject.astraFabricaSources(common, "main", "resources"))
+    }
+}
+
+// Game tests build and fly ships in a running server; they are not part of the jar.
+def gametest = sourceSets.create("gametest") {
+    java.setSrcDirs(rootProject.astraFabricaSources(common, name, "java") + rootProject.astraFabricaSources(projectDir, name, "java"))
+    // The game test server leaves out the dimensions of data packs, so the resources add the shipyard to its preset.
+    resources.setSrcDirs(rootProject.astraFabricaSources(common, name, "resources"))
+    compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+}
+
+// Applied Energistics 2 is compiled against and not shipped; -Pae2 puts it into the runs as well.
+def ae2 = target.minecraft == "26.3" ? [ae2: "26.3.3-alpha", guideme: "26.3.7-alpha"]
+        : [ae2: "26.4.1-alpha", guideme: "26.4.3-alpha"]
+repositories {
+    exclusiveContent {
+        forRepository {
+            maven { url = "https://api.modrinth.com/maven" }
+        }
+        filter { includeGroup "maven.modrinth" }
+    }
+}
+dependencies {
+    compileOnly "maven.modrinth:ae2:${ae2.ae2}"
+    if (project.hasProperty("ae2")) {
+        runtimeOnly "maven.modrinth:ae2:${ae2.ae2}"
+        runtimeOnly "maven.modrinth:guideme:${ae2.guideme}"
+    }
+}
+
+base {
+    archivesName = "astra-fabrica"
+}
+
+neoForge {
+    version = target.neoForge
+    addModdingDependenciesTo(sourceSets.gametest)
+    mods {
+        astrafabrica {
+            sourceSet sourceSets.main
+            // For the development runs only; the jar holds main alone.
+            sourceSet sourceSets.gametest
+        }
+    }
+    runs {
+        client {
+            client()
+        }
+        server {
+            server()
+        }
+        // Plays the client once by itself and writes SMOKE PASSED or FAILED to the log.
+        clientSmoke {
+            client()
+            sourceSet = sourceSets.gametest
+            systemProperty "astrafabrica.smoke", "true"
+            gameDirectory = project.file("run/smoke")
+        }
+        gameTestServer {
+            type = "gameTestServer"
+            sourceSet = sourceSets.gametest
+            systemProperty "neoforge.enabledGameTestNamespaces", "astrafabrica"
+        }
+    }
+}
+
+tasks.named("jar", Jar).configure {
+    archiveClassifier = "neoforge-${target.minecraft}"
+    from(rootProject.file("LICENSE")) {
+        into "META-INF"
+    }
+}
+
+apply from: rootProject.file("rules.gradle")
+
+tasks.named("processResources", ProcessResources).configure {
+    def metadata = [mod_version: project.version.toString(), minecraft_version: target.minecraft,
+                    neo_version: target.neoForge]
+    inputs.properties(metadata)
+    filesMatching("META-INF/neoforge.mods.toml") {
+        expand(metadata)
+    }
+}
+
+// The test must not take the mouse from whoever works at the machine: SDL reads these and opens the window without
+// focus, and the test hides it at once.
+tasks.withType(JavaExec).matching { it.name == "runClientSmoke" }.configureEach {
+    environment "SDL_WINDOW_ACTIVATE_WHEN_SHOWN", "0"
+    environment "SDL_WINDOW_ACTIVATE_WHEN_RAISED", "0"
+}

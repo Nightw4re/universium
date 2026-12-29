@@ -1,0 +1,26 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:memory_shard",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:prism_chip",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:blank_data_card",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "id": "astrafabrica:memory_matrix",
+      "count": 2
+    }
+  ],
+  "card": "astrafabrica:i",
+  "power": 160,
+  "time": 120
+}

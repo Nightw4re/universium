@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "astrafabrica:block/data_scanner"
+    },
+    "facing=south": {
+      "model": "astrafabrica:block/data_scanner",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "astrafabrica:block/data_scanner",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "astrafabrica:block/data_scanner",
+      "y": 90
+    },
+    "facing=up": {
+      "model": "astrafabrica:block/data_scanner",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "astrafabrica:block/data_scanner",
+      "x": 90
+    }
+  }
+}

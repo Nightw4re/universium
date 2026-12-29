@@ -1,0 +1,30 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:iridium_contact",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:comet_cell",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:superconductor",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:ion_nozzle",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "id": "astrafabrica:fusion_injector",
+      "count": 2
+    }
+  ],
+  "card": "astrafabrica:p",
+  "power": 400,
+  "time": 200
+}

@@ -19,5 +19,5 @@ Universium targets Java 21, Minecraft 1.21.1 and NeoForge. Start with the [repos
 ## Context, documentation and artifacts
 
 - Search paths, headings and symbols first. Read relevant sections and reuse valid context. Limit output, poll at meaningful intervals and open detailed logs for diagnosis. Use existing automation and delegate only when authorized and useful.
-- Inspect local changes directly. For architecture, dependencies or complex callers, use the smallest [Graphify scope](docs/graphify.md). Refresh when inputs changed or the index is missing or invalid. Confirm in source or inspect it directly if Graphify is unavailable.
+- Inspect local changes directly.
 - Use English for comments, docs and commits. Update authoritative references and their indexes. Label proposals and history. Keep private saves, raw player data, generated output and diagnostics out of Git. Apply [local workflow and artifact rules](AI.md#local-workflows-and-artifacts) for apps, exports and captures.

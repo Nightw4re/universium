@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#astrafabrica:has_voltaic_crystal",
+  "features": "astrafabrica:source_voltaic_crystal",
+  "step": "underground_ores"
+}

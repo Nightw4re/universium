@@ -1,0 +1,26 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:prism_chip",
+      "count": 2
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 1
+    },
+    {
+      "item": "minecraft:quartz",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "id": "astrafabrica:archive_crystal",
+      "count": 1
+    }
+  ],
+  "card": "astrafabrica:b",
+  "power": 80,
+  "time": 100
+}

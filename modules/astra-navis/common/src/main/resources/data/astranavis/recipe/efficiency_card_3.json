@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "DOD",
+    " X ",
+    " L "
+  ],
+  "key": {
+    "D": "minecraft:diamond",
+    "O": "astrafabrica:crystal_oscillator",
+    "X": "astranavis:efficiency_card_2",
+    "L": "minecraft:lapis_block"
+  },
+  "result": {
+    "id": "astranavis:efficiency_card_3",
+    "count": 1
+  }
+}

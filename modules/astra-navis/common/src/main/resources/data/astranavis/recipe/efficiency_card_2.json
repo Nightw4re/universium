@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GLG",
+    " X ",
+    " W "
+  ],
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "L": "minecraft:lapis_block",
+    "X": "astranavis:efficiency_card_1",
+    "W": "astrafabrica:copper_coil"
+  },
+  "result": {
+    "id": "astranavis:efficiency_card_2",
+    "count": 1
+  }
+}

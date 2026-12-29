@@ -1,0 +1,22 @@
+{
+  "type": "astrafabrica:scanning",
+  "items": [
+    {
+      "item": "astrafabrica:ion_nozzle",
+      "keep": true
+    },
+    {
+      "item": "astrafabrica:blank_data_card"
+    }
+  ],
+  "results": [
+    {
+      "id": "astrafabrica:technology_card",
+      "components": {
+        "astrafabrica:technology": "astrafabrica:g"
+      }
+    }
+  ],
+  "power": 60,
+  "time": 100
+}

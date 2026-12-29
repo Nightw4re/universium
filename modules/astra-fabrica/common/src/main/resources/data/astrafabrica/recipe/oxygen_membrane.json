@@ -1,0 +1,28 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:pressure_pearl",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:sealed_gasket",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "astrafabrica:dielectric_resin",
+      "amount": 250
+    }
+  ],
+  "results": [
+    {
+      "id": "astrafabrica:oxygen_membrane",
+      "count": 2
+    }
+  ],
+  "card": "astrafabrica:h",
+  "power": 120,
+  "time": 100
+}

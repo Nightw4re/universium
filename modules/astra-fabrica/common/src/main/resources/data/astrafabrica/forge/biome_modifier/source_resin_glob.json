@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#astrafabrica:has_resin_glob",
+  "features": "astrafabrica:source_resin_glob",
+  "step": "vegetal_decoration"
+}

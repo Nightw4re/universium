@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "minecraft:glass",
+    "minecraft:glass",
+    "minecraft:glass",
+    "minecraft:glass",
+    "astrafabrica:structural_plate",
+    "astrafabrica:structural_plate"
+  ],
+  "result": {
+    "id": "astrafabrica:fluid_reservoir",
+    "count": 1
+  }
+}

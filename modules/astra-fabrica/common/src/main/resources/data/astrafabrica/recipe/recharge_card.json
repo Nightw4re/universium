@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "R": "minecraft:redstone",
+    "G": "minecraft:gold_nugget"
+  },
+  "pattern": [
+    "CRC",
+    "CRC",
+    "GGG"
+  ],
+  "result": {
+    "id": "astrafabrica:recharge_card",
+    "count": 1
+  }
+}

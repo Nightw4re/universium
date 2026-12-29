@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "astrafabrica:control_chip",
+    "minecraft:paper",
+    "minecraft:gold_ingot"
+  ],
+  "result": {
+    "id": "astrafabrica:blank_data_card",
+    "count": 2
+  }
+}

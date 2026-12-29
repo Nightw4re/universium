@@ -1,0 +1,28 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:copper_coil",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:trinium_plate",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "astrafabrica:dielectric_resin",
+      "amount": 250
+    }
+  ],
+  "results": [
+    {
+      "id": "astrafabrica:field_coil",
+      "count": 2
+    }
+  ],
+  "card": "astrafabrica:e",
+  "power": 120,
+  "time": 100
+}

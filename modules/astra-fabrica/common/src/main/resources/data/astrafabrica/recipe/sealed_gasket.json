@@ -1,0 +1,21 @@
+{
+  "type": "astrafabrica:pressing",
+  "items": [
+    {
+      "item": "astrafabrica:resin_glob",
+      "count": 1
+    },
+    {
+      "item": "minecraft:leather",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "id": "astrafabrica:sealed_gasket",
+      "count": 4
+    }
+  ],
+  "power": 60,
+  "time": 60
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "RP ",
+    "PGP",
+    " P "
+  ],
+  "key": {
+    "R": "minecraft:redstone",
+    "P": "astrafabrica:structural_plate",
+    "G": "minecraft:glass"
+  },
+  "result": {
+    "id": "astrafabrica:machine_casing",
+    "count": 1
+  }
+}

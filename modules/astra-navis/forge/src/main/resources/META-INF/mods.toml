@@ -1,0 +1,34 @@
+modLoader="javafml"
+loaderVersion="[66,)"
+license="MIT"
+
+[[mods]]
+modId="astranavis"
+version="${mod_version}"
+displayName="Astra Navis"
+logoFile="astranavis.png"
+logoBlur=false
+authors="Nightware"
+description="Astra Navis."
+
+${test_mods}
+[[dependencies.astranavis]]
+    modId="forge"
+    mandatory=true
+    versionRange="[${forge_version},)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.astranavis]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[${minecraft_version}]"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.astranavis]]
+    modId="astrafabrica"
+    mandatory=true
+    versionRange="[1.0.0,)"
+    ordering="AFTER"
+    side="BOTH"

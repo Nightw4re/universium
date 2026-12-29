@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "DDD",
+    " X ",
+    " F "
+  ],
+  "key": {
+    "D": "minecraft:diamond",
+    "X": "astranavis:strength_card_2",
+    "F": "astrafabrica:reinforced_frame"
+  },
+  "result": {
+    "id": "astranavis:strength_card_3",
+    "count": 1
+  }
+}

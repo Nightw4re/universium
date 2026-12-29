@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#astrafabrica:has_prism_quartz",
+  "features": "astrafabrica:source_prism_quartz",
+  "step": "underground_ores"
+}

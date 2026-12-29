@@ -1,0 +1,19 @@
+{
+  "values": [
+    "astranavis:engine",
+    "astranavis:heavy_engine",
+    "astranavis:travel_drive",
+    "astranavis:heavy_travel_drive",
+    "astranavis:gyroscope",
+    "astranavis:heavy_gyroscope",
+    "astranavis:stabiliser",
+    "astranavis:heavy_stabiliser",
+    "astrafabrica:energy_shield",
+    "astrafabrica:containment_shield",
+    "astrafabrica:oxygen_generator",
+    "astrafabrica:energy_interface",
+    "astrafabrica:creative_energy_source",
+    "astrafabrica:motion_controller",
+    "astrafabrica:motion_receiver"
+  ]
+}

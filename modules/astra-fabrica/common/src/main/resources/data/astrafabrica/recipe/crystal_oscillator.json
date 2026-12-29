@@ -1,0 +1,26 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:prism_chip",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:prism_quartz",
+      "count": 1
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "id": "astrafabrica:crystal_oscillator",
+      "count": 2
+    }
+  ],
+  "card": "astrafabrica:c",
+  "power": 100,
+  "time": 100
+}

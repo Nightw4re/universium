@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#astrafabrica:has_dense_galena",
+  "features": "astrafabrica:source_dense_galena",
+  "step": "underground_ores"
+}

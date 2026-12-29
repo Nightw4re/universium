@@ -1,0 +1,21 @@
+{
+  "type": "astrafabrica:pressing",
+  "items": [
+    {
+      "item": "astrafabrica:iridium_nodule",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:ferrite_ingot",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "id": "astrafabrica:iridium_contact",
+      "count": 4
+    }
+  ],
+  "power": 320,
+  "time": 140
+}

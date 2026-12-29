@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " W ",
+    "WIW",
+    " W "
+  ],
+  "key": {
+    "W": "astrafabrica:conductive_wire",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "astrafabrica:copper_coil",
+    "count": 2
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "values": [
+    {
+      "id": "astranavis:void_condensate",
+      "required": false
+    },
+    {
+      "id": "astranavis:flowing_void_condensate",
+      "required": false
+    }
+  ]
+}

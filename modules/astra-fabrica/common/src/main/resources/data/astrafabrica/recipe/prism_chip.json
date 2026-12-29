@@ -1,0 +1,21 @@
+{
+  "type": "astrafabrica:pressing",
+  "items": [
+    {
+      "item": "astrafabrica:prism_quartz",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:control_chip",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "id": "astrafabrica:prism_chip",
+      "count": 2
+    }
+  ],
+  "power": 40,
+  "time": 60
+}

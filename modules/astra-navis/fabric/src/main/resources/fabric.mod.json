@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "astranavis",
+  "version": "${mod_version}",
+  "name": "Astra Navis",
+  "icon": "astranavis.png",
+  "description": "Astra Navis.",
+  "authors": ["Nightware"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.universium.astranavis.fabric.AstraNavisFabric"],
+    "client": ["com.universium.astranavis.fabric.client.AstraNavisFabricClient"]
+  },
+  "mixins": ["astranavis.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "${minecraft_version}",
+    "java": ">=25",
+    "fabric-api": "*",
+    "astrafabrica": ">=1.0.0"
+  }
+}

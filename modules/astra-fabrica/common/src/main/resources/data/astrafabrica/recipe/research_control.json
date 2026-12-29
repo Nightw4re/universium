@@ -1,0 +1,24 @@
+{
+  "type": "astrafabrica:research",
+  "samples": [
+    {
+      "item": "astrafabrica:memory_shard",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:asterium_ingot",
+      "count": 1
+    }
+  ],
+  "cards": [
+    {
+      "technology": "astrafabrica:i"
+    },
+    {
+      "technology": "astrafabrica:j"
+    }
+  ],
+  "chance": 0.4,
+  "power": 160,
+  "time": 14400
+}

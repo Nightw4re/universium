@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "astrafabrica:block/stellar_generator",
+    "side": "astrafabrica:block/hull",
+    "top": "astrafabrica:block/hull"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "astrafabrica:block/containment_shield",
+    "side": "astrafabrica:block/hull",
+    "top": "astrafabrica:block/hull"
+  }
+}

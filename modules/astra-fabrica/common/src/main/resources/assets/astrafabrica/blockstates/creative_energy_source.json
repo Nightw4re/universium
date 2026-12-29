@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "astrafabrica:block/creative_energy_source"
+    },
+    "facing=south": {
+      "model": "astrafabrica:block/creative_energy_source",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "astrafabrica:block/creative_energy_source",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "astrafabrica:block/creative_energy_source",
+      "y": 90
+    },
+    "facing=up": {
+      "model": "astrafabrica:block/creative_energy_source",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "astrafabrica:block/creative_energy_source",
+      "x": 90
+    }
+  }
+}

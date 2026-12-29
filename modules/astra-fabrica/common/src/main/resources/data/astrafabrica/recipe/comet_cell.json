@@ -1,0 +1,28 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:comet_ice",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:pressure_vessel",
+      "count": 1
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "astrafabrica:cryogel",
+      "amount": 500
+    }
+  ],
+  "results": [
+    {
+      "id": "astrafabrica:comet_cell",
+      "count": 2
+    }
+  ],
+  "card": "astrafabrica:f",
+  "power": 200,
+  "time": 120
+}

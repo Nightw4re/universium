@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "ripe=true": {
+      "model": "astrafabrica:block/resin_bulb"
+    },
+    "ripe=false": {
+      "model": "astrafabrica:block/resin_bulb_picked"
+    }
+  }
+}

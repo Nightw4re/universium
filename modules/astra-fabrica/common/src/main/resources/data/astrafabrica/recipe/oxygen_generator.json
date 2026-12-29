@@ -1,0 +1,30 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astrafabrica:reinforced_frame",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:oxygen_membrane",
+      "count": 2
+    },
+    {
+      "item": "astrafabrica:pressure_vessel",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:copper_coil",
+      "count": 2
+    }
+  ],
+  "results": [
+    {
+      "id": "astrafabrica:oxygen_generator",
+      "count": 1
+    }
+  ],
+  "card": "astrafabrica:h",
+  "power": 160,
+  "time": 200
+}

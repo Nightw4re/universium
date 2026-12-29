@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "astrafabrica:block/data_scanner",
+    "side": "astrafabrica:block/hull",
+    "top": "astrafabrica:block/hull"
+  }
+}
