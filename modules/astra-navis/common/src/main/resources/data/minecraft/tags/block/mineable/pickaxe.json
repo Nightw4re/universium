@@ -15,6 +15,11 @@
     "astranavis:unobtanium_crystal",
     "astranavis:origin_seed_pod",
     "astranavis:meteoric_nickel_ore",
-    "astranavis:void_geode"
+    "astranavis:void_geode",
+    "astranavis:ship_power_bank",
+    "astranavis:gravity_engine",
+    "astranavis:city_lift_engine",
+    "astranavis:city_helm",
+    "astranavis:shield_projector"
   ]
 }

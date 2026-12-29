@@ -155,5 +155,11 @@
   "fluid.astranavis.phase_coolant": "Phase Coolant",
   "item.astranavis.phase_coolant_bucket": "Phase Coolant Bucket",
   "fluid.astranavis.void_condensate": "Void Condensate",
-  "item.astranavis.void_condensate_bucket": "Void Condensate Bucket"
+  "item.astranavis.void_condensate_bucket": "Void Condensate Bucket",
+  "block.astranavis.ship_power_bank": "Ship Power Bank",
+  "block.astranavis.gravity_engine": "Gravity Engine",
+  "block.astranavis.city_lift_engine": "City Lift Engine",
+  "block.astranavis.city_helm": "City Helm",
+  "block.astranavis.shield_projector": "Shield Projector",
+  "astranavis.ship.city_helm_refused": "This helm does not answer to you."
 }

@@ -155,5 +155,11 @@
   "fluid.astranavis.phase_coolant": "Fázové chladivo",
   "item.astranavis.phase_coolant_bucket": "Kbelík: fázové chladivo",
   "fluid.astranavis.void_condensate": "Kondenzát prázdnoty",
-  "item.astranavis.void_condensate_bucket": "Kbelík: kondenzát prázdnoty"
+  "item.astranavis.void_condensate_bucket": "Kbelík: kondenzát prázdnoty",
+  "block.astranavis.ship_power_bank": "Lodní baterie",
+  "block.astranavis.gravity_engine": "Gravitační motor",
+  "block.astranavis.city_lift_engine": "Městský zdvihový motor",
+  "block.astranavis.city_helm": "Městské kormidlo",
+  "block.astranavis.shield_projector": "Projektor štítu",
+  "astranavis.ship.city_helm_refused": "Toto kormidlo tě neposlechne."
 }

@@ -32,6 +32,7 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import com.universium.astranavis.Content;
+import com.universium.astranavis.block.PowerBankBlock;
 import com.universium.astrafabrica.air.Breathing;
 import com.universium.astrafabrica.block.AirBlock;
 import com.universium.astrafabrica.block.EnergyInterfaceBlockEntity;
@@ -151,6 +152,7 @@ public final class AstraNavisGameTests {
         BODIES.put("a_dynamo_aboard_powers_the_ship", AstraNavisGameTests::dynamo);
         BODIES.put("networks_and_gates_stay_on_the_ground", AstraNavisGameTests::networks);
         BODIES.put("everything_of_a_ship_can_be_made_in_survival", AstraNavisGameTests::makeable);
+        BODIES.put("a_power_bank_keeps_what_the_ship_had", AstraNavisGameTests::banked);
         BODIES.put("a_strong_engine_is_fast_in_space", AstraNavisGameTests::fast);
         BODIES.put("speed_limits_go_by_dimension_group_and_tier", AstraNavisGameTests::limited);
         BODIES.put("the_autopilot_holds_and_lands", AstraNavisGameTests::autopilot);
@@ -1509,6 +1511,30 @@ public final class AstraNavisGameTests {
                     double now = yard.status(made.ship()).energy();
                     check(helper, now > first[0] + 200, "it goes on charging in flight: " + first[0] + " " + now);
                     yard.hit(made.ship(), BlockPos.ZERO);
+                })
+                .thenSucceed();
+    }
+
+    /** What a flying ship has left is in its bank when it is set down, and in the ship again when it goes up. */
+    private static void banked(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos helm = build(level, helper.absolutePos(new BlockPos(0, 170, 0)), Direction.SOUTH);
+        BlockState bank = BuiltInRegistries.BLOCK.getValue(Content.id("ship_power_bank")).defaultBlockState();
+        level.setBlockAndUpdate(helm.offset(-1, 0, 0), bank.setValue(PowerBankBlock.CHARGE, 10));
+        Shipyard yard = Shipyard.of(level.getServer());
+        Shipyard.Result made = assemble(yard, level, helm);
+        check(helper, made.done(), "assembled: " + made.message().getString());
+        double unit = 500_000 / 10.0;
+        double held = yard.status(made.ship()).energy();
+        check(helper, held > 9 * unit, "the bank filled the ship: " + held);
+        helper.startSequence()
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    Shipyard.Result down = yard.disassemble(made.ship());
+                    check(helper, down.done(), "set down: " + down.message().getString());
+                    BlockState left = level.getBlockState(helm.offset(-1, 0, 0));
+                    check(helper, left.getBlock() instanceof PowerBankBlock
+                            && left.getValue(PowerBankBlock.CHARGE) >= 9, "the bank kept it: " + left);
                 })
                 .thenSucceed();
     }

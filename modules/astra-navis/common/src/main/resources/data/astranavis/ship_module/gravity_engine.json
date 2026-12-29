@@ -1,0 +1,8 @@
+{
+  "kind": "engine",
+  "thrust": 250000,
+  "ramp": 0.5,
+  "power": 4000,
+  "hover": 250000,
+  "hover_power": 4000
+}

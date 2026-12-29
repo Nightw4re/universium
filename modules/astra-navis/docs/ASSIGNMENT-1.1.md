@@ -34,17 +34,17 @@ assignment's; the names are proposals until registered.
 | yes | p60 | Flight Recorder | part | flight_recorder (registered) |
 | yes | b20 | Ship Helm | block | helm, new recipe |
 | yes | b21 | Ion Thruster | block | engine, with the recipe of the Ion Thruster (research prototype in Fabrica, weight 10) |
-| no | b22 | Ship Power Bank | block | ship_power_bank |
+| yes | b22 | Ship Power Bank | block | ship_power_bank; keeps the charge when the ship is set down |
 | covered | b24 | Deflector | block | Fabrica's shield block does it |
 | covered | b25 | Pulse Cannon | block | Fabrica's turret blocks do it |
 | covered | b26 | Autopilot | block | part of the helm |
 | yes | b27 | Orbital Drive | block | travel_drive, with the recipe of the Orbital Drive |
-| no | b28 | Gravity Engine | block | gravity_engine |
-| no | b29 | Phase Relay | block | phase_relay |
-| no | b30 | City Lift Engine | block | city_lift_engine |
-| no | b31 | City Helm | block | city_helm |
-| no | b34 | Shield Projector | block | shield_projector |
-| no | b40 | Jump Beacon | block | jump_beacon |
+| yes | b28 | Gravity Engine | block | gravity_engine |
+| no | b29 | Phase Relay | block | phase_relay: the assignment does not say what it relays |
+| yes | b30 | City Lift Engine | block | city_lift_engine |
+| yes | b31 | City Helm | block | city_helm; the gene is Fabrica's property rules on the item |
+| yes | b34 | Shield Projector | block | shield_projector, a shield module of the ship |
+| no | b40 | Jump Beacon | block | jump_beacon: the assignment gives only its recipe |
 
 ## Behaviour
 

@@ -14,6 +14,11 @@
     "astrafabrica:energy_interface",
     "astrafabrica:creative_energy_source",
     "astrafabrica:motion_controller",
-    "astrafabrica:motion_receiver"
+    "astrafabrica:motion_receiver",
+    "astranavis:ship_power_bank",
+    "astranavis:gravity_engine",
+    "astranavis:city_lift_engine",
+    "astranavis:city_helm",
+    "astranavis:shield_projector"
   ]
 }

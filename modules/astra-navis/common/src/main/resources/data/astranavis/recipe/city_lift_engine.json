@@ -1,0 +1,40 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astranavis:drive_segment",
+      "count": 8
+    },
+    {
+      "item": "astranavis:superdense_plate",
+      "count": 4
+    },
+    {
+      "item": "astranavis:singularity_anchor",
+      "count": 1
+    },
+    {
+      "item": "astrafabrica:reactor_heart",
+      "count": 1
+    },
+    {
+      "item": "astranavis:origin_seed",
+      "count": 2
+    }
+  ],
+  "fluids": [
+    {
+      "fluid": "astranavis:phase_coolant",
+      "amount": 2000
+    }
+  ],
+  "results": [
+    {
+      "id": "astranavis:city_lift_engine",
+      "count": 1
+    }
+  ],
+  "card": "astrafabrica:t",
+  "power": 4000,
+  "time": 1200
+}

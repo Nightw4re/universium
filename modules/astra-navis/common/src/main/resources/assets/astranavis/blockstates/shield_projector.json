@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "astranavis:block/shield_projector"
+    },
+    "facing=south": {
+      "model": "astranavis:block/shield_projector",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "astranavis:block/shield_projector",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "astranavis:block/shield_projector",
+      "y": 90
+    },
+    "facing=up": {
+      "model": "astranavis:block/shield_projector",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "astranavis:block/shield_projector",
+      "x": 90
+    }
+  }
+}

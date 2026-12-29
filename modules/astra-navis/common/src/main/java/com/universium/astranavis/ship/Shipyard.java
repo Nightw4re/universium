@@ -27,6 +27,7 @@ import com.universium.astranavis.Content;
 import com.universium.astrafabrica.block.AirBlock;
 import com.universium.astrafabrica.block.CannonBlock;
 import com.universium.astranavis.block.HelmBlock;
+import com.universium.astranavis.block.PowerBankBlock;
 import com.universium.astranavis.block.HeavyBlock;
 import com.universium.astranavis.block.UpgradeBlock;
 import com.universium.astranavis.block.ModuleBlock;
@@ -519,13 +520,23 @@ public final class Shipyard {
     private void keepCharge(int id, ServerLevel shipyard) {
         Inlets found = inlets.get(id);
         ShipWorld.State state = state(id);
-        if (found == null || state == null) {
+        if (state == null) {
             return;
         }
         long left = (long) (state.energy() * EnergyInterfaceBlockEntity.PER_SHIP_UNIT);
-        for (BlockPos at : found.ports()) {
+        for (BlockPos at : found == null ? List.<BlockPos>of() : found.ports()) {
             if (shipyard.getBlockEntity(at) instanceof EnergyInterfaceBlockEntity port) {
                 left -= port.insert(left);
+            }
+        }
+        // Then the banks, which keep what they hold in their state.
+        for (BlockPos cell : record(id).cells) {
+            BlockPos at = plot(id).offset(cell);
+            BlockState there = shipyard.getBlockState(at);
+            if (there.getBlock() instanceof PowerBankBlock) {
+                int steps = (int) Math.clamp(left / PowerBankBlock.STEP, 0, PowerBankBlock.STEPS);
+                left -= (long) steps * PowerBankBlock.STEP;
+                shipyard.setBlock(at, there.setValue(PowerBankBlock.CHARGE, steps), Block.UPDATE_CLIENTS);
             }
         }
     }
@@ -727,6 +738,12 @@ public final class Shipyard {
             }
         }
         space.world.rebuild(id);
+        // What the banks were set down with goes back into the ship.
+        long banked = moves.stream().filter(move -> move.state().getBlock() instanceof PowerBankBlock)
+                .mapToLong(move -> (long) move.state().getValue(PowerBankBlock.CHARGE) * PowerBankBlock.STEP).sum();
+        if (banked > 0) {
+            space.world.charge(id, (double) banked / EnergyInterfaceBlockEntity.PER_SHIP_UNIT);
+        }
         space.world.setPose(id, new ShipWorld.Pose(helm.getX() + 0.5 - middle.x, helm.getY() + 0.5 - middle.y,
                 helm.getZ() + 0.5 - middle.z, 0, rotation.y, 0, rotation.w, 0, 0, 0, 0, 0, 0));
         ShipRecords.Ship ship = new ShipRecords.Ship(id, level.dimension(), cells, space.world.save(id));

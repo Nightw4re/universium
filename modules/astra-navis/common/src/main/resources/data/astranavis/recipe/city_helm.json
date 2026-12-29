@@ -1,0 +1,34 @@
+{
+  "type": "astrafabrica:fabricating",
+  "items": [
+    {
+      "item": "astranavis:singularity_anchor",
+      "count": 1
+    },
+    {
+      "item": "astranavis:jump_circuit",
+      "count": 4
+    },
+    {
+      "item": "astrafabrica:orbital_cpu",
+      "count": 2
+    },
+    {
+      "item": "astranavis:flight_recorder",
+      "count": 2
+    },
+    {
+      "item": "astranavis:origin_seed",
+      "count": 1
+    }
+  ],
+  "results": [
+    {
+      "id": "astranavis:city_helm",
+      "count": 1
+    }
+  ],
+  "card": "astrafabrica:t",
+  "power": 2400,
+  "time": 600
+}

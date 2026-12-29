@@ -1,6 +1,8 @@
 package com.universium.astranavis;
 
+import com.universium.astranavis.block.CityHelmBlock;
 import com.universium.astranavis.block.HeavyBlock;
+import com.universium.astranavis.block.PowerBankBlock;
 import com.universium.astranavis.fluid.ShipFluid;
 import com.universium.astranavis.block.HelmBlock;
 import com.universium.astranavis.block.ModuleBlock;
@@ -99,6 +101,12 @@ public final class Setup {
                         new Item.Properties().setId(key).stacksTo(16), kind, of)));
             }
         }
+        // The modules only the larger ships use.
+        block("ship_power_bank", properties -> new PowerBankBlock(properties));
+        block("gravity_engine", properties -> new ModuleBlock(properties, ModuleBlock.Aim.LOOK));
+        block("city_lift_engine", properties -> new ModuleBlock(properties, ModuleBlock.Aim.LOOK));
+        block("city_helm", properties -> new CityHelmBlock(properties));
+        block("shield_projector", properties -> new ModuleBlock(properties, ModuleBlock.Aim.UP));
         // What is mined or gathered, and what is carried away from it where that is not the block itself.
         source("caelium_ore", "raw_caelium");
         source("gravitite_crystal", "gravitite");
