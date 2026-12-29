@@ -166,7 +166,7 @@ final class Obtainable {
                 .allMatch(one -> has(one.getAsJsonObject().get("item")))) {
             return false;
         }
-        if (field.has("fluid") && !fluids.contains(field.getAsJsonObject("fluid").get("fluid").getAsString())) {
+        if (field.has("fluid") && !hasFluid(field.getAsJsonObject("fluid").get("fluid").getAsString())) {
             return false;
         }
         boolean grown = false;
@@ -185,7 +185,7 @@ final class Obtainable {
             return false;
         }
         if (recipe.has("fluids") && !StreamSupport.stream(recipe.getAsJsonArray("fluids").spliterator(), false)
-                .allMatch(one -> fluids.contains(one.getAsJsonObject().get("fluid").getAsString()))) {
+                .allMatch(one -> hasFluid(one.getAsJsonObject().get("fluid").getAsString()))) {
             return false;
         }
         List<JsonElement> needed = new ArrayList<>();
@@ -205,6 +205,16 @@ final class Obtainable {
         }
         // A recipe whose parts are not read here proves nothing.
         return !needed.isEmpty() && needed.stream().allMatch(this::has);
+    }
+
+    /** A fluid or a tag of fluids, of which any one will do. */
+    private boolean hasFluid(String name) {
+        if (!name.startsWith("#")) {
+            return fluids.contains(name);
+        }
+        var tag = TagKey.create(Registries.FLUID, Identifier.parse(name.substring(1)));
+        return StreamSupport.stream(BuiltInRegistries.FLUID.getTagOrEmpty(tag).spliterator(), false)
+                .anyMatch(fluid -> fluids.contains(BuiltInRegistries.FLUID.getKey(fluid.value()).toString()));
     }
 
     /** An ingredient: an item, a tag or a list of which any one will do. */
