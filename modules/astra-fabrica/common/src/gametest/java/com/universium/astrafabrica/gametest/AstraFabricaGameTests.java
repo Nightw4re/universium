@@ -30,6 +30,8 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import net.minecraft.tags.TagKey;
 import com.universium.astrafabrica.block.RegrowingBlock;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import com.universium.astrafabrica.Source;
 import com.universium.astrafabrica.Storage;
 import net.minecraft.world.level.block.AmethystClusterBlock;
@@ -1814,6 +1816,10 @@ public final class AstraFabricaGameTests {
         Pig pig = pig(level, floor.getX() + 0.5, floor.getY() + 1, floor.getZ() + 0.5);
         ItemStack mask = stack("astrafabrica:portable_respirator");
         ItemStack expedition = stack("astrafabrica:expedition_suit");
+        ItemAttributeModifiers armour = expedition.get(DataComponents.ATTRIBUTE_MODIFIERS);
+        check(helper, armour != null && armour.compute(Attributes.ARMOR, 0, EquipmentSlot.CHEST) == 7
+                && armour.compute(Attributes.ARMOR, 0, EquipmentSlot.HEAD) == 0 && !expedition.isDamageableItem(),
+                "a suit is armour on the chest and does not wear out: " + armour);
         SuitItem respirator = (SuitItem) mask.getItem();
         SuitItem suit = (SuitItem) expedition.getItem();
         check(helper, respirator.air(mask) == 12_000 && !mask.isBarVisible(), "new and full");

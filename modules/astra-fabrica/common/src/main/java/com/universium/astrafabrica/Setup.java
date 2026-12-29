@@ -6,6 +6,10 @@ import com.universium.astrafabrica.stellar.StellarGeneratorBlockEntity;
 import com.universium.astrafabrica.core.Suit;
 import com.universium.astrafabrica.suit.SuitItem;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.item.equipment.EquipmentAsset;
 import net.minecraft.world.item.equipment.EquipmentAssets;
@@ -180,10 +184,23 @@ public final class Setup {
         }
     }
 
-    private void suit(String name, Suit suit, EquipmentSlot slot) {
+    /** As armour, without wearing out: the game takes durability from armour, and a suit is not to be lost so. */
+    private static ItemAttributeModifiers protects(String name, EquipmentSlot slot, int armour, int toughness) {
+        EquipmentSlotGroup worn = EquipmentSlotGroup.bySlot(slot);
+        ItemAttributeModifiers.Builder builder = ItemAttributeModifiers.builder().add(Attributes.ARMOR,
+                new AttributeModifier(Content.id(name), armour, AttributeModifier.Operation.ADD_VALUE), worn);
+        if (toughness > 0) {
+            builder.add(Attributes.ARMOR_TOUGHNESS,
+                    new AttributeModifier(Content.id(name), toughness, AttributeModifier.Operation.ADD_VALUE), worn);
+        }
+        return builder.build();
+    }
+
+    private void suit(String name, Suit suit, EquipmentSlot slot, int armour, int toughness) {
         ResourceKey<EquipmentAsset> looks = ResourceKey.create(EquipmentAssets.ROOT_ID, Content.id(name));
         listed.add(registrar.add(Registries.ITEM, name, key -> new SuitItem(new Item.Properties().setId(key).stacksTo(1)
-                .component(DataComponents.EQUIPPABLE, Equippable.builder(slot).setAsset(looks).build()), suit)));
+                .component(DataComponents.EQUIPPABLE, Equippable.builder(slot).setAsset(looks).build())
+                .attributes(protects(name, slot, armour, toughness)), suit)));
     }
 
     /** A machine that works recipes: its block, what it keeps, its window and its kind of recipe. */
@@ -295,11 +312,11 @@ public final class Setup {
         Content.suitEnergy = registrar.add(Registries.DATA_COMPONENT_TYPE, "suit_energy",
                 key -> DataComponentType.<Integer>builder().persistent(Codec.INT)
                         .networkSynchronized(ByteBufCodecs.VAR_INT).build());
-        suit("portable_respirator", Suit.RESPIRATOR, EquipmentSlot.HEAD);
-        suit("thermal_mantle", Suit.THERMAL_MANTLE, EquipmentSlot.CHEST);
-        suit("shielded_suit", Suit.SHIELDED, EquipmentSlot.CHEST);
-        suit("flight_suit", Suit.FLIGHT, EquipmentSlot.CHEST);
-        suit("expedition_suit", Suit.EXPEDITION, EquipmentSlot.CHEST);
+        suit("portable_respirator", Suit.RESPIRATOR, EquipmentSlot.HEAD, 1, 0);
+        suit("thermal_mantle", Suit.THERMAL_MANTLE, EquipmentSlot.CHEST, 3, 0);
+        suit("shielded_suit", Suit.SHIELDED, EquipmentSlot.CHEST, 6, 1);
+        suit("flight_suit", Suit.FLIGHT, EquipmentSlot.CHEST, 4, 0);
+        suit("expedition_suit", Suit.EXPEDITION, EquipmentSlot.CHEST, 7, 2);
         Supplier<Block> stellar = block("stellar_generator", StellarGeneratorBlock::new);
         Content.stellarGenerator = registrar.add(Registries.BLOCK_ENTITY_TYPE, "stellar_generator",
                 key -> new BlockEntityType<>(StellarGeneratorBlockEntity::new, Set.of(stellar.get())));
