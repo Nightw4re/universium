@@ -20,7 +20,7 @@ item_ids:
   <ItemImage id="astrafabrica:crystal_oscillator" scale="2" />
 </Row>
 
-- **<ItemLink id="astrafabrica:prism_chip" />**: Vyrábí se ve slitinovém lisu z: 1 surový ferit + 1 železný ingot → 2.
+- **<ItemLink id="astrafabrica:prism_chip" />**: Vyrábí se ve slitinovém lisu z: 1 Hranolový křemen + 1 Logická deska → 2.
 - **Paměťová matice** (fabrikátor, karta I): 2 × Paměťový střep, 1 × Prizmatický čip, 1 × Prázdná datová karta → 2.
 - **Navigační procesor** (fabrikátor, karta I): 2 × Paměťová matice, 1 × Prizmatický čip, 1 × Přesná čočka → 1.
 - **Krystalový oscilátor** (fabrikátor, karta C): 1 × Prizmatický čip, 1 × Hranolový křemen, 1 × Amethyst Shard → 2.

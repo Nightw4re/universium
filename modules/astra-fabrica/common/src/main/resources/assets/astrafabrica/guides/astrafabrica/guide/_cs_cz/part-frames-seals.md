@@ -18,6 +18,6 @@ item_ids:
   <ItemImage id="astrafabrica:pressure_vessel" scale="2" />
 </Row>
 
-- **<ItemLink id="astrafabrica:reinforced_frame" />**: Vyrábí se ve slitinovém lisu z: 1 Hranolový křemen + 1 Logická deska → 2.
+- **<ItemLink id="astrafabrica:reinforced_frame" />**: Vyrábí se ve slitinovém lisu z: 2 konstrukční plát + 2 feritový ingot + 1 obsidián → 1.
 - **<ItemLink id="astrafabrica:sealed_gasket" />**: Vyrábí se ve slitinovém lisu z: 1 Hrudka pryskyřice + 1 Kůže → 4.
 - **Tlaková nádoba** (fabrikátor, karta A): 2 × Triniový plát, 1 × Glass, 1 × Těsnění → 2.

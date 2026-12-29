@@ -19,5 +19,5 @@ navigation:
 
 - Ammunition: firework rockets or fire charges for cannons, bullets for bullet cannons.
 - Energy comes from a source or an energy interface beside the controller: 200 a rocket, 50 a bullet.
-- Cannons one behind another, facing alike, fire once from the front, as many times as strong, as the two pairs above.
+- Cannons one behind another, facing alike, fire once from the front, as many times as strong, as the two pairs on [Turrets](turret.md).
 - A store picked into the turret goes round with it; otherwise it has to stand beside the controller.

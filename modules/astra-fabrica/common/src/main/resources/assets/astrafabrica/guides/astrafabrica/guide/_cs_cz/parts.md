@@ -9,9 +9,9 @@ item_ids:
 
 # Součástky
 
-Stroje se skládají z vlastních součástek. První tři jsou na výrobu ostatních.
-
 Z nich se skládá generátor kyslíku, tlakový štít, vrtačka a věci z Astra Navis.
+
+<RecipeFor id="astrafabrica:blank_data_card" />
 
 - [Drát a deska](part-wire-plate.md)
 - [Cívka a skříň](part-coil-casing.md)

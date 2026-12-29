@@ -9,9 +9,9 @@ item_ids:
 
 # Parts
 
-The machines are put together from parts of their own. The first three go into the others.
-
 What the oxygen generator, the containment shield, the drill and Astra Navis are built from.
+
+<RecipeFor id="astrafabrica:blank_data_card" />
 
 - [Wire and Plate](part-wire-plate.md)
 - [Coil and Casing](part-coil-casing.md)

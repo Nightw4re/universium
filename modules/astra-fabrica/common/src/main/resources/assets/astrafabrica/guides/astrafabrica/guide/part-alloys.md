@@ -21,6 +21,6 @@ item_ids:
 </Row>
 
 - **<ItemLink id="astrafabrica:ferrite_ingot" />**: Made in the Alloy Press from: 1 Raw Ferrite + 1 Iron Ingot → 2.
-- **<ItemLink id="astrafabrica:trinium_ingot" />**: Made in the Alloy Press from: 2 Structural Plate + 2 Ferrite Ingot + 1 Obsidian → 1.
+- **<ItemLink id="astrafabrica:trinium_ingot" />**: Made in the Alloy Press from: 1 Raw Trinium + 1 Ferrite Ingot → 1.
 - **Trinium Plate** (fabricator, card E): 2 × Trinium Ingot, 1 × Structural Plate → 2.
 - **<ItemLink id="astrafabrica:asterium_ingot" />**: Made in the Alloy Press from 2 Raw Asterium, 1 Trinium Ingot and 250 mB Thermal Flux → 2.

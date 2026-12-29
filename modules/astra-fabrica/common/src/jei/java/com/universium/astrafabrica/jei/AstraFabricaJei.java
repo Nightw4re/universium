@@ -23,6 +23,7 @@ import mezz.jei.api.recipe.types.IRecipeType;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
+import mezz.jei.api.registration.ISubtypeRegistration;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -54,6 +55,13 @@ public final class AstraFabricaJei implements IModPlugin {
     @Override
     public Identifier getPluginUid() {
         return Identifier.fromNamespaceAndPath(AstraFabrica.MOD_ID, "jei");
+    }
+
+    /** The cards are one item; a viewer is to tell them apart by their technology, not by whose they are. */
+    @Override
+    public void registerItemSubtypes(ISubtypeRegistration registration) {
+        registration.registerSubtypeInterpreter(Content.technologyCard.get(), (stack, context) ->
+                TechnologyCard.keyOf(stack));
     }
 
     @Override
@@ -154,9 +162,16 @@ public final class AstraFabricaJei implements IModPlugin {
         }
 
         void fluid(IRecipeSlotBuilder slot, MachineRecipe.FluidAmount amount) {
+            long much = amount.amount() * bucket / 1000;
+            measured(slot, much);
             for (Holder<Fluid> fluid : amount.fluid()) {
-                slot.add(fluid.value(), amount.amount() * bucket / 1000);
+                slot.add(fluid.value(), much);
             }
+        }
+
+        /** A slot of a fluid that says how much of it there is, and is filled by less than a bucket only in part. */
+        void measured(IRecipeSlotBuilder slot, long much) {
+            slot.setFluidRenderer(Math.max(bucket, much), false, 16, 16);
         }
 
         static void text(IRecipeExtrasBuilder extras, int y, Component line) {
@@ -192,8 +207,12 @@ public final class AstraFabricaJei implements IModPlugin {
             for (int i = 0; i < results.size(); i++) {
                 layout.addOutputSlot(111 + i % 2 * 18, 1 + i / 2 * 18).setOutputSlotBackground().add(results.get(i));
             }
-            recipe.fluidResult().ifPresent(made -> layout.addOutputSlot(results.isEmpty() ? 111 : 149, 1)
-                    .setOutputSlotBackground().add(made.fluid(), made.amount() * bucket / 1000));
+            recipe.fluidResult().ifPresent(made -> {
+                long much = made.amount() * bucket / 1000;
+                IRecipeSlotBuilder slot = layout.addOutputSlot(results.isEmpty() ? 111 : 149, 1)
+                        .setOutputSlotBackground().add(made.fluid(), much);
+                measured(slot, much);
+            });
         }
 
         @Override

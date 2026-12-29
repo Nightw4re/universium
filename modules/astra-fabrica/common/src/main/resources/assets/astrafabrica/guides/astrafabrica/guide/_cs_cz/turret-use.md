@@ -19,5 +19,5 @@ navigation:
 
 - Střelivo: rakety nebo ohnivé koule pro děla, náboje pro kulkomety.
 - Energii dává zdroj nebo energetické rozhraní vedle řídicího bloku: 200 za raketu, 50 za náboj.
-- Děla stojící za sebou a mířící stejně vystřelí jednou z předního, tolikrát silněji, jako dvě dvojice nahoře.
+- Děla stojící za sebou a mířící stejně vystřelí jednou z předního, tolikrát silněji, jako dvě dvojice na stránce [Věže](turret.md).
 - Zásobník vybraný do turretu se otáčí s ním; jinak musí stát vedle řídicího bloku.
