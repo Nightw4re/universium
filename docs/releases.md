@@ -2,6 +2,24 @@
 
 The [release registry](../releases/mods.json) lists the Gradle project, production archive, Minecraft and loader support, Git history paths, and CurseForge settings for each distribution. WebCraft and Essentials each have their own `gradle.properties`, changelog and tag stream. Client exporter changes are included in WebCraft releases.
 
+## Mods with several loaders
+
+Astra Fabrica, Astra Navis, Astra Porta, Astra Mundis and Additum use the same entry point. One release is one JAR for every Minecraft version and loader the registry lists; `-Loader` and `-MinecraftVersion` narrow it. They are built from a commit of their own branch (`ref` in the registry, or `-Ref`), so nothing has to be merged or checked out, and local edits are not part of a release. `-BuildOnly` alone builds the checkout.
+
+```powershell
+.\scripts\release.ps1 -Mod astra-fabrica -DryRun
+.\scripts\release.ps1 -Mod astra-navis -Loader fabric -MinecraftVersion 26.3
+.\scripts\release.ps1 -Mod astra-porta -Ref feat/astra-porta-1.1 -ChangelogOnly
+.\scripts\release.ps1 -Mod astra-fabrica -Publish
+.\scripts\release.ps1 -Mod astra-navis -Publish
+```
+
+The rules of versions, release types, notes, journals and tags below apply unchanged. To release an alpha, commit `modVersion=0.1.0-alpha.1` on the mod's branch; `-alpha.N` selects `alpha`, `-beta.N` and `-rc.N` select `beta`, and a plain version is a `release`. Each loader and version has its own tags, such as `astra-navis-fabric-mc26-3/v0.1.0-alpha.1`. A publish that stopped part way skips the files already tagged when run again.
+
+- Publish Astra Fabrica before Astra Navis and Astra Porta, with the same `modVersion`: both are built against it and require it.
+- Fabric files are listed as requiring Fabric API.
+- Astra Mundis has to be committed to a branch first. Additum needs a CurseForge project ID in the registry and `MCGLTF_JAR` set to an MCglTF NeoForge 26.3 JAR.
+
 ## Windows setup
 
 Use PowerShell, Git, Python 3.9 or later and the JDK for your Minecraft target (21 for 1.21.1 or 25 for 26.1.2). The committed Gradle Wrapper pins Gradle 9.2.1 and verifies the distribution against its SHA-256. The first build may download Gradle and build dependencies. Use `-Offline` after populating the Gradle cache.

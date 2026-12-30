@@ -4,6 +4,7 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -14,6 +15,7 @@ from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import release
+import release_loaders
 from curseforge import CurseForge, UploadError, secret
 from release_build import verify_artifact
 from release_history import (
@@ -67,7 +69,8 @@ class Fixture(unittest.TestCase):
 
     def test_build_target_uses_two_distributions_and_ignores_retired_local_settings(self):
         (self.repo / "release.local.json").write_text(json.dumps({"webcraft-exporter": {"projectId": 999}}))
-        self.assertEqual({"webcraft", "webcraft-essentials"}, set(release.load_projects(self.repo)))
+        self.assertEqual({"webcraft", "webcraft-essentials"},
+                         {name for name, project in release.load_projects(self.repo).items() if "loaders" not in project})
         args = self.arguments("--mod", "webcraft", "--minecraft-version", "26.1.2", "--build-only")
         with patch("release.prepare") as prepare:
             release.execute(self.repo, args, None)
@@ -114,7 +117,7 @@ class Fixture(unittest.TestCase):
         head = self.change("settings.gradle", "build: update a shared project setting")
         cli = cliff_executable(os.environ.get("UNIVERSIUM_GIT_CLIFF"))
         results = {mod: notes(self.repo, cli, project, f"{first}..{head}")
-                   for mod, project in self.projects.items()}
+                   for mod, project in self.projects.items() if "loaders" not in project}
         self.assertIn("older informal core message", results["webcraft"])
         self.assertIn("Other changes", results["webcraft"])
         for mod in ("webcraft", "webcraft-essentials"):
@@ -146,7 +149,8 @@ class Fixture(unittest.TestCase):
         path.write_text(path.read_text().replace("modVersion=1.0.0-beta.1", "modVersion=1.3.0-rc.2"))
         self.commit("build: independent Essentials version")
         for name, version in (("webcraft", "1.0.0-beta.1"), ("webcraft-essentials", "1.3.0-rc.2")):
-            plan = release.plan_for(self.repo, self.arguments("--mod", name, "--dry-run"), self.projects[name])
+            plan = release.plan_for(self.repo, self.arguments("--mod", name, "--dry-run"),
+                                    self.projects, self.projects[name])
             self.assertEqual(version, plan["version"])
             self.assertEqual("beta", plan["releaseType"])
 
@@ -280,6 +284,106 @@ side="BOTH"
                                                       "--finalize", "--recover-file-id", "987"), None)
         self.assertEqual(987, release.json_file(journal)["fileId"])
         self.assertEqual(head, git(self.repo, "rev-parse", plan["tag"] + "^{commit}"))
+
+
+class BranchMods(unittest.TestCase):
+    """Mods released per loader from a commit of their branch."""
+
+    commit, arguments = Fixture.commit, Fixture.arguments
+
+    def setUp(self):
+        Fixture.setUp(self)
+        for name in ("astra-fabrica", "astra-navis"):
+            (self.repo / "modules" / name / "gradle.properties").write_text("modVersion=0.1.0-alpha.1\n")
+        self.released = self.commit("build: alpha versions")
+
+    def run_release(self, *args):
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            release.execute(self.repo, self.arguments(*args), TOKEN)
+        return output.getvalue()
+
+    def plans(self, *args):
+        text, decoder, result = self.run_release(*args, "--dry-run").strip(), json.JSONDecoder(), []
+        while text:
+            plan, end = decoder.raw_decode(text)
+            result.append(plan)
+            text = text[end:].strip()
+        return result
+
+    def test_every_loader_and_version_gets_its_own_stream_from_the_branch(self):
+        for name in ("astra-fabrica", "astra-navis"):
+            (self.repo / "modules" / name / "gradle.properties").write_text("modVersion=9.9.9\n")
+        plans = self.plans("--mod", "astra-navis", "--ref", self.released)
+        self.assertEqual(6, len({plan["tag"] for plan in plans}))
+        self.assertEqual({"0.1.0-alpha.1"}, {plan["version"] for plan in plans})
+        self.assertEqual({"alpha"}, {plan["releaseType"] for plan in plans})
+        self.assertEqual({self.released}, {plan["commit"] for plan in plans})
+        one = self.plans("--mod", "astra-navis", "--ref", self.released, "--loader", "fabric",
+                         "--minecraft-version", "26.4.1")
+        self.assertEqual(["astra-navis-fabric-mc26-4-1/v0.1.0-alpha.1"], [plan["tag"] for plan in one])
+        self.assertEqual(["26.4.1", "Fabric", "Client", "Server"], one[0]["gameVersionNames"])
+        with self.assertRaisesRegex(ReleaseError, "requires releaseType alpha"):
+            self.plans("--mod", "astra-navis", "--ref", self.released, "--release-type", "beta")
+
+    def test_a_module_missing_from_the_ref_and_unequal_versions_stop(self):
+        with self.assertRaisesRegex(ReleaseError, "not committed"):
+            self.plans("--mod", "astra-navis", "--ref", self.orphan())
+        (self.repo / "modules/astra-fabrica/gradle.properties").write_text("modVersion=0.2.0\n")
+        head = self.commit("build: Fabrica moves on")
+        with self.assertRaisesRegex(ReleaseError, "same version"):
+            self.plans("--mod", "astra-navis", "--ref", head)
+
+    def orphan(self):
+        tree = subprocess.check_output(["git", "mktree"], cwd=self.repo, input="", encoding="utf-8").strip()
+        return git(self.repo, "commit-tree", tree, "-m", "chore: empty")
+
+    def test_publishing_needs_the_dependency_and_skips_what_is_published(self):
+        args = ("--mod", "astra-navis", "--ref", self.released, "--publish", "--loader", "neoforge",
+                "--minecraft-version", "26.3")
+        with patch("release.CurseForge", side_effect=AssertionError):
+            with self.assertRaisesRegex(ReleaseError, "Publish astra-fabrica 0.1.0-alpha.1"):
+                self.run_release(*args)
+            git(self.repo, "tag", "astra-navis-neoforge-mc26-3/v0.1.0-alpha.1", self.released)
+            self.assertIn("Already published", self.run_release(*args))
+
+    def test_loader_metadata_is_checked(self):
+        projects = release_loaders.specialize(release.load_projects(self.repo), "fabric", "26.3")
+        project = {**projects["astra-navis"], "nativeDirectory": "astranavis/native/"}
+        jar = self.repo / "astra-navis-1.0.0-fabric-26.3.jar"
+        metadata = {"id": "astranavis", "version": "1.0.0", "license": "MIT",
+                    "depends": {"minecraft": "26.3", "astrafabrica": "*"}}
+
+        def write(data, native=True):
+            with zipfile.ZipFile(jar, "w") as archive:
+                archive.writestr("fabric.mod.json", json.dumps(data))
+                archive.writestr("META-INF/LICENSE", "MIT")
+                if native:
+                    archive.writestr("astranavis/native/windows-x86_64/astranavis_native.dll", b"x")
+
+        write(metadata)
+        release_loaders.verify(jar, project, "1.0.0", projects)
+        self.assertEqual(["windows-x86_64"], release_loaders.native_platforms(jar, project))
+        for data, native, message in [
+                ({**metadata, "depends": {"minecraft": "26.3"}}, True, "does not require"),
+                ({**metadata, "version": "0.9.0"}, True, "version disagrees"),
+                ({**metadata, "depends": {"minecraft": "26.4.1", "astrafabrica": "*"}}, True, "Minecraft version"),
+                (metadata, False, "native library")]:
+            write(data, native)
+            with self.assertRaisesRegex(ReleaseError, message):
+                release_loaders.verify(jar, project, "1.0.0", projects)
+        for loader, entry, required in [("neoforge", "META-INF/neoforge.mods.toml", 'type = "required"'),
+                                        ("forge", "META-INF/mods.toml", "mandatory=true")]:
+            view = release_loaders.specialize(release.load_projects(self.repo), loader, "26.3")
+            target = self.repo / f"astra-navis-1.0.0-{loader}-26.3.jar"
+            document = ('modLoader="javafml"\nlicense = "MIT"\n[[mods]]\nmodId = "astranavis"\nversion = "1.0.0"\n'
+                        + "".join(f'[[dependencies.astranavis]]\n  modId="{mod}"\n  {required}\n'
+                                  f'  versionRange="{spec}"\n'
+                                  for mod, spec in [("minecraft", "[26.3]"), ("astrafabrica", "[0.1.0,)")]))
+            with zipfile.ZipFile(target, "w") as archive:
+                archive.writestr(entry, document)
+                archive.writestr("META-INF/LICENSE", "MIT")
+                archive.writestr("astranavis/native/windows-x86_64/astranavis_native.dll", b"x")
+            release_loaders.verify(target, view["astra-navis"], "1.0.0", view)
 
 
 class FakeTransport:
